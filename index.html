@@ -178,6 +178,12 @@ a.btnl{text-decoration:none}
 .pdt{width:46px;height:50px;border-radius:10px;border:2px solid;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1;flex:none}
 .pdt span{font-size:.68rem;text-transform:uppercase;font-weight:600}
 .pd{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;white-space:pre-wrap}
+
+/* ---- Etapa 2: menu e perfil ---- */
+.side>.logo{height:52px;align-self:center;margin:2px auto 12px}
+.tli.pen::before{border-color:#f59e0b}.tli.rec::before{border-color:#ef4444}
+.pr.top{border-top:1px solid var(--line);padding:12px 0}
+section>.pr.top:first-of-type{border-top:0}
 </style>
 </head>
 <body>
@@ -195,6 +201,9 @@ const ICO = {
   ini: '<path d="M3 11l9-8 9 8"/><path d="M5 10v10h5v-6h4v6h5V10"/>',
   mem: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.5 3-5.5 6.5-5.5s6.5 2 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.8c2 .7 3.5 2.3 3.5 5.2"/>',
   conta: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>',
+  traj: '<circle cx="6" cy="18" r="2"/><circle cx="18" cy="6" r="2"/><path d="M6 16V9a3 3 0 0 1 3-3h7"/>',
+  docs: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+  aprov: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8.5 12.5l2.5 2.5 4.5-5"/>',
   menu: '<path d="M4 7h16M4 12h16M4 17h16"/>'
 };
 const ic = k => `<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICO[k]}</svg>`;
@@ -205,10 +214,10 @@ if (typeof SUPABASE_URL === 'undefined' || !/^https:\/\/.+\.supabase\.co$/.test(
 }
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
-let EU = null, CG = null, ABA = 'ini', AREAS = [], CARGOS = [], MEMBROS = [], SENHA_NOVA = null;
+let EU = null, CG = null, ABA = 'ini', AREAS = [], CARGOS = [], MEMBROS = [], SENHA_NOVA = null, FOTOS = {};
 
 const iniciais = n => String(n).split(/\s+/).filter(w => w.length > 2).slice(0, 2).map(w => w[0]).join('').toUpperCase() || '?';
-const avatar = (n, px) => `<span class="bdg fb" style="width:${px}px;height:${px}px;font-size:${Math.round(px * .36)}px">${esc(iniciais(n))}</span>`;
+const avatar = (n, px, foto) => foto ? `<img class="bdg ft" src="${esc(foto)}" width="${px}" height="${px}" alt="">` : `<span class="bdg fb" style="width:${px}px;height:${px}px;font-size:${Math.round(px * .36)}px">${esc(iniciais(n))}</span>`;
 const lugar = m => m.area || (m.gerencia ? 'Gerência ' + m.gerencia : '') || '';
 
 // Chama a função do servidor e traduz as respostas de erro.
@@ -248,6 +257,7 @@ async function iniciar() {
   if (error || !m || !m.ativo) { await sb.auth.signOut(); return telaLogin('Seu acesso não está ativo. Fale com a capitania.'); }
   const [c, a, cs] = await Promise.all([sb.from('cargos').select('*').eq('nome', m.cargo).single(), sb.from('areas').select('*').order('area'), sb.from('cargos').select('nome')]);
   EU = m; CG = c.data; AREAS = a.data || []; CARGOS = (cs.data || []).map(x => x.nome);
+  FOTOS = {}; const fo = await sb.from('fotos').select('foto').eq('membro_id', EU.id).maybeSingle(); if (fo.data) FOTOS[EU.id] = fo.data.foto;
   if (EU.deve_trocar_senha) return telaTrocaObrigatoria();
   ABA = 'ini'; casca();
 }
@@ -276,24 +286,29 @@ function telaTrocaObrigatoria() {
 
 /* ---------- Estrutura ---------- */
 const abas = () => [
-  ['ini', 'Início', true],
-  ['mem', 'Membros', CG.cadastrar || CG.membros || CG.frequencia],
-  ['conta', 'Minha conta', true]
+  ['ini', 'Início', true, 'Meu espaço'],
+  ['traj', 'Minha trajetória', true, 'Meu espaço'],
+  ['conta', 'Minha conta', true, 'Meu espaço'],
+  ['docs', 'Documentos', true, 'Secretaria'],
+  ['mem', 'Membros', CG.cadastrar || CG.membros || CG.frequencia, 'Gestão'],
+  ['aprov', 'Trajetórias', CG.trajetoria, 'Gestão']
 ].filter(a => a[2]);
-const TIT = { ini: 'Início', mem: 'Membros', conta: 'Minha conta' };
+const TIT = { ini: 'Início', traj: 'Minha trajetória', conta: 'Minha conta', docs: 'Documentos', mem: 'Membros', aprov: 'Aprovar trajetórias' };
 
 function gaveta(a) { $('sd').classList.toggle('open', a); $('sc').classList.toggle('on', a); }
 function irPara(a) { ABA = a; casca(); window.scrollTo(0, 0); }
 
 function casca() {
-  const nav = abas().map(a => `<button class="nv ${a[0] === ABA ? 'on' : ''}" onclick="irPara('${a[0]}')">${ic(a[0])}<span>${a[1]}</span></button>`).join('');
-  app.innerHTML = `<div class="mbar"><button class="ham" aria-label="Abrir menu" onclick="gaveta(true)">${ic('menu')}</button><img class="logo" src="${LOGO}" alt="UTFalcon">${avatar(EU.nome, 34)}</div>
+  let g = '';
+  const nav = abas().map(a => (a[3] !== g ? (g = a[3], `<div class="grp">${a[3]}</div>`) : '')
+    + `<button class="nv ${a[0] === ABA ? 'on' : ''}" onclick="irPara('${a[0]}');gaveta(false)">${ic(a[0])}<span>${a[1]}</span></button>`).join('');
+  app.innerHTML = `<div class="mbar"><button class="ham" aria-label="Abrir menu" onclick="gaveta(true)">${ic('menu')}</button><img class="logo" src="${LOGO}" alt="UTFalcon">${avatar(EU.nome, 34, FOTOS[EU.id])}</div>
     <div class="scrim" id="sc" onclick="gaveta(false)"></div>
     <div class="app"><aside class="side" id="sd"><img class="logo" src="${LOGO}" alt="UTFalcon"><nav>${nav}</nav>
-      <div class="usr"><button class="me" onclick="irPara('conta')">${avatar(EU.nome, 38)}<span><b>${esc(EU.nome)}</b><small>${esc(EU.cargo)}</small></span></button>
+      <div class="usr"><button class="me" onclick="irPara('conta')">${avatar(EU.nome, 38, FOTOS[EU.id])}<span><b>${esc(EU.nome)}</b><small>${esc(EU.cargo)}</small></span></button>
       <button class="sec sm" onclick="sair()">Sair</button></div></aside>
     <main class="main"><div class="phd"><h1>${TIT[ABA]}</h1></div><p class="err" id="gerr" role="alert"></p><div id="ct"></div></main></div>`;
-  ({ ini: telaIni, mem: telaMem, conta: telaConta })[ABA]();
+  ({ ini: telaIni, mem: telaMem, conta: telaConta, traj: telaTraj, docs: telaDocs, aprov: telaAprov })[ABA]();
 }
 
 /* ---------- Início ---------- */
@@ -324,7 +339,7 @@ async function telaIni() {
   const h = new Date(), dt = h.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
   try { EVT = await lerAgenda(); AGERR = ''; } catch (e) { EVT = []; AGERR = msg(e); }
   COR = {}; EVT.forEach(corDe);
-  $('ct').innerHTML = `<div class="hero">${avatar(EU.nome, 56)}<div><b class="hi">Olá, ${esc(EU.nome.split(' ')[0])}. Vamos trabalhar?</b>
+  $('ct').innerHTML = `<div class="hero">${avatar(EU.nome, 56, FOTOS[EU.id])}<div><b class="hi">Olá, ${esc(EU.nome.split(' ')[0])}. Vamos trabalhar?</b>
     <span class="meta">${esc(dt.charAt(0).toUpperCase() + dt.slice(1))} · ${esc(EU.cargo)}${lugar(EU) ? ' · ' + esc(lugar(EU)) : ''} · Identidade nº ${EU.numero}</span></div></div>
     <div class="gini"><section id="cal"></section><section id="prox"></section></div>`;
   desenharCal();
@@ -374,6 +389,8 @@ async function telaMem() {
   const { data, error } = await sb.from('membros').select('id,numero,nome,email,cargo,gerencia,area,ativo').order('numero');
   if (error) return nota('gerr', error.message);
   MEMBROS = data || [];
+  const fo = await sb.from('fotos').select('membro_id,foto');
+  (fo.data || []).forEach(x => { FOTOS[x.membro_id] = x.foto; });
   desenharMem();
 }
 
@@ -386,9 +403,10 @@ function desenharMem() {
     <div class="grid2"><div><label for="cn">Nome completo</label><input id="cn" maxlength="120"></div>
     <div><label for="ce">E-mail</label><input id="ce" type="email" maxlength="120"></div>
     <div><label for="cc">Cargo</label><select id="cc">${optsCargo('Membro')}</select></div>
-    <div><label for="ca">Área</label><select id="ca">${optsArea('', 'Sem área (capitania ou gerência)')}</select></div></div>
+    <div><label for="ca">Área</label><select id="ca">${optsArea('', 'Sem área (capitania ou gerência)')}</select></div>
+    <div><label for="cg">Gerência (só para o cargo Gerente, sem área)</label><select id="cg"><option value="">—</option>${[...new Set(AREAS.map(a => a.gerencia))].filter(g => CG.alcance === 'Todos' || g === EU.gerencia).map(g => `<option>${esc(g)}</option>`).join('')}</select></div></div>
     <div id="cr"></div><p id="cm" class="err"></p><button class="full" id="cb" onclick="cadastrar()">Cadastrar e enviar senha</button></section>` : '';
-  $('ct').innerHTML = form + `<section><h3>Membros (${MEMBROS.length})</h3>${MEMBROS.map(m => `<div class="mrow ${m.ativo ? '' : 'off'}">${avatar(m.nome, 44)}
+  $('ct').innerHTML = form + `<section><h3>Membros (${MEMBROS.length})</h3>${MEMBROS.map(m => `<div class="mrow ${m.ativo ? '' : 'off'}">${avatar(m.nome, 44, FOTOS[m.id])}
     <div><b>${esc(m.nome)}</b> <span class="num">nº ${m.numero}</span>${m.ativo ? '' : ' <span class="tag x">Inativo</span>'}<div class="meta">${esc(m.cargo)}${lugar(m) ? ' · ' + esc(lugar(m)) : ''}<br>${esc(m.email)}</div></div>
     ${CG.cadastrar && m.id !== EU.id ? `<div class="acts" style="margin:0"><button class="sm sec" onclick="redefinir('${m.id}')">Nova senha</button><button class="sm ${m.ativo ? 'bad' : 'sec'}" onclick="alternarAtivo('${m.id}')">${m.ativo ? 'Desativar' : 'Reativar'}</button>${CG.alcance === 'Todos' ? `<button class="sm bad" onclick="excluirAcesso('${m.id}')">Excluir</button>` : ''}</div>` : ''}</div>`).join('') || '<p class="meta">Nenhum membro visível.</p>'}</section>`;
 }
@@ -396,7 +414,7 @@ function desenharMem() {
 async function cadastrar() {
   const b = $('cb'); b.disabled = true; b.textContent = 'Cadastrando…'; nota('cm', '');
   try {
-    const r = await servidor({ acao: 'criar', nome: $('cn').value, email: $('ce').value, cargo: $('cc').value, area: $('ca').value });
+    const r = await servidor({ acao: 'criar', nome: $('cn').value, email: $('ce').value, cargo: $('cc').value, area: $('ca').value, gerencia: $('cg').value });
     await telaMem();
     $('cr').innerHTML = '';
     const el = document.createElement('p'); el.className = r.emailEnviado ? 'ok' : 'err';
@@ -425,13 +443,63 @@ async function excluirAcesso(id) {
 }
 
 /* ---------- Minha conta ---------- */
-function telaConta() {
-  $('ct').innerHTML = `<section><div class="conta">${avatar(EU.nome, 84)}<div><b class="nm">${esc(EU.nome)}</b>
-    <p class="meta" style="margin:2px 0 0">${esc(EU.cargo)}${lugar(EU) ? ' · ' + esc(lugar(EU)) : ''}<br>Identidade <span class="num">nº ${EU.numero}</span><br>${esc(EU.email)}</p></div></div></section>
+const reduzirFoto = f => new Promise((ok, no) => {
+  const im = new Image(), url = URL.createObjectURL(f);
+  im.onload = () => {
+    const t = Math.min(im.width, im.height), c = document.createElement('canvas');
+    c.width = c.height = 128;
+    c.getContext('2d').drawImage(im, (im.width - t) / 2, (im.height - t) / 2, t, t, 0, 0, 128, 128);
+    URL.revokeObjectURL(url); ok(c.toDataURL('image/jpeg', .8));
+  };
+  im.onerror = () => { URL.revokeObjectURL(url); no(new Error('Não consegui abrir essa imagem.')); };
+  im.src = url;
+});
+
+async function telaConta() {
+  const { data: p, error } = await sb.from('membros_privado').select('*').eq('membro_id', EU.id).maybeSingle();
+  if (error) return nota('gerr', error.message);
+  const v = p || {};
+  const campo = (id, rot, val, tipo, max, ac) => `<div><label for="${id}">${rot}</label><input id="${id}" type="${tipo || 'text'}" ${max ? `maxlength="${max}"` : ''} ${ac ? `autocomplete="${ac}"` : ''} value="${esc(val || '')}"></div>`;
+  $('ct').innerHTML = `<section><div class="conta">${avatar(EU.nome, 84, FOTOS[EU.id])}<div><b class="nm">${esc(EU.nome)}</b>
+    <p class="meta" style="margin:2px 0 8px">${esc(EU.cargo)}${lugar(EU) ? ' · ' + esc(lugar(EU)) : ''}<br>Identidade <span class="num">nº ${EU.numero}</span><br>${esc(EU.email)}</p>
+    <div class="acts" style="margin:0"><button class="sm sec" onclick="$('pf').click()">${FOTOS[EU.id] ? 'Trocar foto' : 'Adicionar foto'}</button>${FOTOS[EU.id] ? '<button class="sm bad" onclick="tirarFoto()">Remover foto</button>' : ''}</div>
+    <input id="pf" type="file" accept="image/*" hidden onchange="enviarFoto(this)"></div></div><p id="fe" class="err"></p></section>
+    <section><h3>Dados pessoais</h3><p class="meta">Visíveis para você e para a gestão (capitão, vice-capitão e gerentes), para uso em cadastros e envios à UTFPR.</p>
+    <div class="grid2">${campo('nas', 'Data de nascimento', v.nascimento, 'date')}${campo('rg', 'RG', v.rg, 'text', 30)}
+    ${campo('tel', 'Telefone', v.telefone, 'tel', 30, 'tel')}${campo('en', 'Entrada no projeto', EU.entrada, 'date')}
+    ${campo('ei', 'E-mail institucional', v.email_inst, 'email', 120)}</div>
+    ${campo('end', 'Endereço', v.endereco, 'text', 200)}
+    <p id="ce" class="err"></p><button class="full" onclick="salvarConta()">Salvar dados</button></section>
     <section><h3>Alterar senha</h3><div class="grid2"><div><label for="s1">Nova senha (mínimo 8 caracteres)</label><input id="s1" type="password" autocomplete="new-password"></div>
     <div><label for="s2">Repita a nova senha</label><input id="s2" type="password" autocomplete="new-password"></div></div>
     <p id="se" class="err"></p><button class="full" onclick="trocar()">Alterar senha</button></section>`;
 }
+
+async function enviarFoto(el) {
+  const f = el.files[0]; if (!f) return;
+  try {
+    const foto = await reduzirFoto(f);
+    const { error } = await sb.from('fotos').upsert({ membro_id: EU.id, foto }, { onConflict: 'membro_id' });
+    if (error) throw error;
+    FOTOS[EU.id] = foto; casca();
+  } catch (e) { nota('fe', 'Não consegui salvar a foto: ' + msg(e)); }
+}
+async function tirarFoto() {
+  const { error } = await sb.from('fotos').delete().eq('membro_id', EU.id);
+  if (error) return nota('fe', msg(error));
+  delete FOTOS[EU.id]; casca();
+}
+
+async function salvarConta() {
+  const e1 = await sb.from('membros_privado').upsert({ membro_id: EU.id, nascimento: $('nas').value || null, rg: $('rg').value.trim(),
+    telefone: $('tel').value.trim(), email_inst: $('ei').value.trim(), endereco: $('end').value.trim() }, { onConflict: 'membro_id' });
+  if (e1.error) return nota('ce', 'Não consegui salvar: ' + e1.error.message);
+  const e2 = await sb.from('membros').update({ entrada: $('en').value || null }).eq('id', EU.id);
+  if (e2.error) return nota('ce', 'Não consegui salvar a entrada: ' + e2.error.message);
+  EU.entrada = $('en').value || null;
+  nota('ce', 'Dados salvos.', true);
+}
+
 async function trocar() {
   const a = $('s1').value;
   if (a.length < 8) return nota('se', 'Use pelo menos 8 caracteres.');
@@ -439,6 +507,104 @@ async function trocar() {
   const { error } = await sb.auth.updateUser({ password: a });
   if (error) return nota('se', 'Não consegui trocar: ' + error.message);
   $('s1').value = $('s2').value = ''; nota('se', 'Senha alterada.', true);
+}
+
+/* ---------- Minha trajetória ---------- */
+const tagSt = s => s === 'Aprovada' ? '' : s === 'Recusada' ? 'n0' : 'n1';
+const mesAno = d => { if (!d) return 'atual'; const p = String(d).split('-'); return MESES[+p[1] - 1] + '/' + p[0]; };
+const locais = () => ['Capitania'].concat([...new Set(AREAS.map(a => a.gerencia))].map(g => 'Gerência ' + g), AREAS.map(a => a.area));
+
+async function telaTraj(aviso) {
+  const { data, error } = await sb.from('trajetoria').select('*').eq('membro_id', EU.id).order('inicio', { ascending: false });
+  if (error) return nota('gerr', error.message);
+  const item = x => `<div class="tli ${x.status === 'Pendente' ? 'pen' : x.status === 'Recusada' ? 'rec' : ''}"><div class="top"><b>${esc(x.cargo)} · ${esc(x.local)}</b><span class="tag ${tagSt(x.status)}">${x.status === 'Pendente' ? 'Aguardando aprovação' : esc(x.status)}</span></div>
+    <div class="meta">${mesAno(x.inicio)} – ${x.fim ? mesAno(x.fim) : 'atual'}${x.status === 'Aprovada' && x.decisor ? ' · aprovado por ' + esc(x.decisor) : ''}</div>
+    ${x.status === 'Pendente' ? `<div class="acts" style="margin-top:6px"><button class="sm sec" onclick="cancelarTraj('${x.id}')">Cancelar pedido</button></div>` : ''}</div>`;
+  const opt = a => a.map(v => `<option>${esc(v)}</option>`).join('');
+  $('ct').innerHTML = (aviso ? `<p class="ok">${esc(aviso)}</p>` : '')
+    + `<section><h3>Linha do tempo na UT Falcon</h3><div class="tl">${(data || []).map(item).join('')}
+      <div class="tli"><b>Entrada na equipe</b><div class="meta">${EU.entrada ? 'Desde ' + mesAno(EU.entrada) + ' · como membro' : 'Informe sua data de entrada em Minha conta'}</div></div></div>
+      <p class="meta" style="margin-top:12px">Cargo atual: <b>${esc(EU.cargo)}</b>${lugar(EU) ? ' · ' + esc(lugar(EU)) : ''}</p></section>
+    <section><h3>Registrar um cargo que você teve</h3><p class="meta">Informe cargos já exercidos, ou o atual. O registro entra na sua linha do tempo depois que a capitania aprovar.</p>
+    <div class="grid2"><div><label for="tc">Cargo</label><select id="tc">${opt(CARGOS)}</select></div>
+    <div><label for="tl">Área ou gerência</label><select id="tl">${opt(locais())}</select></div>
+    <div><label for="ti">Início</label><input id="ti" type="month"></div>
+    <div><label for="tf">Fim (vazio se for o atual)</label><input id="tf" type="month"></div></div>
+    <p id="te" class="err"></p><button class="full" onclick="pedirTraj(this)">Enviar para aprovação</button></section>`;
+}
+
+async function pedirTraj(b) {
+  const i = $('ti').value, f = $('tf').value;
+  if (!i) return nota('te', 'Informe o mês de início.');
+  if (f && f < i) return nota('te', 'O fim não pode ser antes do início.');
+  b.disabled = true;
+  const { error } = await sb.from('trajetoria').insert({ membro_id: EU.id, cargo: $('tc').value, local: $('tl').value, inicio: i + '-01', fim: f ? f + '-01' : null });
+  if (error) { b.disabled = false; return nota('te', 'Não consegui enviar: ' + error.message); }
+  telaTraj('Pedido enviado. Aguarde a aprovação da capitania.');
+}
+async function cancelarTraj(id) {
+  const { error } = await sb.from('trajetoria').delete().eq('id', id);
+  if (error) return nota('gerr', error.message);
+  telaTraj();
+}
+
+/* ---------- Trajetórias: aprovação (capitania) ---------- */
+let TA = [];
+async function telaAprov() {
+  const { data, error } = await sb.from('trajetoria').select('*, membro:membros!membro_id(nome,cargo)').order('criado_em', { ascending: false }).limit(100);
+  if (error) return nota('gerr', error.message);
+  TA = data || []; desenharAprov();
+}
+const itemAprov = x => `<div class="item"><div class="top"><span><b>${esc(x.membro ? x.membro.nome : '—')}</b><br><span class="meta">${esc(x.cargo)} · ${esc(x.local)} · ${mesAno(x.inicio)} – ${x.fim ? mesAno(x.fim) : 'atual'}</span></span>
+  <span class="tag ${tagSt(x.status)}">${esc(x.status)}</span></div>
+  ${x.decisor ? `<div class="meta">${esc(x.status)} por ${esc(x.decisor)}</div>` : ''}
+  <div class="acts">${x.membro_id === EU.id ? '<span class="meta">Outra pessoa da capitania decide o seu próprio registro.</span>'
+    : x.status === 'Pendente' ? `<button class="sm" onclick="decTraj('${x.id}','Aprovada')">Aprovar</button><button class="sm bad" onclick="decTraj('${x.id}','Recusada')">Recusar</button>`
+    : `<button class="sm sec" onclick="decTraj('${x.id}','Pendente')">Reabrir análise</button>`}</div></div>`;
+function desenharAprov() {
+  const pe = TA.filter(x => x.status === 'Pendente'), de = TA.filter(x => x.status !== 'Pendente');
+  $('ct').innerHTML = `<section><h3>Pendentes (${pe.length})</h3>${pe.map(itemAprov).join('') || '<p class="meta">Nenhum registro aguardando aprovação.</p>'}</section>`
+    + (de.length ? `<section><h3>Últimas decisões</h3>${de.map(itemAprov).join('')}</section>` : '');
+}
+async function decTraj(id, d) {
+  const { error } = await sb.rpc('decidir_trajetoria', { p_id: id, p_status: d });
+  if (error) return nota('gerr', error.message);
+  telaAprov();
+}
+
+/* ---------- Documentos (links do Drive) ---------- */
+const CATS = ['Estatuto social', 'Regulamento geral', 'Atas', 'Outros'];
+const podeDocs = () => !!(CG.documentos || (EU.cargo === 'Gerente' && EU.gerencia === 'Administrativo'));
+let DOCS = [];
+async function telaDocs() {
+  const { data, error } = await sb.from('documentos').select('*').order('criado_em', { ascending: false });
+  if (error) return nota('gerr', error.message);
+  DOCS = data || []; desenharDocs();
+}
+function desenharDocs(aviso) {
+  const form = podeDocs() ? `<section><h3>Adicionar documento</h3><p class="meta">Cole o link de compartilhamento do Google Drive (a pasta ou o arquivo precisa estar com acesso para quem tem o link).</p>
+    <div class="grid2"><div><label for="dc">Categoria</label><select id="dc">${CATS.map(c => `<option>${c}</option>`).join('')}</select></div>
+    <div><label for="dt">Título</label><input id="dt" maxlength="120" placeholder="Ex.: Ata da reunião geral de 12/03"></div></div>
+    <label for="du">Link (começa com https://)</label><input id="du" type="url" maxlength="600" placeholder="https://drive.google.com/...">
+    <p id="de" class="err">${esc(aviso || '')}</p><button class="full" onclick="addDoc()">Adicionar</button></section>` : '';
+  const grupo = c => { const l = DOCS.filter(d => d.categoria === c); return l.length ? `<section><h3>${c}</h3>${l.map(d => `<div class="pr top"><span><b>${esc(d.titulo)}</b><br><span class="meta">${new Date(d.criado_em).toLocaleDateString('pt-BR')}</span></span>
+    <span class="acts" style="margin:0"><a class="btnl sm" href="${esc(d.url)}" target="_blank" rel="noopener noreferrer">Abrir</a>${podeDocs() ? `<button class="sm bad" onclick="rmDoc('${d.id}')">Remover</button>` : ''}</span></div>`).join('')}</section>` : ''; };
+  $('ct').innerHTML = form + (CATS.map(grupo).join('') || '<section><p class="meta">Nenhum documento disponível ainda.</p></section>');
+}
+async function addDoc() {
+  const url = $('du').value.trim(), t = $('dt').value.trim();
+  if (t.length < 2) return nota('de', 'Informe o título.');
+  if (!/^https:\/\/\S+$/i.test(url)) return nota('de', 'O link precisa começar com https://');
+  const { error } = await sb.from('documentos').insert({ categoria: $('dc').value, titulo: t, url, criado_por: EU.id });
+  if (error) return nota('de', 'Não consegui adicionar: ' + error.message);
+  await telaDocs();
+}
+async function rmDoc(id) {
+  const d = DOCS.find(x => x.id === id);
+  if (!confirm('Remover "' + d.titulo + '"? (Só some da lista, o arquivo no Drive continua.)')) return;
+  const { error } = await sb.from('documentos').delete().eq('id', id);
+  if (error) return nota('gerr', error.message);
+  telaDocs();
 }
 
 sb.auth.getSession().then(({ data }) => data.session ? iniciar() : telaLogin());
