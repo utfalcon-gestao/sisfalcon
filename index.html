@@ -141,6 +141,32 @@ html,body{overflow-x:hidden}
 .mrow{display:grid;grid-template-columns:48px minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}
 .mrow:first-of-type{border-top:0}
 .off{opacity:.55}
+
+/* ---- Visual institucional (cores da equipe: laranja e branco) ---- */
+body{background:#f4f5f7}
+.nv.on{box-shadow:inset 3px 0 0 var(--or)}
+.lg{background:radial-gradient(760px 420px at 50% -8%,#ffe4cc 0%,transparent 70%),#f4f5f7;flex-direction:column;gap:18px}
+.lgc{max-width:420px;padding:34px 32px 32px;border-top:4px solid var(--or);box-shadow:0 18px 48px rgba(16,24,40,.12)}
+.lgl{height:60px;margin-bottom:20px}
+.lgc h1{font-size:1.3rem}
+.lgc button.full{padding:12px;margin-top:20px}
+.lgf{color:var(--mut);font-size:.8rem;margin:0}
+.hero{display:flex;gap:16px;align-items:center;margin-bottom:18px}
+.hi{font-size:1.25rem;margin:0 0 2px;display:block}
+.gini{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:16px;align-items:start}
+@media(max-width:860px){.gini{grid-template-columns:1fr}}
+.calh{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+.calh b{font-size:1.02rem;text-transform:capitalize}
+.calh button{padding:4px 12px}
+.cg{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.cg>span{font-size:.72rem;color:var(--mut);text-align:center;padding-bottom:4px;font-weight:600}
+.cd{min-height:54px;border:1px solid var(--line);border-radius:8px;padding:5px 7px;font-size:.82rem}
+.cd.hj{border-color:var(--or);background:#fff7ed}.cd.hj b{color:var(--ord)}
+.cd span{display:flex;gap:3px;margin-top:4px;flex-wrap:wrap}
+.cd u{width:8px;height:8px;border-radius:50%;background:#9ca3af}
+.cd u.g,.lgd i.g{background:var(--ink)}.cd u.a,.lgd i.a{background:var(--or)}
+.lgd{display:flex;gap:16px;flex-wrap:wrap;margin-top:14px;font-size:.8rem;color:var(--mut)}
+.lgd i{display:inline-block;width:9px;height:9px;border-radius:50%;background:#9ca3af;margin-right:6px}
 </style>
 </head>
 <body>
@@ -190,10 +216,11 @@ async function servidor(corpo) {
 function telaLogin(aviso) {
   app.innerHTML = `<div class="lg"><div class="lgc">
     <img class="lgl" src="${LOGO}" alt="UTFalcon">
-    <h1>Gestão da equipe</h1><p class="meta sub">Acesse com o e-mail cadastrado e sua senha.</p>
+    <h1>Acesse sua conta</h1><p class="meta sub">Use o e-mail cadastrado e sua senha.</p>
     <form id="f"><label for="u">E-mail</label><input id="u" type="email" autocomplete="username" required>
     <label for="p">Senha</label><input id="p" type="password" autocomplete="current-password" required>
-    <p class="err" id="e">${esc(aviso || '')}</p><button class="full">Entrar</button></form></div></div>`;
+    <p class="err" id="e">${esc(aviso || '')}</p><button class="full">Entrar</button></form></div>
+    <p class="lgf">UTFalcon · Gestão da equipe</p></div>`;
   $('f').onsubmit = async ev => {
     ev.preventDefault();
     const b = ev.target.querySelector('button'); b.disabled = true; b.textContent = 'Entrando…';
@@ -259,11 +286,39 @@ function casca() {
 }
 
 /* ---------- Início ---------- */
-function telaIni() {
-  $('ct').innerHTML = `<section><div class="conta">${avatar(EU.nome, 72)}<div><b class="nm">${esc(EU.nome)}</b>
-    <p class="meta" style="margin:4px 0 0">${esc(EU.cargo)}${lugar(EU) ? ' · ' + esc(lugar(EU)) : ''}<br>Identidade <span class="num">nº ${EU.numero}</span></p></div></div></section>
-    <section><h3>Conexão com o banco de dados</h3><p class="ok">Tudo certo: você está conectado ao Supabase e o seu acesso foi reconhecido.</p>
-    <p class="meta" style="margin-top:8px">Esta é a etapa 1 da migração (acesso e cadastro de membros). Reuniões, presença e frequência vêm nas próximas etapas.</p></section>`;
+let CAL = new Date(), EVT = [];
+CAL.setDate(1);
+const tipoCls = t => { t = String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); return /assembleia/.test(t) ? 'a' : /geral/.test(t) ? 'g' : 'o'; };
+const mudaMes = n => { CAL.setMonth(CAL.getMonth() + n); desenharCal(); };
+
+async function telaIni() {
+  const h = new Date(), dt = h.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
+  // Sem a tabela de reuniões (ainda não criada), o calendário aparece vazio.
+  const r = await sb.from('reunioes').select('id,data,hora,tipo,titulo,escopo').order('data');
+  EVT = r.error ? [] : (r.data || []);
+  $('ct').innerHTML = `<div class="hero">${avatar(EU.nome, 56)}<div><b class="hi">Olá, ${esc(EU.nome.split(' ')[0])}. Vamos trabalhar?</b>
+    <span class="meta">${esc(dt.charAt(0).toUpperCase() + dt.slice(1))} · ${esc(EU.cargo)}${lugar(EU) ? ' · ' + esc(lugar(EU)) : ''} · Identidade nº ${EU.numero}</span></div></div>
+    <div class="gini"><section id="cal"></section><section id="prox"></section></div>`;
+  desenharCal();
+}
+
+function desenharCal() {
+  const y = CAL.getFullYear(), m = CAL.getMonth(), ini = new Date(y, m, 1).getDay(), dias = new Date(y, m + 1, 0).getDate();
+  const iso = d => `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+  const h = new Date(), hoje = h.getFullYear() === y && h.getMonth() === m ? h.getDate() : -1;
+  let c = '<i></i>'.repeat(ini);
+  for (let d = 1; d <= dias; d++) {
+    const ev = EVT.filter(e => String(e.data) === iso(d));
+    c += `<div class="cd ${d === hoje ? 'hj' : ''}" ${ev.length ? `title="${esc(ev.map(e => e.titulo || e.tipo).join(', '))}"` : ''}><b>${d}</b><span>${ev.map(e => `<u class="${tipoCls(e.tipo)}"></u>`).join('')}</span></div>`;
+  }
+  $('cal').innerHTML = `<div class="calh"><button class="sec sm" aria-label="Mês anterior" onclick="mudaMes(-1)">‹</button>
+    <b>${CAL.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })}</b><button class="sec sm" aria-label="Próximo mês" onclick="mudaMes(1)">›</button></div>
+    <div class="cg">${['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'].map(x => `<span>${x}</span>`).join('')}${c}</div>
+    <div class="lgd"><span><i class="g"></i>Reunião geral</span><span><i class="a"></i>Assembleia</span><span><i></i>Outras atividades</span></div>`;
+  const hojeIso = new Date().toISOString().slice(0, 10);
+  const prox = EVT.filter(e => String(e.data) >= hojeIso).slice(0, 5);
+  $('prox').innerHTML = '<h3>Próximas reuniões</h3>' + (prox.map(e => `<div class="top" style="padding:8px 0;border-top:1px solid var(--line)"><span><b>${esc(e.titulo || e.tipo)}</b><br><span class="meta">${esc(e.escopo || 'Geral')}</span></span><span class="meta">${String(e.data).split('-').reverse().slice(0, 2).join('/')} · ${esc(String(e.hora || '').slice(0, 5))}</span></div>`).join('')
+    || '<p class="meta">Nenhuma reunião marcada.</p>');
 }
 
 /* ---------- Membros ---------- */
@@ -287,7 +342,7 @@ function desenharMem() {
     <div id="cr"></div><p id="cm" class="err"></p><button class="full" id="cb" onclick="cadastrar()">Cadastrar e enviar senha</button></section>` : '';
   $('ct').innerHTML = form + `<section><h3>Membros (${MEMBROS.length})</h3>${MEMBROS.map(m => `<div class="mrow ${m.ativo ? '' : 'off'}">${avatar(m.nome, 44)}
     <div><b>${esc(m.nome)}</b> <span class="num">nº ${m.numero}</span>${m.ativo ? '' : ' <span class="tag x">Inativo</span>'}<div class="meta">${esc(m.cargo)}${lugar(m) ? ' · ' + esc(lugar(m)) : ''}<br>${esc(m.email)}</div></div>
-    ${CG.cadastrar && m.id !== EU.id ? `<div class="acts" style="margin:0"><button class="sm sec" onclick="redefinir('${m.id}')">Nova senha</button><button class="sm ${m.ativo ? 'bad' : 'sec'}" onclick="alternarAtivo('${m.id}')">${m.ativo ? 'Desativar' : 'Reativar'}</button></div>` : ''}</div>`).join('') || '<p class="meta">Nenhum membro visível.</p>'}</section>`;
+    ${CG.cadastrar && m.id !== EU.id ? `<div class="acts" style="margin:0"><button class="sm sec" onclick="redefinir('${m.id}')">Nova senha</button><button class="sm ${m.ativo ? 'bad' : 'sec'}" onclick="alternarAtivo('${m.id}')">${m.ativo ? 'Desativar' : 'Reativar'}</button>${CG.alcance === 'Todos' ? `<button class="sm bad" onclick="excluirAcesso('${m.id}')">Excluir</button>` : ''}</div>` : ''}</div>`).join('') || '<p class="meta">Nenhum membro visível.</p>'}</section>`;
 }
 
 async function cadastrar() {
@@ -313,6 +368,12 @@ async function alternarAtivo(id) {
   const m = MEMBROS.find(x => x.id === id);
   if (!confirm((m.ativo ? 'Desativar o acesso de ' : 'Reativar o acesso de ') + m.nome + '?')) return;
   try { await servidor({ acao: 'atualizar', id, ativo: !m.ativo }); telaMem(); } catch (e) { nota('gerr', msg(e)); }
+}
+
+async function excluirAcesso(id) {
+  const m = MEMBROS.find(x => x.id === id);
+  if (!confirm('Excluir o acesso de ' + m.nome + '? O cadastro, a foto e os dados pessoais serão apagados e a identidade nº ' + m.numero + ' fica livre para o próximo cadastro. Não dá para desfazer.')) return;
+  try { await servidor({ acao: 'excluir', id }); telaMem(); } catch (e) { nota('gerr', msg(e)); }
 }
 
 /* ---------- Minha conta ---------- */
