@@ -256,11 +256,11 @@ async function servidor(corpo) {
 function telaLogin(aviso) {
   app.innerHTML = `<div class="lg"><div class="lgc">
     <img class="lgl" src="${LOGO}" alt="UTFalcon">
-    <h1>Acesse sua conta</h1><p class="meta sub">Entre com o seu IDUTFalcon (o número da sua identidade) e sua senha.</p>
-    <form id="f"><label for="u">IDUTFalcon</label><input id="u" type="text" inputmode="numeric" autocomplete="username" placeholder="Ex.: 1" required>
+    <h1>Acesse sua conta</h1><p class="meta sub">Entre com o seu ID UTFalcon e sua senha.</p>
+    <form id="f"><label for="u">ID</label><input id="u" type="text" inputmode="numeric" autocomplete="username" required>
     <label for="p">Senha</label><input id="p" type="password" autocomplete="current-password" required>
     <p class="err" id="e">${esc(aviso || '')}</p><button class="full">Entrar</button></form></div>
-    <p class="lgf">UTFalcon · Gestão da equipe</p></div>`;
+    <p class="lgf">UTFalcon · Gestão</p><p class="lgf" style="margin-top:-12px">Desenvolvido por Fernando Arthur Klosovski</p></div>`;
   $('f').onsubmit = async ev => {
     ev.preventDefault();
     const b = ev.target.querySelector('button'); b.disabled = true; b.textContent = 'Entrando…';
@@ -276,7 +276,7 @@ function telaLogin(aviso) {
         else { const r = await sb.auth.setSession({ access_token: data.access_token, refresh_token: data.refresh_token }); falhou = !!r.error; }
       }
     } catch (e) { falhou = true; }
-    if (falhou) { b.disabled = false; b.textContent = 'Entrar'; return nota('e', 'IDUTFalcon ou senha incorretos.'); }
+    if (falhou) { b.disabled = false; b.textContent = 'Entrar'; return nota('e', 'ID ou senha incorretos.'); }
     iniciar();
   };
 }
@@ -467,16 +467,16 @@ function desenharMem() {
     <div class="grid2"><div><label for="cn">Nome completo</label><input id="cn" maxlength="120"></div>
     <div><label for="ce">E-mail</label><input id="ce" type="email" maxlength="120"></div>
     <div><label for="cc">Cargo</label><select id="cc">${optsCargo('Membro')}</select></div>
-    <div><label for="ca">Área</label><select id="ca">${optsArea('', 'Sem área (capitania ou gerência)')}</select></div>
+    <div><label for="ca">Área</label><select id="ca">${optsArea('', 'Gestão')}</select></div>
     <div><label for="cg">Gerência (só para o cargo Gerente, sem área)</label><select id="cg"><option value="">—</option>${[...new Set(AREAS.map(a => a.gerencia))].filter(g => CG.alcance === 'Todos' || g === EU.gerencia).map(g => `<option>${esc(g)}</option>`).join('')}</select></div></div>
     <div id="cr"></div><p id="cm" class="err"></p><button class="full" id="cb" onclick="cadastrar()">Cadastrar e enviar senha</button></section>` : '';
-  const grp = m => ['Capitão', 'Vice-capitão', 'Gerente'].includes(m.cargo) ? 'Gestão' : m.cargo === 'Conselheiro' ? 'Conselheiros' : (m.gerencia || 'Sem gerência');
-  const ordem = ['Gestão', 'Projetos', 'Administrativo', 'Conselheiros'];
+  const grp = m => ['Capitão', 'Vice-capitão', 'Gerente'].includes(m.cargo) ? 'Gestão' : m.cargo === 'Conselheiro' ? 'Membros conselheiros' : (m.gerencia || 'Sem gerência');
+  const ordem = ['Gestão', 'Projetos', 'Administrativo', 'Membros conselheiros'];
   const g = {}; MEMBROS.forEach(m => (g[grp(m)] = g[grp(m)] || []).push(m));
   const chaves = Object.keys(g).sort((a, b) => (ordem.indexOf(a) + 1 || 99) - (ordem.indexOf(b) + 1 || 99) || a.localeCompare(b, 'pt-BR'));
   const linha = m => `<div class="mw"><div class="mrow ${m.ativo ? '' : 'off'}">${avatar(m.nome, 44, FOTOS[m.id])}
     <div><button class="lnk" onclick="abrirMem('${m.id}')">${esc(m.nome)}</button> <span class="num">nº ${m.numero}</span>${m.ativo ? '' : ' <span class="tag x">Inativo</span>'}<div class="meta">${esc(nomeCargo(m))}${m.area && lugar(m) !== m.area ? ' · ' + esc(m.area) : lugar(m) ? ' · ' + esc(lugar(m)) : ''}<br>${esc(m.email)}</div>${waBtn(m.id)}
-    ${podeEditaCons(m) ? `<label class="chk" style="padding:6px 0 0;font-size:.85rem"><input type="checkbox" ${m.edita_area ? 'checked' : ''} onchange="editaArea('${m.id}', this.checked)">Permitir edição de coisas da área</label>` : ''}</div>
+    ${podeEditaCons(m) ? `<label class="chk" style="padding:6px 0 0;font-size:.85rem"><input type="checkbox" ${m.edita_area ? 'checked' : ''} onchange="editaArea('${m.id}', this.checked)">Permitir edição na área</label>` : ''}</div>
     ${CG.cadastrar && m.id !== EU.id ? `<div class="acts" style="margin:0"><button class="sm sec" onclick="redefinir('${m.id}')">Nova senha</button><button class="sm ${m.ativo ? 'bad' : 'sec'}" onclick="alternarAtivo('${m.id}')">${m.ativo ? 'Desativar' : 'Reativar'}</button>${CG.alcance === 'Todos' ? `<button class="sm bad" onclick="excluirAcesso('${m.id}')">Excluir</button>` : ''}</div>` : ''}</div><div id="dm_${m.id}"></div></div>`;
   $('ct').innerHTML = form
     + `<section><div class="top"><h3 style="margin:0">Membros (${MEMBROS.length})</h3>${CG.dados_pessoais ? '<button class="sm sec" id="rb" onclick="gerarRelatorio()">Gerar relatório (planilha)</button>' : ''}</div>
