@@ -310,7 +310,7 @@ const mudaMes = n => { CAL.setMonth(CAL.getMonth() + n); DIA = ''; desenharCal()
 
 // Eventos da agenda "UTFalcon Geral" do Google, lidos pela função "agenda" do Supabase.
 async function lerAgenda() {
-  const { data, error } = await sb.functions.invoke('agenda');
+  const { data, error } = await sb.functions.invoke('bright-task');
   if (error) {
     let t = 'Não consegui carregar a agenda.';
     try { const j = await error.context.json(); if (j && j.erro) t = j.erro; } catch (e) {}
