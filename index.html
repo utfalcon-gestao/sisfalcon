@@ -477,7 +477,7 @@ function desenharMem() {
   const linha = m => `<div class="mw"><div class="mrow ${m.ativo ? '' : 'off'}">${avatar(m.nome, 44, FOTOS[m.id])}
     <div><button class="lnk" onclick="abrirMem('${m.id}')">${esc(m.nome)}</button> <span class="num">nº ${m.numero}</span>${m.ativo ? '' : ' <span class="tag x">Inativo</span>'}<div class="meta">${esc(nomeCargo(m))}${m.area && lugar(m) !== m.area ? ' · ' + esc(m.area) : lugar(m) ? ' · ' + esc(lugar(m)) : ''}<br>${esc(m.email)}</div>${waBtn(m.id)}
     ${podeEditaCons(m) ? `<label class="chk" style="padding:6px 0 0;font-size:.85rem"><input type="checkbox" ${m.edita_area ? 'checked' : ''} onchange="editaArea('${m.id}', this.checked)">Permitir edição na área</label>` : ''}</div>
-    ${CG.cadastrar && m.id !== EU.id ? `<div class="acts" style="margin:0"><button class="sm sec" onclick="redefinir('${m.id}')">Nova senha</button><button class="sm ${m.ativo ? 'bad' : 'sec'}" onclick="alternarAtivo('${m.id}')">${m.ativo ? 'Desativar' : 'Reativar'}</button>${CG.alcance === 'Todos' ? `<button class="sm bad" onclick="excluirAcesso('${m.id}')">Excluir</button>` : ''}</div>` : ''}</div><div id="dm_${m.id}"></div></div>`;
+    ${CG.cadastrar && m.id !== EU.id ? `<div class="acts" style="margin:0"><button class="sm sec" onclick="editarMem('${m.id}')">Alterar cargo</button><button class="sm sec" onclick="redefinir('${m.id}')">Nova senha</button><button class="sm ${m.ativo ? 'bad' : 'sec'}" onclick="alternarAtivo('${m.id}')">${m.ativo ? 'Desativar' : 'Reativar'}</button>${CG.alcance === 'Todos' ? `<button class="sm bad" onclick="excluirAcesso('${m.id}')">Excluir</button>` : ''}</div>` : ''}</div><div id="em_${m.id}"></div><div id="dm_${m.id}"></div></div>`;
   $('ct').innerHTML = form
     + `<section><div class="top"><h3 style="margin:0">Membros (${MEMBROS.length})</h3>${CG.dados_pessoais ? '<button class="sm sec" id="rb" onclick="gerarRelatorio()">Gerar relatório (planilha)</button>' : ''}</div>
        <p class="meta" style="margin-top:6px">Clique no nome para ver os dados da pessoa.</p></section>`
@@ -546,6 +546,24 @@ async function redefinir(id) {
   catch (e) { nota('gerr', msg(e)); }
 }
 
+function editarMem(id) {
+  const el = $('em_' + id); if (el.innerHTML) { el.innerHTML = ''; return; }
+  const m = MEMBROS.find(x => x.id === id);
+  const gers = [...new Set(AREAS.map(a => a.gerencia))].filter(g => CG.alcance === 'Todos' || g === EU.gerencia);
+  el.innerHTML = `<div class="dp"><div class="grid2">
+    <div><label for="mc_${id}">Cargo</label><select id="mc_${id}">${optsCargo(m.cargo)}</select></div>
+    <div><label for="ma_${id}">Área</label><select id="ma_${id}">${optsArea(m.area, 'Gestão')}</select></div>
+    <div><label for="mg_${id}">Gerência (só para o cargo Gerente, sem área)</label><select id="mg_${id}"><option value="">—</option>${gers.map(g => `<option ${g === m.gerencia ? 'selected' : ''}>${esc(g)}</option>`).join('')}</select></div></div>
+    <p class="meta">A pessoa mantém o mesmo ID. Use isto, por exemplo, para um ex-membro que volta como conselheiro (reative o acesso e altere o cargo).</p>
+    <p class="err" id="me_${id}"></p><div class="acts"><button class="sm" onclick="salvarMem('${id}')">Salvar</button><button class="sm sec" onclick="$('em_${id}').innerHTML=''">Cancelar</button></div></div>`;
+}
+async function salvarMem(id) {
+  const cargo = $('mc_' + id).value, area = $('ma_' + id).value, ger = $('mg_' + id).value;
+  if (cargo === 'Conselheiro' && !area) return nota('me_' + id, 'O conselheiro precisa de uma área.');
+  if (cargo === 'Gerente' && !area && !ger) return nota('me_' + id, 'Escolha a gerência do gerente.');
+  try { await servidor({ acao: 'atualizar', id, cargo, area, gerencia: area ? '' : ger }); await telaMem(); nota('gerr', 'Cadastro atualizado.', true); }
+  catch (e) { nota('me_' + id, msg(e)); }
+}
 async function alternarAtivo(id) {
   const m = MEMBROS.find(x => x.id === id);
   if (!confirm((m.ativo ? 'Desativar o acesso de ' : 'Reativar o acesso de ') + m.nome + '?')) return;
@@ -554,8 +572,8 @@ async function alternarAtivo(id) {
 
 async function excluirAcesso(id) {
   const m = MEMBROS.find(x => x.id === id);
-  if (!confirm('Excluir o acesso de ' + m.nome + '? O cadastro, a foto e os dados pessoais serão apagados e o IDUTFalcon nº ' + m.numero + ' fica livre para o próximo cadastro. Não dá para desfazer.')) return;
-  try { await servidor({ acao: 'excluir', id }); await telaMem(); nota('gerr', 'Acesso de ' + m.nome + ' excluído. O IDUTFalcon nº ' + m.numero + ' está livre.', true); } catch (e) { nota('gerr', msg(e)); }
+  if (!confirm('Excluir o acesso de ' + m.nome + '? O cadastro, a foto e os dados pessoais serão apagados e não dá para desfazer. O ID nº ' + m.numero + ' não será usado por mais ninguém. Se a pessoa só saiu da equipe, prefira Desativar.')) return;
+  try { await servidor({ acao: 'excluir', id }); await telaMem(); nota('gerr', 'Acesso de ' + m.nome + ' excluído. O ID nº ' + m.numero + ' continua reservado e não será reaproveitado.', true); } catch (e) { nota('gerr', msg(e)); }
 }
 
 /* ---------- Frequência: faixas e cálculo ---------- */
