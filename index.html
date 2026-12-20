@@ -167,6 +167,17 @@ body{background:#f4f5f7}
 .cd u.g,.lgd i.g{background:var(--ink)}.cd u.a,.lgd i.a{background:var(--or)}
 .lgd{display:flex;gap:16px;flex-wrap:wrap;margin-top:14px;font-size:.8rem;color:var(--mut)}
 .lgd i{display:inline-block;width:9px;height:9px;border-radius:50%;background:#9ca3af;margin-right:6px}
+
+button.cd{background:#fff;color:var(--ink);font:inherit;font-size:.82rem;font-weight:400;padding:5px 7px;display:block;text-align:left;width:100%;border:1px solid var(--line);border-radius:8px;cursor:pointer}
+button.cd:hover{background:#fff7ed;border-color:var(--or)}
+.cd.sel{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink)}
+a.btnl{text-decoration:none}
+.ev{border-left:4px solid;padding:8px 12px;margin-top:10px;background:#fafafa;border-radius:6px}
+.dsc{white-space:pre-wrap;word-break:break-word;color:var(--ink2);margin-top:4px;font-size:.88rem}
+.pa{display:flex;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
+.pdt{width:46px;height:50px;border-radius:10px;border:2px solid;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1;flex:none}
+.pdt span{font-size:.68rem;text-transform:uppercase;font-weight:600}
+.pd{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;white-space:pre-wrap}
 </style>
 </head>
 <body>
@@ -179,7 +190,7 @@ const $ = id => document.getElementById(id);
 const app = $('app');
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const msg = e => String(e && e.message || e).replace(/^Error:\s*/, '');
-const nota = (id, t, ok) => { const e = $(id); if (e) { e.className = ok ? 'ok' : 'err'; e.textContent = t; } };
+const nota = (id, t, ok) => { const e = $(id); if (e) { e.className = ok ? 'ok' : 'err'; e.textContent = t; if (t && id === 'gerr') e.scrollIntoView({ behavior: 'smooth', block: 'center' }); } };
 const ICO = {
   ini: '<path d="M3 11l9-8 9 8"/><path d="M5 10v10h5v-6h4v6h5V10"/>',
   mem: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.5 3-5.5 6.5-5.5s6.5 2 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.8c2 .7 3.5 2.3 3.5 5.2"/>',
@@ -286,16 +297,23 @@ function casca() {
 }
 
 /* ---------- Início ---------- */
-let CAL = new Date(), EVT = [];
+let CAL = new Date(), EVT = [], COR = {}, DIA = '';
 CAL.setDate(1);
-const tipoCls = t => { t = String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); return /assembleia/.test(t) ? 'a' : /geral/.test(t) ? 'g' : 'o'; };
-const mudaMes = n => { CAL.setMonth(CAL.getMonth() + n); desenharCal(); };
+const PALETA = ['#E8710A', '#111827', '#0f766e', '#7c3aed', '#be123c', '#4d7c0f', '#a16207', '#64748b'];
+const nomeAtv = e => String(e.titulo || 'Atividade').trim();
+const chaveAtv = e => nomeAtv(e).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const corDe = e => COR[chaveAtv(e)] || (COR[chaveAtv(e)] = PALETA[Object.keys(COR).length % PALETA.length]);
+const hh = e => String(e.hora || '').slice(0, 5);
+const linkOk = l => /^https:\/\//i.test(String(l || ''));
+const btnMeet = e => linkOk(e.link_meet) ? `<a class="btnl sm" href="${esc(e.link_meet)}" target="_blank" rel="noopener">Entrar no Google Meet</a>` : '';
+const mudaMes = n => { CAL.setMonth(CAL.getMonth() + n); DIA = ''; desenharCal(); };
 
 async function telaIni() {
   const h = new Date(), dt = h.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
   // Sem a tabela de reuniões (ainda não criada), o calendário aparece vazio.
-  const r = await sb.from('reunioes').select('id,data,hora,tipo,titulo,escopo').order('data');
+  const r = await sb.from('reunioes').select('id,data,hora,titulo,escopo,descricao,link_meet').order('data').order('hora');
   EVT = r.error ? [] : (r.data || []);
+  COR = {}; EVT.forEach(corDe);
   $('ct').innerHTML = `<div class="hero">${avatar(EU.nome, 56)}<div><b class="hi">Olá, ${esc(EU.nome.split(' ')[0])}. Vamos trabalhar?</b>
     <span class="meta">${esc(dt.charAt(0).toUpperCase() + dt.slice(1))} · ${esc(EU.cargo)}${lugar(EU) ? ' · ' + esc(lugar(EU)) : ''} · Identidade nº ${EU.numero}</span></div></div>
     <div class="gini"><section id="cal"></section><section id="prox"></section></div>`;
@@ -306,19 +324,39 @@ function desenharCal() {
   const y = CAL.getFullYear(), m = CAL.getMonth(), ini = new Date(y, m, 1).getDay(), dias = new Date(y, m + 1, 0).getDate();
   const iso = d => `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
   const h = new Date(), hoje = h.getFullYear() === y && h.getMonth() === m ? h.getDate() : -1;
+  const doMes = EVT.filter(e => String(e.data).startsWith(iso(1).slice(0, 7)));
   let c = '<i></i>'.repeat(ini);
   for (let d = 1; d <= dias; d++) {
-    const ev = EVT.filter(e => String(e.data) === iso(d));
-    c += `<div class="cd ${d === hoje ? 'hj' : ''}" ${ev.length ? `title="${esc(ev.map(e => e.titulo || e.tipo).join(', '))}"` : ''}><b>${d}</b><span>${ev.map(e => `<u class="${tipoCls(e.tipo)}"></u>`).join('')}</span></div>`;
+    const ev = doMes.filter(e => String(e.data) === iso(d)), cl = `cd ${d === hoje ? 'hj' : ''} ${iso(d) === DIA ? 'sel' : ''}`;
+    const pts = `<b>${d}</b><span>${ev.map(e => `<u style="background:${corDe(e)}"></u>`).join('')}</span>`;
+    c += ev.length ? `<button class="${cl}" aria-label="Dia ${d}: ${ev.length} atividade(s)" onclick="verDia('${iso(d)}')">${pts}</button>` : `<div class="${cl}">${pts}</div>`;
   }
+  const grupos = {};
+  doMes.forEach(e => { const k = chaveAtv(e); (grupos[k] = grupos[k] || { e, n: 0 }).n++; });
   $('cal').innerHTML = `<div class="calh"><button class="sec sm" aria-label="Mês anterior" onclick="mudaMes(-1)">‹</button>
     <b>${CAL.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })}</b><button class="sec sm" aria-label="Próximo mês" onclick="mudaMes(1)">›</button></div>
     <div class="cg">${['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'].map(x => `<span>${x}</span>`).join('')}${c}</div>
-    <div class="lgd"><span><i class="g"></i>Reunião geral</span><span><i class="a"></i>Assembleia</span><span><i></i>Outras atividades</span></div>`;
-  const hojeIso = new Date().toISOString().slice(0, 10);
-  const prox = EVT.filter(e => String(e.data) >= hojeIso).slice(0, 5);
-  $('prox').innerHTML = '<h3>Próximas reuniões</h3>' + (prox.map(e => `<div class="top" style="padding:8px 0;border-top:1px solid var(--line)"><span><b>${esc(e.titulo || e.tipo)}</b><br><span class="meta">${esc(e.escopo || 'Geral')}</span></span><span class="meta">${String(e.data).split('-').reverse().slice(0, 2).join('/')} · ${esc(String(e.hora || '').slice(0, 5))}</span></div>`).join('')
-    || '<p class="meta">Nenhuma reunião marcada.</p>');
+    <div class="lgd">${Object.values(grupos).map(g => `<span><i style="background:${corDe(g.e)}"></i>${esc(nomeAtv(g.e))} (${g.n})</span>`).join('') || '<span>Nenhuma atividade neste mês.</span>'}</div><div id="dia"></div>`;
+  if (DIA) verDia(DIA);
+  const hojeIso = iso(1).slice(0, 0) + new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+  const prox = EVT.filter(e => String(e.data) >= hojeIso).slice(0, 6);
+  $('prox').innerHTML = '<h3>Próximas atividades</h3>' + (prox.map(e => {
+    const p = String(e.data).split('-');
+    return `<div class="pa"><div class="pdt" style="border-color:${corDe(e)}"><b>${+p[2]}</b><span>${MESES[+p[1] - 1]}</span></div>
+      <div><b>${esc(nomeAtv(e))}</b><div class="meta">${hh(e) ? esc(hh(e)) + ' · ' : ''}${esc(e.escopo || 'Geral')}</div>
+      ${e.descricao ? `<div class="meta pd">${esc(e.descricao)}</div>` : ''}${btnMeet(e) ? `<div style="margin-top:6px">${btnMeet(e)}</div>` : ''}</div></div>`;
+  }).join('') || '<p class="meta">Nenhuma atividade marcada.</p>');
+}
+const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+
+function verDia(iso) {
+  DIA = iso;
+  document.querySelectorAll('.cd.sel').forEach(x => x.classList.remove('sel'));
+  document.querySelectorAll('button.cd').forEach(x => { if (x.getAttribute('onclick') === `verDia('${iso}')`) x.classList.add('sel'); });
+  const ev = EVT.filter(e => String(e.data) === iso), t = new Date(iso + 'T12:00:00').toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
+  $('dia').innerHTML = `<h3 style="margin:18px 0 0;text-transform:capitalize">${esc(t)}</h3>` + ev.map(e => `<div class="ev" style="border-color:${corDe(e)}">
+    <b>${esc(nomeAtv(e))}</b> <span class="meta">${hh(e) ? esc(hh(e)) + ' · ' : ''}${esc(e.escopo || 'Geral')}</span>
+    ${e.descricao ? `<div class="dsc">${esc(e.descricao)}</div>` : ''}${btnMeet(e) ? `<div style="margin-top:8px">${btnMeet(e)}</div>` : ''}</div>`).join('');
 }
 
 /* ---------- Membros ---------- */
@@ -373,7 +411,7 @@ async function alternarAtivo(id) {
 async function excluirAcesso(id) {
   const m = MEMBROS.find(x => x.id === id);
   if (!confirm('Excluir o acesso de ' + m.nome + '? O cadastro, a foto e os dados pessoais serão apagados e a identidade nº ' + m.numero + ' fica livre para o próximo cadastro. Não dá para desfazer.')) return;
-  try { await servidor({ acao: 'excluir', id }); telaMem(); } catch (e) { nota('gerr', msg(e)); }
+  try { await servidor({ acao: 'excluir', id }); await telaMem(); nota('gerr', 'Acesso de ' + m.nome + ' excluído. A identidade nº ' + m.numero + ' está livre.', true); } catch (e) { nota('gerr', msg(e)); }
 }
 
 /* ---------- Minha conta ---------- */
