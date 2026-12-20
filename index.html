@@ -297,7 +297,7 @@ function casca() {
 }
 
 /* ---------- Início ---------- */
-let CAL = new Date(), EVT = [], COR = {}, DIA = '';
+let CAL = new Date(), EVT = [], COR = {}, DIA = '', AGERR = '';
 CAL.setDate(1);
 const PALETA = ['#E8710A', '#111827', '#0f766e', '#7c3aed', '#be123c', '#4d7c0f', '#a16207', '#64748b'];
 const nomeAtv = e => String(e.titulo || 'Atividade').trim();
@@ -308,11 +308,21 @@ const linkOk = l => /^https:\/\//i.test(String(l || ''));
 const btnMeet = e => linkOk(e.link_meet) ? `<a class="btnl sm" href="${esc(e.link_meet)}" target="_blank" rel="noopener">Entrar no Google Meet</a>` : '';
 const mudaMes = n => { CAL.setMonth(CAL.getMonth() + n); DIA = ''; desenharCal(); };
 
+// Eventos da agenda "UTFalcon Geral" do Google, lidos pela função "agenda" do Supabase.
+async function lerAgenda() {
+  const { data, error } = await sb.functions.invoke('agenda');
+  if (error) {
+    let t = 'Não consegui carregar a agenda.';
+    try { const j = await error.context.json(); if (j && j.erro) t = j.erro; } catch (e) {}
+    throw new Error(t);
+  }
+  if (!data || !data.ok) throw new Error((data && data.erro) || 'Erro ao ler a agenda.');
+  return data.eventos;
+}
+
 async function telaIni() {
   const h = new Date(), dt = h.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
-  // Sem a tabela de reuniões (ainda não criada), o calendário aparece vazio.
-  const r = await sb.from('reunioes').select('id,data,hora,titulo,escopo,descricao,link_meet').order('data').order('hora');
-  EVT = r.error ? [] : (r.data || []);
+  try { EVT = await lerAgenda(); AGERR = ''; } catch (e) { EVT = []; AGERR = msg(e); }
   COR = {}; EVT.forEach(corDe);
   $('ct').innerHTML = `<div class="hero">${avatar(EU.nome, 56)}<div><b class="hi">Olá, ${esc(EU.nome.split(' ')[0])}. Vamos trabalhar?</b>
     <span class="meta">${esc(dt.charAt(0).toUpperCase() + dt.slice(1))} · ${esc(EU.cargo)}${lugar(EU) ? ' · ' + esc(lugar(EU)) : ''} · Identidade nº ${EU.numero}</span></div></div>
@@ -336,7 +346,7 @@ function desenharCal() {
   $('cal').innerHTML = `<div class="calh"><button class="sec sm" aria-label="Mês anterior" onclick="mudaMes(-1)">‹</button>
     <b>${CAL.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })}</b><button class="sec sm" aria-label="Próximo mês" onclick="mudaMes(1)">›</button></div>
     <div class="cg">${['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'].map(x => `<span>${x}</span>`).join('')}${c}</div>
-    <div class="lgd">${Object.values(grupos).map(g => `<span><i style="background:${corDe(g.e)}"></i>${esc(nomeAtv(g.e))} (${g.n})</span>`).join('') || '<span>Nenhuma atividade neste mês.</span>'}</div><div id="dia"></div>`;
+    <div class="lgd">${Object.values(grupos).map(g => `<span><i style="background:${corDe(g.e)}"></i>${esc(nomeAtv(g.e))} (${g.n})</span>`).join('') || `<span>${esc(AGERR || 'Nenhuma atividade neste mês.')}</span>`}</div><div id="dia"></div>`;
   if (DIA) verDia(DIA);
   const hojeIso = iso(1).slice(0, 0) + new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
   const prox = EVT.filter(e => String(e.data) >= hojeIso).slice(0, 6);
