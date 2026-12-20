@@ -133,7 +133,7 @@ button.kpi:hover{background:#fff;border-color:var(--or)}
 .banner .tag{white-space:normal;max-width:100%}
 .pr.top{justify-content:space-between;flex-wrap:nowrap}
 @media(max-width:620px){.kpis{grid-template-columns:1fr 1fr}.kpi .n{font-size:1.6rem}.hello{margin-top:4px}.pr.top{flex-wrap:wrap}}
-html,body{overflow-x:hidden}
+html,body{overflow-x:clip}
 @media(max-width:860px){.side.open{box-shadow:0 0 30px rgba(0,0,0,.25)}}
 
 .num{display:inline-block;background:#fff7ed;color:var(--ord);border:1px solid #fed7aa;border-radius:8px;padding:1px 8px;font-weight:700;font-size:.85rem}
@@ -183,6 +183,16 @@ a.btnl{text-decoration:none}
 .side>.logo{height:52px;align-self:center;margin:2px auto 12px}
 .tli.pen::before{border-color:#f59e0b}.tli.rec::before{border-color:#ef4444}
 .pr.top{border-top:1px solid var(--line);padding:12px 0}
+@media(max-width:620px){.mrow{grid-template-columns:48px minmax(0,1fr)}.mrow>.acts{grid-column:1/-1}}
+.wa{display:inline-flex;align-items:center;gap:6px;background:#16a34a;color:#fff;text-decoration:none;font-size:.78rem;font-weight:600;padding:3px 10px;border-radius:8px;margin-top:6px}
+.wa:hover{background:#15803d}
+.lnk{background:none;border:0;padding:0;color:var(--ink);font-weight:700;font-size:inherit;text-align:left;cursor:pointer}
+.lnk:hover{background:none;color:var(--ord);text-decoration:underline}
+.mw{border-top:1px solid var(--line)}.gh+.mw{border-top:0}.mw .mrow{border-top:0}
+.dp{background:#fafafa;border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin:0 0 12px}
+.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px 18px}
+.kv small{display:block;color:var(--mut);font-size:.72rem;text-transform:uppercase;letter-spacing:.04em}
+.kv span{word-break:break-word}
 section>.pr.top:first-of-type{border-top:0}
 </style>
 </head>
@@ -190,6 +200,7 @@ section>.pr.top:first-of-type{border-top:0}
 <div id="app"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="config.js"></script>
 <script>
 const LOGO = "data:image/png;base64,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";
@@ -245,16 +256,27 @@ async function servidor(corpo) {
 function telaLogin(aviso) {
   app.innerHTML = `<div class="lg"><div class="lgc">
     <img class="lgl" src="${LOGO}" alt="UTFalcon">
-    <h1>Acesse sua conta</h1><p class="meta sub">Use o e-mail cadastrado e sua senha.</p>
-    <form id="f"><label for="u">E-mail</label><input id="u" type="email" autocomplete="username" required>
+    <h1>Acesse sua conta</h1><p class="meta sub">Entre com o seu IDUTFalcon (o número da sua identidade) e sua senha.</p>
+    <form id="f"><label for="u">IDUTFalcon</label><input id="u" type="text" inputmode="numeric" autocomplete="username" placeholder="Ex.: 1" required>
     <label for="p">Senha</label><input id="p" type="password" autocomplete="current-password" required>
     <p class="err" id="e">${esc(aviso || '')}</p><button class="full">Entrar</button></form></div>
     <p class="lgf">UTFalcon · Gestão da equipe</p></div>`;
   $('f').onsubmit = async ev => {
     ev.preventDefault();
     const b = ev.target.querySelector('button'); b.disabled = true; b.textContent = 'Entrando…';
-    const { error } = await sb.auth.signInWithPassword({ email: $('u').value.trim(), password: $('p').value });
-    if (error) { b.disabled = false; b.textContent = 'Entrar'; return nota('e', 'E-mail ou senha incorretos.'); }
+    const quem = $('u').value.trim(), senha = $('p').value;
+    let falhou = false;
+    try {
+      if (quem.includes('@')) {            // reserva: ainda aceita o e-mail
+        const { error } = await sb.auth.signInWithPassword({ email: quem, password: senha });
+        falhou = !!error;
+      } else {
+        const { data, error } = await sb.functions.invoke('entrar-id', { body: { id: quem, senha } });
+        if (error || !data || !data.ok) falhou = true;
+        else { const r = await sb.auth.setSession({ access_token: data.access_token, refresh_token: data.refresh_token }); falhou = !!r.error; }
+      }
+    } catch (e) { falhou = true; }
+    if (falhou) { b.disabled = false; b.textContent = 'Entrar'; return nota('e', 'IDUTFalcon ou senha incorretos.'); }
     iniciar();
   };
 }
@@ -317,7 +339,7 @@ const abas = () => [
   ['nova', 'Nova reunião', CG.criar, 'Gestão'],
   ['freq', 'Frequência da equipe', CG.frequencia, 'Gestão'],
   ['just', 'Justificativas', PJ(), 'Gestão'],
-  ['mem', 'Membros', CG.cadastrar, 'Gestão'],
+  ['mem', 'Membros', CG.cadastrar || EU.cargo === 'Coordenador', 'Gestão'],
   ['aprov', 'Aprovar trajetórias', CG.trajetoria, 'Gestão']
 ].filter(a => a[2]);
 const TIT = { ini: 'Início', falt: 'Minha frequência', traj: 'Minha trajetória', conta: 'Minha conta', docs: 'Documentos', reun: 'Reuniões', nova: 'Nova reunião', freq: 'Frequência', just: 'Justificativas', mem: 'Membros', aprov: 'Aprovar trajetórias' };
@@ -368,7 +390,7 @@ async function telaIni() {
   try { EVT = await lerAgenda(); AGERR = ''; } catch (e) { EVT = []; AGERR = msg(e); }
   COR = {}; EVT.forEach(corDe);
   $('ct').innerHTML = `<div class="hero">${avatar(EU.nome, 56, FOTOS[EU.id])}<div><b class="hi">Olá, ${esc(EU.nome.split(' ')[0])}. Vamos trabalhar?</b>
-    <span class="meta">${esc(dt.charAt(0).toUpperCase() + dt.slice(1))} · ${esc(nomeCargo(EU))}${lugar(EU) ? ' · ' + esc(lugar(EU)) : ''} · Identidade nº ${EU.numero}</span></div></div>${extra}
+    <span class="meta">${esc(dt.charAt(0).toUpperCase() + dt.slice(1))} · ${esc(nomeCargo(EU))}${lugar(EU) ? ' · ' + esc(lugar(EU)) : ''} · IDUTFalcon nº ${EU.numero}</span></div></div>${extra}
     <div class="gini"><section id="cal"></section><section id="prox"></section></div>`;
   desenharCal();
 }
@@ -413,40 +435,106 @@ function verDia(iso) {
 }
 
 /* ---------- Membros ---------- */
+let TEL = {};
+const WAI = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.4 8.4 0 0 1-12.4 7.4L3 20.5l1.7-5.4A8.4 8.4 0 1 1 21 11.5z"/></svg>';
+const waLink = t => { let d = String(t || '').replace(/\D/g, ''); if (d.length < 10) return ''; if (d.length <= 11) d = '55' + d; return 'https://wa.me/' + d; };
+const waBtn = id => waLink(TEL[id]) ? `<a class="wa" href="${waLink(TEL[id])}" target="_blank" rel="noopener noreferrer">${WAI}WhatsApp</a>` : '';
+const mesAno2 = d => { if (!d) return ''; const p = String(d).split('-'); return p[1] + '/' + p[0]; };
+const podeEditaCons = m => m.cargo === 'Conselheiro' && (CG.alcance === 'Todos' || (EU.cargo === 'Gerente' && m.gerencia && m.gerencia === EU.gerencia) || (EU.cargo === 'Coordenador' && m.area && m.area === EU.area));
+async function editaArea(id, v) {
+  const { error } = await sb.rpc('definir_edicao_area', { p_membro: id, p_valor: v });
+  if (error) { nota('gerr', error.message); return telaMem(); }
+  const m = MEMBROS.find(x => x.id === id); if (m) m.edita_area = v;
+  nota('gerr', v ? 'Edição na área liberada para ' + m.nome + '.' : 'Edição na área retirada de ' + (m ? m.nome : '') + '.', true);
+}
 async function telaMem() {
-  const { data, error } = await sb.from('membros').select('id,numero,nome,email,cargo,gerencia,area,ativo').order('numero');
+  const { data, error } = await sb.from('membros').select('id,numero,nome,email,cargo,gerencia,area,ativo,entrada,edita_area').order('numero');
   if (error) return nota('gerr', error.message);
   MEMBROS = data || [];
+  TEL = {};
+  if (CG.dados_pessoais) { const t = await sb.from('membros_privado').select('membro_id,telefone'); (t.data || []).forEach(x => { TEL[x.membro_id] = x.telefone; }); }
   const fo = await sb.from('fotos').select('membro_id,foto');
   (fo.data || []).forEach(x => { FOTOS[x.membro_id] = x.foto; });
   desenharMem();
 }
 
-const optsCargo = sel => CARGOS.filter(c => CG.alcance === 'Todos' || ['Coordenador', 'Membro'].includes(c)).map(c => `<option ${c === sel ? 'selected' : ''}>${esc(c)}</option>`).join('');
+const optsCargo = sel => CARGOS.filter(c => CG.alcance === 'Todos' || ['Coordenador', 'Membro', 'Conselheiro'].includes(c)).map(c => `<option ${c === sel ? 'selected' : ''}>${esc(c)}</option>`).join('');
 const optsArea = (sel, vazio) => (vazio ? `<option value="">${vazio}</option>` : '') + AREAS.filter(a => CG.alcance === 'Todos' || a.gerencia === EU.gerencia).map(a => `<option ${a.area === sel ? 'selected' : ''}>${esc(a.area)}</option>`).join('');
 
 function desenharMem() {
   const form = CG.cadastrar ? `<section><h3>Cadastrar novo membro</h3>
-    <p class="meta">A identidade é gerada em ordem. Uma senha aleatória é enviada ao e-mail informado.</p>
+    <p class="meta">O IDUTFalcon (número da identidade) é gerado em ordem e é o login da pessoa. Uma senha aleatória é enviada ao e-mail informado.</p>
     <div class="grid2"><div><label for="cn">Nome completo</label><input id="cn" maxlength="120"></div>
     <div><label for="ce">E-mail</label><input id="ce" type="email" maxlength="120"></div>
     <div><label for="cc">Cargo</label><select id="cc">${optsCargo('Membro')}</select></div>
     <div><label for="ca">Área</label><select id="ca">${optsArea('', 'Sem área (capitania ou gerência)')}</select></div>
     <div><label for="cg">Gerência (só para o cargo Gerente, sem área)</label><select id="cg"><option value="">—</option>${[...new Set(AREAS.map(a => a.gerencia))].filter(g => CG.alcance === 'Todos' || g === EU.gerencia).map(g => `<option>${esc(g)}</option>`).join('')}</select></div></div>
     <div id="cr"></div><p id="cm" class="err"></p><button class="full" id="cb" onclick="cadastrar()">Cadastrar e enviar senha</button></section>` : '';
-  $('ct').innerHTML = form + `<section><h3>Membros (${MEMBROS.length})</h3>${MEMBROS.map(m => `<div class="mrow ${m.ativo ? '' : 'off'}">${avatar(m.nome, 44, FOTOS[m.id])}
-    <div><b>${esc(m.nome)}</b> <span class="num">nº ${m.numero}</span>${m.ativo ? '' : ' <span class="tag x">Inativo</span>'}<div class="meta">${esc(nomeCargo(m))}${lugar(m) ? ' · ' + esc(lugar(m)) : ''}<br>${esc(m.email)}</div></div>
-    ${CG.cadastrar && m.id !== EU.id ? `<div class="acts" style="margin:0"><button class="sm sec" onclick="redefinir('${m.id}')">Nova senha</button><button class="sm ${m.ativo ? 'bad' : 'sec'}" onclick="alternarAtivo('${m.id}')">${m.ativo ? 'Desativar' : 'Reativar'}</button>${CG.alcance === 'Todos' ? `<button class="sm bad" onclick="excluirAcesso('${m.id}')">Excluir</button>` : ''}</div>` : ''}</div>`).join('') || '<p class="meta">Nenhum membro visível.</p>'}</section>`;
+  const grp = m => ['Capitão', 'Vice-capitão', 'Gerente'].includes(m.cargo) ? 'Gestão' : m.cargo === 'Conselheiro' ? 'Conselheiros' : (m.gerencia || 'Sem gerência');
+  const ordem = ['Gestão', 'Projetos', 'Administrativo', 'Conselheiros'];
+  const g = {}; MEMBROS.forEach(m => (g[grp(m)] = g[grp(m)] || []).push(m));
+  const chaves = Object.keys(g).sort((a, b) => (ordem.indexOf(a) + 1 || 99) - (ordem.indexOf(b) + 1 || 99) || a.localeCompare(b, 'pt-BR'));
+  const linha = m => `<div class="mw"><div class="mrow ${m.ativo ? '' : 'off'}">${avatar(m.nome, 44, FOTOS[m.id])}
+    <div><button class="lnk" onclick="abrirMem('${m.id}')">${esc(m.nome)}</button> <span class="num">nº ${m.numero}</span>${m.ativo ? '' : ' <span class="tag x">Inativo</span>'}<div class="meta">${esc(nomeCargo(m))}${m.area && lugar(m) !== m.area ? ' · ' + esc(m.area) : lugar(m) ? ' · ' + esc(lugar(m)) : ''}<br>${esc(m.email)}</div>${waBtn(m.id)}
+    ${podeEditaCons(m) ? `<label class="chk" style="padding:6px 0 0;font-size:.85rem"><input type="checkbox" ${m.edita_area ? 'checked' : ''} onchange="editaArea('${m.id}', this.checked)">Permitir edição de coisas da área</label>` : ''}</div>
+    ${CG.cadastrar && m.id !== EU.id ? `<div class="acts" style="margin:0"><button class="sm sec" onclick="redefinir('${m.id}')">Nova senha</button><button class="sm ${m.ativo ? 'bad' : 'sec'}" onclick="alternarAtivo('${m.id}')">${m.ativo ? 'Desativar' : 'Reativar'}</button>${CG.alcance === 'Todos' ? `<button class="sm bad" onclick="excluirAcesso('${m.id}')">Excluir</button>` : ''}</div>` : ''}</div><div id="dm_${m.id}"></div></div>`;
+  $('ct').innerHTML = form
+    + `<section><div class="top"><h3 style="margin:0">Membros (${MEMBROS.length})</h3>${CG.dados_pessoais ? '<button class="sm sec" id="rb" onclick="gerarRelatorio()">Gerar relatório (planilha)</button>' : ''}</div>
+       <p class="meta" style="margin-top:6px">Clique no nome para ver os dados da pessoa.</p></section>`
+    + (chaves.map(k => `<section><div class="gh"><b>${esc(k)}</b> <span class="meta">${g[k].length}</span></div>${g[k].map(linha).join('')}</section>`).join('') || '<section><p class="meta">Nenhum membro visível.</p></section>');
+}
+
+const dataBr2 = d => d ? String(d).split('-').reverse().join('/') : '';
+async function abrirMem(id) {
+  const el = $('dm_' + id); if (el.innerHTML) { el.innerHTML = ''; return; }
+  const m = MEMBROS.find(x => x.id === id);
+  el.innerHTML = '<div class="dp meta">Carregando…</div>';
+  const [pv, tr] = await Promise.all([
+    sb.from('membros_privado').select('*').eq('membro_id', id).maybeSingle(),
+    sb.from('trajetoria').select('*').eq('membro_id', id).eq('status', 'Aprovada').order('inicio', { ascending: false })]);
+  const p = pv.data || {}, ok = CG.dados_pessoais || id === EU.id;
+  const kv = (r, v) => `<div><small>${r}</small><span>${v ? esc(v) : '—'}</span></div>`;
+  el.innerHTML = `<div class="dp"><div class="kv">${kv('IDUTFalcon', 'nº ' + m.numero)}${kv('Cargo', nomeCargo(m))}${kv('Gerência', m.gerencia)}${kv('Área', m.area || (lugar(m) === 'Gestão' ? 'Gestão' : ''))}
+    ${kv('E-mail de login', m.email)}${kv('Entrada na equipe', mesAno2(m.entrada))}${m.cargo === 'Conselheiro' ? kv('Edição na área', m.edita_area ? 'Permitida' : 'Somente leitura') : ''}
+    ${ok ? kv('Nascimento', dataBr2(p.nascimento)) + kv('CPF', p.cpf) + kv('RG', p.rg) + kv('RA', p.ra) + kv('Telefone', p.telefone) + kv('E-mail institucional', p.email_inst) + kv('Endereço', p.endereco) : ''}</div>
+    ${ok && waLink(p.telefone) ? `<div>${waBtn(id)}</div>` : ''}
+    ${ok ? '' : '<p class="meta" style="margin:10px 0 0">Os dados pessoais são visíveis só para a gestão.</p>'}
+    ${(tr.data || []).length ? `<h3 style="margin:14px 0 6px">Trajetória aprovada</h3>${tr.data.map(x => `<div class="meta">${esc(x.cargo)} · ${esc(x.local)} · ${mesAno(x.inicio)} – ${x.fim ? mesAno(x.fim) : 'atual'}</div>`).join('')}` : ''}
+    <div class="acts"><button class="sm sec" onclick="$('dm_${id}').innerHTML=''">Fechar</button></div></div>`;
+}
+
+async function gerarRelatorio() {
+  const b = $('rb'); b.disabled = true; b.textContent = 'Gerando…';
+  try {
+    const [pv, ms] = await Promise.all([sb.from('membros_privado').select('*'), sb.from('membros').select('id,numero,nome,email,cargo,gerencia,area,ativo,entrada').order('numero')]);
+    if (pv.error) throw pv.error; if (ms.error) throw ms.error;
+    const P = {}; (pv.data || []).forEach(x => { P[x.membro_id] = x; });
+    const COLS = ['IDUTFalcon', 'Nome', 'E-mail de login', 'Cargo', 'Gerência', 'Área', 'Entrada na equipe', 'Situação', 'CPF', 'RG', 'RA', 'Data de nascimento', 'Telefone', 'E-mail institucional', 'Endereço'];
+    const linhas = (ms.data || []).map(m => { const p = P[m.id] || {}; return [m.numero, m.nome, m.email, nomeCargo(m), m.gerencia || '', m.area || (lugar(m) === 'Gestão' ? 'Gestão' : ''), mesAno2(m.entrada), m.ativo ? 'Ativo' : 'Inativo',
+      p.cpf || '', p.rg || '', p.ra || '', dataBr2(p.nascimento), p.telefone || '', p.email_inst || '', p.endereco || '']; });
+    const dia = new Date(Date.now() - 3 * 3600000).toISOString().slice(0, 10), nome = 'UTFalcon-membros-' + dia;
+    if (window.XLSX) {
+      const ws = XLSX.utils.aoa_to_sheet([COLS, ...linhas]);
+      ws['!cols'] = COLS.map((c, i) => ({ wch: Math.min(40, Math.max(c.length + 2, ...linhas.map(l => String(l[i]).length + 2))) }));
+      const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Membros'); XLSX.writeFile(wb, nome + '.xlsx');
+    } else {
+      const csv = '\ufeff' + [COLS, ...linhas].map(l => l.map(c => '"' + String(c).replace(/"/g, '""') + '"').join(';')).join('\r\n');
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' })); a.download = nome + '.csv'; a.click();
+    }
+    nota('gerr', 'Relatório gerado com ' + linhas.length + ' membro(s). Ele contém dados pessoais: não compartilhe fora da gestão.', true);
+  } catch (e) { nota('gerr', 'Não consegui gerar o relatório: ' + msg(e)); }
+  b.disabled = false; b.textContent = 'Gerar relatório (planilha)';
 }
 
 async function cadastrar() {
+  if ($('cc').value === 'Conselheiro' && !$('ca').value) return nota('cm', 'O conselheiro precisa de uma área.');
   const b = $('cb'); b.disabled = true; b.textContent = 'Cadastrando…'; nota('cm', '');
   try {
     const r = await servidor({ acao: 'criar', nome: $('cn').value, email: $('ce').value, cargo: $('cc').value, area: $('ca').value, gerencia: $('cg').value });
     await telaMem();
     $('cr').innerHTML = '';
     const el = document.createElement('p'); el.className = r.emailEnviado ? 'ok' : 'err';
-    el.textContent = r.emailEnviado ? `Cadastrado com a identidade nº ${r.numero}. A senha foi enviada por e-mail.` : `Cadastrado com a identidade nº ${r.numero}, mas o e-mail não foi enviado (${r.aviso}). Use "Nova senha" para tentar de novo.`;
+    el.textContent = r.emailEnviado ? `Cadastrado com o IDUTFalcon nº ${r.numero}. A senha foi enviada por e-mail.` : `Cadastrado com o IDUTFalcon nº ${r.numero}, mas o e-mail não foi enviado (${r.aviso}). Use "Nova senha" para tentar de novo.`;
     $('ct').prepend(el);
   } catch (e) { b.disabled = false; b.textContent = 'Cadastrar e enviar senha'; nota('cm', msg(e)); }
 }
@@ -466,8 +554,8 @@ async function alternarAtivo(id) {
 
 async function excluirAcesso(id) {
   const m = MEMBROS.find(x => x.id === id);
-  if (!confirm('Excluir o acesso de ' + m.nome + '? O cadastro, a foto e os dados pessoais serão apagados e a identidade nº ' + m.numero + ' fica livre para o próximo cadastro. Não dá para desfazer.')) return;
-  try { await servidor({ acao: 'excluir', id }); await telaMem(); nota('gerr', 'Acesso de ' + m.nome + ' excluído. A identidade nº ' + m.numero + ' está livre.', true); } catch (e) { nota('gerr', msg(e)); }
+  if (!confirm('Excluir o acesso de ' + m.nome + '? O cadastro, a foto e os dados pessoais serão apagados e o IDUTFalcon nº ' + m.numero + ' fica livre para o próximo cadastro. Não dá para desfazer.')) return;
+  try { await servidor({ acao: 'excluir', id }); await telaMem(); nota('gerr', 'Acesso de ' + m.nome + ' excluído. O IDUTFalcon nº ' + m.numero + ' está livre.', true); } catch (e) { nota('gerr', msg(e)); }
 }
 
 /* ---------- Frequência: faixas e cálculo ---------- */
@@ -585,7 +673,7 @@ async function telaReun() {
   RL = (data || []).filter(r => r.aplica || r.pode_gerir); desenharReun();
   if (PENDQR) { const id = PENDQR; PENDQR = null; mostrarQR(id); }
 }
-const minhaSit = r => !r.aplica ? '' : r.presente ? '<span class="tag n3">Você esteve presente</span>' : r.status === 'Encerrada' ? '<span class="tag n0">Você faltou</span>' : '';
+const minhaSit = r => !r.aplica || EU.cargo === 'Conselheiro' ? '' : r.presente ? '<span class="tag n3">Você esteve presente</span>' : r.status === 'Encerrada' ? '<span class="tag n0">Você faltou</span>' : '';
 const cardReun = r => `<div class="item"><div class="top"><span><b>${esc(r.titulo)}</b> <span class="tag x">${esc(r.escopo)}</span><br>
   <span class="meta">${dataBr(r.data)}${r.hora ? ' · ' + esc(hr(r.hora)) : ''} · ${r.total} presente(s)${r.criada_por_nome ? ' · criada por ' + esc(r.criada_por_nome) : ''}</span></span>
   <span class="tag ${r.status === 'Aberta' ? 'n3' : 'x'}">${r.status}</span></div>
@@ -739,18 +827,20 @@ async function telaConta() {
   const v = p || {};
   const campo = (id, rot, val, tipo, max, ac) => `<div><label for="${id}">${rot}</label><input id="${id}" type="${tipo || 'text'}" ${max ? `maxlength="${max}"` : ''} ${ac ? `autocomplete="${ac}"` : ''} value="${esc(val || '')}"></div>`;
   $('ct').innerHTML = `<section><div class="conta">${avatar(EU.nome, 84, FOTOS[EU.id])}<div><b class="nm">${esc(EU.nome)}</b>
-    <p class="meta" style="margin:2px 0 8px">${esc(nomeCargo(EU))}${lugar(EU) ? ' · ' + esc(lugar(EU)) : ''}<br>Identidade <span class="num">nº ${EU.numero}</span><br>${esc(EU.email)}</p>
+    <p class="meta" style="margin:2px 0 8px">${esc(nomeCargo(EU))}${lugar(EU) ? ' · ' + esc(lugar(EU)) : ''}<br>IDUTFalcon <span class="num">nº ${EU.numero}</span><br>${esc(EU.email)}</p>
     <div class="acts" style="margin:0"><button class="sm sec" onclick="$('pf').click()">${FOTOS[EU.id] ? 'Trocar foto' : 'Adicionar foto'}</button>${FOTOS[EU.id] ? '<button class="sm bad" onclick="tirarFoto()">Remover foto</button>' : ''}</div>
     <input id="pf" type="file" accept="image/*" hidden onchange="enviarFoto(this)"></div></div><p id="fe" class="err"></p></section>
     <section><h3>Dados pessoais</h3><p class="meta">Visíveis para você e para a gestão (capitão, vice-capitão e gerentes), para uso em cadastros e envios à UTFPR.</p>
     <div class="grid2">${campo('nas', 'Data de nascimento', v.nascimento, 'date')}${campo('rg', 'RG', v.rg, 'text', 30)}
-    ${campo('tel', 'Telefone', v.telefone, 'tel', 30, 'tel')}${campo('en', 'Entrada no projeto', EU.entrada, 'date')}
+    ${campo('cpf', 'CPF', v.cpf, 'text', 14)}${campo('ra', 'RA (Registro Acadêmico)', v.ra, 'text', 20)}
+    ${campo('tel', 'Telefone (WhatsApp)', v.telefone, 'tel', 17, 'tel')}${campo('en', 'Entrada no projeto (mês e ano)', EU.entrada ? String(EU.entrada).slice(0, 7) : '', 'month')}
     ${campo('ei', 'E-mail institucional', v.email_inst, 'email', 120)}</div>
     ${campo('end', 'Endereço', v.endereco, 'text', 200)}
     <p id="ce" class="err"></p><button class="full" onclick="salvarConta()">Salvar dados</button></section>
     <section><h3>Alterar senha</h3><div class="grid2"><div><label for="s1">Nova senha (mínimo 8 caracteres)</label><input id="s1" type="password" autocomplete="new-password"></div>
     <div><label for="s2">Repita a nova senha</label><input id="s2" type="password" autocomplete="new-password"></div></div>
     <p id="se" class="err"></p><button class="full" onclick="trocar()">Alterar senha</button></section>`;
+  $('tel').oninput = e => { e.target.value = foneFmt(e.target.value); };
 }
 
 async function enviarFoto(el) {
@@ -768,13 +858,31 @@ async function tirarFoto() {
   delete FOTOS[EU.id]; casca();
 }
 
+function foneFmt(t) {
+  const d = String(t || '').replace(/\D/g, '').slice(0, 11);
+  if (d.length <= 2) return d ? '(' + d : '';
+  const ddd = d.slice(0, 2), r = d.slice(2);
+  if (r[0] === '9') return `(${ddd}) 9` + (r.length > 1 ? ' ' + r.slice(1, 5) : '') + (r.length > 5 ? '-' + r.slice(5, 9) : '');
+  return `(${ddd}) ${r.slice(0, 4)}` + (r.length > 4 ? '-' + r.slice(4, 8) : '');
+}
+const soDig = t => String(t || '').replace(/\D/g, '');
+function cpfOk(d) {
+  if (d.length !== 11 || /^(\d)\1{10}$/.test(d)) return false;
+  for (const n of [9, 10]) { let t = 0; for (let i = 0; i < n; i++) t += +d[i] * (n + 1 - i); if ((t * 10 % 11) % 10 !== +d[n]) return false; }
+  return true;
+}
+const cpfFmt = d => d.replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, '$1.$2.$3-$4');
 async function salvarConta() {
+  const cpfD = soDig($('cpf').value);
+  if (cpfD && !cpfOk(cpfD)) return nota('ce', 'CPF inválido. Confira os números.');
+  const telD = soDig($('tel').value);
+  if (telD && telD.length < 10) return nota('ce', 'Telefone incompleto. Use DDD + número.');
   const e1 = await sb.from('membros_privado').upsert({ membro_id: EU.id, nascimento: $('nas').value || null, rg: $('rg').value.trim(),
-    telefone: $('tel').value.trim(), email_inst: $('ei').value.trim(), endereco: $('end').value.trim() }, { onConflict: 'membro_id' });
+    cpf: cpfD ? cpfFmt(cpfD) : '', ra: $('ra').value.trim(), telefone: telD ? foneFmt(telD) : '', email_inst: $('ei').value.trim(), endereco: $('end').value.trim() }, { onConflict: 'membro_id' });
   if (e1.error) return nota('ce', 'Não consegui salvar: ' + e1.error.message);
-  const e2 = await sb.from('membros').update({ entrada: $('en').value || null }).eq('id', EU.id);
+  const e2 = await sb.from('membros').update({ entrada: $('en').value ? $('en').value + '-01' : null }).eq('id', EU.id);
   if (e2.error) return nota('ce', 'Não consegui salvar a entrada: ' + e2.error.message);
-  EU.entrada = $('en').value || null;
+  EU.entrada = $('en').value ? $('en').value + '-01' : null;
   nota('ce', 'Dados salvos.', true);
 }
 
@@ -840,12 +948,36 @@ async function telaAprov() {
   if (error) return nota('gerr', error.message);
   TA = data || []; desenharAprov();
 }
+const podeSelf = () => CG.alcance === 'Todos';
 const itemAprov = x => `<div class="item"><div class="top"><span><b>${esc(x.membro ? x.membro.nome : '—')}</b><br><span class="meta">${esc(x.cargo)} · ${esc(x.local)} · ${mesAno(x.inicio)} – ${x.fim ? mesAno(x.fim) : 'atual'}</span></span>
   <span class="tag ${tagSt(x.status)}">${esc(x.status)}</span></div>
   ${x.decisor ? `<div class="meta">${esc(x.status)} por ${esc(x.decisor)}</div>` : ''}
-  <div class="acts">${x.membro_id === EU.id ? '<span class="meta">Outra pessoa da capitania decide o seu próprio registro.</span>'
-    : x.status === 'Pendente' ? `<button class="sm" onclick="decTraj('${x.id}','Aprovada')">Aprovar</button><button class="sm bad" onclick="decTraj('${x.id}','Recusada')">Recusar</button>`
-    : `<button class="sm sec" onclick="decTraj('${x.id}','Pendente')">Reabrir análise</button>`}</div></div>`;
+  <div class="acts">${x.membro_id === EU.id && !podeSelf() ? '<span class="meta">Outra pessoa da capitania decide o seu próprio registro.</span>'
+    : x.status === 'Pendente' ? `<button class="sm" onclick="decTraj('${x.id}','Aprovada')">Aprovar</button><button class="sm bad" onclick="decTraj('${x.id}','Recusada')">Recusar</button><button class="sm sec" onclick="editarTraj('${x.id}')">Editar</button>`
+    : `<button class="sm sec" onclick="decTraj('${x.id}','Pendente')">Reabrir análise</button>`}</div><div id="ed_${x.id}"></div></div>`;
+function ajustaLocalEd(id) {
+  const g = CARGOS_GESTAO.includes($('ec_' + id).value), at = $('el_' + id).value;
+  $('el_' + id).innerHTML = (g ? ['Gestão'] : AREAS.map(a => a.area)).map(v => `<option ${v === at ? 'selected' : ''}>${esc(v)}</option>`).join('');
+  $('el_' + id).disabled = g;
+}
+function editarTraj(id) {
+  const x = TA.find(t => t.id === id);
+  $('ed_' + id).innerHTML = `<div class="dp" style="margin-top:12px"><div class="grid2">
+    <div><label for="ec_${id}">Cargo</label><select id="ec_${id}" onchange="ajustaLocalEd('${id}')">${cargosTraj().map(c => `<option ${c === x.cargo ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></div>
+    <div><label for="el_${id}">Área</label><select id="el_${id}"><option selected>${esc(x.local)}</option></select></div>
+    <div><label for="ei_${id}">Início</label><input id="ei_${id}" type="month" value="${String(x.inicio).slice(0, 7)}"></div>
+    <div><label for="ef_${id}">Fim (vazio se for o atual)</label><input id="ef_${id}" type="month" value="${x.fim ? String(x.fim).slice(0, 7) : ''}"></div></div>
+    <p class="err" id="ee_${id}"></p><div class="acts"><button class="sm" onclick="salvarTraj('${id}')">Salvar alterações</button><button class="sm sec" onclick="$('ed_${id}').innerHTML=''">Cancelar</button></div></div>`;
+  ajustaLocalEd(id);
+}
+async function salvarTraj(id) {
+  const i = $('ei_' + id).value, f = $('ef_' + id).value;
+  if (!i) return nota('ee_' + id, 'Informe o mês de início.');
+  if (f && f < i) return nota('ee_' + id, 'O fim não pode ser antes do início.');
+  const { error } = await sb.rpc('editar_trajetoria', { p_id: id, p_cargo: $('ec_' + id).value, p_local: $('el_' + id).value, p_inicio: i + '-01', p_fim: f ? f + '-01' : null });
+  if (error) return nota('ee_' + id, error.message);
+  telaAprov();
+}
 function desenharAprov() {
   const pe = TA.filter(x => x.status === 'Pendente'), de = TA.filter(x => x.status !== 'Pendente');
   $('ct').innerHTML = `<section><h3>Pendentes (${pe.length})</h3>${pe.map(itemAprov).join('') || '<p class="meta">Nenhum registro aguardando aprovação.</p>'}</section>`
