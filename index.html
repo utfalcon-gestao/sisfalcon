@@ -302,19 +302,23 @@ function telaTrocaObrigatoria() {
   };
 }
 
-/* ---------- Estrutura ---------- */
+// ============================================================================
+// BLOCO 1 (menu lateral). No index.html:
+//   APAGUE tudo de "const abas = () => [" até "].filter(a => a[2]);"  (inclusive)
+//   e COLE este bloco no lugar.
+// ============================================================================
 const abas = () => [
   ['ini', 'Início', true, 'Meu espaço'],
+  ['reun', 'Reuniões', true, 'Meu espaço'],
   ['falt', 'Minha frequência', true, 'Meu espaço'],
   ['traj', 'Minha trajetória', true, 'Meu espaço'],
   ['conta', 'Minha conta', true, 'Meu espaço'],
   ['docs', 'Documentos', true, 'Secretaria'],
-  ['reun', 'Reuniões', temReun(), 'Gestão'],
   ['nova', 'Nova reunião', CG.criar, 'Gestão'],
-  ['freq', 'Frequência', CG.frequencia || CG.membros, 'Gestão'],
+  ['freq', 'Frequência da equipe', CG.frequencia, 'Gestão'],
   ['just', 'Justificativas', PJ(), 'Gestão'],
-  ['mem', 'Membros', CG.cadastrar || CG.membros || CG.frequencia, 'Gestão'],
-  ['aprov', 'Trajetórias', CG.trajetoria, 'Gestão']
+  ['mem', 'Membros', CG.cadastrar, 'Gestão'],
+  ['aprov', 'Aprovar trajetórias', CG.trajetoria, 'Gestão']
 ].filter(a => a[2]);
 const TIT = { ini: 'Início', falt: 'Minha frequência', traj: 'Minha trajetória', conta: 'Minha conta', docs: 'Documentos', reun: 'Reuniões', nova: 'Nova reunião', freq: 'Frequência', just: 'Justificativas', mem: 'Membros', aprov: 'Aprovar trajetórias' };
 
@@ -567,18 +571,26 @@ async function enviarJust(id, b) {
   } catch (e) { b.disabled = false; nota('je_' + id, 'Não consegui enviar: ' + msg(e)); }
 }
 
+// ============================================================================
+// BLOCO 2 (Reuniões + Nova reunião). No index.html:
+//   Clique no INÍCIO da linha  /* ---------- Reuniões ---------- */
+//   Segure Shift e clique no INÍCIO da linha  /* ---------- Frequência (gestão) ---------- */
+//   Apague a seleção (a linha da Frequência NÃO entra) e COLE este bloco.
+// ============================================================================
 /* ---------- Reuniões ---------- */
 let RL = [], PENDQR = null;
 async function telaReun() {
   const { data, error } = await sb.rpc('reunioes_lista');
   if (error) return nota('gerr', error.message);
-  RL = data || []; desenharReun();
+  RL = (data || []).filter(r => r.aplica || r.pode_gerir); desenharReun();
   if (PENDQR) { const id = PENDQR; PENDQR = null; mostrarQR(id); }
 }
+const minhaSit = r => !r.aplica ? '' : r.presente ? '<span class="tag n3">Você esteve presente</span>' : r.status === 'Encerrada' ? '<span class="tag n0">Você faltou</span>' : '';
 const cardReun = r => `<div class="item"><div class="top"><span><b>${esc(r.titulo)}</b> <span class="tag x">${esc(r.escopo)}</span><br>
   <span class="meta">${dataBr(r.data)}${r.hora ? ' · ' + esc(hr(r.hora)) : ''} · ${r.total} presente(s)${r.criada_por_nome ? ' · criada por ' + esc(r.criada_por_nome) : ''}</span></span>
   <span class="tag ${r.status === 'Aberta' ? 'n3' : 'x'}">${r.status}</span></div>
-  <div class="acts">${r.token && r.status === 'Aberta' ? `<button class="sm" onclick="mostrarQR('${r.id}')">QR Code</button>` : ''}
+  ${minhaSit(r) ? `<div style="margin-top:8px">${minhaSit(r)}</div>` : ''}
+  <div class="acts">${CG.qr && r.token && r.status === 'Aberta' ? `<button class="sm" onclick="mostrarQR('${r.id}')">QR Code</button>` : ''}
   ${CG.presentes && r.pode_gerir ? `<button class="sm sec" onclick="verLista('${r.id}')">Presentes</button>` : ''}
   ${CG.status && r.pode_gerir ? `<button class="sm sec" onclick="alternarReun('${r.id}')">${r.status === 'Aberta' ? 'Encerrar' : 'Reabrir'}</button>` : ''}
   ${r.pode_excluir ? `<button class="sm bad" onclick="excluirReun('${r.id}')">Excluir</button>` : ''}</div><div id="d_${r.id}"></div></div>`;
@@ -588,7 +600,7 @@ function desenharReun() {
     + `<section><h3>Encerradas (${en.length})</h3>${en.map(cardReun).join('') || '<p class="meta">Nenhuma reunião encerrada.</p>'}</section>`;
 }
 function mostrarQR(id) {
-  const r = RL.find(x => x.id === id); if (!r || !r.token) return;
+  const r = RL.find(x => x.id === id); if (!CG.qr || !r || !r.token) return;
   const url = location.origin + location.pathname + '?r=' + r.id + '&t=' + r.token;
   $('d_' + id).innerHTML = `<div class="qrbox"><div id="qr"></div><p class="meta">Os membros confirmam presença apontando a câmera do celular para este QR Code e entrando com a conta.</p>
     <p class="meta" style="word-break:break-all">${esc(url)}</p><div class="acts" style="justify-content:center"><button class="sm sec" onclick="$('d_${id}').innerHTML=''">Fechar</button></div></div>`;
@@ -624,27 +636,44 @@ function escoposPermitidos() {
 const rotuloEscopo = e => e === 'Geral' ? 'Geral (todos os membros)' : e === 'Gestão' ? 'Gestão (capitão, vice e gerentes)' : AREAS.some(a => a.gerencia === e) && !AREAS.some(a => a.area === e) ? 'Gerência ' + e : e;
 function telaNova() {
   const d = new Date(Date.now() - 3 * 3600000), horaPadrao = String(d.getUTCHours()).padStart(2, '0') + ':' + String(Math.floor(d.getUTCMinutes() / 15) * 15).padStart(2, '0');
-  $('ct').innerHTML = `<section><h3>Nova reunião</h3><p class="meta">A reunião abre para confirmação de presença por QR Code. Ao encerrá-la, ela entra no cálculo da frequência.</p>
+  $('ct').innerHTML = `<section><h3>Nova reunião</h3><p class="meta">A reunião abre para confirmação de presença. Ao encerrá-la, ela entra no cálculo da frequência. Reunião do tipo Geral também vai para o Google Agenda.</p>
     <label for="nt">Título</label><input id="nt" maxlength="120" placeholder="Ex.: Reunião geral de dezembro">
-    <div class="grid2"><div><label for="ne">Tipo de reunião</label><select id="ne">${escoposPermitidos().map(e => `<option value="${esc(e)}">${esc(rotuloEscopo(e))}</option>`).join('')}</select></div>
+    <div class="grid2"><div><label for="ne">Tipo de reunião</label><select id="ne" onchange="ajustaGG()">${escoposPermitidos().map(e => `<option value="${esc(e)}">${esc(rotuloEscopo(e))}</option>`).join('')}</select></div>
     <div><label for="nd">Data</label><input id="nd" type="date" value="${hojeIso()}"></div>
-    <div><label for="nh">Hora</label><input id="nh" type="time" value="${horaPadrao}"></div></div>
+    <div><label for="nh">Hora de início</label><input id="nh" type="time" value="${horaPadrao}"></div>
+    <div id="wf"><label for="nf">Hora de fim (opcional)</label><input id="nf" type="time"></div></div>
     <label for="nx">Descrição (opcional)</label><textarea id="nx" rows="3" maxlength="2000"></textarea>
-    <label for="nl">Link do Google Meet (opcional, começa com https://)</label><input id="nl" type="url" maxlength="300">
-    <p id="nm" class="err"></p><button class="full" id="nb" onclick="criarReun()">Criar com QR Code</button></section>`;
+    <div id="wg"><label class="chk" style="margin-top:12px"><input type="checkbox" id="ng" onchange="ajustaGG()">Gerar link do Google Meet</label></div>
+    <div id="wl"><label for="nl">Link do Google Meet (opcional, começa com https://)</label><input id="nl" type="url" maxlength="300"></div>
+    <p id="nm" class="err"></p><button class="full" id="nb" onclick="criarReun()">Criar reunião</button></section>`;
+  ajustaGG();
+}
+// Hora de fim e Meet automático só existem para reunião Geral (a que vai para o Google Agenda).
+function ajustaGG() {
+  const g = $('ne').value === 'Geral';
+  $('wf').style.display = $('wg').style.display = g ? '' : 'none';
+  $('wl').style.display = g && $('ng').checked ? 'none' : '';
 }
 async function criarReun() {
-  const t = $('nt').value.trim();
+  const t = $('nt').value.trim(), geral = $('ne').value === 'Geral', fim = $('nf').value, meet = geral && $('ng').checked, desc = $('nx').value;
   if (t.length < 3) return nota('nm', 'Informe o título.');
   if (!$('nd').value || !$('nh').value) return nota('nm', 'Informe data e hora.');
+  if (geral && fim && fim <= $('nh').value) return nota('nm', 'A hora de fim precisa ser depois da hora de início.');
   $('nb').disabled = true;
   const { data, error } = await sb.rpc('criar_reuniao', { p_titulo: t, p_escopo: $('ne').value, p_data: $('nd').value, p_hora: $('nh').value,
-    p_descricao: $('nx').value, p_link_meet: $('nl').value });
+    p_descricao: desc, p_link_meet: meet ? '' : $('nl').value });
   if (error) { $('nb').disabled = false; return nota('nm', error.message); }
+  let aviso = '', ok = false;
+  if (geral) {
+    const r = await sb.functions.invoke('reuniao-google', { body: { reuniao_id: data, hora_fim: fim, meet, descricao: desc } });
+    if (r.error || !r.data || !r.data.ok) {
+      aviso = 'A reunião foi criada, mas não foi para o Google Agenda.';
+      try { const j = await r.error.context.json(); if (j && j.erro) aviso += ' ' + j.erro; } catch (e) {}
+    } else { ok = true; aviso = 'Reunião criada e adicionada ao Google Agenda' + (r.data.meet ? ', com link do Meet.' : '.'); }
+  }
   PENDQR = data; irPara('reun');
-}
-
-/* ---------- Frequência (gestão) ---------- */
+  if (aviso) nota('gerr', aviso, ok);
+}/* ---------- Frequência (gestão) ---------- */
 const GESTAO = ['Capitão', 'Vice-capitão', 'Gerente'];
 const grupoDe = m => GESTAO.includes(m.cargo) ? 'Gestão' : (m.area || m.gerencia || 'Sem área');
 const linhaJan = (w, n, nivel) => w.tot
