@@ -673,7 +673,7 @@ async function telaJust() {
 }
 const itemJust = x => `<div class="item"><div class="top"><span><b>${esc(x.nome)}</b> <span class="meta">${esc(x.lugar || '')}</span><br><span class="meta">${esc(x.reuniao)} · ${dataBr(x.data)} · ${esc(x.escopo)}</span></span>
   <span class="tag ${tagSt(x.status)}">${esc(x.status)}</span></div><div class="txt">${esc(x.motivo)}</div>
-  ${x.anexo_path ? `<div style="margin-top:8px"><button class="sm sec" onclick="verAnexo('${esc(x.anexo_path)}')">Ver anexo${x.anexo_nome ? ' (' + esc(x.anexo_nome) + ')' : ''}</button></div>` : ''}
+  ${x.anexo_path ? `<div style="margin-top:8px"><button class="sm sec" data-p="${esc(x.anexo_path)}" onclick="verAnexo(this.dataset.p)">Ver anexo${x.anexo_nome ? ' (' + esc(x.anexo_nome) + ')' : ''}</button></div>` : ''}
   ${x.decisor ? `<div class="meta" style="margin-top:6px">${esc(x.status)} por ${esc(x.decisor)}</div>` : ''}
   <div class="acts">${!x.pode_decidir ? '<span class="meta">Outra pessoa precisa decidir a sua própria justificativa.</span>'
     : x.status === 'Pendente' ? `<button class="sm" onclick="decJust('${x.reuniao_id}','${x.membro_id}','Aprovada')">Aprovar</button><button class="sm bad" onclick="decJust('${x.reuniao_id}','${x.membro_id}','Recusada')">Recusar</button>`
