@@ -237,6 +237,20 @@ section>.pr.top:first-of-type{border-top:0}
 .abc .lnk{font-weight:600;font-size:.9rem}
 .abc .at{font-weight:700}
 @media(max-width:520px){.arm{display:none}}
+
+/* ---- Quadro da área ---- */
+.kb{display:flex;gap:12px;align-items:flex-start;overflow-x:auto;padding-bottom:10px}
+.kcol{flex:0 0 260px;background:#f3f4f6;border:1px solid var(--line);border-radius:12px;padding:10px}
+.knew{background:#fff;border-style:dashed;color:var(--ink);flex:0 0 190px}
+.kh{display:flex;align-items:center;gap:6px;margin-bottom:8px}
+.kn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kl{display:flex;flex-direction:column;gap:8px;min-height:26px}
+.kc{background:#fff;border:1px solid var(--line);border-radius:10px;padding:9px 10px;cursor:pointer;box-shadow:var(--sh)}
+.kc:hover{border-color:var(--or)}.kc.dg{opacity:.4}
+.kd{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;white-space:pre-wrap;font-size:.8rem}
+.kf{display:flex;gap:8px;align-items:center;margin-top:6px;flex-wrap:wrap}
+.kr{display:inline-flex;align-items:center;gap:5px;font-size:.78rem;color:var(--ink2)}
+.kadd{width:100%;margin-top:8px}
 </style>
 </head>
 <body>
@@ -1521,7 +1535,8 @@ const descend = id => ITENS.filter(x => x.pai_id === id).reduce((n, x) => n + 1 
 async function telaArea() {
   const chave = ABA, a = AREAS[+ABA.slice(3)];
   if (!a) return;
-  if (ARA !== a.area) { ARA = a.area; PASTA = null; AQ = ''; AT = ''; AFORM = null; }
+  if (ARA !== a.area) { ARA = a.area; PASTA = null; AQ = ''; AT = ''; AFORM = null; AVISTA = 'pasta'; QF = null; }
+  if (AVISTA === 'quadro') return telaQuadro(chave, a);
   const r = await sb.from('area_itens').select('*').eq('area', a.area);
   if (ABA !== chave) return;                       // a pessoa já foi para outra tela
   if (r.error) return nota('gerr', r.error.message);
@@ -1531,7 +1546,7 @@ async function telaArea() {
 
 function desenharArea() {
   const a = areaAtual(), ed = podeEditArea(a);
-  $('ct').innerHTML = `<section class="cp"><div class="tb">
+  $('ct').innerHTML = abasArea() + `<section class="cp"><div class="tb">
       <input id="aq" type="search" placeholder="Buscar nesta área" aria-label="Buscar nesta área" value="${esc(AQ)}" oninput="AQ=this.value;listaArea()">
       <select id="at" aria-label="Filtrar por tipo" onchange="AT=this.value;listaArea()"><option value="">Todos os tipos</option>${Object.entries(TIPOS_ARQ).map(([k, v]) => `<option value="${k}" ${k === AT ? 'selected' : ''}>${v[0]}</option>`).join('')}</select>
       ${ed ? `<span class="acts" id="abt" style="margin:0"><button class="sm" onclick="formArea('pasta')">+ Pasta</button><button class="sm" onclick="formArea('link')">+ Arquivo</button></span>` : ''}
@@ -1633,6 +1648,114 @@ async function excluirItem(id) {
   const r = await sb.from('area_itens').delete().eq('id', id);
   if (r.error) return nota('gerr', r.error.message);
   telaArea();
+}
+
+/* ---------- Quadro da área (estilo Trello) ---------- */
+let AVISTA = 'pasta', QCOL = [], QCAR = [], QMEM = [], QF = null;
+const abasArea = () => `<div class="acts" style="margin:0 0 14px"><button class="sm ${AVISTA === 'pasta' ? '' : 'sec'}" onclick="setVista('pasta')">Pasta</button><button class="sm ${AVISTA === 'quadro' ? '' : 'sec'}" onclick="setVista('quadro')">Quadro</button></div>`;
+function setVista(v) { AVISTA = v; telaArea(); }
+const nomeResp = id => (QMEM.find(m => m.id === id) || {}).nome || '';
+const porPos = (a, b) => a.pos - b.pos;
+const proxPos = col => QCAR.filter(x => x.coluna_id === col).reduce((m, x) => Math.max(m, x.pos), 0) + 1;
+
+async function telaQuadro(chave, a) {
+  const [c, k, d] = await Promise.all([
+    sb.from('kanban_colunas').select('*').eq('area', a.area).order('pos'),
+    sb.from('kanban_cartoes').select('*').eq('area', a.area).order('pos'),
+    sb.rpc('diretorio')]);
+  if (ABA !== chave) return;
+  if (c.error || k.error) return nota('gerr', (c.error || k.error).message);
+  QCOL = c.data || []; QCAR = k.data || [];
+  QMEM = (d.data || []).filter(m => m.area === a.area).sort((x, y) => x.nome.localeCompare(y.nome, 'pt-BR'));
+  desenharQuadro();
+}
+
+function desenharQuadro() {
+  const a = areaAtual(), ed = podeEditArea(a);
+  const cartao = x => { const r = nomeResp(x.responsavel);
+    return `<div class="kc" ${ed ? 'draggable="true"' : ''} data-id="${x.id}" onclick="abrirCartao('${x.id}')"><b>${esc(x.titulo)}</b>${x.descricao ? `<div class="meta kd">${esc(x.descricao)}</div>` : ''}
+      <div class="kf">${linkOk(x.link) ? '<span class="tag x">Link</span>' : ''}${r ? `<span class="kr">${avatar(r, 20, FOTOS[x.responsavel])}${esc(r.split(' ')[0])}</span>` : ''}</div></div>`; };
+  const col = c => { const l = QCAR.filter(x => x.coluna_id === c.id).sort(porPos);
+    return `<div class="kcol" data-col="${c.id}"><div class="kh"><b class="kn">${esc(c.nome)}</b><span class="meta">${l.length}</span>
+      ${ed ? `<button class="ib" aria-label="Renomear coluna" onclick="renCol('${c.id}')">${icS('edit')}</button><button class="ib del" aria-label="Excluir coluna" onclick="delCol('${c.id}')">${icS('del')}</button>` : ''}</div>
+      <div class="kl">${l.map(cartao).join('')}</div>${ed ? `<button class="sm sec kadd" onclick="abrirCartao(null,'${c.id}')">+ Cartão</button>` : ''}</div>`; };
+  $('ct').innerHTML = abasArea() + `<div class="kb" id="kb">${QCOL.map(col).join('')}${ed ? '<button class="sec kcol knew" onclick="novaCol()">+ Coluna</button>' : ''}</div>`
+    + (!QCOL.length ? `<p class="meta">${ed ? 'O quadro está vazio. Use + Coluna para começar (por exemplo: A fazer, Fazendo, Feito).' : 'O quadro desta área ainda está vazio.'}</p>` : '')
+    + (ed ? '<p class="meta">Arraste os cartões entre as colunas. No celular, abra o cartão e troque a coluna.</p>' : '') + '<div id="kform"></div>';
+  if (ed) ligaDrag();
+}
+
+function ligaDrag() {
+  const b = $('kb'); let arr = null;
+  b.ondragstart = e => { const c = e.target.closest && e.target.closest('.kc'); if (!c) return; arr = c.dataset.id; e.dataTransfer.setData('text/plain', arr); c.classList.add('dg'); };
+  b.ondragend = () => { arr = null; document.querySelectorAll('.kc.dg').forEach(x => x.classList.remove('dg')); };
+  b.ondragover = e => { if (arr && e.target.closest('.kcol[data-col]')) e.preventDefault(); };
+  b.ondrop = e => {
+    const col = arr && e.target.closest('.kcol[data-col]'); if (!col) return; e.preventDefault();
+    const dep = [...col.querySelectorAll('.kc')].filter(c => c.dataset.id !== arr).find(c => { const r = c.getBoundingClientRect(); return e.clientY < r.top + r.height / 2; });
+    const id = arr; arr = null; moverCartao(id, col.dataset.col, dep ? dep.dataset.id : null);
+  };
+}
+
+async function moverCartao(id, col, antes) {
+  const x = QCAR.find(c => c.id === id); if (!x) return;
+  const l = QCAR.filter(c => c.coluna_id === col && c.id !== id).sort(porPos);
+  let i = antes ? l.findIndex(c => c.id === antes) : l.length; if (i < 0) i = l.length;
+  const p = i > 0 ? l[i - 1].pos : null, n = i < l.length ? l[i].pos : null;
+  const pos = p == null && n == null ? 1 : p == null ? n - 1 : n == null ? p + 1 : (p + n) / 2;
+  const ant = { c: x.coluna_id, p: x.pos }; x.coluna_id = col; x.pos = pos; desenharQuadro();
+  const r = await sb.from('kanban_cartoes').update({ coluna_id: col, pos }).eq('id', id);
+  if (r.error) { x.coluna_id = ant.c; x.pos = ant.p; desenharQuadro(); nota('gerr', r.error.message); }
+}
+
+async function novaCol() {
+  const n = (prompt('Nome da coluna:') || '').trim(); if (!n) return;
+  const r = await sb.from('kanban_colunas').insert({ area: ARA, nome: n.slice(0, 60), pos: QCOL.reduce((m, c) => Math.max(m, c.pos), 0) + 1 });
+  if (r.error) return nota('gerr', r.error.message); telaArea();
+}
+async function renCol(id) {
+  const c = QCOL.find(x => x.id === id), n = (prompt('Novo nome da coluna:', c.nome) || '').trim(); if (!n || n === c.nome) return;
+  const r = await sb.from('kanban_colunas').update({ nome: n.slice(0, 60) }).eq('id', id);
+  if (r.error) return nota('gerr', r.error.message); telaArea();
+}
+async function delCol(id) {
+  const c = QCOL.find(x => x.id === id), n = QCAR.filter(x => x.coluna_id === id).length;
+  if (!confirm(`Excluir a coluna "${c.nome}"${n ? ' e os ' + n + ' cartão(ões) dentro dela' : ''}? Não dá para desfazer.`)) return;
+  const r = await sb.from('kanban_colunas').delete().eq('id', id);
+  if (r.error) return nota('gerr', r.error.message); telaArea();
+}
+
+function abrirCartao(id, col) {
+  const ed = podeEditArea(areaAtual()), x = id ? QCAR.find(c => c.id === id) : { coluna_id: col }, dis = ed ? '' : 'disabled';
+  QF = { id: id || null, col: x.coluna_id };
+  $('kform').innerHTML = `<section><h3>${id ? (ed ? 'Editar cartão' : 'Cartão') : 'Novo cartão'}</h3>
+    <label for="kq_t">Título</label><input id="kq_t" maxlength="120" value="${esc(x.titulo || '')}" ${dis}>
+    <label for="kq_d">Descrição</label><textarea id="kq_d" rows="4" maxlength="2000" ${dis}>${esc(x.descricao || '')}</textarea>
+    <label for="kq_l">Link (https://…)</label><input id="kq_l" type="url" maxlength="600" value="${esc(x.link || '')}" ${dis}>
+    <div class="grid2"><div><label for="kq_r">Responsável</label><select id="kq_r" ${dis}><option value="">— ninguém</option>${QMEM.map(m => `<option value="${m.id}" ${m.id === x.responsavel ? 'selected' : ''}>${esc(m.nome)}</option>`).join('')}</select></div>
+    <div><label for="kq_c">Coluna</label><select id="kq_c" ${dis}>${QCOL.map(c => `<option value="${c.id}" ${c.id === x.coluna_id ? 'selected' : ''}>${esc(c.nome)}</option>`).join('')}</select></div></div>
+    <p class="err" id="kq_e"></p><div class="acts">${ed ? '<button class="sm" onclick="salvarCartao(this)">Salvar</button>' : ''}${linkOk(x.link) ? `<a class="btnl sm sec" href="${esc(x.link)}" target="_blank" rel="noopener noreferrer">Abrir link</a>` : ''}${ed && id ? '<button class="sm bad" onclick="excluirCartao()">Excluir</button>' : ''}<button class="sm sec" onclick="QF=null;$('kform').innerHTML=''">Fechar</button></div></section>`;
+  $('kform').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  if (ed) $('kq_t').focus();
+}
+async function salvarCartao(b) {
+  const t = $('kq_t').value.trim(), link = $('kq_l').value.trim(), col = $('kq_c').value;
+  if (!t) return nota('kq_e', 'Informe o título.');
+  if (link && !/^https:\/\/\S+$/i.test(link)) return nota('kq_e', 'O link precisa começar com https://');
+  const dados = { titulo: t, descricao: $('kq_d').value.trim(), link: link || null, responsavel: $('kq_r').value || null, coluna_id: col };
+  if (QF.id && col !== QF.col) dados.pos = proxPos(col);
+  b.disabled = true;
+  const r = QF.id ? await sb.from('kanban_cartoes').update(dados).eq('id', QF.id)
+    : await sb.from('kanban_cartoes').insert(Object.assign({ area: ARA, pos: proxPos(col) }, dados));
+  if (r.error) { b.disabled = false; return nota('kq_e', 'Não consegui salvar: ' + msg(r.error)); }
+  QF = null; telaArea();
+}
+async function excluirCartao() {
+  const x = QCAR.find(c => c.id === QF.id);
+  if (!confirm(`Excluir o cartão "${x.titulo}"?`)) return;
+  const r = await sb.from('kanban_cartoes').delete().eq('id', QF.id);
+  if (r.error) return nota('gerr', r.error.message);
+  QF = null; telaArea();
 }
 
 sb.auth.getSession().then(({ data }) => data.session ? iniciar() : telaLogin());
