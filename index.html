@@ -311,6 +311,19 @@ section>.pr.top:first-of-type{border-top:0}
 .kmy-task-actions{display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin-top:4px}
 .kmy-task-actions button,.kmy-task-actions .btnl{padding:3px 7px;font-size:.7rem}
 @media(max-width:860px){.khome-grid{grid-template-columns:1fr}}
+
+/* ---- Cartões: consultar primeiro; editar somente por ação explícita ---- */
+.kc{cursor:pointer}
+.kc:focus-within,.kc:focus-visible{outline:2px solid var(--or);outline-offset:2px}
+.kdetail{padding:16px 18px}
+.kdetail-meta{display:flex;gap:8px 18px;flex-wrap:wrap;margin:9px 0;color:var(--mut);font-size:.8rem}
+.kdetail-description{white-space:pre-wrap;overflow-wrap:anywhere;margin:12px 0;padding:10px 12px;background:#f9fafb;border:1px solid var(--line);border-radius:8px;font-size:.9rem}
+.kdetail-note{margin-top:10px;padding:9px 11px;background:#fff7ed;border-left:3px solid var(--or);border-radius:6px;font-size:.83rem}
+.kdetail-note div{margin-top:3px;white-space:pre-wrap;overflow-wrap:anywhere}
+.kdetail-link{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px}
+.kdetail-link>b{font-size:.82rem;margin-right:4px}
+.kdetail-url{flex-basis:100%;overflow-wrap:anywhere;font-size:.72rem}
+.kdetail-footer{padding-top:10px;border-top:1px solid var(--line)}
 </style>
 </head>
 <body>
@@ -2056,14 +2069,51 @@ async function delCol(id) {
 }
 
 function abrirCartao(id, col) {
-  const ed = podeEditArea(areaAtual()), x = id ? QCAR.find(c => c.id === id) : { coluna_id: col, status: 'pendente' };
+  // Cartões existentes abrem em modo de consulta. A edição é uma ação separada.
+  if (!id) return editarFormularioCartao(null, col);
+  const x = QCAR.find(c => c.id === id);
   if (!x) return;
-  const dis = ed ? '' : 'disabled', status = statusKanban(x.status || 'pendente');
-  const proprio = !!id && x.responsavel === EU.id;
-  const coord = !!id && podeAprovarTarefaKanban(areaAtual());
+  const status = statusKanban(x.status || 'pendente');
+  const coluna = QCOL.find(c => c.id === x.coluna_id);
+  const responsavel = nomeResp(x.responsavel);
+  const ed = podeEditArea(areaAtual());
+  const proprio = x.responsavel === EU.id;
+  const coord = podeAprovarTarefaKanban(areaAtual());
   const podeIniciar = proprio && (x.status || 'pendente') === 'pendente';
   const podeSolicitar = proprio && ['pendente', 'em_andamento'].includes(x.status || 'pendente');
   const podeDecidir = coord && x.status === 'aguardando_aprovacao';
+  const origem = nomeOrigemKanban(x.area || areaAtual()?.area);
+
+  QF = { id, col: x.coluna_id };
+  $('kform').innerHTML = `<section class="kdetail">
+    <div class="top"><h3 style="margin:0">${esc(x.titulo)}</h3><span class="kst ${status[1]}">${status[0]}</span></div>
+    <div class="kdetail-meta">
+      <span><b>Quadro:</b> ${esc(origem)}</span>
+      <span><b>Coluna:</b> ${esc(coluna ? coluna.nome : '—')}</span>
+      <span><b>Responsável:</b> ${responsavel ? esc(responsavel) : 'Não atribuído'}</span>
+    </div>
+    ${x.descricao ? `<div class="kdetail-description">${esc(x.descricao)}</div>` : '<p class="meta">Este cartão não possui descrição.</p>'}
+    ${x.conclusao_observacao ? `<div class="kdetail-note"><b>Orientação ${areaAtual()?.interno ? 'da gestão' : 'do coordenador'}:</b><div>${esc(x.conclusao_observacao)}</div></div>` : ''}
+    ${linkOk(x.link) ? `<div class="kdetail-link"><b>Link relacionado</b><a class="btnl sm sec" href="${esc(x.link)}" target="_blank" rel="noopener noreferrer">Abrir link em nova aba</a><div class="meta kdetail-url">${esc(x.link)}</div></div>` : ''}
+    ${(podeIniciar || podeSolicitar || podeDecidir) ? `<div class="kactions">${podeIniciar ? `<button class="sm sec" onclick="kanbanIniciarTarefa('${id}')">Iniciar tarefa</button>` : ''}${podeSolicitar ? `<button class="sm" onclick="kanbanSolicitarConclusao('${id}')">Solicitar conclusão</button>` : ''}${podeDecidir ? `<button class="sm" onclick="kanbanDecidirConclusao('${id}',true)">Aprovar conclusão</button><button class="sm bad" onclick="kanbanDecidirConclusao('${id}',false)">Devolver para ajustes</button>` : ''}</div>` : ''}
+    <div class="acts kdetail-footer">
+      ${ed ? `<button class="sm" onclick="editarCartao('${id}')">Editar cartão</button>` : ''}
+      <button class="sm sec" onclick="QF=null;$('kform').innerHTML=''">Fechar</button>
+    </div>
+  </section>`;
+  $('kform').scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
+function editarCartao(id) {
+  if (!podeEditArea(areaAtual())) return nota('gerr', 'Você não tem permissão para editar este cartão.');
+  editarFormularioCartao(id, null);
+}
+
+function editarFormularioCartao(id, col) {
+  const ed = podeEditArea(areaAtual());
+  const x = id ? QCAR.find(c => c.id === id) : { coluna_id: col, status: 'pendente' };
+  if (!x) return;
+  const dis = ed ? '' : 'disabled';
   const responsaveis = QMEM.filter(m => kanbanResponsavelElegivel(m, areaAtual()) || m.id === x.responsavel);
   const atualForaDoDiretorio = x.responsavel && !QMEM.some(m => m.id === x.responsavel);
   const rotuloResponsavelKanban = m => {
@@ -2072,15 +2122,19 @@ function abrirCartao(id, col) {
     return `${m.nome}${origem !== areaAtual()?.area ? ' · ' + origem : ''}`;
   };
   QF = { id: id || null, col: x.coluna_id };
-  $('kform').innerHTML = `<section><div class="top"><h3>${id ? (ed ? 'Editar cartão' : 'Cartão') : 'Novo cartão'}</h3>${id ? `<span class="kst ${status[1]}">${status[0]}</span>` : ''}</div>
+  $('kform').innerHTML = `<section>
+    <div class="top"><h3>${id ? 'Editar cartão' : 'Novo cartão'}</h3>${id ? `<button class="sm sec" onclick="abrirCartao('${id}')">Voltar aos detalhes</button>` : ''}</div>
     <label for="kq_t">Título</label><input id="kq_t" maxlength="120" value="${esc(x.titulo || '')}" ${dis}>
     <label for="kq_d">Descrição</label><textarea id="kq_d" rows="4" maxlength="2000" ${dis}>${esc(x.descricao || '')}</textarea>
     <label for="kq_l">Link (https://…)</label><input id="kq_l" type="url" maxlength="600" value="${esc(x.link || '')}" ${dis}>
     <div class="grid2"><div><label for="kq_r">Responsável</label><select id="kq_r" ${dis}><option value="">— ninguém</option>${atualForaDoDiretorio ? `<option value="${x.responsavel}" selected>Responsável atual (fora do diretório)</option>` : ''}${responsaveis.map(m => `<option value="${m.id}" ${m.id === x.responsavel ? 'selected' : ''}>${esc(rotuloResponsavelKanban(m))}${!kanbanResponsavelElegivel(m, areaAtual()) ? ' · atribuição atual' : ''}</option>`).join('')}</select><p class="meta">${areaAtual()?.interno === 'capitania' ? 'Somente capitão e vice-capitão podem receber tarefas neste espaço.' : areaAtual()?.interno ? 'Somente a capitania e o gerente desta gerência podem receber tarefas neste espaço.' : 'Você pode atribuir a qualquer membro ativo de outra área, exceto conselheiros e integrantes da Qualidade. A área de origem continuará identificada nas Minhas tarefas.'}</p></div>
     <div><label for="kq_c">Coluna</label><select id="kq_c" ${dis}>${QCOL.map(c => `<option value="${c.id}" ${c.id === x.coluna_id ? 'selected' : ''}>${esc(c.nome)}</option>`).join('')}</select></div></div>
-    ${x.conclusao_observacao ? `<p class="meta"><b>Orientação ${areaAtual()?.interno ? 'da gestão' : 'do coordenador'}:</b> ${esc(x.conclusao_observacao)}</p>` : ''}
-    <p class="err" id="kq_e"></p><div class="acts">${ed ? '<button class="sm" onclick="salvarCartao(this)">Salvar</button>' : ''}${linkOk(x.link) ? `<a class="btnl sm sec" href="${esc(x.link)}" target="_blank" rel="noopener noreferrer">Abrir link</a>` : ''}${ed && id ? '<button class="sm bad" onclick="excluirCartao()">Excluir</button>' : ''}<button class="sm sec" onclick="QF=null;$('kform').innerHTML=''">Fechar</button></div>
-    ${(podeIniciar || podeSolicitar || podeDecidir) ? `<div class="kactions">${podeIniciar ? `<button class="sm sec" onclick="kanbanIniciarTarefa('${id}')">Iniciar tarefa</button>` : ''}${podeSolicitar ? `<button class="sm" onclick="kanbanSolicitarConclusao('${id}')">Solicitar conclusão</button>` : ''}${podeDecidir ? `<button class="sm" onclick="kanbanDecidirConclusao('${id}',true)">Aprovar conclusão</button><button class="sm bad" onclick="kanbanDecidirConclusao('${id}',false)">Devolver para ajustes</button>` : ''}</div>` : ''}</section>`;
+    <p class="err" id="kq_e"></p><div class="acts">
+      ${ed ? '<button class="sm" onclick="salvarCartao(this)">Salvar alterações</button>' : ''}
+      ${ed && id ? '<button class="sm bad" onclick="excluirCartao()">Excluir cartão</button>' : ''}
+      <button class="sm sec" onclick="QF=null;$('kform').innerHTML=''">Cancelar</button>
+    </div>
+  </section>`;
   $('kform').scrollIntoView({ behavior: 'smooth', block: 'center' });
   if (ed) $('kq_t').focus();
 }
