@@ -277,8 +277,8 @@ async function servidor(corpo) {
 function telaLogin(aviso) {
   app.innerHTML = `<div class="lg"><div class="lgc">
     <img class="lgl" src="${LOGO}" alt="UTFalcon">
-    <h1>Acesse sua conta</h1><p class="meta sub">Entre com o seu ID UTFalcon e sua senha.</p>
-    <form id="f"><label for="u">ID UTFalcon</label><input id="u" type="text" inputmode="numeric" autocomplete="username" required>
+    <h1>Acesse sua conta</h1><p class="meta sub">Entre com o seu RA e sua senha. No primeiro acesso, use o e-mail que você recebeu e a senha temporária.</p>
+    <form id="f"><label for="u">RA</label><input id="u" type="text" autocomplete="username" autocapitalize="none" required>
     <label for="p">Senha</label><input id="p" type="password" autocomplete="current-password" required>
     <p class="err" id="e">${esc(aviso || '')}</p><button class="full">Entrar</button></form></div>
     <p class="lgf">UTFalcon · Gestão</p><p class="lgf" style="margin-top:-12px">Desenvolvido por Fernando Arthur Klosovski</p></div>`;
@@ -297,7 +297,7 @@ function telaLogin(aviso) {
         else { const r = await sb.auth.setSession({ access_token: data.access_token, refresh_token: data.refresh_token }); falhou = !!r.error; }
       }
     } catch (e) { falhou = true; }
-    if (falhou) { b.disabled = false; b.textContent = 'Entrar'; return nota('e', 'ID ou senha incorretos.'); }
+    if (falhou) { b.disabled = false; b.textContent = 'Entrar'; return nota('e', 'RA ou senha incorretos.'); }
     iniciar();
   };
 }
@@ -311,7 +311,9 @@ async function iniciar() {
   EU = m; CG = c.data; AREAS = a.data || []; CARGOS = (cs.data || []).map(x => x.nome);
   await carregarTipos();
   FOTOS = {}; const fo = await sb.from('fotos').select('foto').eq('membro_id', EU.id).maybeSingle(); if (fo.data) FOTOS[EU.id] = fo.data.foto;
-  if (EU.deve_trocar_senha) return telaTrocaObrigatoria();
+  const rr = await sb.from('membros_privado').select('ra').eq('membro_id', EU.id).maybeSingle();
+  EU.ra = rr.data && rr.data.ra ? rr.data.ra : '';
+  if (EU.deve_trocar_senha || !raNorm(EU.ra)) return telaTrocaObrigatoria();
   await entrar_();
 }
 
@@ -327,22 +329,38 @@ async function entrar_() {
 async function sair() { await sb.auth.signOut(); EU = null; telaLogin(); }
 
 /* ---------- Troca obrigatória de senha ---------- */
+// RA sem espaços, pontos e traços, em minúsculas (é assim que o login o procura).
+const raNorm = t => String(t || '').replace(/[^0-9A-Za-z]/g, '').toLowerCase();
 function telaTrocaObrigatoria() {
+  const senhaTb = !!EU.deve_trocar_senha;
   app.innerHTML = `<div class="lg"><div class="lgc"><img class="lgl" src="${LOGO}" alt="UTFalcon">
-    <h1>Crie sua senha</h1><p class="meta sub">Por segurança, troque a senha temporária por uma só sua.</p>
-    <label for="n1">Nova senha (mínimo 8 caracteres)</label><input id="n1" type="password" autocomplete="new-password">
-    <label for="n2">Repita a nova senha</label><input id="n2" type="password" autocomplete="new-password">
-    <p class="err" id="e"></p><button class="full" id="b">Salvar e entrar</button>
+    <h1>${senhaTb ? 'Complete seu acesso' : 'Informe seu RA'}</h1>
+    <p class="meta sub">${senhaTb ? 'Crie uma senha só sua e informe o seu RA. A partir de agora, o RA é o seu login.' : 'O RA agora é o login do sistema. Informe o seu para continuar.'}</p>
+    <label for="ra1">RA (Registro Acadêmico)</label><input id="ra1" type="text" maxlength="20" autocomplete="off" value="${esc(EU.ra || '')}">
+    ${senhaTb ? `<label for="n1">Nova senha (mínimo 8 caracteres)</label><input id="n1" type="password" autocomplete="new-password">
+    <label for="n2">Repita a nova senha</label><input id="n2" type="password" autocomplete="new-password">` : ''}
+    <p class="err" id="e"></p><button class="full" id="b">${senhaTb ? 'Salvar e entrar' : 'Salvar e continuar'}</button>
     <p style="text-align:center;margin-top:10px"><a href="#" onclick="sair();return false" class="meta">Sair</a></p></div></div>`;
   $('b').onclick = async () => {
-    const a = $('n1').value;
-    if (a.length < 8) return nota('e', 'Use pelo menos 8 caracteres.');
-    if (a !== $('n2').value) return nota('e', 'As senhas não são iguais.');
+    const ra = $('ra1').value.trim(), rn = raNorm(ra);
+    if (rn.length < 5 || rn.length > 20) return nota('e', 'Informe o seu RA completo (por exemplo, a1234567).');
+    if (senhaTb) {
+      const a = $('n1').value;
+      if (a.length < 8) return nota('e', 'Use pelo menos 8 caracteres.');
+      if (a !== $('n2').value) return nota('e', 'As senhas não são iguais.');
+    }
     $('b').disabled = true;
-    const { error } = await sb.auth.updateUser({ password: a });
-    if (error) { $('b').disabled = false; return nota('e', /same|different/i.test(error.message) ? 'A nova senha precisa ser diferente da temporária.' : 'Não consegui trocar: ' + error.message); }
-    await sb.rpc('senha_trocada');
-    EU.deve_trocar_senha = false; await entrar_();
+    // 1º o RA (se já existir em outra conta, para aqui e a senha ainda não mudou)
+    const r1 = await sb.from('membros_privado').upsert({ membro_id: EU.id, ra }, { onConflict: 'membro_id' });
+    if (r1.error) { $('b').disabled = false; return nota('e', r1.error.code === '23505' ? 'Este RA já está cadastrado em outra conta. Confira os números ou fale com a capitania.' : 'Não consegui salvar o RA: ' + r1.error.message); }
+    EU.ra = ra;
+    if (senhaTb) {
+      const { error } = await sb.auth.updateUser({ password: $('n1').value });
+      if (error) { $('b').disabled = false; return nota('e', /same|different/i.test(error.message) ? 'A nova senha precisa ser diferente da temporária.' : 'Não consegui trocar: ' + error.message); }
+      await sb.rpc('senha_trocada');
+      EU.deve_trocar_senha = false;
+    }
+    await entrar_();
   };
 }
 
@@ -566,7 +584,7 @@ async function abrirMem(id) {
   el.innerHTML = `<div class="dp"><div class="kv">${kv('ID UTFalcon', String(m.numero))}${kv('Cargo', nomeCargo(m))}${kv('Gerência', m.gerencia)}${kv('Área', m.area || (lugar(m) === 'Gestão' ? 'Gestão' : ''))}
     ${kv('Entrada na equipe', mesAno2(m.entrada))}${m.cargo === 'Conselheiro' && m.email !== undefined ? kv('Edição na área', m.edita_area ? 'Permitida' : 'Somente leitura') : ''}
     ${p.telefone ? kv('Telefone', p.telefone) : ''}${ok || p.ra ? kv('RA', p.ra) : ''}${p.email_inst ? kv('E-mail', p.email_inst) : ''}
-    ${ok ? kv('E-mail de login', m.email) + kv('Nascimento', dataBr2(p.nascimento)) + kv('CPF', p.cpf) + kv('RG', p.rg) + kv('Endereço', p.endereco) : ''}</div>
+    ${ok ? kv('E-mail de login', m.email) + kv('Nascimento', dataBr2(p.nascimento)) + kv('CPF', p.cpf) + kv('RG', p.rg) + kv('Endereço', endFmt(p)) : ''}</div>
     ${contato}
     ${!p.telefone && !p.email_inst && !ok ? '<p class="meta" style="margin:10px 0 0">Esta pessoa não informou contato, ou preferiu não mostrá-lo aos colegas.</p>' : ''}
     ${podeEditaCons(m) ? `<label class="chk" style="padding:10px 0 0;font-size:.88rem"><input type="checkbox" ${m.edita_area ? 'checked' : ''} onchange="editaArea('${m.id}', this.checked)">Permitir edição na área</label>` : ''}
@@ -575,7 +593,7 @@ async function abrirMem(id) {
     ${hon.length ? `<h3 style="margin:16px 0 8px">Honrarias</h3>${hon.map(x => `<div class="mhon" style="padding:4px 0">${medalha(x.tipo, 30)}<span><b style="font-size:.9rem">${esc(x.titulo)}</b> <span class="meta">· ${dataHon(x)}</span></span>${remBtn(x)}</div>`).join('')}` : ''}
     <div class="acts">${mexe ? `<button class="sm" onclick="editarMem('${id}')">Editar dados</button><button class="sm sec" onclick="redefinir('${id}')">Nova senha</button>
       <button class="sm ${m.ativo ? 'bad' : 'sec'}" onclick="alternarAtivo('${id}')">${m.ativo ? 'Desativar' : 'Reativar'}</button>${CG.alcance === 'Todos' ? `<button class="sm bad" onclick="excluirAcesso('${id}')">Excluir</button>` : ''}` : ''}
-      ${CG.trajetoria && id !== EU.id ? `<button class="sm sec" onclick="abrirHon('${id}')">Conceder honraria</button>` : ''}
+      ${CG.trajetoria ? `<button class="sm sec" onclick="abrirHon('${id}')">Conceder honraria</button>` : ''}
       <button class="sm sec" onclick="$('dm_${id}').innerHTML=''">Fechar</button></div>
     <div id="em_${id}"></div><div id="hf_${id}"></div></div>`;
 }
@@ -586,7 +604,7 @@ function editarMem(id) {
   const gers = [...new Set(AREAS.map(a => a.gerencia))].filter(g => CG.alcance === 'Todos' || g === EU.gerencia);
   const cf = (pre, rot, val, tipo, max) => `<div><label for="${pre}_${id}">${rot}</label><input id="${pre}_${id}" type="${tipo || 'text'}" ${max ? `maxlength="${max}"` : ''} value="${esc(val || '')}"></div>`;
   const pessoais = CG.dados_pessoais ? `<h3 style="margin:18px 0 0">Dados pessoais</h3><div class="grid2">${cf('pn', 'Data de nascimento', p.nascimento, 'date')}${cf('pr', 'RG', p.rg, 'text', 30)}
-    ${cf('pc', 'CPF', p.cpf, 'text', 14)}${cf('pa', 'RA (Registro Acadêmico)', p.ra, 'text', 20)}${cf('pt', 'Telefone (WhatsApp)', p.telefone, 'tel', 17)}${cf('pi', 'E-mail institucional', p.email_inst, 'email', 120)}</div>${cf('pe', 'Endereço', p.endereco, 'text', 200)}` : '';
+    ${cf('pc', 'CPF', p.cpf, 'text', 14)}${cf('pa', 'RA (Registro Acadêmico)', p.ra, 'text', 20)}${cf('pt', 'Telefone (WhatsApp)', p.telefone, 'tel', 17)}${cf('pi', 'E-mail institucional', p.email_inst, 'email', 120)}</div><h3 style="margin:18px 0 0">Endereço</h3>${camposEnd('u', '_' + id, p)}` : '';
   el.innerHTML = `<div style="margin-top:14px;border-top:1px solid var(--line);padding-top:6px"><div class="grid2">${cf('mn', 'Nome completo', m.nome, 'text', 120)}${cf('en', 'Entrada na equipe (mês e ano)', m.entrada ? String(m.entrada).slice(0, 7) : '', 'month')}
     <div><label for="mc_${id}">Cargo</label><select id="mc_${id}">${optsCargo(m.cargo)}</select></div>
     <div><label for="ma_${id}">Área</label><select id="ma_${id}">${optsArea(m.area, 'Gestão')}</select></div>
@@ -606,7 +624,8 @@ async function salvarMem(id, b) {
     const cpfD = soDig(v('pc')), telD = soDig(v('pt'));
     if (cpfD && !cpfOk(cpfD)) return er('CPF inválido. Confira os números.');
     if (telD && telD.length < 10) return er('Telefone incompleto. Use DDD + número.');
-    dados = { nascimento: v('pn') || null, rg: v('pr'), cpf: cpfD ? cpfFmt(cpfD) : '', ra: v('pa'), telefone: telD ? foneFmt(telD) : '', email_inst: v('pi'), endereco: v('pe') };
+    const en = lerEnd('u', '_' + id); if (en.erro) return er(en.erro);
+    dados = Object.assign({ nascimento: v('pn') || null, rg: v('pr'), cpf: cpfD ? cpfFmt(cpfD) : '', ra: v('pa'), telefone: telD ? foneFmt(telD) : '', email_inst: v('pi') }, en.dados);
   }
   b.disabled = true;
   try {
@@ -622,9 +641,9 @@ async function gerarRelatorio() {
     const [pv, ms] = await Promise.all([sb.from('membros_privado').select('*'), sb.from('membros').select('id,numero,nome,email,cargo,gerencia,area,ativo,entrada').order('numero')]);
     if (pv.error) throw pv.error; if (ms.error) throw ms.error;
     const P = {}; (pv.data || []).forEach(x => { P[x.membro_id] = x; });
-    const COLS = ['ID UTFalcon', 'Nome', 'E-mail de login', 'Cargo', 'Gerência', 'Área', 'Entrada na equipe', 'Situação', 'CPF', 'RG', 'RA', 'Data de nascimento', 'Telefone', 'E-mail institucional', 'Endereço'];
+    const COLS = ['ID UTFalcon', 'Nome', 'E-mail de login', 'Cargo', 'Gerência', 'Área', 'Entrada na equipe', 'Situação', 'CPF', 'RG', 'RA', 'Data de nascimento', 'Telefone', 'E-mail institucional', 'Rua', 'Número', 'CEP', 'Cidade', 'Estado'];
     const linhas = (ms.data || []).filter(passaFiltro).map(m => { const p = P[m.id] || {}; return [m.numero, m.nome, m.email, nomeCargo(m), m.gerencia || '', m.area || (lugar(m) === 'Gestão' ? 'Gestão' : ''), mesAno2(m.entrada), m.ativo ? 'Ativo' : 'Inativo',
-      p.cpf || '', p.rg || '', p.ra || '', dataBr2(p.nascimento), p.telefone || '', p.email_inst || '', p.endereco || '']; });
+      p.cpf || '', p.rg || '', p.ra || '', dataBr2(p.nascimento), p.telefone || '', p.email_inst || '', p.end_rua || (p.end_cidade ? '' : p.endereco) || '', p.end_numero || '', p.end_cep || '', p.end_cidade || '', p.end_uf || '']; });
     const dia = new Date(Date.now() - 3 * 3600000).toISOString().slice(0, 10), nome = 'UTFalcon-membros-' + dia;
     if (window.XLSX) {
       const ws = XLSX.utils.aoa_to_sheet([COLS, ...linhas]);
@@ -941,10 +960,10 @@ async function telaConta() {
     <input id="pf" type="file" accept="image/*" hidden onchange="enviarFoto(this)"></div></div><p id="fe" class="err"></p></section>
     <section><h3>Dados pessoais</h3><p class="meta">Visíveis para você e para a gestão (capitão, vice-capitão e gerentes), para uso em cadastros e envios à UTFPR.</p>
     <div class="grid2">${campo('nas', 'Data de nascimento', v.nascimento, 'date')}${campo('rg', 'RG', v.rg, 'text', 30)}
-    ${campo('cpf', 'CPF', v.cpf, 'text', 14)}${campo('ra', 'RA (Registro Acadêmico)', v.ra, 'text', 20)}
+    ${campo('cpf', 'CPF', v.cpf, 'text', 14)}${campo('ra', 'RA (Registro Acadêmico) · é o seu login', v.ra, 'text', 20)}
     ${campo('tel', 'Telefone (WhatsApp)', v.telefone, 'tel', 17, 'tel')}${campo('en', 'Entrada no projeto (mês e ano)', EU.entrada ? String(EU.entrada).slice(0, 7) : '', 'month')}
     ${campo('ei', 'E-mail institucional', v.email_inst, 'email', 120)}</div>
-    ${campo('end', 'Endereço', v.endereco, 'text', 200)}
+    <h3 style="margin:18px 0 0">Endereço</h3>${camposEnd('ec', '', v)}
     <label class="chk" style="margin-top:10px"><input type="checkbox" id="cv" ${v.contato_visivel === false ? '' : 'checked'}>Mostrar meu telefone, RA e e-mail institucional aos colegas na aba Membros</label>
     <p id="ce" class="err"></p><button class="full" onclick="salvarConta()">Salvar dados</button></section>
     <section><h3>Alterar senha</h3><div class="grid2"><div><label for="s1">Nova senha (mínimo 8 caracteres)</label><input id="s1" type="password" autocomplete="new-password"></div>
@@ -976,6 +995,33 @@ function foneFmt(t) {
   return `(${ddd}) ${r.slice(0, 4)}` + (r.length > 4 ? '-' + r.slice(4, 8) : '');
 }
 const soDig = t => String(t || '').replace(/\D/g, '');
+const UFS = ['AC','AL','AP','AM','BA','CE','DF','ES','GO','MA','MT','MS','MG','PA','PB','PR','PE','PI','RJ','RN','RS','RO','RR','SC','SP','SE','TO'];
+const cepFmt = t => { const d = soDig(t).slice(0, 8); return d.length > 5 ? d.slice(0, 5) + '-' + d.slice(5) : d; };
+// Texto do endereço montado a partir dos campos (ou o texto antigo, se ainda não foi separado).
+const endFmt = p => {
+  const rua = [p.end_rua, p.end_numero].filter(Boolean).join(', '), cid = [p.end_cidade, p.end_uf].filter(Boolean).join('/');
+  const m = [rua, cid, p.end_cep ? 'CEP ' + p.end_cep : ''].filter(Boolean).join(' – ');
+  return m || p.endereco || '';
+};
+// Campos de endereço: pre = prefixo dos ids; suf = sufixo (id da pessoa).
+const camposEnd = (pre, suf, p) => {
+  const i = k => pre + k + suf, v = x => esc(x || '');
+  return `<div class="grid2"><div><label for="${i('r')}">Rua</label><input id="${i('r')}" maxlength="120" value="${v(p.end_rua)}"></div>
+    <div><label for="${i('n')}">Número</label><input id="${i('n')}" maxlength="15" value="${v(p.end_numero)}"></div>
+    <div><label for="${i('c')}">CEP</label><input id="${i('c')}" inputmode="numeric" maxlength="9" value="${v(p.end_cep)}" oninput="this.value=cepFmt(this.value)"></div>
+    <div><label for="${i('d')}">Cidade</label><input id="${i('d')}" maxlength="80" value="${v(p.end_cidade)}"></div>
+    <div><label for="${i('u')}">Estado</label><select id="${i('u')}"><option value="">—</option>${UFS.map(u => `<option ${u === p.end_uf ? 'selected' : ''}>${u}</option>`).join('')}</select></div></div>
+    ${!p.end_rua && !p.end_cidade && p.endereco ? `<p class="meta" style="margin:6px 0 0">Endereço antigo (preencha os campos acima): ${esc(p.endereco)}</p>` : ''}`;
+};
+// Lê os campos; devolve { erro } ou { dados }.
+const lerEnd = (pre, suf) => {
+  const g = k => ($(pre + k + suf).value || '').trim();
+  const cep = soDig(g('c'));
+  if (cep && cep.length !== 8) return { erro: 'CEP incompleto. Use os 8 números.' };
+  const d = { end_rua: g('r'), end_numero: g('n'), end_cep: cep ? cepFmt(cep) : '', end_cidade: g('d'), end_uf: g('u') };
+  d.endereco = endFmt(d);
+  return { dados: d };
+};
 function cpfOk(d) {
   if (d.length !== 11 || /^(\d)\1{10}$/.test(d)) return false;
   for (const n of [9, 10]) { let t = 0; for (let i = 0; i < n; i++) t += +d[i] * (n + 1 - i); if ((t * 10 % 11) % 10 !== +d[n]) return false; }
@@ -985,11 +1031,13 @@ const cpfFmt = d => d.replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, '$1.$2.$3-$4');
 async function salvarConta() {
   const cpfD = soDig($('cpf').value);
   if (cpfD && !cpfOk(cpfD)) return nota('ce', 'CPF inválido. Confira os números.');
+  if (raNorm($('ra').value).length < 5) return nota('ce', 'O RA é o seu login: informe o RA completo.');
   const telD = soDig($('tel').value);
   if (telD && telD.length < 10) return nota('ce', 'Telefone incompleto. Use DDD + número.');
-  const e1 = await sb.from('membros_privado').upsert({ membro_id: EU.id, nascimento: $('nas').value || null, rg: $('rg').value.trim(),
-    cpf: cpfD ? cpfFmt(cpfD) : '', ra: $('ra').value.trim(), telefone: telD ? foneFmt(telD) : '', email_inst: $('ei').value.trim(), endereco: $('end').value.trim(), contato_visivel: $('cv').checked }, { onConflict: 'membro_id' });
-  if (e1.error) return nota('ce', 'Não consegui salvar: ' + e1.error.message);
+  const en = lerEnd('ec', ''); if (en.erro) return nota('ce', en.erro);
+  const e1 = await sb.from('membros_privado').upsert(Object.assign({ membro_id: EU.id, nascimento: $('nas').value || null, rg: $('rg').value.trim(),
+    cpf: cpfD ? cpfFmt(cpfD) : '', ra: $('ra').value.trim(), telefone: telD ? foneFmt(telD) : '', email_inst: $('ei').value.trim(), contato_visivel: $('cv').checked }, en.dados), { onConflict: 'membro_id' });
+  if (e1.error) return nota('ce', e1.error.code === '23505' ? 'Este RA já está cadastrado em outra conta. Confira os números.' : 'Não consegui salvar: ' + e1.error.message);
   const e2 = await sb.from('membros').update({ entrada: $('en').value ? $('en').value + '-01' : null }).eq('id', EU.id);
   if (e2.error) return nota('ce', 'Não consegui salvar a entrada: ' + e2.error.message);
   EU.entrada = $('en').value ? $('en').value + '-01' : null;
@@ -1157,7 +1205,7 @@ const itemAprov = x => `<div class="item"><div class="top"><span><b>${esc(x.memb
 const itemHon = x => `<div class="item"><div class="top"><span class="mhon">${medalha(x.tipo, 34)}<span><b>${esc(x.membro ? x.membro.nome : '—')}</b><br><span class="meta">${esc(x.titulo)} · ${dataHon(x)}${x.obs ? ' · ' + esc(x.obs) : ''}</span></span></span>
   <span class="tag ${tagSt(x.status)}">${esc(x.status)}</span></div>
   ${x.decisor ? `<div class="meta" style="margin-top:6px">${esc(x.status)} por ${esc(x.decisor)}</div>` : ''}
-  <div class="acts">${x.membro_id === EU.id ? '<span class="meta">Outra pessoa da capitania decide a sua própria honraria.</span>'
+  <div class="acts">${x.membro_id === EU.id && CG.alcance !== 'Todos' ? '<span class="meta">Outra pessoa da capitania decide a sua própria honraria.</span>'
     : x.status === 'Pendente' ? `<button class="sm" onclick="decHon('${x.id}','Aprovada')">Aprovar</button><button class="sm bad" onclick="decHon('${x.id}','Recusada')">Recusar</button>`
     : `<button class="sm sec" onclick="decHon('${x.id}','Pendente')">Reabrir análise</button>`}</div></div>`;
 function ajustaLocalEd(id) {
