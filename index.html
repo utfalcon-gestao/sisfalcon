@@ -287,6 +287,30 @@ section>.pr.top:first-of-type{border-top:0}
 .kovprog .kprog{flex:1;min-width:24px;margin:0;height:5px}
 .kovpct{font-size:.7rem;min-width:30px;text-align:right;font-variant-numeric:tabular-nums}
 @media(max-width:760px){.khome-grid{grid-template-columns:1fr}.khome-card{padding:11px 12px}}
+
+/* ---- Ajustes de densidade: menos altura por linha e menos respiro no menu ---- */
+.side nav .grp{margin-top:10px;margin-bottom:3px;line-height:1.15}
+.side nav .grp:first-child{margin-top:2px}
+.nv{padding:5px 10px;gap:8px;min-height:31px;line-height:1.2;margin-bottom:0}
+.side nav{display:flex;flex-direction:column;align-items:stretch}
+.arl{padding:3px 5px;gap:8px;min-height:30px}
+.khome-grid{gap:8px;margin-bottom:10px}
+.khome-card{padding:9px 11px}
+.khome-card .kprog{margin:4px 0 3px;height:5px}
+.koverview th{padding:3px 4px;line-height:1.15}
+.koverview td{padding:3px 4px;line-height:1.15}
+.koverview tfoot td{padding:4px}
+.kovsub{margin-top:0;line-height:1.1}
+.kmy-list{max-height:170px;overflow-y:auto;margin-top:6px;border-top:1px solid var(--line)}
+.kmy-task{padding:5px 0;border-bottom:1px solid var(--line)}
+.kmy-task:last-child{border-bottom:0}
+.kmy-task .top{gap:6px;align-items:flex-start}
+.kmy-task-title{font-size:.78rem;line-height:1.25;min-width:0;overflow-wrap:anywhere}
+.kmy-task-origin{font-size:.68rem!important;line-height:1.2!important;margin-top:2px}
+.kmy-task-desc{font-size:.68rem!important;line-height:1.2!important;margin-top:2px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.kmy-task-actions{display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin-top:4px}
+.kmy-task-actions button,.kmy-task-actions .btnl{padding:3px 7px;font-size:.7rem}
+@media(max-width:860px){.khome-grid{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -989,7 +1013,9 @@ async function blocoIni() {
     }
     // Responsabilidades do quadro: concluídas só contam depois da aprovação.
     try {
-      const tr = await sb.from('kanban_cartoes').select('id,status').eq('responsavel', EU.id);
+      const tr = await sb.from('kanban_cartoes')
+        .select('id,titulo,descricao,link,area,status,responsavel,criado_em')
+        .eq('responsavel', EU.id).order('criado_em', { ascending: false });
       if (!tr.error) {
         const tarefas = tr.data || [];
         const total = tarefas.length;
@@ -997,11 +1023,25 @@ async function blocoIni() {
         const aguardando = tarefas.filter(x => x.status === 'aguardando_aprovacao').length;
         const abertas = total - concluidas;
         const pct = total ? Math.round(concluidas * 100 / total) : 0;
-        const temQuadro = AREAS.some(a => a.area === EU.area);
-        painelMinhasTarefas = `<section class="khome-card khome-personal-card"><div class="top"><div><h3 style="margin:0">Minhas tarefas</h3><p class="meta" style="margin:3px 0 0">Atribuídas a você</p></div><span class="kst ${abertas ? 'em_andamento' : 'concluida'}">${abertas} em aberto</span></div>
+        const temQuadro = AREAS.some(a => a.area === EU.area && podeVerArea(a));
+        const listaTarefas = tarefas.map(x => {
+          const status = statusKanban(x.status);
+          const interna = String(x.area || '').startsWith('__utfalcon_gestao_');
+          const outraArea = !interna && x.area !== EU.area;
+          const origem = nomeOrigemKanban(x.area);
+          const atribuicao = interna ? `Quadro interno · ${origem}`
+            : outraArea ? `Atribuída por outra área · ${origem}` : `Sua área · ${origem}`;
+          const botoes = `${x.status === 'pendente' ? `<button class="sm sec" onclick="kanbanAcaoMinhaTarefa('${x.id}','iniciar')">Iniciar</button>` : ''}${['pendente','em_andamento'].includes(x.status) ? `<button class="sm" onclick="kanbanAcaoMinhaTarefa('${x.id}','concluir')">Solicitar conclusão</button>` : ''}`;
+          return `<div class="kmy-task"><div class="top"><b class="kmy-task-title">${esc(x.titulo)}</b><span class="kst ${status[1]}">${status[0]}</span></div>
+            <div class="meta kmy-task-origin">${esc(atribuicao)}</div>
+            ${x.descricao ? `<div class="meta kmy-task-desc">${esc(x.descricao)}</div>` : ''}
+            <div class="kmy-task-actions">${botoes}${linkOk(x.link) ? `<a class="btnl sm sec" href="${esc(x.link)}" target="_blank" rel="noopener noreferrer">Abrir link</a>` : ''}</div></div>`;
+        }).join('');
+        painelMinhasTarefas = `<section class="khome-card khome-personal-card"><div class="top"><div><h3 style="margin:0">Minhas tarefas</h3><p class="meta" style="margin:3px 0 0">Atribuídas a você, inclusive por outras áreas</p></div><span class="kst ${abertas ? 'em_andamento' : 'concluida'}">${abertas} em aberto</span></div>
           <div class="top" style="margin-top:7px"><b>${pct}% concluído</b><span class="meta">${concluidas}/${total} tarefas</span></div>
           <div class="kprog" role="progressbar" aria-label="Progresso das tarefas" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${pct}%"></i></div>
           <div class="meta">${total ? `${abertas} em aberto${aguardando ? ' · ' + aguardando + ' aguardando aprovação' : ''}` : 'Você ainda não tem tarefas atribuídas.'}</div>
+          ${total ? `<div class="kmy-list">${listaTarefas}</div>` : ''}
           ${temQuadro ? '<div class="acts"><button class="sm" onclick="abrirQuadroDaMinhaArea()">Abrir meu quadro</button></div>' : ''}</section>`;
       }
     } catch (e) { /* O restante do início continua disponível se o quadro não carregar. */ }
@@ -1019,7 +1059,19 @@ async function blocoIni() {
       h += `<div class="khome-grid">${painelVisaoGeral}${painelMinhasTarefas}</div>`;
     }
 
-    // O coordenador vê no início quantas entregas da própria área aguardam aprovação.
+    // A pessoa responsável pode movimentar o estado da própria tarefa mesmo quando
+// ela foi atribuída por um quadro de outra área que não está no seu menu.
+async function kanbanAcaoMinhaTarefa(id, acao) {
+  if (acao === 'iniciar' && !confirm('Iniciar esta tarefa?')) return;
+  if (acao === 'concluir' && !confirm('Enviar esta tarefa para aprovação de quem coordena a área de origem?')) return;
+  const rpc = acao === 'iniciar' ? 'kanban_iniciar_tarefa' : 'kanban_solicitar_conclusao';
+  const r = await sb.rpc(rpc, { p_cartao: id });
+  if (r.error) return nota('gerr', 'Não consegui atualizar a tarefa: ' + msg(r.error));
+  await telaIni();
+  nota('gerr', acao === 'iniciar' ? 'Tarefa iniciada.' : 'Conclusão solicitada. A coordenação da área de origem fará a análise.', true);
+}
+
+// O coordenador vê no início quantas entregas da própria área aguardam aprovação.
     if (EU.cargo === 'Coordenador' && EU.area) {
       const ap = await sb.from('kanban_cartoes').select('id', { count: 'exact', head: true })
         .eq('area', EU.area).eq('status', 'aguardando_aprovacao');
@@ -1902,8 +1954,14 @@ const kanbanResponsavelElegivel = (m, espaco = areaAtual()) => {
     return cap || (m.cargo === 'Gerente' && m.gerencia === 'Administrativo');
   if (espaco && espaco.interno === 'gerencia_projetos')
     return cap || (m.cargo === 'Gerente' && m.gerencia === 'Projetos');
-  return m.area === (espaco && espaco.area) && !sa(m.cargo).includes('conselheiro')
+  // Em quadros operacionais, a atribuição pode cruzar áreas.
+  // Conselheiros e integrantes da Qualidade continuam inelegíveis.
+  return !sa(m.cargo).includes('conselheir')
     && ![m.area, m.gerencia, m.cargo].some(v => sa(v).includes('qualidade'));
+};
+const nomeOrigemKanban = area => {
+  const interno = Object.values(ESPACOS_GESTAO).find(x => x.area === area);
+  return interno ? interno.nome : (area || 'Área não identificada');
 };
 const podeAprovarTarefaKanban = espaco => {
   if (!espaco) return false;
@@ -1937,9 +1995,7 @@ async function telaQuadro(chave, a) {
   if (c.error || k.error) return nota('gerr', (c.error || k.error).message);
   QCOL = c.data || []; QCAR = k.data || [];
   const diretorio = d.data || [];
-  QMEM = a.interno
-    ? diretorio.filter(m => kanbanResponsavelElegivel(m, a))
-    : diretorio.filter(m => m.area === a.area && kanbanResponsavelElegivel(m, a));
+  QMEM = diretorio.filter(m => kanbanResponsavelElegivel(m, a));
   QMEM.sort((x, y) => x.nome.localeCompare(y.nome, 'pt-BR'));
   desenharQuadro();
 }
@@ -2010,12 +2066,17 @@ function abrirCartao(id, col) {
   const podeDecidir = coord && x.status === 'aguardando_aprovacao';
   const responsaveis = QMEM.filter(m => kanbanResponsavelElegivel(m, areaAtual()) || m.id === x.responsavel);
   const atualForaDoDiretorio = x.responsavel && !QMEM.some(m => m.id === x.responsavel);
+  const rotuloResponsavelKanban = m => {
+    if (areaAtual()?.interno) return `${m.nome} · ${m.cargo}`;
+    const origem = m.area || m.gerencia || 'Gestão';
+    return `${m.nome}${origem !== areaAtual()?.area ? ' · ' + origem : ''}`;
+  };
   QF = { id: id || null, col: x.coluna_id };
   $('kform').innerHTML = `<section><div class="top"><h3>${id ? (ed ? 'Editar cartão' : 'Cartão') : 'Novo cartão'}</h3>${id ? `<span class="kst ${status[1]}">${status[0]}</span>` : ''}</div>
     <label for="kq_t">Título</label><input id="kq_t" maxlength="120" value="${esc(x.titulo || '')}" ${dis}>
     <label for="kq_d">Descrição</label><textarea id="kq_d" rows="4" maxlength="2000" ${dis}>${esc(x.descricao || '')}</textarea>
     <label for="kq_l">Link (https://…)</label><input id="kq_l" type="url" maxlength="600" value="${esc(x.link || '')}" ${dis}>
-    <div class="grid2"><div><label for="kq_r">Responsável</label><select id="kq_r" ${dis}><option value="">— ninguém</option>${atualForaDoDiretorio ? `<option value="${x.responsavel}" selected>Responsável atual (fora do diretório)</option>` : ''}${responsaveis.map(m => `<option value="${m.id}" ${m.id === x.responsavel ? 'selected' : ''}>${esc(m.nome)}${!kanbanResponsavelElegivel(m, areaAtual()) ? ' · atribuição atual' : ''}</option>`).join('')}</select><p class="meta">${areaAtual()?.interno === 'capitania' ? 'Somente capitão e vice-capitão podem receber tarefas neste espaço.' : areaAtual()?.interno ? 'Somente a capitania e o gerente desta gerência podem receber tarefas neste espaço.' : 'Conselheiros e integrantes da Qualidade não podem receber novas tarefas.'}</p></div>
+    <div class="grid2"><div><label for="kq_r">Responsável</label><select id="kq_r" ${dis}><option value="">— ninguém</option>${atualForaDoDiretorio ? `<option value="${x.responsavel}" selected>Responsável atual (fora do diretório)</option>` : ''}${responsaveis.map(m => `<option value="${m.id}" ${m.id === x.responsavel ? 'selected' : ''}>${esc(rotuloResponsavelKanban(m))}${!kanbanResponsavelElegivel(m, areaAtual()) ? ' · atribuição atual' : ''}</option>`).join('')}</select><p class="meta">${areaAtual()?.interno === 'capitania' ? 'Somente capitão e vice-capitão podem receber tarefas neste espaço.' : areaAtual()?.interno ? 'Somente a capitania e o gerente desta gerência podem receber tarefas neste espaço.' : 'Você pode atribuir a qualquer membro ativo de outra área, exceto conselheiros e integrantes da Qualidade. A área de origem continuará identificada nas Minhas tarefas.'}</p></div>
     <div><label for="kq_c">Coluna</label><select id="kq_c" ${dis}>${QCOL.map(c => `<option value="${c.id}" ${c.id === x.coluna_id ? 'selected' : ''}>${esc(c.nome)}</option>`).join('')}</select></div></div>
     ${x.conclusao_observacao ? `<p class="meta"><b>Orientação ${areaAtual()?.interno ? 'da gestão' : 'do coordenador'}:</b> ${esc(x.conclusao_observacao)}</p>` : ''}
     <p class="err" id="kq_e"></p><div class="acts">${ed ? '<button class="sm" onclick="salvarCartao(this)">Salvar</button>' : ''}${linkOk(x.link) ? `<a class="btnl sm sec" href="${esc(x.link)}" target="_blank" rel="noopener noreferrer">Abrir link</a>` : ''}${ed && id ? '<button class="sm bad" onclick="excluirCartao()">Excluir</button>' : ''}<button class="sm sec" onclick="QF=null;$('kform').innerHTML=''">Fechar</button></div>
