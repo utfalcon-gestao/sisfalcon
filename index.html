@@ -219,6 +219,24 @@ section>.pr.top:first-of-type{border-top:0}
 .pl select{padding:6px 8px;font-size:.88rem}
 .pn{line-height:1.25;min-width:0}
 @media(max-width:620px){.pl{grid-template-columns:1fr 1fr}.pn{grid-column:1/-1}}
+
+/* ---- Áreas: pastas e arquivos ---- */
+.arl{display:flex;align-items:center;gap:10px;padding:7px 6px;border-top:1px solid var(--line);border-radius:6px}
+.arl:first-child{border-top:0}
+.arl:hover{background:#fff7ed}
+.ari{flex:none;display:flex}
+.arn{flex:1;min-width:0;font-weight:600;font-size:inherit;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink);text-decoration:none;background:none;border:0;padding:0;text-align:left;cursor:pointer}
+.arn:hover{background:none;color:var(--ord);text-decoration:underline}
+.arm{color:var(--mut);font-size:.8rem;white-space:nowrap;max-width:45%;overflow:hidden;text-overflow:ellipsis}
+.ara{display:flex;gap:2px;flex:none}
+.ib{background:transparent;color:var(--mut);border:0;padding:5px;border-radius:6px;display:flex}
+.ib:hover{background:#f3f4f6;color:var(--ink)}
+.ib.del:hover{background:#fef2f2;color:var(--err)}
+.abc{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:.9rem}
+.abc .sep{color:var(--mut)}
+.abc .lnk{font-weight:600;font-size:.9rem}
+.abc .at{font-weight:700}
+@media(max-width:520px){.arm{display:none}}
 </style>
 </head>
 <body>
@@ -250,7 +268,7 @@ const ICO = {
   pass: '<path d="M7 8h12l-3-3M17 16H5l3 3"/>',
   menu: '<path d="M4 7h16M4 12h16M4 17h16"/>'
 };
-const ic = k => `<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICO[k]}</svg>`;
+const ic = k => `<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICO[k] || ICO.docs}</svg>`;
 
 if (typeof SUPABASE_URL === 'undefined' || !/^https:\/\/.+\.supabase\.co$/.test(SUPABASE_URL)) {
   app.innerHTML = '<div class="lg"><div class="lgc"><h1>Falta configurar</h1><p class="meta">Confira SUPABASE_URL e SUPABASE_KEY no arquivo config.js.</p></div></div>';
@@ -371,21 +389,36 @@ function telaTrocaObrigatoria() {
 }
 
 /* ---------- Menu lateral ---------- */
-const abas = () => [
-  ['ini', 'Início', true, 'Meu espaço'],
-  ['reun', 'Reuniões', true, 'Meu espaço'],
-  ['mem', 'Membros', true, 'Meu espaço'],
-  ['falt', 'Minha frequência', true, 'Meu espaço'],
-  ['traj', 'Minha trajetória', true, 'Meu espaço'],
-  ['conta', 'Minha conta', true, 'Meu espaço'],
-  ['tick', 'Tickets', true, 'Meu espaço'],
-  ['docs', 'Documentos', true, 'Secretaria'],
-  ['nova', 'Nova reunião', CG.criar, 'Gestão'],
-  ['freq', 'Frequência da equipe', CG.frequencia, 'Gestão'],
-  ['just', 'Justificativas', PJ(), 'Gestão'],
-  ['aprov', 'Aprovações', CG.trajetoria, 'Gestão'],
-  ['pass', 'Pacotes', CG.alcance === 'Todos', 'Gestão']
-].filter(a => a[2]);
+const ORD_GER = ['Projetos', 'Administrativo'];
+// Quem vê a área: o próprio pessoal da área, o gerente da gerência e a capitania.
+const podeVerArea = a => CG.alcance === 'Todos' || (CG.alcance === 'Gerência' && !!EU.gerencia && EU.gerencia === a.gerencia) || (!!EU.area && EU.area === a.area);
+// Quem edita: capitania, gerente da gerência, coordenador da área e conselheiro com edição liberada.
+const podeEditArea = a => CG.alcance === 'Todos' || (CG.alcance === 'Gerência' && !!EU.gerencia && EU.gerencia === a.gerencia)
+  || (!!EU.area && EU.area === a.area && (EU.cargo === 'Coordenador' || (EU.cargo === 'Conselheiro' && !!EU.edita_area)));
+const abas = () => {
+  const L = [
+    ['ini', 'Início', true, 'Meu espaço'],
+    ['reun', 'Reuniões', true, 'Meu espaço'],
+    ['mem', 'Membros', true, 'Meu espaço'],
+    ['falt', 'Minha frequência', true, 'Meu espaço'],
+    ['traj', 'Minha trajetória', true, 'Meu espaço'],
+    ['conta', 'Minha conta', true, 'Meu espaço'],
+    ['tick', 'Tickets', true, 'Meu espaço'],
+    ['docs', 'Documentos', true, 'Secretaria'],
+    ['nova', 'Nova reunião', CG.criar, 'Gestão'],
+    ['freq', 'Frequência da equipe', CG.frequencia, 'Gestão'],
+    ['just', 'Justificativas', PJ(), 'Gestão'],
+    ['aprov', 'Aprovações', CG.trajetoria, 'Gestão'],
+    ['pass', 'Pacotes', CG.alcance === 'Todos', 'Gestão']
+  ];
+  const ar = AREAS.map((a, i) => [a, i]).filter(([a]) => podeVerArea(a))
+    .sort(([a], [b]) => (ORD_GER.indexOf(a.gerencia) + 1 || 99) - (ORD_GER.indexOf(b.gerencia) + 1 || 99) || a.area.localeCompare(b.area, 'pt-BR'))
+    .map(([a, i]) => ['ar:' + i, a.area, true, a.gerencia]);
+  const k = L.findIndex(x => x[3] === 'Gestão');
+  L.splice(k < 0 ? L.length : k, 0, ...ar);
+  return L.filter(a => a[2]);
+};
+const tituloAba = () => ABA.startsWith('ar:') ? esc((AREAS[+ABA.slice(3)] || {}).area || 'Área') : TIT[ABA];
 const TIT = { ini: 'Início', falt: 'Minha frequência', traj: 'Minha trajetória', conta: 'Minha conta', docs: 'Documentos', reun: 'Reuniões', nova: 'Nova reunião', freq: 'Frequência', just: 'Justificativas', mem: 'Membros', aprov: 'Aprovações', tick: 'Tickets', pass: 'Pacotes' };
 
 function gaveta(a) { $('sd').classList.toggle('open', a); $('sc').classList.toggle('on', a); }
@@ -400,7 +433,8 @@ function casca() {
     <div class="app"><aside class="side" id="sd"><img class="logo" src="${LOGO}" alt="UTFalcon"><nav>${nav}</nav>
       <div class="usr"><button class="me" onclick="irPara('conta')">${avatar(EU.nome, 38, FOTOS[EU.id])}<span><b>${esc(EU.nome)}</b><small>${esc(nomeCargo(EU))}</small></span></button>
       <button class="sec sm" onclick="sair()">Sair</button></div></aside>
-    <main class="main"><div class="phd"><h1>${TIT[ABA]}</h1></div><p class="err" id="gerr" role="alert"></p><div id="ct"></div></main></div>`;
+    <main class="main"><div class="phd"><h1>${tituloAba()}</h1></div><p class="err" id="gerr" role="alert"></p><div id="ct"></div></main></div>`;
+  if (ABA.startsWith('ar:')) return telaArea();
   ({ ini: telaIni, falt: telaFalt, mem: telaMem, conta: telaConta, traj: telaTraj, docs: telaDocs, aprov: telaAprov, reun: telaReun, nova: telaNova, freq: telaFreq, just: telaJust, tick: telaTick, pass: telaPass })[ABA]();
 }
 
@@ -1458,6 +1492,123 @@ async function rmDoc(id) {
   const { error } = await sb.from('documentos').delete().eq('id', id);
   if (error) return nota('gerr', error.message);
   telaDocs();
+}
+
+/* ---------- Áreas: pastas e arquivos (só links do Drive) ---------- */
+const TIPOS_ARQ = {
+  documento: ['Documento', '#2563eb'], pdf: ['PDF', '#dc2626'], planilha: ['Planilha', '#059669'],
+  foto: ['Fotos', '#7c3aed'], video: ['Vídeos', '#db2777'], outro: ['Outro', '#6b7280']
+};
+const ICA = {
+  pasta: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+  documento: '<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/>',
+  pdf: '<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 14h2.5a1.5 1.5 0 0 0 0-3H9v6"/>',
+  planilha: '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 10h16M4 15h16M10 4v16"/>',
+  foto: '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="11" r="2"/><path d="M21 16l-5-5-8 8"/>',
+  video: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9.5v5l4.5-2.5z"/>',
+  outro: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3A4 4 0 0 0 11 18.7l1-1"/>'
+};
+const icA = (t, px) => `<svg viewBox="0 0 24 24" width="${px || 20}" height="${px || 20}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICA[t] || ICA.outro}</svg>`;
+const ICL = { edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>', del: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>' };
+const icS = k => `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICL[k]}</svg>`;
+
+let ARA = '', PASTA = null, ITENS = [], AQ = '', AT = '', AFORM = null;
+const areaAtual = () => AREAS.find(a => a.area === ARA);
+const itemPor = id => ITENS.find(x => x.id === id);
+const caminho = id => { const c = []; let x = itemPor(id); while (x) { c.unshift(x); x = x.pai_id ? itemPor(x.pai_id) : null; } return c; };
+const descend = id => ITENS.filter(x => x.pai_id === id).reduce((n, x) => n + 1 + descend(x.id), 0);
+
+async function telaArea() {
+  const chave = ABA, a = AREAS[+ABA.slice(3)];
+  if (!a) return;
+  if (ARA !== a.area) { ARA = a.area; PASTA = null; AQ = ''; AT = ''; AFORM = null; }
+  const r = await sb.from('area_itens').select('*').eq('area', a.area);
+  if (ABA !== chave) return;                       // a pessoa já foi para outra tela
+  if (r.error) return nota('gerr', r.error.message);
+  ITENS = r.data || [];
+  desenharArea();
+}
+
+function desenharArea() {
+  const a = areaAtual(), ed = podeEditArea(a);
+  $('ct').innerHTML = `<section class="cp"><div class="tb">
+      <input id="aq" type="search" placeholder="Buscar nesta área" aria-label="Buscar nesta área" value="${esc(AQ)}" oninput="AQ=this.value;listaArea()">
+      <select id="at" aria-label="Filtrar por tipo" onchange="AT=this.value;listaArea()"><option value="">Todos os tipos</option>${Object.entries(TIPOS_ARQ).map(([k, v]) => `<option value="${k}" ${k === AT ? 'selected' : ''}>${v[0]}</option>`).join('')}</select>
+      ${ed ? `<span class="acts" id="abt" style="margin:0"><button class="sm" onclick="formArea('pasta')">+ Pasta</button><button class="sm" onclick="formArea('link')">+ Arquivo</button></span>` : ''}
+    </div><div id="aform"></div></section><section class="cp" id="alst"></section>`;
+  listaArea();
+  if (AFORM) formArea(AFORM.kind, AFORM.id);
+}
+
+function listaArea() {
+  const a = areaAtual(), ed = podeEditArea(a), q = sa(AQ.trim()), busca = !!(q || AT);
+  if (PASTA && !itemPor(PASTA)) PASTA = null;
+  const ordem = (x, y) => (x.tipo === 'pasta' ? 0 : 1) - (y.tipo === 'pasta' ? 0 : 1) || x.nome.localeCompare(y.nome, 'pt-BR');
+  const lista = (busca
+    ? ITENS.filter(x => (!AT || x.tipo === AT) && (!q || sa(x.nome).includes(q)))
+    : ITENS.filter(x => (x.pai_id || null) === PASTA)).sort(ordem);
+  if ($('abt')) $('abt').style.display = busca ? 'none' : '';
+  const trilha = busca ? `<span class="meta">Resultados em toda a área</span>`
+    : `<span class="abc"><button class="lnk" onclick="abrirPasta(null)">${esc(a.area)}</button>${caminho(PASTA).map((p, i, v) => `<span class="sep">›</span>${i === v.length - 1 ? `<span class="at">${esc(p.nome)}</span>` : `<button class="lnk" onclick="abrirPasta('${p.id}')">${esc(p.nome)}</button>`}`).join('')}</span>`;
+  const linha = x => {
+    const pasta = x.tipo === 'pasta', t = pasta ? ['Pasta', '#E8710A'] : (TIPOS_ARQ[x.tipo] || TIPOS_ARQ.outro);
+    const nome = pasta ? `<button class="arn" onclick="abrirPasta('${x.id}')">${esc(x.nome)}</button>`
+      : `<a class="arn" href="${esc(x.url)}" target="_blank" rel="noopener noreferrer" title="Abrir no Google Drive">${esc(x.nome)}</a>`;
+    const meta = busca ? caminho(x.pai_id).map(p => p.nome).join(' / ') || a.area
+      : pasta ? (n => n + (n === 1 ? ' item' : ' itens'))(ITENS.filter(c => c.pai_id === x.id).length) : t[0];
+    return `<div class="arl"><span class="ari" style="color:${t[1]}">${icA(x.tipo)}</span>${nome}<span class="arm">${esc(meta)}</span>
+      ${ed ? `<span class="ara"><button class="ib" aria-label="Editar" onclick="formArea('${pasta ? 'pasta' : 'link'}','${x.id}')">${icS('edit')}</button><button class="ib del" aria-label="Excluir" onclick="excluirItem('${x.id}')">${icS('del')}</button></span>` : ''}</div>`;
+  };
+  $('alst').innerHTML = `<div class="top" style="margin-bottom:6px">${trilha}<span class="meta">${lista.length} ${lista.length === 1 ? 'item' : 'itens'}${ed ? '' : ' · somente leitura'}</span></div>`
+    + (lista.map(linha).join('') || `<p class="meta" style="margin:8px 0 2px">${busca ? 'Nada encontrado.' : 'Esta pasta está vazia.' + (ed ? ' Use + Pasta ou + Arquivo.' : '')}</p>`);
+}
+
+function abrirPasta(id) { PASTA = id; AQ = ''; AT = ''; AFORM = null; desenharArea(); }
+
+function autoTipo(u) {
+  const t = /docs\.google\.com\/spreadsheets|\.xlsx?(\?|$)/i.test(u) ? 'planilha'
+    : /docs\.google\.com\/(document|presentation)|\.docx?(\?|$)/i.test(u) ? 'documento'
+    : /\.pdf(\?|$)/i.test(u) ? 'pdf' : '';
+  if (t && $('af_t')) $('af_t').value = t;
+}
+
+function formArea(kind, id) {
+  AFORM = { kind, id: id || null };
+  const x = id ? itemPor(id) || {} : {}, pasta = kind === 'pasta';
+  $('aform').innerHTML = `<div class="dp" style="margin:12px 0 0"><div class="grid2">
+      <div><label for="af_n">${pasta ? 'Nome da pasta' : 'Nome do arquivo'}</label><input id="af_n" maxlength="120" value="${esc(x.nome || '')}"></div>
+      ${pasta ? '' : `<div><label for="af_t">Tipo</label><select id="af_t">${Object.entries(TIPOS_ARQ).map(([k, v]) => `<option value="${k}" ${k === (x.tipo || 'documento') ? 'selected' : ''}>${v[0]}</option>`).join('')}</select></div>`}</div>
+    ${pasta ? '' : `<label for="af_u">Link do Google Drive (arquivo, pasta ou álbum)</label><input id="af_u" type="url" maxlength="600" placeholder="https://drive.google.com/…" value="${esc(x.url || '')}" oninput="autoTipo(this.value)">
+      <p class="meta" style="margin:6px 0 0">Deixe o compartilhamento como "Qualquer pessoa com o link", ou a equipe não consegue abrir.</p>`}
+    <p class="err" id="af_e"></p><div class="acts" style="margin-top:6px"><button class="sm" onclick="salvarItem(this)">Salvar</button><button class="sm sec" onclick="AFORM=null;$('aform').innerHTML=''">Cancelar</button></div></div>`;
+  $('af_n').focus();
+}
+
+async function salvarItem(b) {
+  const f = AFORM, pasta = f.kind === 'pasta', nome = $('af_n').value.trim();
+  if (!nome) return nota('af_e', 'Informe o nome.');
+  let tipo = 'pasta', url = null;
+  if (!pasta) {
+    tipo = $('af_t').value; url = $('af_u').value.trim();
+    if (!/^https:\/\/\S+$/i.test(url)) return nota('af_e', 'O link precisa começar com https://');
+  }
+  b.disabled = true;
+  const r = f.id
+    ? await sb.from('area_itens').update(pasta ? { nome } : { nome, tipo, url }).eq('id', f.id)
+    : await sb.from('area_itens').insert({ area: ARA, pai_id: PASTA, tipo, nome, url });
+  if (r.error) { b.disabled = false; return nota('af_e', 'Não consegui salvar: ' + msg(r.error)); }
+  AFORM = null; await telaArea();
+}
+
+async function excluirItem(id) {
+  const x = itemPor(id), n = descend(id);
+  const t = x.tipo === 'pasta'
+    ? `Excluir a pasta "${x.nome}"${n ? ' e os ' + n + ' item(ns) dentro dela' : ''}? Só some do site; os arquivos no Drive continuam.`
+    : `Remover "${x.nome}"? Só some do site; o arquivo no Drive continua.`;
+  if (!confirm(t)) return;
+  const r = await sb.from('area_itens').delete().eq('id', id);
+  if (r.error) return nota('gerr', r.error.message);
+  telaArea();
 }
 
 sb.auth.getSession().then(({ data }) => data.session ? iniciar() : telaLogin());
