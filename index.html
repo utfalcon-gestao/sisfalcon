@@ -260,57 +260,36 @@ section>.pr.top:first-of-type{border-top:0}
 .kprog{height:9px;background:#f3f4f6;border-radius:99px;overflow:hidden;margin:10px 0 6px}
 .kprog i{display:block;height:100%;background:var(--or);border-radius:99px}
 .kactions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
-/* Painéis compactos do Kanban no Início */
-.khome-grid{display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,.88fr);gap:12px;align-items:stretch;margin:0 0 16px}
-.khome-card{padding:12px 14px;margin:0;min-width:0;overflow:hidden}
-.khome-card h3{font-size:.9rem}
-.khome-card .meta{font-size:.76rem;line-height:1.35}
-.khome-card .kprog{height:6px;margin:6px 0 5px}
-.khome-card .acts{margin-top:7px}
-.khome-card .acts button{padding:5px 10px;font-size:.78rem}
-.koverview-wrap{overflow-x:auto;margin-top:6px}
-.koverview{width:100%;min-width:0;border-collapse:collapse;table-layout:fixed}
-.koverview th{padding:5px 5px;text-align:left;border-bottom:1px solid var(--line);color:var(--mut);font-size:.63rem;font-weight:700;text-transform:uppercase;letter-spacing:.02em;white-space:nowrap}
-.koverview td{padding:6px 5px;border-bottom:1px solid var(--line);vertical-align:middle;font-size:.76rem;line-height:1.25}
+/* Resumo gerencial dos quadros no Início — aparência original */
+.khome-grid{display:block;margin:0}
+.khome-card{padding:20px;margin-bottom:16px;min-width:0;overflow:visible}
+.khome-card h3{font-size:.95rem}
+.khome-card .meta{font-size:.86rem;line-height:1.5}
+.khome-card .kprog{height:9px;margin:10px 0 6px}
+.khome-card .acts{margin-top:14px}
+.khome-card .acts button{padding:6px 12px;font-size:.84rem}
+.koverview-wrap{overflow-x:auto;margin-top:12px}
+.koverview{width:100%;min-width:590px;border-collapse:collapse}
+.koverview th{padding:9px 8px;text-align:left;border-bottom:1px solid var(--line);color:var(--mut);font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.035em;white-space:nowrap}
+.koverview td{padding:11px 8px;border-bottom:1px solid var(--line);vertical-align:middle;font-size:.88rem}
 .koverview tbody tr:last-child td{border-bottom:1px solid var(--line)}
-.koverview tfoot td{padding:7px 5px;border-bottom:0;background:#fafafa}
+.koverview tfoot td{padding-top:12px;border-bottom:0;background:#fafafa}
 .koverview th:not(:first-child),.koverview td:not(:first-child){white-space:nowrap}
-.koverview th:first-child{width:36%}
-.koverview th:nth-child(2){width:19%}
-.koverview th:nth-child(3){width:20%}
-.koverview th:nth-child(4){width:25%}
-.kovarea{background:transparent;border:0;color:var(--ink);padding:0;text-align:left;font:inherit;font-size:.76rem;font-weight:600;cursor:pointer;line-height:1.2}
+.kovarea{background:transparent;border:0;color:var(--ink);padding:0;text-align:left;font:inherit;font-weight:600;cursor:pointer}
 .kovarea:hover{background:transparent;color:var(--ord);text-decoration:underline}
 .kovnum{font-variant-numeric:tabular-nums;font-weight:600}
-.kovsub{display:block;color:var(--mut);font-size:.65rem;font-weight:400;margin-top:1px;white-space:normal}
-.kovprog{display:flex;align-items:center;gap:5px;min-width:0}
-.kovprog .kprog{flex:1;min-width:24px;margin:0;height:5px}
-.kovpct{font-size:.7rem;min-width:30px;text-align:right;font-variant-numeric:tabular-nums}
-@media(max-width:760px){.khome-grid{grid-template-columns:1fr}.khome-card{padding:11px 12px}}
-
-/* ---- Ajustes de densidade: menos altura por linha e menos respiro no menu ---- */
-.side nav .grp{margin-top:10px;margin-bottom:3px;line-height:1.15}
-.side nav .grp:first-child{margin-top:2px}
-.nv{padding:5px 10px;gap:8px;min-height:31px;line-height:1.2;margin-bottom:0}
-.side nav{display:flex;flex-direction:column;align-items:stretch}
-.arl{padding:3px 5px;gap:8px;min-height:30px}
-.khome-grid{gap:8px;margin-bottom:10px}
-.khome-card{padding:9px 11px}
-.khome-card .kprog{margin:4px 0 3px;height:5px}
-.koverview th{padding:3px 4px;line-height:1.15}
-.koverview td{padding:3px 4px;line-height:1.15}
-.koverview tfoot td{padding:4px}
-.kovsub{margin-top:0;line-height:1.1}
-.kmy-list{max-height:170px;overflow-y:auto;margin-top:6px;border-top:1px solid var(--line)}
-.kmy-task{padding:5px 0;border-bottom:1px solid var(--line)}
+.kovprog{display:flex;align-items:center;gap:8px;min-width:125px}
+.kovprog .kprog{flex:1;min-width:72px;margin:0}
+.kovpct{font-size:.8rem;min-width:36px;text-align:right;font-variant-numeric:tabular-nums}
+.kmy-list{margin-top:10px;border-top:1px solid var(--line)}
+.kmy-task{padding:10px 0;border-bottom:1px solid var(--line)}
 .kmy-task:last-child{border-bottom:0}
-.kmy-task .top{gap:6px;align-items:flex-start}
-.kmy-task-title{font-size:.78rem;line-height:1.25;min-width:0;overflow-wrap:anywhere}
-.kmy-task-origin{font-size:.68rem!important;line-height:1.2!important;margin-top:2px}
-.kmy-task-desc{font-size:.68rem!important;line-height:1.2!important;margin-top:2px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.kmy-task-actions{display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin-top:4px}
-.kmy-task-actions button,.kmy-task-actions .btnl{padding:3px 7px;font-size:.7rem}
-@media(max-width:860px){.khome-grid{grid-template-columns:1fr}}
+.kmy-task .top{gap:10px;align-items:center}
+.kmy-task-title{font-size:.9rem;line-height:1.4;min-width:0;overflow-wrap:anywhere}
+.kmy-task-origin{font-size:.86rem!important;line-height:1.5!important;margin-top:4px}
+.kmy-task-desc{font-size:.86rem!important;line-height:1.5!important;margin-top:4px;white-space:pre-wrap}
+.kmy-task-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px}
+.kmy-task-actions button,.kmy-task-actions .btnl{padding:6px 12px;font-size:.84rem}
 
 /* ---- Cartões: consultar primeiro; editar somente por ação explícita ---- */
 .kc{cursor:pointer}
@@ -948,7 +927,7 @@ const caixaRes = r => r.ok
 const kpi = (w, t) => `<div class="kpi"><div class="n">${w.pct == null ? '—' : w.pct + '%'}</div><div class="l">${t}</div><div class="s">${w.tot ? w.pr + ' de ' + w.tot + ' reuniões' : 'sem reuniões no período'}</div></div>`;
 
 // Visão geral: contabiliza os cartões dos quadros nas áreas que o usuário pode acompanhar.
-// O estado Concluída só é registrado pelo coordenador após aprovar a entrega.
+// O estado Concluída só é registrado após aprovação pela coordenação/gestão responsável; tarefa própria do coordenador da área é aprovada automaticamente.
 function areasDoPainelKanban() {
   let lista = [];
   if (CG.alcance === 'Todos') {
@@ -999,11 +978,11 @@ async function blocoProdutividadeGerencia() {
       ? 'Quantidade de trabalhos registrados nos quadros das áreas da sua gerência.'
       : 'Quantidade de trabalhos registrados no quadro da sua área.';
 
-  return `<section class="khome-card khome-overview-card"><div class="top"><div><h3 style="margin:0">${esc(titulo)}</h3><p class="meta" style="margin:3px 0 0">${esc(subtitulo)}</p></div><span class="tag x">${linhas.length} ${linhas.length === 1 ? 'área' : 'áreas'}</span></div>
-    <div class="koverview-wrap"><table class="koverview"><thead><tr><th>Área</th><th>Tarefas</th><th>Feitas</th><th>Progresso</th></tr></thead><tbody>
-      ${linhas.map(x => `<tr><td><button class="kovarea" onclick="abrirQuadroDaAreaCod('${encodeURIComponent(x.area)}')">${esc(x.area)}</button></td><td class="kovnum">${x.total}<span class="kovsub">${x.abertas} em aberto</span></td><td class="kovnum">${x.feitas}</td><td><div class="kovprog"><span class="kprog"><i style="width:${x.pct}%"></i></span><b class="kovpct">${x.pct}%</b></div></td></tr>`).join('')}
-    </tbody><tfoot><tr><td><b>Total</b></td><td class="kovnum"><b>${total}</b><span class="kovsub">${abertas} em aberto</span></td><td class="kovnum"><b>${feitas}</b></td><td><div class="kovprog"><span class="kprog"><i style="width:${pct}%"></i></span><b class="kovpct">${pct}%</b></div></td></tr></tfoot></table></div>
-    <p class="meta" style="margin:6px 0 0">Conclusões contabilizadas após aprovação.</p></section>`;
+  return `<section class="khome-card khome-overview-card"><div class="top"><div><h3 style="margin:0">${esc(titulo)}</h3><p class="meta" style="margin:4px 0 0">${esc(subtitulo)}</p></div><span class="tag x">${linhas.length} ${linhas.length === 1 ? 'área' : 'áreas'}</span></div>
+    <div class="koverview-wrap"><table class="koverview"><thead><tr><th>Área</th><th>Trabalhos</th><th>Concluídos</th><th>Em aberto</th><th>Progresso</th></tr></thead><tbody>
+      ${linhas.map(x => `<tr><td><button class="kovarea" onclick="abrirQuadroDaAreaCod('${encodeURIComponent(x.area)}')">${esc(x.area)}</button></td><td class="kovnum">${x.total}</td><td class="kovnum">${x.feitas}</td><td class="kovnum">${x.abertas}</td><td><div class="kovprog"><span class="kprog"><i style="width:${x.pct}%"></i></span><b class="kovpct">${x.pct}%</b></div></td></tr>`).join('')}
+    </tbody><tfoot><tr><td><b>Total</b></td><td class="kovnum"><b>${total}</b></td><td class="kovnum"><b>${feitas}</b></td><td class="kovnum"><b>${abertas}</b></td><td><div class="kovprog"><span class="kprog"><i style="width:${pct}%"></i></span><b class="kovpct">${pct}%</b></div></td></tr></tfoot></table></div>
+    <p class="meta" style="margin:10px 0 0">As tarefas só entram como concluídas depois da aprovação.</p></section>`;
 }
 
 // Blocos do Início: resultado do QR, reuniões abertas, frequência e pendências.
@@ -1055,7 +1034,8 @@ async function blocoIni() {
           const origem = nomeOrigemKanban(x.area);
           const atribuicao = interna ? `Quadro interno · ${origem}`
             : outraArea ? `Atribuída por outra área · ${origem}` : `Sua área · ${origem}`;
-          const botoes = `${x.status === 'pendente' ? `<button class="sm sec" onclick="kanbanAcaoMinhaTarefa('${x.id}','iniciar')">Iniciar</button>` : ''}${['pendente','em_andamento'].includes(x.status) ? `<button class="sm" onclick="kanbanAcaoMinhaTarefa('${x.id}','concluir')">Solicitar conclusão</button>` : ''}`;
+          const conclusaoDireta = EU.cargo === 'Coordenador' && EU.area === x.area;
+          const botoes = `${x.status === 'pendente' ? `<button class="sm sec" onclick="kanbanAcaoMinhaTarefa('${x.id}','iniciar')">Iniciar</button>` : ''}${['pendente','em_andamento'].includes(x.status) ? `<button class="sm" onclick="kanbanAcaoMinhaTarefa('${x.id}','concluir')">${conclusaoDireta ? 'Concluir tarefa' : 'Solicitar conclusão'}</button>` : ''}`;
           return `<div class="kmy-task"><div class="top"><b class="kmy-task-title">${esc(x.titulo)}</b><span class="kst ${status[1]}">${status[0]}</span></div>
             <div class="meta kmy-task-origin">${esc(atribuicao)}</div>
             ${x.descricao ? `<div class="meta kmy-task-desc">${esc(x.descricao)}</div>` : ''}
@@ -1083,23 +1063,27 @@ async function blocoIni() {
       h += `<div class="khome-grid">${painelVisaoGeral}${painelMinhasTarefas}</div>`;
     }
 
-    // A pessoa responsável pode movimentar o estado da própria tarefa mesmo quando
-// ela foi atribuída por um quadro de outra área que não está no seu menu.
-async function kanbanAcaoMinhaTarefa(id, acao) {
-  if (acao === 'iniciar' && !confirm('Iniciar esta tarefa?')) return;
-  if (acao === 'concluir' && !confirm('Enviar esta tarefa para aprovação de quem coordena a área de origem?')) return;
-  const rpc = acao === 'iniciar' ? 'kanban_iniciar_tarefa' : 'kanban_solicitar_conclusao';
-  const r = await sb.rpc(rpc, { p_cartao: id });
-  if (r.error) return nota('gerr', 'Não consegui atualizar a tarefa: ' + msg(r.error));
-  await telaIni();
-  nota('gerr', acao === 'iniciar' ? 'Tarefa iniciada.' : 'Conclusão solicitada. A coordenação da área de origem fará a análise.', true);
-}
 
-// O coordenador vê no início quantas entregas da própria área aguardam aprovação.
-    if (EU.cargo === 'Coordenador' && EU.area) {
-      const ap = await sb.from('kanban_cartoes').select('id', { count: 'exact', head: true })
-        .eq('area', EU.area).eq('tipo', 'tarefas').eq('status', 'aguardando_aprovacao');
-      if (!ap.error && ap.count) h += `<section><div class="pr top"><span><b>${ap.count}</b> tarefa(s) aguardando sua aprovação</span><button class="sm" onclick="abrirQuadroDaMinhaArea()">Analisar no quadro</button></div></section>`;
+
+    // Capitania, gerentes e coordenadores veem quantas tarefas aguardam aprovação
+    // nos quadros em que possuem autoridade para decidir.
+    const espacosAprovacao = [
+      ...AREAS.filter(a => podeAprovarTarefaKanban(a)).map(a => a.area),
+      ...Object.entries(ESPACOS_GESTAO)
+        .filter(([, a]) => podeAprovarTarefaKanban(a))
+        .map(([, a]) => a.area)
+    ];
+    if (espacosAprovacao.length) {
+      const [ap, primeira] = await Promise.all([
+        sb.from('kanban_cartoes').select('id', { count: 'exact', head: true })
+          .in('area', espacosAprovacao).eq('tipo', 'tarefas').eq('status', 'aguardando_aprovacao'),
+        sb.from('kanban_cartoes').select('area')
+          .in('area', espacosAprovacao).eq('tipo', 'tarefas').eq('status', 'aguardando_aprovacao').limit(1).maybeSingle()
+      ]);
+      if (!ap.error && ap.count) {
+        const areaPendente = primeira.data?.area || '';
+        h += `<section><div class="pr top"><span><b>${ap.count}</b> tarefa(s) aguardando aprovação nos seus quadros</span>${areaPendente ? `<button class="sm" onclick="abrirQuadroPorCodigo('${esc(areaPendente)}')">Analisar</button>` : ''}</div></section>`;
+      }
     }
 
     let tk = 0, ps = 0;
@@ -1111,6 +1095,32 @@ async function kanbanAcaoMinhaTarefa(id, acao) {
       ${pt ? `<div class="pr top"><span>${pt} registro(s) de trajetória ou honraria aguardando aprovação</span><button class="sm" onclick="irPara('aprov')">Analisar</button></div>` : ''}</section>`;
   } catch (e) { h += `<p class="err">${esc(msg(e))}</p>`; }
   return h;
+}
+
+// A pessoa responsável pode movimentar o estado da própria tarefa mesmo quando
+// ela foi atribuída por um quadro de outra área que não está no seu menu.
+async function kanbanAcaoMinhaTarefa(id, acao) {
+  const card = acao === 'concluir'
+    ? await sb.from('kanban_cartoes').select('area').eq('id', id).maybeSingle()
+    : null;
+  if (card && card.error) return nota('gerr', 'Não consegui consultar a tarefa: ' + msg(card.error));
+  const conclusaoDireta = !!(card && card.data && EU.cargo === 'Coordenador' && EU.area === card.data.area);
+  if (acao === 'iniciar' && !confirm('Iniciar esta tarefa?')) return;
+  if (acao === 'concluir' && !confirm(conclusaoDireta
+    ? 'Concluir esta tarefa? Por você ser o coordenador da área de origem, ela será aprovada automaticamente.'
+    : 'Enviar esta tarefa para aprovação da coordenação ou gestão responsável pela área de origem?')) return;
+  const rpc = acao === 'iniciar' ? 'kanban_iniciar_tarefa' : 'kanban_solicitar_conclusao';
+  const r = await sb.rpc(rpc, { p_cartao: id });
+  if (r.error) return nota('gerr', 'Não consegui atualizar a tarefa: ' + msg(r.error));
+  let mensagem = 'Tarefa iniciada.';
+  if (acao === 'concluir') {
+    const atual = await sb.from('kanban_cartoes').select('status').eq('id', id).maybeSingle();
+    mensagem = atual.data?.status === 'concluida'
+      ? 'Tarefa concluída e aprovada automaticamente.'
+      : 'Conclusão solicitada. A coordenação ou gestão responsável fará a análise.';
+  }
+  await telaIni();
+  nota('gerr', mensagem, true);
 }
 
 /* ---------- Minha frequência e faltas ---------- */
@@ -1994,7 +2004,9 @@ const podeAprovarTarefaKanban = espaco => {
     return ehCapitania(EU) || (EU.cargo === 'Gerente' && EU.gerencia === 'Administrativo');
   if (espaco.interno === 'gerencia_projetos')
     return ehCapitania(EU) || (EU.cargo === 'Gerente' && EU.gerencia === 'Projetos');
-  return ehCapitania(EU) || (EU.cargo === 'Coordenador' && EU.area === espaco.area);
+  return ehCapitania(EU)
+    || (EU.cargo === 'Gerente' && !!EU.gerencia && EU.gerencia === espaco.gerencia)
+    || (EU.cargo === 'Coordenador' && EU.area === espaco.area);
 };
 const podeGerenciarStatusKanban = espaco => {
   if (!espaco) return false;
@@ -2012,6 +2024,15 @@ function abrirQuadroDaArea(area) {
 function abrirQuadroDaAreaCod(codigo) {
   try { abrirQuadroDaArea(decodeURIComponent(codigo)); }
   catch (_) { nota('gerr', 'Não consegui abrir esta área.'); }
+}
+function abrirQuadroPorCodigo(codigo) {
+  const operacional = AREAS.find(a => a.area === codigo);
+  if (operacional) return abrirQuadroDaArea(codigo);
+  const interno = Object.entries(ESPACOS_GESTAO).find(([, a]) => a.area === codigo);
+  if (!interno || !podeVerEspacoInterno(interno[1])) return nota('gerr', 'Você não tem acesso a esse quadro.');
+  ARA = interno[1].area;
+  AVISTA = 'quadro';
+  irPara(interno[0]);
 }
 function abrirQuadroDaMinhaArea() {
   abrirQuadroDaArea(EU.area);
@@ -2049,7 +2070,7 @@ function desenharQuadro() {
   };
   $('ct').innerHTML = abasArea() + `<div class="kb" id="kb">${QCOL.map(col).join('')}${ed ? '<button class="sec kcol knew" onclick="novaCol()">+ Coluna</button>' : ''}</div>`
     + (!QCOL.length ? `<p class="meta">${ed ? 'O quadro está vazio. Crie uma coluna de Tarefas ou Anotações para começar.' : 'O quadro está vazio.'}</p>` : '')
-    + (ed ? '<p class="meta">Arraste cartões somente entre colunas do mesmo tipo. Anotações não geram tarefas nem entram nos indicadores.</p>' : '')
+    + (ed ? '<p class="meta">Arraste cartões entre colunas. Ao mudar entre Tarefas e Anotações, o cartão é convertido e os dados de responsabilidade/aprovação são ajustados.</p>' : '')
     + '<div id="kcolform"></div><div id="kform"></div>';
   if (ed) ligaDrag();
 }
@@ -2061,8 +2082,12 @@ function ligaDrag() {
   b.ondrop = e => {
     const col = arr && e.target.closest('.kcol[data-col]'); if (!col) return; e.preventDefault();
     const movido = QCAR.find(x => x.id === arr), tipoDestino = col.dataset.tipo || 'tarefas';
-    if (!movido || (movido.tipo || 'tarefas') !== tipoDestino) {
-      nota('gerr', 'Não é possível mover um cartão entre colunas de tipos diferentes.'); arr = null; return;
+    if (!movido) { arr = null; return; }
+    if ((movido.tipo || 'tarefas') !== tipoDestino) {
+      const aviso = tipoDestino === 'anotacoes'
+        ? 'Ao mover para Anotações, o cartão deixará de ser uma tarefa: responsável e fluxo de aprovação serão removidos. Continuar?'
+        : 'Ao mover para Tarefas, o cartão passará a ser uma tarefa A fazer, sem responsável. Você poderá atribuí-lo depois. Continuar?';
+      if (!confirm(aviso)) { arr = null; return; }
     }
     const dep = [...col.querySelectorAll('.kc')].filter(c => c.dataset.id !== arr).find(c => { const r = c.getBoundingClientRect(); return e.clientY < r.top + r.height / 2; });
     const id = arr; arr = null; moverCartao(id, col.dataset.col, dep ? dep.dataset.id : null);
@@ -2071,14 +2096,13 @@ function ligaDrag() {
 
 async function moverCartao(id, col, antes) {
   const x = QCAR.find(c => c.id === id), destino = QCOL.find(c => c.id === col); if (!x || !destino) return;
-  if ((x.tipo || 'tarefas') !== (destino.tipo || 'tarefas')) return nota('gerr', 'Não é possível mover um cartão entre colunas de tipos diferentes.');
   const l = QCAR.filter(c => c.coluna_id === col && c.id !== id).sort(porPos);
   let i = antes ? l.findIndex(c => c.id === antes) : l.length; if (i < 0) i = l.length;
   const p = i > 0 ? l[i - 1].pos : null, n = i < l.length ? l[i].pos : null;
   const pos = p == null && n == null ? 1 : p == null ? n - 1 : n == null ? p + 1 : (p + n) / 2;
-  const ant = { c: x.coluna_id, p: x.pos }; x.coluna_id = col; x.pos = pos; desenharQuadro();
-  const r = await sb.from('kanban_cartoes').update({ coluna_id: col, pos }).eq('id', id);
-  if (r.error) { x.coluna_id = ant.c; x.pos = ant.p; desenharQuadro(); nota('gerr', r.error.message); }
+  const r = await sb.rpc('kanban_mover_cartao', { p_cartao: id, p_coluna_destino: col, p_pos: pos });
+  if (r.error) return nota('gerr', 'Não consegui mover/converter o cartão: ' + msg(r.error));
+  await telaArea();
 }
 
 function novaCol() {
@@ -2092,11 +2116,11 @@ function editarColuna(id) {
 function formColuna(id) {
   const x = id ? QCOL.find(c => c.id === id) : { nome: '', tipo: 'tarefas' };
   if (!x) return;
-  const ocupada = id && QCAR.some(k => k.coluna_id === id);
-  $('kcolform').innerHTML = `<div class="kcol-form"><div class="top"><b>${id ? 'Editar coluna' : 'Nova coluna'}</b><span class="meta">${id ? 'A categoria não pode mudar enquanto houver cartões.' : 'Escolha o tipo de conteúdo.'}</span></div>
+  const qtd = id ? QCAR.filter(k => k.coluna_id === id).length : 0;
+  $('kcolform').innerHTML = `<div class="kcol-form"><div class="top"><b>${id ? 'Editar coluna' : 'Nova coluna'}</b><span class="meta">${id ? `${qtd} cartão(ões) nesta coluna` : 'Escolha o tipo de conteúdo.'}</span></div>
     <div class="grid2"><div><label for="kcn">Nome da coluna</label><input id="kcn" maxlength="60" value="${esc(x.nome)}" placeholder="Ex.: A fazer, Referências, Ideias"></div>
-    <div><label for="kct">Tipo de coluna</label><select id="kct" ${ocupada ? 'disabled' : ''}><option value="tarefas" ${x.tipo !== 'anotacoes' ? 'selected' : ''}>Tarefas</option><option value="anotacoes" ${x.tipo === 'anotacoes' ? 'selected' : ''}>Anotações</option></select></div></div>
-    <p class="meta">Tarefas têm responsável e acompanhamento de status. Anotações servem para informações, referências e lembretes, sem atribuição individual.</p>
+    <div><label for="kct">Tipo de coluna</label><select id="kct"><option value="tarefas" ${x.tipo !== 'anotacoes' ? 'selected' : ''}>Tarefas</option><option value="anotacoes" ${x.tipo === 'anotacoes' ? 'selected' : ''}>Anotações</option></select></div></div>
+    <p class="meta">Ao trocar o tipo, todos os cartões desta coluna também mudam. Ao converter para Anotações, responsáveis e dados de aprovação serão removidos. Ao converter para Tarefas, os cartões voltam como A fazer e sem responsável.</p>
     <p class="err" id="kcf_e"></p><div class="acts"><button class="sm" onclick="salvarColuna('${id || ''}',this)">Salvar coluna</button><button class="sm sec" onclick="$('kcolform').innerHTML=''">Cancelar</button></div></div>`;
   $('kcn').focus();
 }
@@ -2104,9 +2128,22 @@ async function salvarColuna(id, b) {
   const nome = $('kcn').value.trim(), tipo = $('kct').value;
   if (!nome) return nota('kcf_e', 'Informe o nome da coluna.');
   b.disabled = true;
-  const r = id
-    ? await sb.from('kanban_colunas').update({ nome: nome.slice(0, 60), tipo }).eq('id', id)
-    : await sb.from('kanban_colunas').insert({ area: ARA, nome: nome.slice(0, 60), tipo, pos: QCOL.reduce((m, c) => Math.max(m, c.pos), 0) + 1 });
+  let r;
+  if (id) {
+    const anterior = QCOL.find(c => c.id === id);
+    const mudouTipo = anterior && anterior.tipo !== tipo;
+    const qtd = QCAR.filter(k => k.coluna_id === id).length;
+    if (mudouTipo && qtd && !confirm(tipo === 'anotacoes'
+      ? `Converter os ${qtd} cartão(ões) desta coluna em Anotações? Todos perderão o responsável e os dados do fluxo de aprovação.`
+      : `Converter os ${qtd} cartão(ões) desta coluna em Tarefas? Todos voltarão para A fazer, sem responsável e sem aprovação pendente.`)) {
+      b.disabled = false; return;
+    }
+    r = mudouTipo
+      ? await sb.rpc('kanban_definir_tipo_coluna', { p_coluna: id, p_nome: nome.slice(0, 60), p_tipo: tipo })
+      : await sb.from('kanban_colunas').update({ nome: nome.slice(0, 60) }).eq('id', id);
+  } else {
+    r = await sb.from('kanban_colunas').insert({ area: ARA, nome: nome.slice(0, 60), tipo, pos: QCOL.reduce((m, c) => Math.max(m, c.pos), 0) + 1 });
+  }
   if (r.error) { b.disabled = false; return nota('kcf_e', msg(r.error)); }
   $('kcolform').innerHTML = ''; await telaArea();
 }
@@ -2126,6 +2163,7 @@ function abrirCartao(id, col) {
   const responsavel = anotacao ? '' : nomeResp(x.responsavel);
   const ed = podeEditArea(areaAtual());
   const proprio = !anotacao && x.responsavel === EU.id;
+  const conclusaoDireta = proprio && EU.cargo === 'Coordenador' && EU.area === x.area;
   const coord = !anotacao && podeAprovarTarefaKanban(areaAtual());
   const gerenciaStatus = !anotacao && podeGerenciarStatusKanban(areaAtual());
   const podeIniciar = proprio && (x.status || 'pendente') === 'pendente';
@@ -2143,7 +2181,7 @@ function abrirCartao(id, col) {
     ${x.descricao ? `<div class="kdetail-description">${esc(x.descricao)}</div>` : '<p class="meta">Este cartão não possui descrição.</p>'}
     ${!anotacao && x.conclusao_observacao ? `<div class="kdetail-note"><b>Orientação ${areaAtual()?.interno ? 'da gestão' : 'do coordenador'}:</b><div>${esc(x.conclusao_observacao)}</div></div>` : ''}
     ${linkOk(x.link) ? `<div class="kdetail-link"><b>Link relacionado</b><a class="btnl sm sec" href="${esc(x.link)}" target="_blank" rel="noopener noreferrer">Abrir link em nova aba</a><div class="meta kdetail-url">${esc(x.link)}</div></div>` : ''}
-    ${(podeIniciar || podeSolicitar || podeDecidir || podeReclassificar) ? `<div class="kactions">${podeIniciar ? `<button class="sm sec" onclick="kanbanIniciarTarefa('${id}')">Iniciar tarefa</button>` : ''}${podeSolicitar ? `<button class="sm" onclick="kanbanSolicitarConclusao('${id}')">Solicitar conclusão</button>` : ''}${podeDecidir ? `<button class="sm" onclick="kanbanDecidirConclusao('${id}',true)">Aprovar conclusão</button><button class="sm bad" onclick="kanbanDecidirConclusao('${id}',false)">Devolver para ajustes</button>` : ''}</div>` : ''}
+    ${(podeIniciar || podeSolicitar || podeDecidir || podeReclassificar) ? `<div class="kactions">${podeIniciar ? `<button class="sm sec" onclick="kanbanIniciarTarefa('${id}')">Iniciar tarefa</button>` : ''}${podeSolicitar ? `<button class="sm" onclick="kanbanSolicitarConclusao('${id}')">${conclusaoDireta ? 'Concluir tarefa' : 'Solicitar conclusão'}</button>` : ''}${podeDecidir ? `<button class="sm" onclick="kanbanDecidirConclusao('${id}',true)">Aprovar conclusão</button><button class="sm bad" onclick="kanbanDecidirConclusao('${id}',false)">Devolver para ajustes</button>` : ''}</div>` : ''}
     ${podeReclassificar ? `<div class="kstatus-actions"><span class="meta" style="width:100%">Atualizar status da equipe:</span>${x.status !== 'pendente' ? `<button class="sm sec" onclick="kanbanGerenciarStatus('${id}','pendente')">Marcar A fazer</button>` : ''}${x.status !== 'em_andamento' ? `<button class="sm sec" onclick="kanbanGerenciarStatus('${id}','em_andamento')">Marcar Em andamento</button>` : ''}</div>` : ''}
     <div class="acts kdetail-footer">${ed ? `<button class="sm" onclick="editarCartao('${id}')">Editar cartão</button>` : ''}<button class="sm sec" onclick="QF=null;$('kform').innerHTML=''">Fechar</button></div>
   </section>`;
@@ -2161,15 +2199,17 @@ function editarFormularioCartao(id, col) {
   const tipo = (x.tipo || (QCOL.find(c => c.id === x.coluna_id) || {}).tipo || 'tarefas');
   const anotacao = tipo === 'anotacoes';
   const dis = ed ? '' : 'disabled';
-  const responsaveis = anotacao ? [] : QMEM.filter(m => kanbanResponsavelElegivel(m, areaAtual()) || m.id === x.responsavel);
+  const responsaveis = QMEM.filter(m => kanbanResponsavelElegivel(m, areaAtual()) || m.id === x.responsavel);
   const atualForaDoDiretorio = x.responsavel && !QMEM.some(m => m.id === x.responsavel);
   const rotuloResponsavelKanban = m => {
     if (areaAtual()?.interno) return `${m.nome} · ${m.cargo}`;
     const origem = m.area || m.gerencia || 'Gestão';
     return `${m.nome}${origem !== areaAtual()?.area ? ' · ' + origem : ''}`;
   };
-  const colunasCompativeis = QCOL.filter(c => (c.tipo || 'tarefas') === tipo);
-  QF = { id: id || null, col: x.coluna_id };
+  const htmlResponsavel = responsavel => anotacao
+    ? '<label>Responsável</label><p class="meta">Não se aplica a anotações.</p>'
+    : `<label for="kq_r">Responsável</label><select id="kq_r" ${dis} onchange="QF.responsavelSelecionado=this.value"><option value="">— ninguém</option>${atualForaDoDiretorio ? `<option value="${x.responsavel}" selected>Responsável atual (fora do diretório)</option>` : ''}${responsaveis.map(m => `<option value="${m.id}" ${m.id === responsavel ? 'selected' : ''}>${esc(rotuloResponsavelKanban(m))}</option>`).join('')}</select><p class="meta">Pode ser qualquer membro ativo permitido, inclusive de outra área. Conselheiros e integrantes da Qualidade não recebem atribuições.</p>`;
+  QF = { id: id || null, col: x.coluna_id, tipoOriginal: tipo, responsavelSelecionado: x.responsavel || '' };
   $('kform').innerHTML = `<section>
     <div class="top"><h3>${id ? 'Editar cartão' : (anotacao ? 'Nova anotação' : 'Nova tarefa')}</h3>${id ? `<button class="sm sec" onclick="abrirCartao('${id}')">Voltar aos detalhes</button>` : ''}</div>
     <div class="kdetail-type">${anotacao ? 'Este cartão é uma anotação: não recebe responsável e não entra nas métricas de tarefas.' : 'Esta tarefa terá responsável e acompanhamento de status visível para quem acessa o quadro.'}</div>
@@ -2177,13 +2217,38 @@ function editarFormularioCartao(id, col) {
     <label for="kq_d">Descrição</label><textarea id="kq_d" rows="4" maxlength="2000" ${dis}>${esc(x.descricao || '')}</textarea>
     <label for="kq_l">Link (https://…)</label><input id="kq_l" type="url" maxlength="600" value="${esc(x.link || '')}" ${dis}>
     <div class="grid2">
-      ${anotacao ? '<div><label>Responsável</label><p class="meta">Não se aplica a anotações.</p></div>' : `<div><label for="kq_r">Responsável</label><select id="kq_r" ${dis}><option value="">— ninguém</option>${atualForaDoDiretorio ? `<option value="${x.responsavel}" selected>Responsável atual (fora do diretório)</option>` : ''}${responsaveis.map(m => `<option value="${m.id}" ${m.id === x.responsavel ? 'selected' : ''}>${esc(rotuloResponsavelKanban(m))}</option>`).join('')}</select><p class="meta">Pode ser qualquer membro ativo de outra área, exceto conselheiros e integrantes da Qualidade. A área de origem continuará identificada nas Minhas tarefas.</p></div>`}
-      <div><label for="kq_c">Coluna</label><select id="kq_c" ${dis}>${colunasCompativeis.map(c => `<option value="${c.id}" ${c.id === x.coluna_id ? 'selected' : ''}>${esc(c.nome)}</option>`).join('')}</select></div>
+      <div id="kq_responsavel_wrap">${htmlResponsavel(x.responsavel)}</div>
+      <div><label for="kq_c">Coluna</label><select id="kq_c" ${dis} onchange="kanbanAtualizarEditorDestino()">${QCOL.map(c => `<option value="${c.id}" ${c.id === x.coluna_id ? 'selected' : ''}>${esc(c.nome)} · ${c.tipo === 'anotacoes' ? 'Anotações' : 'Tarefas'}</option>`).join('')}</select></div>
     </div>
     <p class="err" id="kq_e"></p><div class="acts">${ed ? '<button class="sm" onclick="salvarCartao(this)">Salvar alterações</button>' : ''}${ed && id ? '<button class="sm bad" onclick="excluirCartao()">Excluir cartão</button>' : ''}<button class="sm sec" onclick="QF=null;$('kform').innerHTML=''">Cancelar</button></div>
   </section>`;
   $('kform').scrollIntoView({ behavior: 'smooth', block: 'center' });
   if (ed) $('kq_t').focus();
+}
+
+function kanbanAtualizarEditorDestino() {
+  if (!QF || !$('kq_c') || !$('kq_responsavel_wrap')) return;
+  const destino = QCOL.find(c => c.id === $('kq_c').value);
+  if (!destino) return;
+  const anotacao = destino.tipo === 'anotacoes';
+  if (anotacao) QF.responsavelSelecionado = '';
+  const atual = QF.responsavelSelecionado || '';
+  const ed = podeEditArea(areaAtual());
+  const responsaveis = QMEM.filter(m => kanbanResponsavelElegivel(m, areaAtual()));
+  const rotulo = m => {
+    if (areaAtual()?.interno) return `${m.nome} · ${m.cargo}`;
+    const origem = m.area || m.gerencia || 'Gestão';
+    return `${m.nome}${origem !== areaAtual()?.area ? ' · ' + origem : ''}`;
+  };
+  $('kq_responsavel_wrap').innerHTML = anotacao
+    ? '<label>Responsável</label><p class="meta">Não se aplica a anotações.</p>'
+    : `<label for="kq_r">Responsável</label><select id="kq_r" ${ed ? '' : 'disabled'} onchange="QF.responsavelSelecionado=this.value"><option value="">— ninguém</option>${responsaveis.map(m => `<option value="${m.id}" ${m.id === atual ? 'selected' : ''}>${esc(rotulo(m))}</option>`).join('')}</select><p class="meta">Pode ser qualquer membro ativo permitido, inclusive de outra área. Conselheiros e integrantes da Qualidade não recebem atribuições.</p>`;
+  const h = $('kform')?.querySelector('h3');
+  if (h && !QF.id) h.textContent = anotacao ? 'Nova anotação' : 'Nova tarefa';
+  const info = $('kform')?.querySelector('.kdetail-type');
+  if (info) info.textContent = anotacao
+    ? 'Este cartão será uma anotação: não recebe responsável e não entra nas métricas de tarefas.'
+    : 'Esta tarefa terá responsável e acompanhamento de status visível para quem acessa o quadro.';
 }
 async function kanbanIniciarTarefa(id) {
   if (!confirm('Iniciar esta tarefa?')) return;
@@ -2192,10 +2257,15 @@ async function kanbanIniciarTarefa(id) {
   QF = null; await telaArea(); nota('gerr', 'Tarefa iniciada.', true);
 }
 async function kanbanSolicitarConclusao(id) {
-  if (!confirm('Enviar esta tarefa ao coordenador para aprovação da conclusão?')) return;
+  const x = QCAR.find(c => c.id === id);
+  const conclusaoDireta = !!(x && EU.cargo === 'Coordenador' && EU.area === x.area);
+  if (!confirm(conclusaoDireta
+    ? 'Concluir esta tarefa? Por você ser o coordenador da área de origem, ela será aprovada automaticamente.'
+    : 'Enviar esta tarefa para aprovação da coordenação ou gestão responsável pela área de origem?')) return;
   const r = await sb.rpc('kanban_solicitar_conclusao', { p_cartao: id });
   if (r.error) return nota('gerr', 'Não consegui solicitar a conclusão: ' + msg(r.error));
-  QF = null; await telaArea(); nota('gerr', 'Conclusão enviada para aprovação.', true);
+  QF = null; await telaArea();
+  nota('gerr', conclusaoDireta ? 'Tarefa concluída e aprovada automaticamente.' : 'Conclusão enviada para aprovação.', true);
 }
 async function kanbanDecidirConclusao(id, aprovar) {
   let observacao = '';
@@ -2225,12 +2295,34 @@ async function salvarCartao(b) {
   if (!t) return nota('kq_e', 'Informe o título.');
   if (link && !/^https:\/\/\S+$/i.test(link)) return nota('kq_e', 'O link precisa começar com https://');
   const anotacao = destino.tipo === 'anotacoes';
-  const dados = { titulo: t, descricao: $('kq_d').value.trim(), link: link || null, responsavel: anotacao ? null : ($('kq_r').value || null), coluna_id: col };
-  if (QF.id && col !== QF.col) dados.pos = proxPos(col);
+  const anterior = QF.id ? QCAR.find(c => c.id === QF.id) : null;
+  const mudouTipo = !!(anterior && (anterior.tipo || 'tarefas') !== (destino.tipo || 'tarefas'));
+  const responsavel = anotacao ? null : (($('kq_r') && $('kq_r').value) || QF.responsavelSelecionado || null);
   b.disabled = true;
-  const r = QF.id ? await sb.from('kanban_cartoes').update(dados).eq('id', QF.id)
-    : await sb.from('kanban_cartoes').insert(Object.assign({ area: ARA, pos: proxPos(col) }, dados));
-  if (r.error) { b.disabled = false; return nota('kq_e', 'Não consegui salvar: ' + msg(r.error)); }
+
+  if (mudouTipo) {
+    const aviso = anotacao
+      ? 'Este cartão deixará de ser uma tarefa e passará a ser uma anotação. O responsável e todo o fluxo de aprovação serão removidos. Continuar?'
+      : 'Este cartão passará a ser uma tarefa nova, no status A fazer. Não terá responsável nem aprovação anterior. Continuar?';
+    if (!confirm(aviso)) { b.disabled = false; return; }
+    const mov = await sb.rpc('kanban_mover_cartao', {
+      p_cartao: QF.id,
+      p_coluna_destino: col,
+      p_pos: proxPos(col)
+    });
+    if (mov.error) { b.disabled = false; return nota('kq_e', 'Não consegui converter o cartão: ' + msg(mov.error)); }
+    const patch = { titulo: t, descricao: $('kq_d').value.trim(), link: link || null };
+    if (!anotacao) patch.responsavel = responsavel;
+    const upd = await sb.from('kanban_cartoes').update(patch).eq('id', QF.id);
+    if (upd.error) { QF = null; await telaArea(); return nota('gerr', 'O tipo foi convertido, mas os detalhes não foram atualizados: ' + msg(upd.error)); }
+  } else {
+    const dados = { titulo: t, descricao: $('kq_d').value.trim(), link: link || null,
+      responsavel: anotacao ? null : responsavel, coluna_id: col };
+    if (QF.id && col !== QF.col) dados.pos = proxPos(col);
+    const r = QF.id ? await sb.from('kanban_cartoes').update(dados).eq('id', QF.id)
+      : await sb.from('kanban_cartoes').insert(Object.assign({ area: ARA, pos: proxPos(col) }, dados));
+    if (r.error) { b.disabled = false; return nota('kq_e', 'Não consegui salvar: ' + msg(r.error)); }
+  }
   QF = null; await telaArea();
 }
 async function excluirCartao() {
