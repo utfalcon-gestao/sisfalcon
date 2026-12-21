@@ -394,7 +394,7 @@ const ORD_GER = ['Projetos', 'Administrativo'];
 const podeVerArea = a => CG.alcance === 'Todos' || (CG.alcance === 'Gerência' && !!EU.gerencia && EU.gerencia === a.gerencia) || (!!EU.area && EU.area === a.area);
 // Quem edita: capitania, gerente da gerência, coordenador da área e conselheiro com edição liberada.
 const podeEditArea = a => CG.alcance === 'Todos' || (CG.alcance === 'Gerência' && !!EU.gerencia && EU.gerencia === a.gerencia)
-  || (!!EU.area && EU.area === a.area && (EU.cargo === 'Coordenador' || (EU.cargo === 'Conselheiro' && !!EU.edita_area)));
+  || (!!EU.area && EU.area === a.area && (EU.cargo === 'Coordenador' || !!EU.edita_area));
 const abas = () => {
   const L = [
     ['ini', 'Início', true, 'Meu espaço'],
@@ -521,9 +521,9 @@ const waBtn = id => waLink(TEL[id]) ? `<a class="wa" href="${waLink(TEL[id])}" t
 const mesAno2 = d => { if (!d) return ''; const p = String(d).split('-'); return p[1] + '/' + p[0]; };
 const dataBr2 = d => d ? String(d).split('-').reverse().join('/') : '';
 const sa = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-const podeEditaCons = m => m.cargo === 'Conselheiro' && (CG.alcance === 'Todos' || (EU.cargo === 'Gerente' && m.gerencia && m.gerencia === EU.gerencia) || (EU.cargo === 'Coordenador' && m.area && m.area === EU.area));
+const podeEditaCons = m => ['Conselheiro', 'Membro'].includes(m.cargo) && (CG.alcance === 'Todos' || (EU.cargo === 'Gerente' && m.gerencia && m.gerencia === EU.gerencia) || (EU.cargo === 'Coordenador' && m.area && m.area === EU.area));
 async function editaArea(id, v) {
-  const { error } = await sb.rpc('definir_edicao_area', { p_membro: id, p_valor: v });
+  const { error } = await sb.rpc('area_definir_edicao', { p_membro: id, p_pode: v });
   if (error) { nota('gerr', error.message); return telaMem(); }
   const m = MEMBROS.find(x => x.id === id); if (m) m.edita_area = v;
   nota('gerr', v ? 'Edição na área liberada para ' + m.nome + '.' : 'Edição na área retirada de ' + (m ? m.nome : '') + '.', true);
@@ -624,7 +624,7 @@ async function abrirMem(id) {
   const mail = p.email_inst ? `<a class="wa" style="background:#374151" href="mailto:${esc(p.email_inst)}">${MAI}E-mail</a>` : '';
   const contato = (waLink(p.telefone) || mail) ? `<div class="acts" style="margin:12px 0 0">${waLink(p.telefone) ? `<a class="wa" href="${waLink(p.telefone)}" target="_blank" rel="noopener noreferrer">${WAI}WhatsApp</a>` : ''}${mail}</div>` : '';
   el.innerHTML = `<div class="dp"><div class="kv">${kv('ID UTFalcon', String(m.numero))}${kv('Cargo', nomeCargo(m))}${kv('Gerência', m.gerencia)}${kv('Área', m.area || (lugar(m) === 'Gestão' ? 'Gestão' : ''))}
-    ${kv('Entrada na equipe', mesAno2(m.entrada))}${m.cargo === 'Conselheiro' && m.email !== undefined ? kv('Edição na área', m.edita_area ? 'Permitida' : 'Somente leitura') : ''}
+    ${kv('Entrada na equipe', mesAno2(m.entrada))}${['Conselheiro', 'Membro'].includes(m.cargo) && m.email !== undefined ? kv('Edição na área', m.edita_area ? 'Permitida' : 'Somente leitura') : ''}
     ${p.telefone ? kv('Telefone', p.telefone) : ''}${ok || p.ra ? kv('RA', p.ra) : ''}${p.email_inst ? kv('E-mail', p.email_inst) : ''}
     ${ok ? kv('E-mail de login', m.email) + kv('Nascimento', dataBr2(p.nascimento)) + kv('CPF', p.cpf) + kv('RG', p.rg) + kv('Endereço', endFmt(p)) : ''}</div>
     ${contato}
@@ -1509,7 +1509,7 @@ const ICA = {
   outro: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3A4 4 0 0 0 11 18.7l1-1"/>'
 };
 const icA = (t, px) => `<svg viewBox="0 0 24 24" width="${px || 20}" height="${px || 20}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICA[t] || ICA.outro}</svg>`;
-const ICL = { edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>', del: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>' };
+const ICL = { move: '<path d="M4 12h11M11 7l5 5-5 5M20 5v14"/>', edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>', del: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>' };
 const icS = k => `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICL[k]}</svg>`;
 
 let ARA = '', PASTA = null, ITENS = [], AQ = '', AT = '', AFORM = null;
@@ -1537,7 +1537,7 @@ function desenharArea() {
       ${ed ? `<span class="acts" id="abt" style="margin:0"><button class="sm" onclick="formArea('pasta')">+ Pasta</button><button class="sm" onclick="formArea('link')">+ Arquivo</button></span>` : ''}
     </div><div id="aform"></div></section><section class="cp" id="alst"></section>`;
   listaArea();
-  if (AFORM) formArea(AFORM.kind, AFORM.id);
+  if (AFORM) { if (AFORM.kind === 'mover') formMover(AFORM.id); else formArea(AFORM.kind, AFORM.id); }
 }
 
 function listaArea() {
@@ -1557,7 +1557,7 @@ function listaArea() {
     const meta = busca ? caminho(x.pai_id).map(p => p.nome).join(' / ') || a.area
       : pasta ? (n => n + (n === 1 ? ' item' : ' itens'))(ITENS.filter(c => c.pai_id === x.id).length) : t[0];
     return `<div class="arl"><span class="ari" style="color:${t[1]}">${icA(x.tipo)}</span>${nome}<span class="arm">${esc(meta)}</span>
-      ${ed ? `<span class="ara"><button class="ib" aria-label="Editar" onclick="formArea('${pasta ? 'pasta' : 'link'}','${x.id}')">${icS('edit')}</button><button class="ib del" aria-label="Excluir" onclick="excluirItem('${x.id}')">${icS('del')}</button></span>` : ''}</div>`;
+      ${ed ? `<span class="ara"><button class="ib" aria-label="Mover" onclick="formMover('${x.id}')">${icS('move')}</button><button class="ib" aria-label="Editar" onclick="formArea('${pasta ? 'pasta' : 'link'}','${x.id}')">${icS('edit')}</button><button class="ib del" aria-label="Excluir" onclick="excluirItem('${x.id}')">${icS('del')}</button></span>` : ''}</div>`;
   };
   $('alst').innerHTML = `<div class="top" style="margin-bottom:6px">${trilha}<span class="meta">${lista.length} ${lista.length === 1 ? 'item' : 'itens'}${ed ? '' : ' · somente leitura'}</span></div>`
     + (lista.map(linha).join('') || `<p class="meta" style="margin:8px 0 2px">${busca ? 'Nada encontrado.' : 'Esta pasta está vazia.' + (ed ? ' Use + Pasta ou + Arquivo.' : '')}</p>`);
@@ -1597,6 +1597,30 @@ async function salvarItem(b) {
     ? await sb.from('area_itens').update(pasta ? { nome } : { nome, tipo, url }).eq('id', f.id)
     : await sb.from('area_itens').insert({ area: ARA, pai_id: PASTA, tipo, nome, url });
   if (r.error) { b.disabled = false; return nota('af_e', 'Não consegui salvar: ' + msg(r.error)); }
+  AFORM = null; await telaArea();
+}
+
+function formMover(id) {
+  AFORM = { kind: 'mover', id };
+  const x = itemPor(id); if (!x) { AFORM = null; return; }
+  const bloq = new Set([id]);
+  (function col(p) { ITENS.filter(c => c.pai_id === p).forEach(c => { bloq.add(c.id); col(c.id); }); })(id);
+  const pastas = ITENS.filter(p => p.tipo === 'pasta' && !bloq.has(p.id))
+    .map(p => ({ id: p.id, rot: caminho(p.id).map(n => n.nome).join(' / ') }))
+    .sort((a, b) => a.rot.localeCompare(b.rot, 'pt-BR'));
+  $('aform').innerHTML = `<div class="dp" style="margin:12px 0 0"><label for="am_d" style="margin-top:0">Mover "${esc(x.nome)}" para</label>
+    <select id="am_d"><option value="">${esc(ARA)} (raiz da área)</option>${pastas.map(p => `<option value="${p.id}" ${p.id === x.pai_id ? 'selected' : ''}>${esc(p.rot)}</option>`).join('')}</select>
+    <p class="err" id="af_e"></p><div class="acts" style="margin-top:6px"><button class="sm" onclick="salvarMover(this)">Mover</button><button class="sm sec" onclick="AFORM=null;$('aform').innerHTML=''">Cancelar</button></div></div>`;
+  $('am_d').focus();
+  $('aform').scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
+async function salvarMover(b) {
+  const id = AFORM.id, x = itemPor(id), destino = $('am_d').value || null;
+  if (destino === (x.pai_id || null)) { AFORM = null; $('aform').innerHTML = ''; return; }
+  b.disabled = true;
+  const r = await sb.from('area_itens').update({ pai_id: destino }).eq('id', id);
+  if (r.error) { b.disabled = false; return nota('af_e', 'Não consegui mover: ' + msg(r.error)); }
   AFORM = null; await telaArea();
 }
 
