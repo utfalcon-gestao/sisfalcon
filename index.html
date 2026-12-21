@@ -427,11 +427,12 @@ let EU = null, CG = null, ABA = 'ini', AREAS = [], CARGOS = [], MEMBROS = [], FO
 
 
 /* ---------- Encerramento por inatividade ---------- */
-const TEMPO_INATIVIDADE = 5 * 60 * 1000;
+const TEMPO_INATIVIDADE = 0;   // 0 = sem limite de tempo (para voltar a limitar, use por exemplo 30 * 60 * 1000)
 let temporizadorInatividade = null, ultimaAtividadeRegistrada = 0;
 
 function agendarExpiracaoInatividade() {
   if (temporizadorInatividade) clearTimeout(temporizadorInatividade);
+  if (!TEMPO_INATIVIDADE) return;
   temporizadorInatividade = setTimeout(encerrarPorInatividade, TEMPO_INATIVIDADE);
 }
 
