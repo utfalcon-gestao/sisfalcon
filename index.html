@@ -357,6 +357,7 @@ const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
 let QRP = (() => { const p = new URLSearchParams(location.search), r = p.get('r'), t = p.get('t'); if (r && t) history.replaceState(null, '', location.pathname); return r && t ? { r, t } : null; })();
 let ULT = null;
+let CONV = [];
 let EU = null, CG = null, ABA = 'ini', AREAS = [], CARGOS = [], MEMBROS = [], FOTOS = {};
 
 
@@ -464,6 +465,7 @@ async function iniciar() {
   const [c, a, cs] = await Promise.all([sb.from('cargos').select('*').eq('nome', m.cargo).single(), sb.from('areas').select('*').order('area'), sb.from('cargos').select('nome')]);
   EU = m; CG = c.data; AREAS = a.data || []; CARGOS = (cs.data || []).map(x => x.nome);
   await carregarTipos();
+  await carregarConvidado();
   FOTOS = {}; const fo = await sb.from('fotos').select('foto').eq('membro_id', EU.id).maybeSingle(); if (fo.data) FOTOS[EU.id] = fo.data.foto;
   const rr = await sb.from('membros_privado').select('ra').eq('membro_id', EU.id).maybeSingle();
   EU.ra = rr.data && rr.data.ra ? rr.data.ra : '';
@@ -584,13 +586,14 @@ const abas = () => {
     .filter(g => !['Administrativo', 'Gestão', 'Projetos'].includes(g))
     .sort((a, b) => a.localeCompare(b, 'pt-BR'));
   outrasGerencias.forEach(g => principais.push(...porGerencia(g)));
+  AREAS.map((a, i) => [a, i]).filter(([a]) => ehConv(a)).forEach(([a, i]) => principais.push(['ar:' + i, a.area, true, 'Tarefas suas em outras áreas']));
   return principais;
 };
 const tituloAba = () => ABA.startsWith('ar:') ? esc((AREAS[+ABA.slice(3)] || {}).area || 'Área') : (ESPACOS_GESTAO[ABA]?.nome || TIT[ABA]);
 const TIT = { ini: 'Início', falt: 'Minha frequência', traj: 'Minha trajetória', conta: 'Minha conta', docs: 'Documentos', reun: 'Reuniões', nova: 'Novo evento', freq: 'Frequência', just: 'Justificativas', mem: 'Membros', aprov: 'Aprovações', tick: 'Tickets', pass: 'Pacotes', gcap: 'Capitania', gadm: 'Gerência do Administrativo', gproj: 'Gerência de Projetos' };
 
 function gaveta(a) { $('sd').classList.toggle('open', a); $('sc').classList.toggle('on', a); }
-function irPara(a) { ABA = a; casca(); window.scrollTo(0, 0); }
+function irPara(a) { ABA = a; if (a === 'ini' && EU) carregarConvidado().then(m => { if (m && ABA === 'ini') casca(); }); casca(); window.scrollTo(0, 0); }
 
 function casca() {
   let g = '';
@@ -1846,6 +1849,13 @@ const ICL = { move: '<path d="M4 12h11M11 7l5 5-5 5M20 5v14"/>', edit: '<path d=
 const icS = k => `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICL[k]}</svg>`;
 
 let ARA = '', PASTA = null, ITENS = [], AQ = '', AT = '', AFORM = null;
+// Convidado: quadro de outra área onde a pessoa recebeu tarefa (vê só o cartão dela).
+const ehConv = a => !!a && !a.interno && CONV.includes(a.area) && !podeVerArea(a);
+async function carregarConvidado() {
+  const r = await sb.from('kanban_cartoes').select('area').eq('responsavel', EU.id).eq('tipo', 'tarefas').in('status', ['pendente', 'em_andamento', 'aguardando_aprovacao']);
+  const novo = r.error ? [] : [...new Set((r.data || []).map(x => x.area))].filter(n => AREAS.some(a => a.area === n && !podeVerArea(a))).sort();
+  const mudou = novo.join('|') !== CONV.join('|'); CONV = novo; return mudou;
+}
 const areaAtual = () => AREAS.find(a => a.area === ARA) || Object.values(ESPACOS_GESTAO).find(a => a.area === ARA);
 const rotuloAreaAtual = a => (a && (a.nome || a.area)) || ARA;
 const tabelaArquivosAtual = () => areaAtual()?.interno ? 'kanban_arquivos_internos' : 'area_itens';
@@ -1856,8 +1866,9 @@ const descend = id => ITENS.filter(x => x.pai_id === id).reduce((n, x) => n + 1 
 async function telaArea() {
   const chave = ABA;
   const a = ABA.startsWith('ar:') ? AREAS[+ABA.slice(3)] : ESPACOS_GESTAO[ABA];
-  if (!a || !podeVerArea(a)) { nota('gerr', 'Você não tem acesso a este espaço.'); return irPara('ini'); }
+  if (!a || !(podeVerArea(a) || ehConv(a))) { nota('gerr', 'Você não tem acesso a este espaço.'); return irPara('ini'); }
   if (ARA !== a.area) { ARA = a.area; PASTA = null; AQ = ''; AT = ''; AFORM = null; AVISTA = 'pasta'; QF = null; }
+  if (ehConv(a)) AVISTA = 'quadro';
   if (AVISTA === 'quadro') return telaQuadro(chave, a);
   const r = await sb.from(tabelaArquivosAtual()).select('*').eq('area', a.area);
   if (ABA !== chave) return;                       // a pessoa já foi para outra tela
@@ -1975,7 +1986,8 @@ async function excluirItem(id) {
 
 /* ---------- Quadro da área (estilo Trello) ---------- */
 let AVISTA = 'pasta', QCOL = [], QCAR = [], QMEM = [], QF = null;
-const abasArea = () => `<div class="acts" style="margin:0 0 14px"><button class="sm ${AVISTA === 'pasta' ? '' : 'sec'}" onclick="setVista('pasta')">Pasta</button><button class="sm ${AVISTA === 'quadro' ? '' : 'sec'}" onclick="setVista('quadro')">Quadro</button></div>`;
+const abasAreaBase = () => `<div class="acts" style="margin:0 0 14px"><button class="sm ${AVISTA === 'pasta' ? '' : 'sec'}" onclick="setVista('pasta')">Pasta</button><button class="sm ${AVISTA === 'quadro' ? '' : 'sec'}" onclick="setVista('quadro')">Quadro</button></div>`;
+const abasArea = () => ehConv(areaAtual()) ? '<p class="meta" style="margin:0 0 14px">Você vê neste quadro apenas as tarefas atribuídas a você. Abra o cartão para iniciar a tarefa e pedir a conclusão.</p>' : abasAreaBase();
 function setVista(v) { AVISTA = v; telaArea(); }
 const nomeResp = id => (QMEM.find(m => m.id === id) || {}).nome || '';
 const porPos = (a, b) => a.pos - b.pos;
@@ -2068,6 +2080,7 @@ async function telaQuadro(chave, a) {
   if (ABA !== chave) return;
   if (c.error || k.error) return nota('gerr', (c.error || k.error).message);
   QCOL = c.data || []; QCAR = k.data || [];
+  if (ehConv(a)) { QCAR = QCAR.filter(x => x.responsavel === EU.id); QCOL = QCOL.filter(col => QCAR.some(x => x.coluna_id === col.id)); }
   const diretorio = d.data || [];
   QMEM = diretorio.filter(m => kanbanResponsavelElegivel(m, a));
   QMEM.sort((x, y) => x.nome.localeCompare(y.nome, 'pt-BR'));
