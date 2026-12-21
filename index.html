@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#E8710A">
+<meta name="utfalcon-kanban-version" content="14">
 <meta name="utfalcon-kanban-version" content="13">
 <title>UTFalcon · Gestão</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
@@ -316,6 +317,30 @@ section>.pr.top:first-of-type{border-top:0}
 .kdetail-url{flex-basis:100%;overflow-wrap:anywhere;font-size:.72rem}
 .kdetail-footer{padding-top:10px;border-top:1px solid var(--line)}
  .kmy-task-deadline{margin-top:2px;font-size:.78rem}.kdeadline-late{color:var(--err);font-weight:700}
+
+/* ---- Etapa 15: etiquetas e prioridade dos cartões ---- */
+.kprio{display:inline-flex;align-items:center;gap:5px;padding:2px 8px;border-radius:99px;font-size:.72rem;font-weight:700;white-space:nowrap;border:1px solid transparent}
+.kprio.baixa{background:#f3f4f6;color:#4b5563;border-color:#e5e7eb}
+.kprio.media{background:#dbeafe;color:#1d4ed8;border-color:#bfdbfe}
+.kprio.alta{background:#ffedd5;color:#9a3412;border-color:#fed7aa}
+.kprio.urgente{background:#fee2e2;color:#991b1b;border-color:#fecaca}
+.klabels{display:flex;gap:5px;flex-wrap:wrap;align-items:center}
+.ketq{display:inline-flex;align-items:center;gap:5px;padding:2px 8px;border-radius:6px;font-size:.72rem;font-weight:600;line-height:1.5;border:1px solid color-mix(in srgb,var(--ketq-cor) 45%, white);background:color-mix(in srgb,var(--ketq-cor) 15%, white);color:#273244;white-space:nowrap}
+.ketq-dot{width:7px;height:7px;border-radius:50%;background:var(--ketq-cor);flex:none}
+.kboard-tags{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:12px 16px;margin:0 0 14px}
+.kboard-tags-list{display:flex;gap:7px;align-items:center;flex-wrap:wrap;min-width:0}
+.kboard-tags-list .meta{margin-right:4px}
+.kboard-tag-item{display:inline-flex;align-items:center;gap:4px}
+.kboard-tag-item button{padding:3px 5px}
+.klabel-form{background:#fff;border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin:0 0 14px}
+.klabel-form .grid2{align-items:end}
+.klabel-choices{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+.klabel-choice{display:inline-flex;align-items:center;gap:6px;padding:5px 9px;border:1px solid var(--line);border-radius:8px;margin:0;font-size:.82rem;background:#fff}
+.klabel-choice input{width:15px;height:15px;margin:0}
+.kcard-extra{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:7px}
+.kdetail-tags{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:10px 0}
+@supports not (background:color-mix(in srgb, red 10%, white)){.ketq{background:#f3f4f6}}
+
 </style>
 </head>
 <body>
@@ -1985,12 +2010,25 @@ async function excluirItem(id) {
 }
 
 /* ---------- Quadro da área (estilo Trello) ---------- */
-let AVISTA = 'pasta', QCOL = [], QCAR = [], QMEM = [], QF = null;
+let AVISTA = 'pasta', QCOL = [], QCAR = [], QMEM = [], QETQ = [], QCAR_ETQ = [], QF = null;
 const abasAreaBase = () => `<div class="acts" style="margin:0 0 14px"><button class="sm ${AVISTA === 'pasta' ? '' : 'sec'}" onclick="setVista('pasta')">Pasta</button><button class="sm ${AVISTA === 'quadro' ? '' : 'sec'}" onclick="setVista('quadro')">Quadro</button></div>`;
 const abasArea = () => ehConv(areaAtual()) ? '<p class="meta" style="margin:0 0 14px">Você vê neste quadro apenas as tarefas atribuídas a você. Abra o cartão para iniciar a tarefa e pedir a conclusão.</p>' : abasAreaBase();
 function setVista(v) { AVISTA = v; telaArea(); }
 const nomeResp = id => (QMEM.find(m => m.id === id) || {}).nome || '';
 const porPos = (a, b) => a.pos - b.pos;
+const PRIORIDADES_KANBAN = {
+  baixa: 'Baixa', media: 'Média', alta: 'Alta', urgente: 'Urgente'
+};
+const prioridadeKanban = p => PRIORIDADES_KANBAN[p] ? p : 'media';
+const etiquetasDoCartao = id => QCAR_ETQ
+  .filter(x => x.cartao_id === id)
+  .map(x => QETQ.find(e => e.id === x.etiqueta_id))
+  .filter(Boolean);
+const htmlEtiquetas = id => {
+  const itens = etiquetasDoCartao(id);
+  return itens.length ? `<span class="klabels">${itens.map(e => `<span class="ketq" style="--ketq-cor:${esc(e.cor)}"><i class="ketq-dot"></i>${esc(e.nome)}</span>`).join('')}</span>` : '';
+};
+const htmlPrioridade = p => `<span class="kprio ${prioridadeKanban(p)}">${PRIORIDADES_KANBAN[prioridadeKanban(p)]}</span>`;
 const proxPos = col => QCAR.filter(x => x.coluna_id === col).reduce((m, x) => Math.max(m, x.pos), 0) + 1;
 // Prazo do Kanban: datetime-local trabalha no fuso local do navegador; o banco recebe ISO UTC.
 const kanbanDateTimeInput = v => {
@@ -2073,14 +2111,21 @@ function abrirQuadroDaMinhaArea() {
 }
 
 async function telaQuadro(chave, a) {
-  const [c, k, d] = await Promise.all([
+  const [c, k, d, e, ce] = await Promise.all([
     sb.from('kanban_colunas').select('*').eq('area', a.area).order('pos'),
     sb.from('kanban_cartoes').select('*').eq('area', a.area).order('pos'),
-    sb.rpc('diretorio')]);
+    sb.rpc('diretorio'),
+    sb.from('kanban_etiquetas').select('*').eq('area', a.area).order('nome'),
+    sb.from('kanban_cartao_etiquetas').select('*')
+  ]);
   if (ABA !== chave) return;
   if (c.error || k.error) return nota('gerr', (c.error || k.error).message);
+  if (e.error || ce.error) return nota('gerr', 'Não consegui carregar etiquetas: ' + msg(e.error || ce.error));
   QCOL = c.data || []; QCAR = k.data || [];
   if (ehConv(a)) { QCAR = QCAR.filter(x => x.responsavel === EU.id); QCOL = QCOL.filter(col => QCAR.some(x => x.coluna_id === col.id)); }
+  const idsVisiveis = new Set(QCAR.map(x => x.id));
+  QETQ = e.data || [];
+  QCAR_ETQ = (ce.data || []).filter(x => idsVisiveis.has(x.cartao_id));
   const diretorio = d.data || [];
   QMEM = diretorio.filter(m => kanbanResponsavelElegivel(m, a));
   QMEM.sort((x, y) => x.nome.localeCompare(y.nome, 'pt-BR'));
@@ -2094,7 +2139,7 @@ function desenharQuadro() {
     const r = anotacao ? '' : nomeResp(x.responsavel);
     const st = anotacao ? null : statusKanban(x.status);
     return `<div class="kc ${anotacao ? 'kc-note' : ''}" ${ed ? 'draggable="true"' : ''} data-id="${x.id}" onclick="abrirCartao('${x.id}')"><b>${esc(x.titulo)}</b>${x.descricao ? `<div class="meta kd">${esc(x.descricao)}</div>` : ''}
-      <div class="kf">${anotacao ? '<span class="ktype note">Anotação</span>' : `<span class="kst ${st[1]}">${st[0]}</span>`}${linkOk(x.link) ? '<span class="tag x">Link</span>' : ''}${r ? `<span class="kr">${avatar(r, 20, FOTOS[x.responsavel])}${esc(r.split(' ')[0])}</span>` : ''}${!anotacao && x.prazo_em ? `<span class="meta ${kanbanPrazoVencido(x.prazo_em) && !['concluida','aguardando_aprovacao'].includes(x.status) ? 'kdeadline-late' : ''}">Prazo ${esc(kanbanPrazoBr(x.prazo_em))}</span>` : ''}</div></div>`;
+      <div class="kf">${anotacao ? '<span class="ktype note">Anotação</span>' : `<span class="kst ${st[1]}">${st[0]}</span>${htmlPrioridade(x.prioridade)}`}${linkOk(x.link) ? '<span class="tag x">Link</span>' : ''}${r ? `<span class="kr">${avatar(r, 20, FOTOS[x.responsavel])}${esc(r.split(' ')[0])}</span>` : ''}${!anotacao && x.prazo_em ? `<span class="meta ${kanbanPrazoVencido(x.prazo_em) && !['concluida','aguardando_aprovacao'].includes(x.status) ? 'kdeadline-late' : ''}">Prazo ${esc(kanbanPrazoBr(x.prazo_em))}</span>` : ''}</div>${htmlEtiquetas(x.id) ? `<div class="kcard-extra">${htmlEtiquetas(x.id)}</div>` : ''}</div>`;
   };
   const col = c => {
     const l = QCAR.filter(x => x.coluna_id === c.id).sort(porPos);
@@ -2103,9 +2148,10 @@ function desenharQuadro() {
       ${ed ? `<button class="ib" aria-label="Editar coluna" onclick="editarColuna('${c.id}')">${icS('edit')}</button><button class="ib del" aria-label="Excluir coluna" onclick="delCol('${c.id}')">${icS('del')}</button>` : ''}</div>
       <div class="kl">${l.map(cartao).join('')}</div>${ed ? `<button class="sm sec kadd" onclick="abrirCartao(null,'${c.id}')">+ ${anotacao ? 'Anotação' : 'Tarefa'}</button>` : ''}</div>`;
   };
-  $('ct').innerHTML = abasArea() + `<div class="kb" id="kb">${QCOL.map(col).join('')}${ed ? '<button class="sec kcol knew" onclick="novaCol()">+ Coluna</button>' : ''}</div>`
+  const gestaoEtiquetas = ed ? `<div class="kboard-tags"><div class="kboard-tags-list"><b>Etiquetas do quadro</b>${QETQ.length ? QETQ.map(e => `<span class="kboard-tag-item"><span class="ketq" style="--ketq-cor:${esc(e.cor)}"><i class="ketq-dot"></i>${esc(e.nome)}</span><button class="ib" aria-label="Editar etiqueta" onclick="editarEtiqueta('${e.id}')">${icS('edit')}</button><button class="ib del" aria-label="Excluir etiqueta" onclick="excluirEtiqueta('${e.id}')">${icS('del')}</button></span>`).join('') : '<span class="meta">Nenhuma etiqueta cadastrada.</span>'}</div><button class="sm sec" onclick="abrirFormEtiqueta()">+ Nova etiqueta</button></div>` : '';
+  $('ct').innerHTML = abasArea() + gestaoEtiquetas + '<div id="ketiquetaform"></div>' + `<div class="kb" id="kb">${QCOL.map(col).join('')}${ed ? '<button class="sec kcol knew" onclick="novaCol()">+ Coluna</button>' : ''}</div>`
     + (!QCOL.length ? `<p class="meta">${ed ? 'O quadro está vazio. Crie uma coluna de Tarefas ou Anotações para começar.' : 'O quadro está vazio.'}</p>` : '')
-    + (ed ? '<p class="meta">Arraste cartões entre colunas. Ao mudar entre Tarefas e Anotações, o cartão é convertido e os dados de responsabilidade/aprovação são ajustados.</p>' : '')
+    + (ed ? '<p class="meta">Arraste cartões entre colunas. Etiquetas e prioridades ajudam a classificar os cartões; a prioridade não altera o fluxo de aprovação.</p>' : '')
     + '<div id="kcolform"></div><div id="kform"></div>';
   if (ed) ligaDrag();
 }
@@ -2137,6 +2183,36 @@ async function moverCartao(id, col, antes) {
   const pos = p == null && n == null ? 1 : p == null ? n - 1 : n == null ? p + 1 : (p + n) / 2;
   const r = await sb.rpc('kanban_mover_cartao', { p_cartao: id, p_coluna_destino: col, p_pos: pos });
   if (r.error) return nota('gerr', 'Não consegui mover/converter o cartão: ' + msg(r.error));
+  await telaArea();
+}
+
+function abrirFormEtiqueta(id) {
+  if (!podeEditArea(areaAtual())) return nota('gerr', 'Você não tem permissão para gerenciar etiquetas.');
+  const x = id ? QETQ.find(e => e.id === id) : { nome: '', cor: '#E8710A' };
+  if (!x) return;
+  $('ketiquetaform').innerHTML = `<div class="klabel-form"><div class="top"><b>${id ? 'Editar etiqueta' : 'Nova etiqueta'}</b></div>
+    <div class="grid2"><div><label for="ketq_nome">Nome</label><input id="ketq_nome" maxlength="32" value="${esc(x.nome)}" placeholder="Ex.: Documentação, Evento, Urgente"></div><div><label for="ketq_cor">Cor</label><input id="ketq_cor" type="color" value="${/^#[0-9a-f]{6}$/i.test(x.cor || '') ? x.cor : '#E8710A'}" style="height:44px;padding:4px"></div></div>
+    <p class="err" id="ketq_e"></p><div class="acts"><button class="sm" onclick="salvarEtiqueta('${id || ''}',this)">Salvar etiqueta</button><button class="sm sec" onclick="$('ketiquetaform').innerHTML=''">Cancelar</button></div></div>`;
+  $('ketq_nome').focus();
+}
+function editarEtiqueta(id) { abrirFormEtiqueta(id); }
+async function salvarEtiqueta(id, b) {
+  const nome = $('ketq_nome').value.trim(), cor = $('ketq_cor').value;
+  if (!nome) return nota('ketq_e', 'Informe o nome da etiqueta.');
+  if (nome.length > 32 || !/^#[0-9a-f]{6}$/i.test(cor)) return nota('ketq_e', 'Confira o nome e a cor da etiqueta.');
+  b.disabled = true;
+  const dados = { area: ARA, nome, cor };
+  const r = id ? await sb.from('kanban_etiquetas').update({ nome, cor }).eq('id', id)
+    : await sb.from('kanban_etiquetas').insert(dados);
+  if (r.error) { b.disabled = false; return nota('ketq_e', msg(r.error)); }
+  $('ketiquetaform').innerHTML = '';
+  await telaArea();
+}
+async function excluirEtiqueta(id) {
+  const x = QETQ.find(e => e.id === id);
+  if (!x || !confirm(`Excluir a etiqueta "${x.nome}"? Ela será removida dos cartões, mas os cartões continuarão existindo.`)) return;
+  const r = await sb.from('kanban_etiquetas').delete().eq('id', id);
+  if (r.error) return nota('gerr', 'Não consegui excluir a etiqueta: ' + msg(r.error));
   await telaArea();
 }
 
@@ -2219,9 +2295,10 @@ function abrirCartao(id, col) {
     <div class="top"><h3 style="margin:0">${esc(x.titulo)}</h3>${anotacao ? '<span class="ktype note">Anotação</span>' : `<span class="kst ${status[1]}">${status[0]}</span>`}</div>
     <div class="kdetail-meta">
       <span><b>Quadro:</b> ${esc(origem)}</span><span><b>Coluna:</b> ${esc(coluna ? coluna.nome : '—')}</span>
-      ${anotacao ? '<span><b>Categoria:</b> Anotação</span>' : `<span><b>Responsável:</b> ${responsavel ? esc(responsavel) : 'Não atribuído'}</span>`}
+      ${anotacao ? '<span><b>Categoria:</b> Anotação</span>' : `<span><b>Responsável:</b> ${responsavel ? esc(responsavel) : 'Não atribuído'}</span><span><b>Prioridade:</b> ${htmlPrioridade(x.prioridade)}</span>`}
       ${!anotacao ? `<span><b>Prazo:</b> ${x.prazo_em ? esc(kanbanPrazoBr(x.prazo_em)) : 'Não definido'}${x.prazo_em && kanbanPrazoVencido(x.prazo_em) && !['concluida','aguardando_aprovacao'].includes(x.status) ? ' · <span class=\"kdeadline-late\">Vencido</span>' : ''}</span>` : ''}
     </div>
+    ${htmlEtiquetas(id) ? `<div class="kdetail-tags"><b>Etiquetas:</b>${htmlEtiquetas(id)}</div>` : ''}
     ${x.descricao ? `<div class="kdetail-description">${esc(x.descricao)}</div>` : '<p class="meta">Este cartão não possui descrição.</p>'}
     ${!anotacao && x.conclusao_observacao ? `<div class="kdetail-note"><b>Orientação ${areaAtual()?.interno ? 'da gestão' : 'do coordenador'}:</b><div>${esc(x.conclusao_observacao)}</div></div>` : ''}
     ${linkOk(x.link) ? `<div class="kdetail-link"><b>Link relacionado</b><a class="btnl sm sec" href="${esc(x.link)}" target="_blank" rel="noopener noreferrer">Abrir link em nova aba</a><div class="meta kdetail-url">${esc(x.link)}</div></div>` : ''}
@@ -2252,7 +2329,7 @@ function editarFormularioCartao(id, col) {
     const origem = m.area || m.gerencia || 'Gestão';
     return `${m.nome}${origem !== areaAtual()?.area ? ' · ' + origem : ''}`;
   };
-  QF = { id: id || null, col: x.coluna_id, tipoOriginal: tipo, responsavelSelecionado: x.responsavel || '', prazoSelecionado: kanbanDateTimeInput(x.prazo_em), incluirOutrasAreas: incluirOutrasAreasInicial };
+  QF = { id: id || null, col: x.coluna_id, tipoOriginal: tipo, responsavelSelecionado: x.responsavel || '', prazoSelecionado: kanbanDateTimeInput(x.prazo_em), incluirOutrasAreas: incluirOutrasAreasInicial, prioridadeSelecionada: prioridadeKanban(x.prioridade), etiquetasSelecionadas: QCAR_ETQ.filter(e => e.cartao_id === x.id).map(e => e.etiqueta_id) };
   const listaResponsaveisInicial = responsaveis.filter(m => areaAtual()?.interno || QF.incluirOutrasAreas || m.area === areaAtual()?.area);
   const htmlResponsavel = responsavel => anotacao
     ? '<label>Responsável</label><p class="meta">Não se aplica a anotações.</p>'
@@ -2263,6 +2340,7 @@ function editarFormularioCartao(id, col) {
     <label for="kq_t">Título</label><input id="kq_t" maxlength="120" value="${esc(x.titulo || '')}" ${dis}>
     <label for="kq_d">Descrição</label><textarea id="kq_d" rows="4" maxlength="2000" ${dis}>${esc(x.descricao || '')}</textarea>
     <label for="kq_l">Link (https://…)</label><input id="kq_l" type="url" maxlength="600" value="${esc(x.link || '')}" ${dis}>
+    <div class="grid2"><div id="kq_prioridade_wrap">${anotacao ? '<label>Prioridade</label><p class="meta">Não se aplica a anotações.</p>' : `<label for="kq_prioridade">Prioridade</label><select id="kq_prioridade" ${dis} onchange="QF.prioridadeSelecionada=this.value"><option value="baixa" ${QF.prioridadeSelecionada === 'baixa' ? 'selected' : ''}>Baixa</option><option value="media" ${QF.prioridadeSelecionada === 'media' ? 'selected' : ''}>Média</option><option value="alta" ${QF.prioridadeSelecionada === 'alta' ? 'selected' : ''}>Alta</option><option value="urgente" ${QF.prioridadeSelecionada === 'urgente' ? 'selected' : ''}>Urgente</option></select>`}</div><div id="kq_etiquetas_wrap"><label>Etiquetas</label><div class="klabel-choices">${QETQ.length ? QETQ.map(e => `<label class="klabel-choice"><input type="checkbox" value="${e.id}" ${QF.etiquetasSelecionadas.includes(e.id) ? 'checked' : ''} ${dis} onchange="kanbanAtualizarEtiquetasSelecionadas()"><span class="ketq" style="--ketq-cor:${esc(e.cor)}"><i class="ketq-dot"></i>${esc(e.nome)}</span></label>`).join('') : '<span class="meta">Nenhuma etiqueta cadastrada neste quadro.</span>'}</div></div></div>
     <div id="kq_prazo_wrap">${anotacao ? '<label>Prazo</label><p class=\"meta\">Não se aplica a anotações.</p>' : `<label for=\"kq_prazo\">Prazo de conclusão (data e hora)</label><input id=\"kq_prazo\" type=\"datetime-local\" step=\"60\" value=\"${esc(kanbanDateTimeInput(x.prazo_em))}\" ${dis} onchange=\"QF.prazoSelecionado=this.value\"><p class=\"meta\">Defina dia, hora e minuto. O responsável receberá avisos antes do vencimento e, se atrasar, o coordenador também será avisado.</p>`}</div>
     <div class="grid2">
       <div id="kq_responsavel_wrap">${htmlResponsavel(x.responsavel)}</div>
@@ -2272,6 +2350,11 @@ function editarFormularioCartao(id, col) {
   </section>`;
   $('kform').scrollIntoView({ behavior: 'smooth', block: 'center' });
   if (ed) $('kq_t').focus();
+}
+
+function kanbanAtualizarEtiquetasSelecionadas() {
+  if (!QF) return;
+  QF.etiquetasSelecionadas = [...document.querySelectorAll('#kq_etiquetas_wrap input[type="checkbox"]:checked')].map(x => x.value);
 }
 
 function kanbanAlternarForaArea(permitir) {
@@ -2305,6 +2388,9 @@ function kanbanAtualizarEditorDestino() {
   $('kq_responsavel_wrap').innerHTML = anotacao
     ? '<label>Responsável</label><p class="meta">Não se aplica a anotações.</p>'
     : `${operacao ? `<label class="chk" style="font-size:.88rem"><input type="checkbox" ${QF.incluirOutrasAreas ? 'checked' : ''} ${ed ? '' : 'disabled'} onchange="kanbanAlternarForaArea(this.checked)"> Permitir responsável de outra área</label>` : ''}<label for="kq_r">Responsável</label><select id="kq_r" ${ed ? '' : 'disabled'} onchange="QF.responsavelSelecionado=this.value"><option value="">— ninguém</option>${selecionadoForaDaLista ? `<option value="${selecionadoForaDaLista.id}" selected>${esc(rotulo(selecionadoForaDaLista))}</option>` : ''}${responsaveis.map(m => `<option value="${m.id}" ${m.id === atual ? 'selected' : ''}>${esc(rotulo(m))}</option>`).join('')}</select><p class="meta">${operacao ? (QF.incluirOutrasAreas ? 'Mostrando todos os membros ativos elegíveis da equipe. Conselheiros e integrantes da Qualidade não recebem atribuições.' : 'Mostrando somente membros ativos elegíveis desta área. Marque a opção acima para incluir pessoas de outras áreas.') : 'Atribua apenas aos membros autorizados deste espaço.'}</p>`;
+  if ($('kq_prioridade_wrap')) $('kq_prioridade_wrap').innerHTML = anotacao
+    ? '<label>Prioridade</label><p class="meta">Não se aplica a anotações.</p>'
+    : `<label for="kq_prioridade">Prioridade</label><select id="kq_prioridade" ${ed ? '' : 'disabled'} onchange="QF.prioridadeSelecionada=this.value"><option value="baixa" ${QF.prioridadeSelecionada === 'baixa' ? 'selected' : ''}>Baixa</option><option value="media" ${QF.prioridadeSelecionada === 'media' ? 'selected' : ''}>Média</option><option value="alta" ${QF.prioridadeSelecionada === 'alta' ? 'selected' : ''}>Alta</option><option value="urgente" ${QF.prioridadeSelecionada === 'urgente' ? 'selected' : ''}>Urgente</option></select>`;
   if ($('kq_prazo_wrap')) $('kq_prazo_wrap').innerHTML = anotacao
     ? '<label>Prazo</label><p class="meta">Não se aplica a anotações.</p>'
     : `<label for="kq_prazo">Prazo de conclusão (data e hora)</label><input id="kq_prazo" type="datetime-local" step="60" value="${esc(QF.prazoSelecionado || '')}" ${ed ? '' : 'disabled'} onchange="QF.prazoSelecionado=this.value"><p class="meta">Defina dia, hora e minuto. O responsável receberá avisos antes do vencimento e, se atrasar, o coordenador também será avisado.</p>`;
@@ -2362,6 +2448,7 @@ async function salvarCartao(b) {
   if (!destino) return nota('kq_e', 'Escolha uma coluna válida.');
   if (!t) return nota('kq_e', 'Informe o título.');
   if (link && !/^https:\/\/\S+$/i.test(link)) return nota('kq_e', 'O link precisa começar com https://');
+  kanbanAtualizarEtiquetasSelecionadas();
   const anotacao = destino.tipo === 'anotacoes';
   const anterior = QF.id ? QCAR.find(c => c.id === QF.id) : null;
   const mudouTipo = !!(anterior && (anterior.tipo || 'tarefas') !== (destino.tipo || 'tarefas'));
@@ -2374,7 +2461,11 @@ async function salvarCartao(b) {
   const prazoIso = anotacao ? null : kanbanDateTimeIso(prazoLocal);
   if (responsavel && !prazoIso) return nota('kq_e', 'Defina o prazo de conclusão antes de atribuir esta tarefa.');
   if (prazoLocal && !prazoIso) return nota('kq_e', 'Confira a data e o horário do prazo.');
+  const prioridade = anotacao ? 'media' : (($('kq_prioridade') && $('kq_prioridade').value) || QF.prioridadeSelecionada || 'media');
+  const etiquetas = (QF.etiquetasSelecionadas || []).filter(id => QETQ.some(e => e.id === id));
+  if (etiquetas.length > 10) return nota('kq_e', 'Um cartão pode ter no máximo 10 etiquetas.');
   b.disabled = true;
+  let cartaoId = QF.id;
 
   if (mudouTipo) {
     const aviso = anotacao
@@ -2388,17 +2479,29 @@ async function salvarCartao(b) {
     });
     if (mov.error) { b.disabled = false; return nota('kq_e', 'Não consegui converter o cartão: ' + msg(mov.error)); }
     const patch = { titulo: t, descricao: $('kq_d').value.trim(), link: link || null, prazo_em: prazoIso,
-      atribuicao_externa: anotacao ? false : atribuicaoExterna };
+      prioridade, atribuicao_externa: anotacao ? false : atribuicaoExterna };
     if (!anotacao) patch.responsavel = responsavel;
     const upd = await sb.from('kanban_cartoes').update(patch).eq('id', QF.id);
     if (upd.error) { QF = null; await telaArea(); return nota('gerr', 'O tipo foi convertido, mas os detalhes não foram atualizados: ' + msg(upd.error)); }
   } else {
     const dados = { titulo: t, descricao: $('kq_d').value.trim(), link: link || null, prazo_em: prazoIso,
-      responsavel: anotacao ? null : responsavel, atribuicao_externa: anotacao ? false : atribuicaoExterna, coluna_id: col };
+      prioridade, responsavel: anotacao ? null : responsavel,
+      atribuicao_externa: anotacao ? false : atribuicaoExterna, coluna_id: col };
     if (QF.id && col !== QF.col) dados.pos = proxPos(col);
-    const r = QF.id ? await sb.from('kanban_cartoes').update(dados).eq('id', QF.id)
-      : await sb.from('kanban_cartoes').insert(Object.assign({ area: ARA, pos: proxPos(col) }, dados));
-    if (r.error) { b.disabled = false; return nota('kq_e', 'Não consegui salvar: ' + msg(r.error)); }
+    if (QF.id) {
+      const r = await sb.from('kanban_cartoes').update(dados).eq('id', QF.id);
+      if (r.error) { b.disabled = false; return nota('kq_e', 'Não consegui salvar: ' + msg(r.error)); }
+    } else {
+      const r = await sb.from('kanban_cartoes').insert(Object.assign({ area: ARA, pos: proxPos(col) }, dados)).select('id').single();
+      if (r.error) { b.disabled = false; return nota('kq_e', 'Não consegui salvar: ' + msg(r.error)); }
+      cartaoId = r.data.id;
+    }
+  }
+
+  const rt = await sb.rpc('kanban_atualizar_etiquetas_cartao', { p_cartao: cartaoId, p_etiquetas: etiquetas });
+  if (rt.error) {
+    QF = null; await telaArea();
+    return nota('gerr', 'O cartão foi salvo, mas não consegui atualizar as etiquetas: ' + msg(rt.error));
   }
   QF = null; await telaArea();
 }
