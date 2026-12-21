@@ -1409,7 +1409,7 @@ function aprovPass() {
   $('pa').innerHTML = `<h3>Aprovação</h3><p class="meta">Os cargos só mudam no sistema quando o capitão e o vice-capitão de hoje aprovarem. Na última aprovação, a troca acontece na hora.</p>
     ${req.map(m => `<div class="pr top"><span><b>${esc(m.nome)}</b> <span class="meta">${esc(m.cargo)} atual</span></span>${feito(m.id) ? `<span class="tag">Aprovou em ${dataHoraBr(feito(m.id).aprovada_em)}</span>` : '<span class="tag n1">Aguardando</span>'}</div>`).join('')}
     ${aviso ? `<p class="err">${esc(aviso)}</p>` : ''}<p class="err" id="pae"></p>
-    <div class="acts">${euReq && !euFez ? `<button onclick="aprovarPass(this)" ${aviso ? 'disabled' : ''}>Aprovar passagem</button>` : ''}<button class="bad" onclick="cancelarPass()">Cancelar pacote</button></div>`;
+    <div class="acts">${euReq && !euFez ? `<button onclick="aprovarPass(this)" ${aviso ? 'disabled' : ''}>Aprovar passagem</button>` : ''}<button class="bad" onclick="cancelarPass()">Cancelar e apagar pacote</button></div>`;
 }
 async function aprovarPass(b) {
   const n = PI.filter(mudou).length;
@@ -1422,7 +1422,7 @@ async function aprovarPass(b) {
   aprovPass(); nota('gerr', 'Sua aprovação foi registrada. Falta a do restante da capitania.', true);
 }
 async function cancelarPass() {
-  if (!confirm('Cancelar este pacote? Nada será alterado nos cargos.')) return;
+  if (!confirm('Cancelar e apagar este pacote? Nada será alterado nos cargos e o pacote some do registro.')) return;
   const r = await sb.rpc('passagem_cancelar', { p_id: PASS.id });
   if (r.error) return nota('gerr', r.error.message);
   telaPass();
