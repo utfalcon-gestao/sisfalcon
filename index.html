@@ -480,10 +480,27 @@ function telaTrocaObrigatoria() {
 /* ---------- Menu lateral ---------- */
 const ORD_GER = ['Administrativo', 'Gestão', 'Projetos'];
 // Quem vê a área: o próprio pessoal da área, o gerente da gerência e a capitania.
-const podeVerArea = a => CG.alcance === 'Todos' || (CG.alcance === 'Gerência' && !!EU.gerencia && EU.gerencia === a.gerencia) || (!!EU.area && EU.area === a.area);
-// Quem edita: capitania, gerente da gerência, coordenador da área e conselheiro com edição liberada.
-const podeEditArea = a => CG.alcance === 'Todos' || (CG.alcance === 'Gerência' && !!EU.gerencia && EU.gerencia === a.gerencia)
-  || (!!EU.area && EU.area === a.area && (EU.cargo === 'Coordenador' || !!EU.edita_area));
+// Espaços internos da gestão. Os identificadores são códigos reservados no banco;
+// os nomes apresentados ao usuário permanecem amigáveis.
+const ESPACOS_GESTAO = {
+  gcap:  { area: '__utfalcon_gestao_capitania__', nome: 'Capitania', gerencia: 'Gestão', interno: 'capitania' },
+  gadm:  { area: '__utfalcon_gestao_administrativo__', nome: 'Gerência do Administrativo', gerencia: 'Administrativo', interno: 'gerencia_administrativo' },
+  gproj: { area: '__utfalcon_gestao_projetos__', nome: 'Gerência de Projetos', gerencia: 'Projetos', interno: 'gerencia_projetos' }
+};
+const ehCapitania = m => ['Capitão', 'Vice-capitão'].includes((m || {}).cargo);
+const podeVerEspacoInterno = a => {
+  if (!a || !a.interno) return false;
+  if (a.interno === 'capitania') return ehCapitania(EU);
+  return ehCapitania(EU) || (EU.cargo === 'Gerente' && EU.gerencia === a.gerencia);
+};
+const podeVerArea = a => a && a.interno
+  ? podeVerEspacoInterno(a)
+  : !!a && (CG.alcance === 'Todos' || (CG.alcance === 'Gerência' && !!EU.gerencia && EU.gerencia === a.gerencia) || (!!EU.area && EU.area === a.area));
+// Nos espaços internos, todos os membros autorizados podem organizar arquivos e cartões.
+const podeEditArea = a => a && a.interno
+  ? podeVerEspacoInterno(a)
+  : !!a && (CG.alcance === 'Todos' || (CG.alcance === 'Gerência' && !!EU.gerencia && EU.gerencia === a.gerencia)
+    || (!!EU.area && EU.area === a.area && (EU.cargo === 'Coordenador' || !!EU.edita_area)));
 const abas = () => {
   const base = [
     ['ini', 'Início', true, 'Meu espaço'],
@@ -503,18 +520,22 @@ const abas = () => {
 
   const meuEspaco = base.filter(a => a[3] === 'Meu espaço');
   const secretaria = base.filter(a => a[3] === 'Secretaria');
-  const gestao = base.filter(a => a[3] === 'Gestão');
+  const gestaoFuncional = base.filter(a => a[3] === 'Gestão');
+  const gestaoInterna = [
+    ['gcap', 'Capitania', podeVerEspacoInterno(ESPACOS_GESTAO.gcap), 'Gestão'],
+    ['gadm', 'Gerência do Administrativo', podeVerEspacoInterno(ESPACOS_GESTAO.gadm), 'Gestão'],
+    ['gproj', 'Gerência de Projetos', podeVerEspacoInterno(ESPACOS_GESTAO.gproj), 'Gestão']
+  ].filter(a => a[2]);
   const areasVisiveis = AREAS.map((a, i) => [a, i]).filter(([a]) => podeVerArea(a));
   const porGerencia = gerencia => areasVisiveis
     .filter(([a]) => (a.gerencia || 'Outras áreas') === gerencia)
     .sort(([a], [b]) => a.area.localeCompare(b.area, 'pt-BR'))
     .map(([a, i]) => ['ar:' + i, a.area, true, gerencia]);
 
-  // Ordem solicitada: Meu espaço → Secretaria → Administrativo → Gestão → Projetos.
-  // Áreas de outras gerências, se existirem, aparecem depois de Projetos.
+  // Ordem: Meu espaço → Secretaria → Administrativo → Gestão → Projetos.
   const principais = [...meuEspaco, ...secretaria,
     ...porGerencia('Administrativo'),
-    ...gestao,
+    ...gestaoInterna, ...gestaoFuncional,
     ...porGerencia('Gestão'),
     ...porGerencia('Projetos')];
   const outrasGerencias = [...new Set(areasVisiveis.map(([a]) => a.gerencia || 'Outras áreas'))]
@@ -523,8 +544,8 @@ const abas = () => {
   outrasGerencias.forEach(g => principais.push(...porGerencia(g)));
   return principais;
 };
-const tituloAba = () => ABA.startsWith('ar:') ? esc((AREAS[+ABA.slice(3)] || {}).area || 'Área') : TIT[ABA];
-const TIT = { ini: 'Início', falt: 'Minha frequência', traj: 'Minha trajetória', conta: 'Minha conta', docs: 'Documentos', reun: 'Reuniões', nova: 'Nova reunião', freq: 'Frequência', just: 'Justificativas', mem: 'Membros', aprov: 'Aprovações', tick: 'Tickets', pass: 'Pacotes' };
+const tituloAba = () => ABA.startsWith('ar:') ? esc((AREAS[+ABA.slice(3)] || {}).area || 'Área') : (ESPACOS_GESTAO[ABA]?.nome || TIT[ABA]);
+const TIT = { ini: 'Início', falt: 'Minha frequência', traj: 'Minha trajetória', conta: 'Minha conta', docs: 'Documentos', reun: 'Reuniões', nova: 'Nova reunião', freq: 'Frequência', just: 'Justificativas', mem: 'Membros', aprov: 'Aprovações', tick: 'Tickets', pass: 'Pacotes', gcap: 'Capitania', gadm: 'Gerência do Administrativo', gproj: 'Gerência de Projetos' };
 
 function gaveta(a) { $('sd').classList.toggle('open', a); $('sc').classList.toggle('on', a); }
 function irPara(a) { ABA = a; casca(); window.scrollTo(0, 0); }
@@ -539,7 +560,7 @@ function casca() {
       <div class="usr"><button class="me" onclick="irPara('conta')">${avatar(EU.nome, 38, FOTOS[EU.id])}<span><b>${esc(EU.nome)}</b><small>${esc(nomeCargo(EU))}</small></span></button>
       <button class="sec sm" onclick="sair()">Sair</button></div></aside>
     <main class="main"><div class="phd"><h1>${tituloAba()}</h1></div><p class="err" id="gerr" role="alert"></p><div id="ct"></div></main></div>`;
-  if (ABA.startsWith('ar:')) return telaArea();
+  if (ABA.startsWith('ar:') || ESPACOS_GESTAO[ABA]) return telaArea();
   ({ ini: telaIni, falt: telaFalt, mem: telaMem, conta: telaConta, traj: telaTraj, docs: telaDocs, aprov: telaAprov, reun: telaReun, nova: telaNova, freq: telaFreq, just: telaJust, tick: telaTick, pass: telaPass })[ABA]();
 }
 
@@ -1713,17 +1734,20 @@ const ICL = { move: '<path d="M4 12h11M11 7l5 5-5 5M20 5v14"/>', edit: '<path d=
 const icS = k => `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICL[k]}</svg>`;
 
 let ARA = '', PASTA = null, ITENS = [], AQ = '', AT = '', AFORM = null;
-const areaAtual = () => AREAS.find(a => a.area === ARA);
+const areaAtual = () => AREAS.find(a => a.area === ARA) || Object.values(ESPACOS_GESTAO).find(a => a.area === ARA);
+const rotuloAreaAtual = a => (a && (a.nome || a.area)) || ARA;
+const tabelaArquivosAtual = () => areaAtual()?.interno ? 'kanban_arquivos_internos' : 'area_itens';
 const itemPor = id => ITENS.find(x => x.id === id);
 const caminho = id => { const c = []; let x = itemPor(id); while (x) { c.unshift(x); x = x.pai_id ? itemPor(x.pai_id) : null; } return c; };
 const descend = id => ITENS.filter(x => x.pai_id === id).reduce((n, x) => n + 1 + descend(x.id), 0);
 
 async function telaArea() {
-  const chave = ABA, a = AREAS[+ABA.slice(3)];
-  if (!a) return;
+  const chave = ABA;
+  const a = ABA.startsWith('ar:') ? AREAS[+ABA.slice(3)] : ESPACOS_GESTAO[ABA];
+  if (!a || !podeVerArea(a)) { nota('gerr', 'Você não tem acesso a este espaço.'); return irPara('ini'); }
   if (ARA !== a.area) { ARA = a.area; PASTA = null; AQ = ''; AT = ''; AFORM = null; AVISTA = 'pasta'; QF = null; }
   if (AVISTA === 'quadro') return telaQuadro(chave, a);
-  const r = await sb.from('area_itens').select('*').eq('area', a.area);
+  const r = await sb.from(tabelaArquivosAtual()).select('*').eq('area', a.area);
   if (ABA !== chave) return;                       // a pessoa já foi para outra tela
   if (r.error) return nota('gerr', r.error.message);
   ITENS = r.data || [];
@@ -1750,12 +1774,12 @@ function listaArea() {
     : ITENS.filter(x => (x.pai_id || null) === PASTA)).sort(ordem);
   if ($('abt')) $('abt').style.display = busca ? 'none' : '';
   const trilha = busca ? `<span class="meta">Resultados em toda a área</span>`
-    : `<span class="abc"><button class="lnk" onclick="abrirPasta(null)">${esc(a.area)}</button>${caminho(PASTA).map((p, i, v) => `<span class="sep">›</span>${i === v.length - 1 ? `<span class="at">${esc(p.nome)}</span>` : `<button class="lnk" onclick="abrirPasta('${p.id}')">${esc(p.nome)}</button>`}`).join('')}</span>`;
+    : `<span class="abc"><button class="lnk" onclick="abrirPasta(null)">${esc(rotuloAreaAtual(a))}</button>${caminho(PASTA).map((p, i, v) => `<span class="sep">›</span>${i === v.length - 1 ? `<span class="at">${esc(p.nome)}</span>` : `<button class="lnk" onclick="abrirPasta('${p.id}')">${esc(p.nome)}</button>`}`).join('')}</span>`;
   const linha = x => {
     const pasta = x.tipo === 'pasta', t = pasta ? ['Pasta', '#E8710A'] : (TIPOS_ARQ[x.tipo] || TIPOS_ARQ.outro);
     const nome = pasta ? `<button class="arn" onclick="abrirPasta('${x.id}')">${esc(x.nome)}</button>`
       : `<a class="arn" href="${esc(x.url)}" target="_blank" rel="noopener noreferrer" title="Abrir no Google Drive">${esc(x.nome)}</a>`;
-    const meta = busca ? caminho(x.pai_id).map(p => p.nome).join(' / ') || a.area
+    const meta = busca ? caminho(x.pai_id).map(p => p.nome).join(' / ') || rotuloAreaAtual(a)
       : pasta ? (n => n + (n === 1 ? ' item' : ' itens'))(ITENS.filter(c => c.pai_id === x.id).length) : t[0];
     return `<div class="arl"><span class="ari" style="color:${t[1]}">${icA(x.tipo)}</span>${nome}<span class="arm">${esc(meta)}</span>
       ${ed ? `<span class="ara"><button class="ib" aria-label="Mover" onclick="formMover('${x.id}')">${icS('move')}</button><button class="ib" aria-label="Editar" onclick="formArea('${pasta ? 'pasta' : 'link'}','${x.id}')">${icS('edit')}</button><button class="ib del" aria-label="Excluir" onclick="excluirItem('${x.id}')">${icS('del')}</button></span>` : ''}</div>`;
@@ -1794,9 +1818,10 @@ async function salvarItem(b) {
     if (!/^https:\/\/\S+$/i.test(url)) return nota('af_e', 'O link precisa começar com https://');
   }
   b.disabled = true;
+  const tabela = tabelaArquivosAtual();
   const r = f.id
-    ? await sb.from('area_itens').update(pasta ? { nome } : { nome, tipo, url }).eq('id', f.id)
-    : await sb.from('area_itens').insert({ area: ARA, pai_id: PASTA, tipo, nome, url });
+    ? await sb.from(tabela).update(pasta ? { nome } : { nome, tipo, url }).eq('id', f.id)
+    : await sb.from(tabela).insert({ area: ARA, pai_id: PASTA, tipo, nome, url });
   if (r.error) { b.disabled = false; return nota('af_e', 'Não consegui salvar: ' + msg(r.error)); }
   AFORM = null; await telaArea();
 }
@@ -1810,7 +1835,7 @@ function formMover(id) {
     .map(p => ({ id: p.id, rot: caminho(p.id).map(n => n.nome).join(' / ') }))
     .sort((a, b) => a.rot.localeCompare(b.rot, 'pt-BR'));
   $('aform').innerHTML = `<div class="dp" style="margin:12px 0 0"><label for="am_d" style="margin-top:0">Mover "${esc(x.nome)}" para</label>
-    <select id="am_d"><option value="">${esc(ARA)} (raiz da área)</option>${pastas.map(p => `<option value="${p.id}" ${p.id === x.pai_id ? 'selected' : ''}>${esc(p.rot)}</option>`).join('')}</select>
+    <select id="am_d"><option value="">${esc(rotuloAreaAtual(areaAtual()))} (raiz)</option>${pastas.map(p => `<option value="${p.id}" ${p.id === x.pai_id ? 'selected' : ''}>${esc(p.rot)}</option>`).join('')}</select>
     <p class="err" id="af_e"></p><div class="acts" style="margin-top:6px"><button class="sm" onclick="salvarMover(this)">Mover</button><button class="sm sec" onclick="AFORM=null;$('aform').innerHTML=''">Cancelar</button></div></div>`;
   $('am_d').focus();
   $('aform').scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -1820,7 +1845,7 @@ async function salvarMover(b) {
   const id = AFORM.id, x = itemPor(id), destino = $('am_d').value || null;
   if (destino === (x.pai_id || null)) { AFORM = null; $('aform').innerHTML = ''; return; }
   b.disabled = true;
-  const r = await sb.from('area_itens').update({ pai_id: destino }).eq('id', id);
+  const r = await sb.from(tabelaArquivosAtual()).update({ pai_id: destino }).eq('id', id);
   if (r.error) { b.disabled = false; return nota('af_e', 'Não consegui mover: ' + msg(r.error)); }
   AFORM = null; await telaArea();
 }
@@ -1831,7 +1856,7 @@ async function excluirItem(id) {
     ? `Excluir a pasta "${x.nome}"${n ? ' e os ' + n + ' item(ns) dentro dela' : ''}? Só some do site; os arquivos no Drive continuam.`
     : `Remover "${x.nome}"? Só some do site; o arquivo no Drive continua.`;
   if (!confirm(t)) return;
-  const r = await sb.from('area_itens').delete().eq('id', id);
+  const r = await sb.from(tabelaArquivosAtual()).delete().eq('id', id);
   if (r.error) return nota('gerr', r.error.message);
   telaArea();
 }
@@ -1851,8 +1876,26 @@ const STATUS_KANBAN = {
 };
 const statusKanban = s => STATUS_KANBAN[s] || STATUS_KANBAN.pendente;
 // O banco também valida essa regra; o filtro aqui só evita oferecer essas pessoas no seletor.
-const kanbanResponsavelElegivel = m => !sa(m.cargo).includes('conselheiro')
-  && ![m.area, m.gerencia, m.cargo].some(v => sa(v).includes('qualidade'));
+const kanbanResponsavelElegivel = (m, espaco = areaAtual()) => {
+  if (!m || m.ativo === false) return false;
+  const cap = ehCapitania(m);
+  if (espaco && espaco.interno === 'capitania') return cap;
+  if (espaco && espaco.interno === 'gerencia_administrativo')
+    return cap || (m.cargo === 'Gerente' && m.gerencia === 'Administrativo');
+  if (espaco && espaco.interno === 'gerencia_projetos')
+    return cap || (m.cargo === 'Gerente' && m.gerencia === 'Projetos');
+  return m.area === (espaco && espaco.area) && !sa(m.cargo).includes('conselheiro')
+    && ![m.area, m.gerencia, m.cargo].some(v => sa(v).includes('qualidade'));
+};
+const podeAprovarTarefaKanban = espaco => {
+  if (!espaco) return false;
+  if (espaco.interno === 'capitania') return ehCapitania(EU);
+  if (espaco.interno === 'gerencia_administrativo')
+    return ehCapitania(EU) || (EU.cargo === 'Gerente' && EU.gerencia === 'Administrativo');
+  if (espaco.interno === 'gerencia_projetos')
+    return ehCapitania(EU) || (EU.cargo === 'Gerente' && EU.gerencia === 'Projetos');
+  return EU.cargo === 'Coordenador' && EU.area === espaco.area;
+};
 function abrirQuadroDaArea(area) {
   const i = AREAS.findIndex(a => a.area === area);
   if (i < 0 || !podeVerArea(AREAS[i])) return;
@@ -1875,7 +1918,11 @@ async function telaQuadro(chave, a) {
   if (ABA !== chave) return;
   if (c.error || k.error) return nota('gerr', (c.error || k.error).message);
   QCOL = c.data || []; QCAR = k.data || [];
-  QMEM = (d.data || []).filter(m => m.area === a.area).sort((x, y) => x.nome.localeCompare(y.nome, 'pt-BR'));
+  const diretorio = d.data || [];
+  QMEM = a.interno
+    ? diretorio.filter(m => kanbanResponsavelElegivel(m, a))
+    : diretorio.filter(m => m.area === a.area && kanbanResponsavelElegivel(m, a));
+  QMEM.sort((x, y) => x.nome.localeCompare(y.nome, 'pt-BR'));
   desenharQuadro();
 }
 
@@ -1939,20 +1986,20 @@ function abrirCartao(id, col) {
   if (!x) return;
   const dis = ed ? '' : 'disabled', status = statusKanban(x.status || 'pendente');
   const proprio = !!id && x.responsavel === EU.id;
-  const coord = !!id && EU.cargo === 'Coordenador' && EU.area === ARA;
+  const coord = !!id && podeAprovarTarefaKanban(areaAtual());
   const podeIniciar = proprio && (x.status || 'pendente') === 'pendente';
   const podeSolicitar = proprio && ['pendente', 'em_andamento'].includes(x.status || 'pendente');
   const podeDecidir = coord && x.status === 'aguardando_aprovacao';
-  const responsaveis = QMEM.filter(m => kanbanResponsavelElegivel(m) || m.id === x.responsavel);
+  const responsaveis = QMEM.filter(m => kanbanResponsavelElegivel(m, areaAtual()) || m.id === x.responsavel);
   const atualForaDoDiretorio = x.responsavel && !QMEM.some(m => m.id === x.responsavel);
   QF = { id: id || null, col: x.coluna_id };
   $('kform').innerHTML = `<section><div class="top"><h3>${id ? (ed ? 'Editar cartão' : 'Cartão') : 'Novo cartão'}</h3>${id ? `<span class="kst ${status[1]}">${status[0]}</span>` : ''}</div>
     <label for="kq_t">Título</label><input id="kq_t" maxlength="120" value="${esc(x.titulo || '')}" ${dis}>
     <label for="kq_d">Descrição</label><textarea id="kq_d" rows="4" maxlength="2000" ${dis}>${esc(x.descricao || '')}</textarea>
     <label for="kq_l">Link (https://…)</label><input id="kq_l" type="url" maxlength="600" value="${esc(x.link || '')}" ${dis}>
-    <div class="grid2"><div><label for="kq_r">Responsável</label><select id="kq_r" ${dis}><option value="">— ninguém</option>${atualForaDoDiretorio ? `<option value="${x.responsavel}" selected>Responsável atual (fora do diretório)</option>` : ''}${responsaveis.map(m => `<option value="${m.id}" ${m.id === x.responsavel ? 'selected' : ''}>${esc(m.nome)}${!kanbanResponsavelElegivel(m) ? ' · atribuição atual' : ''}</option>`).join('')}</select><p class="meta">Conselheiros e integrantes da Qualidade não podem receber novas tarefas.</p></div>
+    <div class="grid2"><div><label for="kq_r">Responsável</label><select id="kq_r" ${dis}><option value="">— ninguém</option>${atualForaDoDiretorio ? `<option value="${x.responsavel}" selected>Responsável atual (fora do diretório)</option>` : ''}${responsaveis.map(m => `<option value="${m.id}" ${m.id === x.responsavel ? 'selected' : ''}>${esc(m.nome)}${!kanbanResponsavelElegivel(m, areaAtual()) ? ' · atribuição atual' : ''}</option>`).join('')}</select><p class="meta">${areaAtual()?.interno === 'capitania' ? 'Somente capitão e vice-capitão podem receber tarefas neste espaço.' : areaAtual()?.interno ? 'Somente a capitania e o gerente desta gerência podem receber tarefas neste espaço.' : 'Conselheiros e integrantes da Qualidade não podem receber novas tarefas.'}</p></div>
     <div><label for="kq_c">Coluna</label><select id="kq_c" ${dis}>${QCOL.map(c => `<option value="${c.id}" ${c.id === x.coluna_id ? 'selected' : ''}>${esc(c.nome)}</option>`).join('')}</select></div></div>
-    ${x.conclusao_observacao ? `<p class="meta"><b>Orientação do coordenador:</b> ${esc(x.conclusao_observacao)}</p>` : ''}
+    ${x.conclusao_observacao ? `<p class="meta"><b>Orientação ${areaAtual()?.interno ? 'da gestão' : 'do coordenador'}:</b> ${esc(x.conclusao_observacao)}</p>` : ''}
     <p class="err" id="kq_e"></p><div class="acts">${ed ? '<button class="sm" onclick="salvarCartao(this)">Salvar</button>' : ''}${linkOk(x.link) ? `<a class="btnl sm sec" href="${esc(x.link)}" target="_blank" rel="noopener noreferrer">Abrir link</a>` : ''}${ed && id ? '<button class="sm bad" onclick="excluirCartao()">Excluir</button>' : ''}<button class="sm sec" onclick="QF=null;$('kform').innerHTML=''">Fechar</button></div>
     ${(podeIniciar || podeSolicitar || podeDecidir) ? `<div class="kactions">${podeIniciar ? `<button class="sm sec" onclick="kanbanIniciarTarefa('${id}')">Iniciar tarefa</button>` : ''}${podeSolicitar ? `<button class="sm" onclick="kanbanSolicitarConclusao('${id}')">Solicitar conclusão</button>` : ''}${podeDecidir ? `<button class="sm" onclick="kanbanDecidirConclusao('${id}',true)">Aprovar conclusão</button><button class="sm bad" onclick="kanbanDecidirConclusao('${id}',false)">Devolver para ajustes</button>` : ''}</div>` : ''}</section>`;
   $('kform').scrollIntoView({ behavior: 'smooth', block: 'center' });
