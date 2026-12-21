@@ -357,6 +357,29 @@ section>.pr.top:first-of-type{border-top:0}
 .kativ summary{cursor:pointer;font-weight:600;font-size:.9rem}
 .kativ-item{padding:8px 0;border-top:1px solid var(--line);font-size:.88rem;overflow-wrap:anywhere}
 .kativ-item:first-child{border-top:0}
+
+/* ---- Comunidade ---- */
+.cmp textarea{min-height:76px}
+.cprev{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.cpv{position:relative}
+.cpv img{width:84px;height:84px;object-fit:cover;border-radius:10px;border:1px solid var(--line);display:block}
+.cpv button{position:absolute;top:-6px;right:-6px;padding:0;width:22px;height:22px;border-radius:50%;line-height:1;font-size:.9rem;background:#fff;color:var(--err);border:1px solid #fecaca}
+.cpv button:hover{background:#fee2e2}
+.cpost .chd{display:flex;gap:12px;align-items:center;margin-bottom:10px}
+.cpost .cwho{flex:1;min-width:0}
+.cimgs{display:grid;gap:6px;margin-top:10px;grid-template-columns:1fr 1fr}
+.cimgs.n1{grid-template-columns:1fr}
+.cimg{padding:0;border:0;background:#f3f4f6;border-radius:10px;overflow:hidden;aspect-ratio:4/3;display:block;width:100%}
+.cimgs.n1 .cimg{aspect-ratio:16/10}
+.cimg:hover{background:#f3f4f6}
+.cimg img{width:100%;height:100%;object-fit:cover;display:block}
+.cact{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+.cact .on{color:var(--or);border-color:var(--or)}
+.ccs{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}
+.cc{display:flex;gap:10px;padding:6px 0}
+.ccb{min-width:0;flex:1}
+.cview{position:fixed;inset:0;background:rgba(17,24,39,.88);z-index:100;display:flex;align-items:center;justify-content:center;padding:16px;cursor:zoom-out}
+.cview img{max-width:100%;max-height:100%;border-radius:8px}
 </style>
 </head>
 <body>
@@ -373,6 +396,7 @@ const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp
 const msg = e => String(e && e.message || e).replace(/^Error:\s*/, '');
 const nota = (id, t, ok) => { const e = $(id); if (e) { e.className = ok ? 'ok' : 'err'; e.textContent = t; if (t && id === 'gerr') e.scrollIntoView({ behavior: 'smooth', block: 'center' }); } };
 const ICO = {
+  com: '<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/>',
   ini: '<path d="M3 11l9-8 9 8"/><path d="M5 10v10h5v-6h4v6h5V10"/>',
   mem: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.5 3-5.5 6.5-5.5s6.5 2 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.8c2 .7 3.5 2.3 3.5 5.2"/>',
   conta: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>',
@@ -591,6 +615,7 @@ const abas = () => {
     ['ini', 'Início', true, 'Meu espaço'],
     ['reun', 'Reuniões', true, 'Meu espaço'],
     ['mem', 'Membros', true, 'Meu espaço'],
+    ['com', 'Comunidade', true, 'Meu espaço'],
     ['falt', 'Minha frequência', true, 'Meu espaço'],
     ['traj', 'Minha trajetória', true, 'Meu espaço'],
     ['conta', 'Minha conta', true, 'Meu espaço'],
@@ -631,7 +656,7 @@ const abas = () => {
   return principais;
 };
 const tituloAba = () => ABA.startsWith('ar:') ? esc((AREAS[+ABA.slice(3)] || {}).area || 'Área') : (ESPACOS_GESTAO[ABA]?.nome || TIT[ABA]);
-const TIT = { ini: 'Início', falt: 'Minha frequência', traj: 'Minha trajetória', conta: 'Minha conta', docs: 'Documentos', reun: 'Reuniões', nova: 'Novo evento', freq: 'Frequência', just: 'Justificativas', mem: 'Membros', aprov: 'Aprovações', tick: 'Tickets', pass: 'Pacotes', gcap: 'Capitania', gadm: 'Gerência do Administrativo', gproj: 'Gerência de Projetos' };
+const TIT = { com: 'Comunidade', ini: 'Início', falt: 'Minha frequência', traj: 'Minha trajetória', conta: 'Minha conta', docs: 'Documentos', reun: 'Reuniões', nova: 'Novo evento', freq: 'Frequência', just: 'Justificativas', mem: 'Membros', aprov: 'Aprovações', tick: 'Tickets', pass: 'Pacotes', gcap: 'Capitania', gadm: 'Gerência do Administrativo', gproj: 'Gerência de Projetos' };
 
 function gaveta(a) { $('sd').classList.toggle('open', a); $('sc').classList.toggle('on', a); }
 function irPara(a) { ABA = a; if (a === 'ini' && EU) carregarConvidado().then(m => { if (m && ABA === 'ini') casca(); }); casca(); window.scrollTo(0, 0); }
@@ -647,7 +672,7 @@ function casca() {
       <button class="sec sm" onclick="sair()">Sair</button></div></aside>
     <main class="main"><div class="phd"><h1>${tituloAba()}</h1></div><p class="err" id="gerr" role="alert"></p><div id="ct"></div></main></div>`;
   if (ABA.startsWith('ar:') || ESPACOS_GESTAO[ABA]) return telaArea();
-  ({ ini: telaIni, falt: telaFalt, mem: telaMem, conta: telaConta, traj: telaTraj, docs: telaDocs, aprov: telaAprov, reun: telaReun, nova: telaNova, freq: telaFreq, just: telaJust, tick: telaTick, pass: telaPass })[ABA]();
+  ({ ini: telaIni, com: telaCom, falt: telaFalt, mem: telaMem, conta: telaConta, traj: telaTraj, docs: telaDocs, aprov: telaAprov, reun: telaReun, nova: telaNova, freq: telaFreq, just: telaJust, tick: telaTick, pass: telaPass })[ABA]();
 }
 
 /* ---------- Início ---------- */
@@ -2626,6 +2651,193 @@ async function atvCarregar(id) {
     ? dados.map(a => `<div class="kativ-item"><div class="meta">${esc(new Date(a.criado_em).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }))} · <b>${esc(a.autor_nome || 'Sistema')}</b> · ${esc(ATV_ROT[a.acao] || a.acao)}</div><div>${esc(a.descricao)}</div></div>`).join('')
       + (dados.length >= 60 ? '<p class="meta">Mostrando as 60 atividades mais recentes.</p>' : '')
     : '<p class="meta">Nenhuma atividade registrada ainda. O histórico vale a partir da instalação desta etapa.</p>';
+}
+
+/* ---------- Comunidade (texto na planilha, fotos no Drive; tudo via função "comunidade") ---------- */
+const COM_MAX = 3 * 1024 * 1024;
+let COM = { posts: [], proximo: '', anexos: [], carregando: false, abertos: {} };
+const IMGS = new Map();   // id da imagem -> endereço local já carregado
+
+const comTempo = iso => {
+  const s = (Date.now() - new Date(iso).getTime()) / 1000;
+  if (s < 60) return 'agora';
+  if (s < 3600) return Math.floor(s / 60) + ' min';
+  if (s < 86400) return Math.floor(s / 3600) + ' h';
+  return new Date(iso).toLocaleDateString('pt-BR');
+};
+async function comApi(acao, dados) {
+  const { data, error } = await sb.functions.invoke('comunidade', { body: { acao, dados: dados || {} } });
+  if (error) {
+    let t = 'Não consegui falar com a comunidade.';
+    try { const j = await error.context.json(); if (j && j.erro) t = j.erro; } catch (e) {}
+    throw new Error(t);
+  }
+  if (!data || !data.ok) throw new Error((data && data.erro) || 'Erro na comunidade.');
+  return data;
+}
+const blobB64 = b => new Promise((ok, no) => {
+  const r = new FileReader();
+  r.onload = () => ok(String(r.result).split(',')[1]);
+  r.onerror = () => no(new Error('Falha ao ler a imagem.'));
+  r.readAsDataURL(b);
+});
+
+// Reduz no navegador: WebP, até 1920 px, alvo de 800 KB e limite de 3 MB. Gera também a miniatura.
+async function comprimir(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const im = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error('Não consegui abrir "' + file.name + '".')); i.src = url; });
+    const gerar = (maxLado, q, tipo) => new Promise(ok => {
+      const e = Math.min(1, maxLado / Math.max(im.width, im.height)), c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(im.width * e)); c.height = Math.max(1, Math.round(im.height * e));
+      const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0, c.width, c.height);
+      c.toBlob(b => ok(b), tipo, q);
+    });
+    let tipo = 'image/webp';
+    const teste = await gerar(16, .8, tipo);
+    if (!teste || teste.type !== 'image/webp') tipo = 'image/jpeg';
+    let lado = 1920, q = .82, grande = await gerar(lado, q, tipo);
+    while (grande && grande.size > 800 * 1024 && q > .5) { q -= .08; grande = await gerar(lado, q, tipo); }
+    while (grande && grande.size > COM_MAX && lado > 600) { lado = Math.round(lado * .8); grande = await gerar(lado, .7, tipo); }
+    const mini = await gerar(400, .7, tipo);
+    if (!grande || grande.size > COM_MAX || !mini || mini.size > 300 * 1024) throw new Error('Não consegui reduzir "' + file.name + '" para 3 MB.');
+    return { grande, mini, prev: URL.createObjectURL(mini), id: '' };
+  } finally { URL.revokeObjectURL(url); }
+}
+
+function telaCom() {
+  COM = { posts: [], proximo: '', anexos: [], carregando: false, abertos: {} };
+  $('ct').innerHTML = `<section class="cmp"><textarea id="cm_txt" rows="3" maxlength="2000" placeholder="Compartilhe algo com a equipe…"></textarea>
+    <div id="cm_prev" class="cprev"></div><p class="err" id="cm_err"></p>
+    <div class="acts" style="margin-top:10px"><button class="sm sec" onclick="$('cm_f').click()">+ Foto</button>
+    <input id="cm_f" type="file" accept="image/*" multiple hidden onchange="comEscolher(this)"><button class="sm" id="cm_pb" onclick="comPublicar()">Publicar</button></div></section>
+    <div id="cm_feed"></div><div id="cm_mais" style="text-align:center;margin:12px 0"></div>`;
+  comCarregar(true);
+}
+function comPrev() {
+  const el = $('cm_prev'); if (!el) return;
+  el.innerHTML = COM.anexos.map((a, i) => `<div class="cpv"><img src="${a.prev}" alt=""><button aria-label="Tirar foto" onclick="comTirar(${i})">×</button></div>`).join('');
+}
+function comTirar(i) { const a = COM.anexos.splice(i, 1)[0]; if (a) URL.revokeObjectURL(a.prev); comPrev(); }
+async function comEscolher(el) {
+  const arqs = [...el.files]; el.value = '';
+  nota('cm_err', arqs.length ? 'Preparando fotos…' : '', true);
+  let aviso = '';
+  for (const f of arqs) {
+    if (COM.anexos.length >= 4) { aviso = 'No máximo 4 fotos por publicação.'; break; }
+    if (!f.type.startsWith('image/')) { aviso = '"' + f.name + '" não é uma imagem.'; continue; }
+    if (f.size > 15 * 1024 * 1024) { aviso = '"' + f.name + '" passa de 15 MB.'; continue; }
+    try { COM.anexos.push(await comprimir(f)); } catch (e) { aviso = msg(e); }
+  }
+  comPrev(); nota('cm_err', aviso);
+}
+async function comPublicar() {
+  const txt = $('cm_txt').value.trim();
+  if (!txt && !COM.anexos.length) return nota('cm_err', 'Escreva algo ou anexe uma foto.');
+  const b = $('cm_pb'); b.disabled = true; nota('cm_err', COM.anexos.length ? 'Enviando fotos…' : '', true);
+  try {
+    for (const a of COM.anexos) {
+      if (a.id) continue;   // já enviada numa tentativa anterior
+      const r = await comApi('enviar_imagem', { grande: await blobB64(a.grande), mini: await blobB64(a.mini) });
+      a.id = r.id;
+    }
+    await comApi('publicar', { texto: txt, midias: COM.anexos.map(a => a.id) });
+    COM.anexos.forEach(a => URL.revokeObjectURL(a.prev)); COM.anexos = [];
+    $('cm_txt').value = ''; comPrev(); nota('cm_err', '');
+    await comCarregar(true);
+  } catch (e) { nota('cm_err', msg(e)); }
+  b.disabled = false;
+}
+
+async function comCarregar(reset) {
+  if (COM.carregando) return;
+  COM.carregando = true;
+  try {
+    const r = await comApi('feed', { limite: 10, antes: reset ? '' : COM.proximo });
+    COM.posts = reset ? r.posts : COM.posts.concat(r.posts); COM.proximo = r.proximo;
+    comDesenhar();
+  } catch (e) { nota('gerr', msg(e)); }
+  COM.carregando = false;
+}
+const comAcoes = p => `<button class="sm sec ${p.curti ? 'on' : ''}" onclick="comCurtir('${p.id}')">${p.curti ? '♥' : '♡'} ${p.curtidas}</button><button class="sm sec" onclick="comComents('${p.id}')">Comentários ${p.comentarios}</button>`;
+const comCard = p => `<section class="cpost" id="cp_${p.id}">
+  <div class="chd">${avatar(p.autor_nome, 40, FOTOS[p.autor_id])}<div class="cwho"><b>${esc(p.autor_nome)}</b><div class="meta">${comTempo(p.criado_em)}</div></div>${p.pode_apagar ? `<button class="sm bad" onclick="comApagar('${p.id}')">Apagar</button>` : ''}</div>
+  ${p.texto ? `<div class="txt">${esc(p.texto)}</div>` : ''}
+  ${p.midias.length ? `<div class="cimgs n${p.midias.length}">${p.midias.map(m => `<button class="cimg" aria-label="Abrir foto" onclick="comAbrirImg('${esc(m.id)}')"><img alt="" data-img="${esc(m.mini || m.id)}"></button>`).join('')}</div>` : ''}
+  <div class="cact">${comAcoes(p)}</div><div id="cc_${p.id}"></div></section>`;
+function comDesenhar() {
+  const f = $('cm_feed'); if (!f) return;
+  COM.abertos = {};
+  f.innerHTML = COM.posts.map(comCard).join('') || '<section><p class="meta">Ainda não há publicações. Seja o primeiro!</p></section>';
+  $('cm_mais').innerHTML = COM.proximo ? '<button class="sec" onclick="comCarregar(false)">Carregar mais</button>' : '';
+  comImagens();
+}
+function comAtualiza(id) {
+  const p = COM.posts.find(x => x.id === id), el = document.querySelector('#cp_' + id + ' .cact');
+  if (p && el) el.innerHTML = comAcoes(p);
+}
+
+async function comImg(id) {
+  if (IMGS.has(id)) return IMGS.get(id);
+  const r = await comApi('ver_imagem', { id });
+  const b = await (await fetch('data:' + r.mime + ';base64,' + r.base64)).blob();
+  const u = URL.createObjectURL(b); IMGS.set(id, u); return u;
+}
+async function comImagens() {
+  const lista = [...document.querySelectorAll('img[data-img]:not([src])')];
+  let i = 0;
+  const w = async () => { while (i < lista.length) { const el = lista[i++]; try { el.src = await comImg(el.dataset.img); } catch (e) {} } };
+  await Promise.all([w(), w()]);
+}
+async function comAbrirImg(id) {
+  const o = document.createElement('div');
+  o.className = 'cview'; o.innerHTML = '<p style="color:#fff">Carregando…</p>'; o.onclick = () => o.remove();
+  document.body.appendChild(o);
+  try { o.innerHTML = `<img src="${await comImg(id)}" alt="">`; } catch (e) { o.innerHTML = '<p style="color:#fff">' + esc(msg(e)) + '</p>'; }
+}
+
+async function comCurtir(id) {
+  const p = COM.posts.find(x => x.id === id); if (!p) return;
+  const antes = { curti: p.curti, curtidas: p.curtidas };
+  p.curti = !p.curti; p.curtidas += p.curti ? 1 : -1; comAtualiza(id);
+  try { const r = await comApi('curtir', { post_id: id }); p.curti = r.curtiu; p.curtidas = r.total; }
+  catch (e) { Object.assign(p, antes); nota('gerr', msg(e)); }
+  comAtualiza(id);
+}
+async function comApagar(id) {
+  if (!confirm('Apagar esta publicação? As fotos também serão removidas.')) return;
+  try { await comApi('apagar', { id }); COM.posts = COM.posts.filter(p => p.id !== id); comDesenhar(); }
+  catch (e) { nota('gerr', msg(e)); }
+}
+
+async function comComents(id) {
+  const box = $('cc_' + id); if (!box) return;
+  if (COM.abertos[id]) { COM.abertos[id] = false; box.innerHTML = ''; return; }
+  COM.abertos[id] = true; box.innerHTML = '<p class="meta">Carregando…</p>';
+  try { comDesenhaComents(id, (await comApi('comentarios', { post_id: id })).comentarios); }
+  catch (e) { box.innerHTML = ''; COM.abertos[id] = false; nota('gerr', msg(e)); }
+}
+function comDesenhaComents(id, lista) {
+  const box = $('cc_' + id); if (!box) return;
+  box.innerHTML = `<div class="ccs">${lista.map(c => `<div class="cc">${avatar(c.autor_nome, 28, FOTOS[c.autor_id])}<div class="ccb"><b>${esc(c.autor_nome)}</b> <span class="meta">${comTempo(c.criado_em)}</span>${c.pode_apagar ? ` <button class="lnk meta" onclick="comApagarCom('${id}','${c.id}')">apagar</button>` : ''}<div class="txt">${esc(c.texto)}</div></div></div>`).join('') || '<p class="meta">Nenhum comentário ainda.</p>'}
+    <div class="tb" style="margin-top:8px"><input id="cn_${id}" maxlength="500" placeholder="Escreva um comentário…" onkeydown="if(event.key==='Enter')comComentar('${id}')"><button class="sm" onclick="comComentar('${id}')">Enviar</button></div><p class="err" id="ce_${id}"></p></div>`;
+}
+async function comComentar(id) {
+  const i = $('cn_' + id), t = i.value.trim(); if (!t) return;
+  i.disabled = true;
+  try {
+    await comApi('comentar', { post_id: id, texto: t });
+    const p = COM.posts.find(x => x.id === id); if (p) { p.comentarios++; comAtualiza(id); }
+    comDesenhaComents(id, (await comApi('comentarios', { post_id: id })).comentarios);
+  } catch (e) { i.disabled = false; nota('ce_' + id, msg(e)); }
+}
+async function comApagarCom(pid, cid) {
+  if (!confirm('Apagar este comentário?')) return;
+  try {
+    await comApi('apagar_comentario', { id: cid });
+    const p = COM.posts.find(x => x.id === pid); if (p && p.comentarios > 0) { p.comentarios--; comAtualiza(pid); }
+    comDesenhaComents(pid, (await comApi('comentarios', { post_id: pid })).comentarios);
+  } catch (e) { nota('gerr', msg(e)); }
 }
 
 sb.auth.getSession().then(({ data }) => data.session ? iniciar() : telaLogin());
