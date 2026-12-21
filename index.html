@@ -215,6 +215,10 @@ section>.pr.top:first-of-type{border-top:0}
 .med{display:block;margin:0 auto}
 .mhon{display:flex;gap:12px;align-items:center}
 .mhon .med{margin:0;flex:none}
+.pl{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,1fr);gap:10px;align-items:center;padding:7px 0;border-top:1px solid var(--line)}
+.pl select{padding:6px 8px;font-size:.88rem}
+.pn{line-height:1.25;min-width:0}
+@media(max-width:620px){.pl{grid-template-columns:1fr 1fr}.pn{grid-column:1/-1}}
 </style>
 </head>
 <body>
@@ -380,9 +384,9 @@ const abas = () => [
   ['freq', 'Frequência da equipe', CG.frequencia, 'Gestão'],
   ['just', 'Justificativas', PJ(), 'Gestão'],
   ['aprov', 'Aprovações', CG.trajetoria, 'Gestão'],
-  ['pass', 'Passagem de cargos', CG.alcance === 'Todos', 'Pacotes']
+  ['pass', 'Pacotes', CG.alcance === 'Todos', 'Gestão']
 ].filter(a => a[2]);
-const TIT = { ini: 'Início', falt: 'Minha frequência', traj: 'Minha trajetória', conta: 'Minha conta', docs: 'Documentos', reun: 'Reuniões', nova: 'Nova reunião', freq: 'Frequência', just: 'Justificativas', mem: 'Membros', aprov: 'Aprovações', tick: 'Tickets', pass: 'Passagem de cargos' };
+const TIT = { ini: 'Início', falt: 'Minha frequência', traj: 'Minha trajetória', conta: 'Minha conta', docs: 'Documentos', reun: 'Reuniões', nova: 'Nova reunião', freq: 'Frequência', just: 'Justificativas', mem: 'Membros', aprov: 'Aprovações', tick: 'Tickets', pass: 'Pacotes' };
 
 function gaveta(a) { $('sd').classList.toggle('open', a); $('sc').classList.toggle('on', a); }
 function irPara(a) { ABA = a; casca(); window.scrollTo(0, 0); }
@@ -1333,12 +1337,12 @@ async function telaPass() {
 }
 function desenharPassL() {
   const ano = new Date().getFullYear() + 1;
-  const form = NOVAP ? `<section><h3>Nova passagem de cargos</h3><p class="meta">O pacote abre com todos os membros ativos nos cargos e áreas de hoje. Você só muda o que for mudar; nada vale até o capitão e o vice aprovarem.</p>
-    <div class="grid2"><div><label for="pn1">Nome</label><input id="pn1" maxlength="80" value="Gestão ${ano}"></div><div></div>
+  const form = NOVAP ? `<section><h3>Passagem de cargos</h3><p class="meta">Abre uma lista com os membros e os cargos e áreas de hoje (conselheiros não entram). Você só altera quem vai mudar; nada vale até o capitão e o vice aprovarem.</p>
+    <div class="grid2"><div><label for="pn1">Nome do pacote</label><input id="pn1" maxlength="80" value="Gestão ${ano}"></div><div></div>
     <div><label for="pn2">Início da gestão</label><input id="pn2" type="date" value="${ano}-01-01"></div><div><label for="pn3">Fim da gestão</label><input id="pn3" type="date" value="${ano}-12-31"></div></div>
     <p class="err" id="pne"></p><div class="acts"><button class="sm" onclick="criarPass(this)">Abrir pacote</button><button class="sm sec" onclick="NOVAP=false;desenharPassL()">Cancelar</button></div></section>` : '';
-  $('ct').innerHTML = `<section class="cp"><div class="tb"><span class="meta" style="flex:1">Define quem ocupa cada cargo e área na próxima gestão.</span><button class="sm" onclick="NOVAP=!NOVAP;desenharPassL()">${NOVAP ? 'Fechar' : '+ Nova passagem'}</button></div></section>${form}
-    <section>${PASSL.map(p => `<div class="pr top"><span><b>${esc(p.nome)}</b> <span class="tag ${tagPs(p.status)}">${esc(p.status)}</span><br><span class="meta">${dataBr(p.inicio)} a ${dataBr(p.fim)} · aberta por ${esc(p.criado_por_nome)}</span></span><button class="sm sec" onclick="abrirPass('${p.id}')">Abrir</button></div>`).join('') || '<p class="meta">Nenhuma passagem de cargos ainda.</p>'}</section>`;
+  $('ct').innerHTML = `<section><h3>Tipos de pacote</h3><div class="pr top"><span><b>Passagem de cargos</b><br><span class="meta">Define quem ocupa cada cargo e área na próxima gestão.</span></span><button class="sm" onclick="NOVAP=!NOVAP;desenharPassL()">${NOVAP ? 'Fechar' : 'Abrir pacote'}</button></div></section>${form}
+    <section><h3>Pacotes</h3>${PASSL.map(p => `<div class="pr top"><span><b>${esc(p.nome)}</b> <span class="tag ${tagPs(p.status)}">${esc(p.status)}</span><br><span class="meta">Passagem de cargos · ${dataBr(p.inicio)} a ${dataBr(p.fim)} · aberta por ${esc(p.criado_por_nome)}</span></span><button class="sm sec" onclick="abrirPass('${p.id}')">Abrir</button></div>`).join('') || '<p class="meta">Nenhum pacote aberto ainda.</p>'}</section>`;
 }
 async function criarPass(b) {
   const nome = $('pn1').value.trim(), i = $('pn2').value, f = $('pn3').value;
@@ -1353,7 +1357,7 @@ async function abrirPass(id) {
   await carregaPM();
   const [p, it, ap] = await Promise.all([sb.from('passagens').select('*').eq('id', id).single(), sb.from('passagem_itens').select('*').eq('passagem_id', id), sb.from('passagem_aprovacoes').select('*').eq('passagem_id', id)]);
   if (p.error) return nota('gerr', p.error.message);
-  PASS = p.data; PI = (it.data || []).filter(x => PM[x.membro_id]); PAP = ap.data || [];
+  PASS = p.data; PI = (it.data || []).filter(x => PM[x.membro_id] && x.cargo_antes !== 'Conselheiro'); PAP = ap.data || [];
   desenharPass();
 }
 const ordItem = (a, b) => (ORD_PASS.indexOf(a.cargo) - ORD_PASS.indexOf(b.cargo)) || nomeP(a.membro_id).localeCompare(nomeP(b.membro_id), 'pt-BR');
@@ -1363,7 +1367,7 @@ function desenharPass() {
   $('ct').innerHTML = `<div class="acts" style="margin:0 0 12px"><button class="sm sec" onclick="telaPass()">‹ Voltar</button></div>
     <section><div class="top"><div><h3 style="margin:0">${esc(PASS.nome)}</h3><span class="meta">${dataBr(PASS.inicio)} a ${dataBr(PASS.fim)}</span></div><span class="tag ${tagPs(PASS.status)}">${esc(PASS.status)}</span></div></section>
     <section><h3>Quem ocupa cada cargo na nova gestão</h3><div id="pq"></div></section>
-    ${aberto ? `<section><h3>Ajustar cargos e áreas</h3><p class="meta">Todo mundo começa no cargo e na área de hoje. Mexa só em quem vai mudar. Qualquer alteração apaga as aprovações já dadas.</p><div id="pl"></div></section><section id="pa"></section>`
+    ${aberto ? `<section><h3>Quem vai ser quem</h3><p class="meta">Todo mundo começa no cargo e na área de hoje (conselheiros não entram). Mexa só em quem vai mudar. Qualquer alteração apaga as aprovações já dadas.</p><div id="pl"></div></section><section id="pa"></section>`
       : `<section><h3>${PASS.status === 'Aplicada' ? 'O que mudou' : 'Pacote cancelado'}</h3>${PI.filter(mudou).sort(ordItem).map(x => `<div class="pr top"><b>${esc(nomeP(x.membro_id))}</b><span class="meta">${esc(rotLugar(x.cargo_antes, x.gerencia_antes, x.area_antes))} → <b style="color:var(--ink)">${esc(rotLugar(x.cargo, x.gerencia, x.area))}</b></span></div>`).join('') || '<p class="meta">Nenhuma mudança.</p>'}</section>`}`;
   quadroPass();
   if (aberto) { $('pl').innerHTML = PI.slice().sort((a, b) => nomeP(a.membro_id).localeCompare(nomeP(b.membro_id), 'pt-BR')).map(linhaPass).join(''); aprovPass(); }
@@ -1376,16 +1380,16 @@ function quadroPass() {
   const porArea = c => { const l = por(c), g = {}; l.forEach(x => (g[x.area || 'Sem área'] = g[x.area || 'Sem área'] || []).push(x));
     return `<div style="padding:8px 0;border-top:1px solid var(--line)"><b>${c === 'Membro' ? 'Membros' : 'Membros conselheiros'}</b> <span class="meta">${l.length}</span>${Object.keys(g).sort().map(a => `<div style="margin-top:4px"><span class="meta">${esc(a)}:</span> ${g[a].map(nm).join(', ')}</div>`).join('') || '<div><span class="meta">Ninguém</span></div>'}</div>`; };
   $('pq').innerHTML = slot('Capitão', por('Capitão')) + slot('Vice-capitão', por('Vice-capitão')) + slot('Gerente de Projetos', por('Gerente', 'Projetos')) + slot('Gerente do Administrativo', por('Gerente', 'Administrativo'))
-    + (por('Gerente', '').length ? slot('Gerente (sem gerência)', por('Gerente', '')) : '') + slot('Coordenadores', por('Coordenador'), true) + porArea('Membro') + porArea('Conselheiro');
+    + (por('Gerente', '').length ? slot('Gerente (sem gerência)', por('Gerente', '')) : '') + slot('Coordenadores', por('Coordenador'), true) + porArea('Membro') + (por('Conselheiro').length ? porArea('Conselheiro') : '');
 }
 function opcoesLugar(c, it) {
   if (c === 'Capitão' || c === 'Vice-capitão') return '<option>Gestão</option>';
   if (c === 'Gerente') return GERS().map(g => `<option value="${esc(g)}" ${g === it.gerencia ? 'selected' : ''}>Gerência ${esc(g)}</option>`).join('');
   return (c === 'Conselheiro' ? '' : `<option value="">— sem área</option>`) + AREAS.map(a => `<option value="${esc(a.area)}" ${a.area === it.area ? 'selected' : ''}>${esc(a.area)}</option>`).join('');
 }
-const linhaPass = it => `<div class="item" id="pr_${it.membro_id}"><div class="top"><span><b>${esc(nomeP(it.membro_id))}</b> <span class="meta">hoje: ${esc(rotLugar(it.cargo_antes, it.gerencia_antes, it.area_antes))}</span></span>${mudou(it) ? '<span class="tag n1">muda</span>' : ''}</div>
-  <div class="grid2" style="margin-top:2px"><div><select id="pc_${it.membro_id}" aria-label="Cargo" onchange="mudaItem('${it.membro_id}','c')">${CARGOS.slice().sort((a, b) => ORD_PASS.indexOf(a) - ORD_PASS.indexOf(b)).map(c => `<option ${c === it.cargo ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></div>
-  <div><select id="pa_${it.membro_id}" aria-label="Área" ${it.cargo === 'Capitão' || it.cargo === 'Vice-capitão' ? 'disabled' : ''} onchange="mudaItem('${it.membro_id}','a')">${opcoesLugar(it.cargo, it)}</select></div></div></div>`;
+const linhaPass = it => `<div class="pl" id="pr_${it.membro_id}"><div class="pn"><b>${esc(nomeP(it.membro_id))}</b>${mudou(it) ? ' <span class="tag n1">muda</span>' : ''}<br><span class="meta">hoje: ${esc(rotLugar(it.cargo_antes, it.gerencia_antes, it.area_antes))}</span></div>
+  <select id="pc_${it.membro_id}" aria-label="Cargo" onchange="mudaItem('${it.membro_id}','c')">${CARGOS.slice().sort((a, b) => ORD_PASS.indexOf(a) - ORD_PASS.indexOf(b)).map(c => `<option ${c === it.cargo ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select>
+  <select id="pa_${it.membro_id}" aria-label="Área" ${it.cargo === 'Capitão' || it.cargo === 'Vice-capitão' ? 'disabled' : ''} onchange="mudaItem('${it.membro_id}','a')">${opcoesLugar(it.cargo, it)}</select></div>`;
 async function mudaItem(id, origem) {
   const it = PI.find(x => x.membro_id === id), c = $('pc_' + id).value, sel = $('pa_' + id).value;
   let ar = '', ge = '';
