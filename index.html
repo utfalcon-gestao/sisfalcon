@@ -194,6 +194,26 @@ a.btnl{text-decoration:none}
 .kv small{display:block;color:var(--mut);font-size:.72rem;text-transform:uppercase;letter-spacing:.04em}
 .kv span{word-break:break-word}
 section>.pr.top:first-of-type{border-top:0}
+
+/* ---- Etapa 4: listas compactas e medalhas ---- */
+.tb{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.tb input,.tb select{width:auto;flex:1 1 180px;padding:8px 12px}
+.tb .sm{flex:none}
+.cp{padding:12px 18px}
+.cp .gh{margin-bottom:2px}
+.mli{display:flex;align-items:center;gap:12px;width:100%;background:transparent;color:var(--ink);border:0;padding:8px 6px;border-radius:8px;text-align:left;font-weight:400}
+.mli:hover{background:#fff7ed}
+.mn{flex:1;min-width:0;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mc2{color:var(--mut);font-size:.85rem;white-space:nowrap}
+@media(max-width:520px){.mli{flex-wrap:wrap}.mn{flex:1 1 calc(100% - 50px)}.mc2{width:100%;padding-left:44px;margin-top:-6px}}
+.hgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:12px}
+.hc{text-align:center;border:1px solid var(--line);border-radius:12px;padding:14px 8px 12px;background:#fff}
+.hc.pen{opacity:.75;border-style:dashed}
+.hc b{display:block;font-size:.84rem;margin-top:8px;line-height:1.25}
+.hc .tag{display:inline-block;margin-top:6px}
+.hc button{margin-top:8px}
+.med{display:block;margin:0 auto}
+.mhon{display:flex;gap:12px;align-items:center}
 </style>
 </head>
 <body>
@@ -324,11 +344,7 @@ function telaTrocaObrigatoria() {
   };
 }
 
-// ============================================================================
-// BLOCO 1 (menu lateral). No index.html:
-//   APAGUE tudo de "const abas = () => [" até "].filter(a => a[2]);"  (inclusive)
-//   e COLE este bloco no lugar.
-// ============================================================================
+/* ---------- Menu lateral ---------- */
 const abas = () => [
   ['ini', 'Início', true, 'Meu espaço'],
   ['reun', 'Reuniões', true, 'Meu espaço'],
@@ -340,9 +356,9 @@ const abas = () => [
   ['freq', 'Frequência da equipe', CG.frequencia, 'Gestão'],
   ['just', 'Justificativas', PJ(), 'Gestão'],
   ['mem', 'Membros', CG.cadastrar || EU.cargo === 'Coordenador', 'Gestão'],
-  ['aprov', 'Aprovar trajetórias', CG.trajetoria, 'Gestão']
+  ['aprov', 'Aprovações', CG.trajetoria, 'Gestão']
 ].filter(a => a[2]);
-const TIT = { ini: 'Início', falt: 'Minha frequência', traj: 'Minha trajetória', conta: 'Minha conta', docs: 'Documentos', reun: 'Reuniões', nova: 'Nova reunião', freq: 'Frequência', just: 'Justificativas', mem: 'Membros', aprov: 'Aprovar trajetórias' };
+const TIT = { ini: 'Início', falt: 'Minha frequência', traj: 'Minha trajetória', conta: 'Minha conta', docs: 'Documentos', reun: 'Reuniões', nova: 'Nova reunião', freq: 'Frequência', just: 'Justificativas', mem: 'Membros', aprov: 'Aprovações' };
 
 function gaveta(a) { $('sd').classList.toggle('open', a); $('sc').classList.toggle('on', a); }
 function irPara(a) { ABA = a; casca(); window.scrollTo(0, 0); }
@@ -390,7 +406,7 @@ async function telaIni() {
   try { EVT = await lerAgenda(); AGERR = ''; } catch (e) { EVT = []; AGERR = msg(e); }
   COR = {}; EVT.forEach(corDe);
   $('ct').innerHTML = `<div class="hero">${avatar(EU.nome, 56, FOTOS[EU.id])}<div><b class="hi">Olá, ${esc(EU.nome.split(' ')[0])}. Vamos trabalhar?</b>
-    <span class="meta">${esc(dt.charAt(0).toUpperCase() + dt.slice(1))} · ${esc(nomeCargo(EU))}${lugar(EU) ? ' · ' + esc(lugar(EU)) : ''} · IDUTFalcon nº ${EU.numero}</span></div></div>${extra}
+    <span class="meta">${esc(dt.charAt(0).toUpperCase() + dt.slice(1))} · ${esc(nomeCargo(EU))}${lugar(EU) ? ' · ' + esc(lugar(EU)) : ''}</span></div></div>${extra}
     <div class="gini"><section id="cal"></section><section id="prox"></section></div>`;
   desenharCal();
 }
@@ -435,11 +451,13 @@ function verDia(iso) {
 }
 
 /* ---------- Membros ---------- */
-let TEL = {};
+let TEL = {}, PRIV = {}, FILTRO = '', BUSCA = '', NOVO = false;
 const WAI = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.4 8.4 0 0 1-12.4 7.4L3 20.5l1.7-5.4A8.4 8.4 0 1 1 21 11.5z"/></svg>';
 const waLink = t => { let d = String(t || '').replace(/\D/g, ''); if (d.length < 10) return ''; if (d.length <= 11) d = '55' + d; return 'https://wa.me/' + d; };
 const waBtn = id => waLink(TEL[id]) ? `<a class="wa" href="${waLink(TEL[id])}" target="_blank" rel="noopener noreferrer">${WAI}WhatsApp</a>` : '';
 const mesAno2 = d => { if (!d) return ''; const p = String(d).split('-'); return p[1] + '/' + p[0]; };
+const dataBr2 = d => d ? String(d).split('-').reverse().join('/') : '';
+const sa = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 const podeEditaCons = m => m.cargo === 'Conselheiro' && (CG.alcance === 'Todos' || (EU.cargo === 'Gerente' && m.gerencia && m.gerencia === EU.gerencia) || (EU.cargo === 'Coordenador' && m.area && m.area === EU.area));
 async function editaArea(id, v) {
   const { error } = await sb.rpc('definir_edicao_area', { p_membro: id, p_valor: v });
@@ -447,6 +465,31 @@ async function editaArea(id, v) {
   const m = MEMBROS.find(x => x.id === id); if (m) m.edita_area = v;
   nota('gerr', v ? 'Edição na área liberada para ' + m.nome + '.' : 'Edição na área retirada de ' + (m ? m.nome : '') + '.', true);
 }
+
+// Mesmo critério do servidor: capitão e vice mexem em todos; gerente só na própria gerência.
+const CARGOS_GER = ['Coordenador', 'Membro', 'Conselheiro'];
+const podeMexer = m => !!CG.cadastrar && m.id !== EU.id && (CG.alcance === 'Todos' || (!!EU.gerencia && m.gerencia === EU.gerencia && CARGOS_GER.includes(m.cargo)));
+const ORD_C = ['Capitão', 'Vice-capitão', 'Gerente', 'Coordenador', 'Membro', 'Conselheiro'];
+const grpMem = m => ['Capitão', 'Vice-capitão', 'Gerente'].includes(m.cargo) ? 'Gestão' : m.cargo === 'Conselheiro' ? 'Membros conselheiros' : (m.gerencia || 'Sem gerência');
+
+const passaFiltro = m => {
+  if (BUSCA && !sa(m.nome).includes(sa(BUSCA))) return false;
+  if (!FILTRO) return true;
+  const i = FILTRO.indexOf(':'), t = FILTRO.slice(0, i), v = FILTRO.slice(i + 1);
+  if (t === 'g') return grpMem(m) === 'Gestão';
+  if (t === 'c') return m.cargo === 'Conselheiro';
+  if (t === 'ger') return m.gerencia === v;
+  if (t === 'a') return m.area === v;
+  return true;
+};
+const optsFiltro = () => {
+  const uni = a => [...new Set(a.filter(Boolean))].sort((x, y) => x.localeCompare(y, 'pt-BR'));
+  const gers = uni(MEMBROS.map(m => m.gerencia)), ars = uni(MEMBROS.map(m => m.area));
+  const o = (v, t) => `<option value="${esc(v)}" ${v === FILTRO ? 'selected' : ''}>${esc(t)}</option>`;
+  return o('', 'Todos') + o('g:', 'Só gestão') + gers.map(g => o('ger:' + g, 'Só ' + g)).join('') + o('c:', 'Só conselheiros')
+    + (ars.length ? '<optgroup label="Por área">' + ars.map(a => o('a:' + a, a)).join('') + '</optgroup>' : '');
+};
+
 async function telaMem() {
   const { data, error } = await sb.from('membros').select('id,numero,nome,email,cargo,gerencia,area,ativo,entrada,edita_area').order('numero');
   if (error) return nota('gerr', error.message);
@@ -458,49 +501,105 @@ async function telaMem() {
   desenharMem();
 }
 
-const optsCargo = sel => CARGOS.filter(c => CG.alcance === 'Todos' || ['Coordenador', 'Membro', 'Conselheiro'].includes(c)).map(c => `<option ${c === sel ? 'selected' : ''}>${esc(c)}</option>`).join('');
+const optsCargo = sel => CARGOS.filter(c => CG.alcance === 'Todos' || CARGOS_GER.includes(c)).map(c => `<option ${c === sel ? 'selected' : ''}>${esc(c)}</option>`).join('');
 const optsArea = (sel, vazio) => (vazio ? `<option value="">${vazio}</option>` : '') + AREAS.filter(a => CG.alcance === 'Todos' || a.gerencia === EU.gerencia).map(a => `<option ${a.area === sel ? 'selected' : ''}>${esc(a.area)}</option>`).join('');
+const setBusca = v => { BUSCA = v; listaMem(); };
+const setFiltro = v => { FILTRO = v; listaMem(); };
 
 function desenharMem() {
-  const form = CG.cadastrar ? `<section><h3>Cadastrar novo membro</h3>
-    <p class="meta">O IDUTFalcon (número da identidade) é gerado em ordem e é o login da pessoa. Uma senha aleatória é enviada ao e-mail informado.</p>
+  const form = CG.cadastrar && NOVO ? `<section><h3>Cadastrar novo membro</h3>
+    <p class="meta">O ID UTFalcon é gerado em ordem e é o login da pessoa. Uma senha aleatória é enviada ao e-mail informado.</p>
     <div class="grid2"><div><label for="cn">Nome completo</label><input id="cn" maxlength="120"></div>
     <div><label for="ce">E-mail</label><input id="ce" type="email" maxlength="120"></div>
     <div><label for="cc">Cargo</label><select id="cc">${optsCargo('Membro')}</select></div>
     <div><label for="ca">Área</label><select id="ca">${optsArea('', 'Gestão')}</select></div>
     <div><label for="cg">Gerência (só para o cargo Gerente, sem área)</label><select id="cg"><option value="">—</option>${[...new Set(AREAS.map(a => a.gerencia))].filter(g => CG.alcance === 'Todos' || g === EU.gerencia).map(g => `<option>${esc(g)}</option>`).join('')}</select></div></div>
-    <div id="cr"></div><p id="cm" class="err"></p><button class="full" id="cb" onclick="cadastrar()">Cadastrar e enviar senha</button></section>` : '';
-  const grp = m => ['Capitão', 'Vice-capitão', 'Gerente'].includes(m.cargo) ? 'Gestão' : m.cargo === 'Conselheiro' ? 'Membros conselheiros' : (m.gerencia || 'Sem gerência');
-  const ordem = ['Gestão', 'Projetos', 'Administrativo', 'Membros conselheiros'];
-  const g = {}; MEMBROS.forEach(m => (g[grp(m)] = g[grp(m)] || []).push(m));
-  const chaves = Object.keys(g).sort((a, b) => (ordem.indexOf(a) + 1 || 99) - (ordem.indexOf(b) + 1 || 99) || a.localeCompare(b, 'pt-BR'));
-  const linha = m => `<div class="mw"><div class="mrow ${m.ativo ? '' : 'off'}">${avatar(m.nome, 44, FOTOS[m.id])}
-    <div><button class="lnk" onclick="abrirMem('${m.id}')">${esc(m.nome)}</button> <span class="num">nº ${m.numero}</span>${m.ativo ? '' : ' <span class="tag x">Inativo</span>'}<div class="meta">${esc(nomeCargo(m))}${m.area && lugar(m) !== m.area ? ' · ' + esc(m.area) : lugar(m) ? ' · ' + esc(lugar(m)) : ''}<br>${esc(m.email)}</div>${waBtn(m.id)}
-    ${podeEditaCons(m) ? `<label class="chk" style="padding:6px 0 0;font-size:.85rem"><input type="checkbox" ${m.edita_area ? 'checked' : ''} onchange="editaArea('${m.id}', this.checked)">Permitir edição na área</label>` : ''}</div>
-    ${CG.cadastrar && m.id !== EU.id ? `<div class="acts" style="margin:0"><button class="sm sec" onclick="editarMem('${m.id}')">Alterar cargo</button><button class="sm sec" onclick="redefinir('${m.id}')">Nova senha</button><button class="sm ${m.ativo ? 'bad' : 'sec'}" onclick="alternarAtivo('${m.id}')">${m.ativo ? 'Desativar' : 'Reativar'}</button>${CG.alcance === 'Todos' ? `<button class="sm bad" onclick="excluirAcesso('${m.id}')">Excluir</button>` : ''}</div>` : ''}</div><div id="em_${m.id}"></div><div id="dm_${m.id}"></div></div>`;
-  $('ct').innerHTML = form
-    + `<section><div class="top"><h3 style="margin:0">Membros (${MEMBROS.length})</h3>${CG.dados_pessoais ? '<button class="sm sec" id="rb" onclick="gerarRelatorio()">Gerar relatório (planilha)</button>' : ''}</div>
-       <p class="meta" style="margin-top:6px">Clique no nome para ver os dados da pessoa.</p></section>`
-    + (chaves.map(k => `<section><div class="gh"><b>${esc(k)}</b> <span class="meta">${g[k].length}</span></div>${g[k].map(linha).join('')}</section>`).join('') || '<section><p class="meta">Nenhum membro visível.</p></section>');
+    <p id="cm" class="err"></p><div class="acts"><button id="cb" onclick="cadastrar()">Cadastrar e enviar senha</button><button class="sec" onclick="NOVO=false;desenharMem()">Cancelar</button></div></section>` : '';
+  $('ct').innerHTML = `<section class="cp"><div class="tb">
+      <input id="bq" type="search" placeholder="Buscar pelo nome" aria-label="Buscar pelo nome" value="${esc(BUSCA)}" oninput="setBusca(this.value)">
+      <select id="fs" aria-label="Filtrar" onchange="setFiltro(this.value)">${optsFiltro()}</select>
+      ${CG.cadastrar ? `<button class="sm" onclick="NOVO=!NOVO;desenharMem()">${NOVO ? 'Fechar cadastro' : '+ Novo membro'}</button>` : ''}
+      ${CG.dados_pessoais ? '<button class="sm sec" id="rb" onclick="gerarRelatorio()">Baixar planilha</button>' : ''}</div>
+      <p class="meta" id="mc" style="margin:8px 0 0"></p></section>` + form + '<div id="lista"></div>';
+  listaMem();
 }
 
-const dataBr2 = d => d ? String(d).split('-').reverse().join('/') : '';
+const linhaMem = m => `<div class="mw ${m.ativo ? '' : 'off'}"><button class="mli" onclick="abrirMem('${m.id}')">${avatar(m.nome, 32, FOTOS[m.id])}
+  <span class="mn">${esc(m.nome)}${m.ativo ? '' : ' <span class="tag x">Inativo</span>'}</span>
+  <span class="mc2">${esc(nomeCargo(m))}${grpMem(m) !== 'Gestão' && m.area ? ' · ' + esc(m.area) : ''}</span></button><div id="dm_${m.id}"></div></div>`;
+
+function listaMem() {
+  const vis = MEMBROS.filter(passaFiltro);
+  const g = {}; vis.forEach(m => (g[grpMem(m)] = g[grpMem(m)] || []).push(m));
+  const ordem = ['Gestão', 'Projetos', 'Administrativo', 'Membros conselheiros'];
+  const chaves = Object.keys(g).sort((a, b) => (ordem.indexOf(a) + 1 || 99) - (ordem.indexOf(b) + 1 || 99) || a.localeCompare(b, 'pt-BR'));
+  const porCargo = (a, b) => (ORD_C.indexOf(a.cargo) - ORD_C.indexOf(b.cargo)) || a.nome.localeCompare(b.nome, 'pt-BR');
+  $('mc').textContent = vis.length === MEMBROS.length ? MEMBROS.length + ' membros. Clique em um nome para ver os dados e as ações.' : vis.length + ' de ' + MEMBROS.length + ' membros.';
+  $('lista').innerHTML = chaves.map(k => `<section class="cp"><div class="gh"><b>${esc(k)}</b> <span class="meta">${g[k].length}</span></div>${g[k].sort(porCargo).map(linhaMem).join('')}</section>`).join('')
+    || '<section><p class="meta">Ninguém encontrado com esse filtro.</p></section>';
+}
+
 async function abrirMem(id) {
   const el = $('dm_' + id); if (el.innerHTML) { el.innerHTML = ''; return; }
   const m = MEMBROS.find(x => x.id === id);
   el.innerHTML = '<div class="dp meta">Carregando…</div>';
-  const [pv, tr] = await Promise.all([
+  const [pv, tr, hn] = await Promise.all([
     sb.from('membros_privado').select('*').eq('membro_id', id).maybeSingle(),
-    sb.from('trajetoria').select('*').eq('membro_id', id).eq('status', 'Aprovada').order('inicio', { ascending: false })]);
-  const p = pv.data || {}, ok = CG.dados_pessoais || id === EU.id;
+    sb.from('trajetoria').select('*').eq('membro_id', id).eq('status', 'Aprovada').order('inicio', { ascending: false }),
+    sb.from('honrarias').select('*').eq('membro_id', id).eq('status', 'Aprovada').order('data', { ascending: false })]);
+  const p = pv.data || {}, ok = CG.dados_pessoais || id === EU.id, mexe = podeMexer(m), hon = hn.data || [];
+  PRIV[id] = p;
   const kv = (r, v) => `<div><small>${r}</small><span>${v ? esc(v) : '—'}</span></div>`;
-  el.innerHTML = `<div class="dp"><div class="kv">${kv('IDUTFalcon', 'nº ' + m.numero)}${kv('Cargo', nomeCargo(m))}${kv('Gerência', m.gerencia)}${kv('Área', m.area || (lugar(m) === 'Gestão' ? 'Gestão' : ''))}
+  const remBtn = x => CG.trajetoria && id !== EU.id ? `<button class="sm bad" onclick="remHon('${x.id}','${id}')">Remover</button>` : '';
+  el.innerHTML = `<div class="dp"><div class="kv">${kv('ID UTFalcon', String(m.numero))}${kv('Cargo', nomeCargo(m))}${kv('Gerência', m.gerencia)}${kv('Área', m.area || (lugar(m) === 'Gestão' ? 'Gestão' : ''))}
     ${kv('E-mail de login', m.email)}${kv('Entrada na equipe', mesAno2(m.entrada))}${m.cargo === 'Conselheiro' ? kv('Edição na área', m.edita_area ? 'Permitida' : 'Somente leitura') : ''}
     ${ok ? kv('Nascimento', dataBr2(p.nascimento)) + kv('CPF', p.cpf) + kv('RG', p.rg) + kv('RA', p.ra) + kv('Telefone', p.telefone) + kv('E-mail institucional', p.email_inst) + kv('Endereço', p.endereco) : ''}</div>
     ${ok && waLink(p.telefone) ? `<div>${waBtn(id)}</div>` : ''}
     ${ok ? '' : '<p class="meta" style="margin:10px 0 0">Os dados pessoais são visíveis só para a gestão.</p>'}
+    ${podeEditaCons(m) ? `<label class="chk" style="padding:10px 0 0;font-size:.88rem"><input type="checkbox" ${m.edita_area ? 'checked' : ''} onchange="editaArea('${m.id}', this.checked)">Permitir edição na área</label>` : ''}
     ${(tr.data || []).length ? `<h3 style="margin:14px 0 6px">Trajetória aprovada</h3>${tr.data.map(x => `<div class="meta">${esc(x.cargo)} · ${esc(x.local)} · ${mesAno(x.inicio)} – ${x.fim ? mesAno(x.fim) : 'atual'}</div>`).join('')}` : ''}
-    <div class="acts"><button class="sm sec" onclick="$('dm_${id}').innerHTML=''">Fechar</button></div></div>`;
+    ${hon.length ? `<h3 style="margin:14px 0 8px">Honrarias</h3><div class="hgrid">${hon.map(x => cardHon(x, remBtn(x))).join('')}</div>` : ''}
+    <div class="acts">${mexe ? `<button class="sm" onclick="editarMem('${id}')">Editar dados</button><button class="sm sec" onclick="redefinir('${id}')">Nova senha</button>
+      <button class="sm ${m.ativo ? 'bad' : 'sec'}" onclick="alternarAtivo('${id}')">${m.ativo ? 'Desativar' : 'Reativar'}</button>${CG.alcance === 'Todos' ? `<button class="sm bad" onclick="excluirAcesso('${id}')">Excluir</button>` : ''}` : ''}
+      ${CG.trajetoria && id !== EU.id ? `<button class="sm sec" onclick="abrirHon('${id}')">Conceder honraria</button>` : ''}
+      <button class="sm sec" onclick="$('dm_${id}').innerHTML=''">Fechar</button></div>
+    <div id="em_${id}"></div><div id="hf_${id}"></div></div>`;
+}
+
+function editarMem(id) {
+  const el = $('em_' + id); if (el.innerHTML) { el.innerHTML = ''; return; }
+  const m = MEMBROS.find(x => x.id === id), p = PRIV[id] || {};
+  const gers = [...new Set(AREAS.map(a => a.gerencia))].filter(g => CG.alcance === 'Todos' || g === EU.gerencia);
+  const cf = (pre, rot, val, tipo, max) => `<div><label for="${pre}_${id}">${rot}</label><input id="${pre}_${id}" type="${tipo || 'text'}" ${max ? `maxlength="${max}"` : ''} value="${esc(val || '')}"></div>`;
+  const pessoais = CG.dados_pessoais ? `<h3 style="margin:18px 0 0">Dados pessoais</h3><div class="grid2">${cf('pn', 'Data de nascimento', p.nascimento, 'date')}${cf('pr', 'RG', p.rg, 'text', 30)}
+    ${cf('pc', 'CPF', p.cpf, 'text', 14)}${cf('pa', 'RA (Registro Acadêmico)', p.ra, 'text', 20)}${cf('pt', 'Telefone (WhatsApp)', p.telefone, 'tel', 17)}${cf('pi', 'E-mail institucional', p.email_inst, 'email', 120)}</div>${cf('pe', 'Endereço', p.endereco, 'text', 200)}` : '';
+  el.innerHTML = `<div style="margin-top:14px;border-top:1px solid var(--line);padding-top:6px"><div class="grid2">${cf('mn', 'Nome completo', m.nome, 'text', 120)}${cf('en', 'Entrada na equipe (mês e ano)', m.entrada ? String(m.entrada).slice(0, 7) : '', 'month')}
+    <div><label for="mc_${id}">Cargo</label><select id="mc_${id}">${optsCargo(m.cargo)}</select></div>
+    <div><label for="ma_${id}">Área</label><select id="ma_${id}">${optsArea(m.area, 'Gestão')}</select></div>
+    <div><label for="mg_${id}">Gerência (só para o cargo Gerente, sem área)</label><select id="mg_${id}"><option value="">—</option>${gers.map(g => `<option ${g === m.gerencia ? 'selected' : ''}>${esc(g)}</option>`).join('')}</select></div></div>
+    ${pessoais}
+    <p class="meta">A pessoa mantém o mesmo ID. Para um ex-membro que volta como conselheiro, reative o acesso e altere o cargo.</p>
+    <p class="err" id="me_${id}"></p><div class="acts"><button class="sm" onclick="salvarMem('${id}', this)">Salvar</button><button class="sm sec" onclick="$('em_${id}').innerHTML=''">Cancelar</button></div></div>`;
+}
+async function salvarMem(id, b) {
+  const v = k => $(k + '_' + id).value.trim(), er = t => nota('me_' + id, t);
+  const nome = v('mn'), cargo = v('mc'), area = v('ma'), ger = v('mg');
+  if (nome.length < 3) return er('Informe o nome completo.');
+  if (cargo === 'Conselheiro' && !area) return er('O conselheiro precisa de uma área.');
+  if (cargo === 'Gerente' && !area && !ger) return er('Escolha a gerência do gerente.');
+  let dados = null;
+  if (CG.dados_pessoais) {
+    const cpfD = soDig(v('pc')), telD = soDig(v('pt'));
+    if (cpfD && !cpfOk(cpfD)) return er('CPF inválido. Confira os números.');
+    if (telD && telD.length < 10) return er('Telefone incompleto. Use DDD + número.');
+    dados = { nascimento: v('pn') || null, rg: v('pr'), cpf: cpfD ? cpfFmt(cpfD) : '', ra: v('pa'), telefone: telD ? foneFmt(telD) : '', email_inst: v('pi'), endereco: v('pe') };
+  }
+  b.disabled = true;
+  try {
+    await servidor({ acao: 'atualizar', id, nome, cargo, area, gerencia: area ? '' : ger, entrada: v('en') ? v('en') + '-01' : null });
+    if (dados) await servidor(Object.assign({ acao: 'dados', id }, dados));
+    await telaMem(); await abrirMem(id); nota('gerr', 'Cadastro atualizado.', true);
+  } catch (e) { b.disabled = false; er(msg(e)); }
 }
 
 async function gerarRelatorio() {
@@ -509,8 +608,8 @@ async function gerarRelatorio() {
     const [pv, ms] = await Promise.all([sb.from('membros_privado').select('*'), sb.from('membros').select('id,numero,nome,email,cargo,gerencia,area,ativo,entrada').order('numero')]);
     if (pv.error) throw pv.error; if (ms.error) throw ms.error;
     const P = {}; (pv.data || []).forEach(x => { P[x.membro_id] = x; });
-    const COLS = ['IDUTFalcon', 'Nome', 'E-mail de login', 'Cargo', 'Gerência', 'Área', 'Entrada na equipe', 'Situação', 'CPF', 'RG', 'RA', 'Data de nascimento', 'Telefone', 'E-mail institucional', 'Endereço'];
-    const linhas = (ms.data || []).map(m => { const p = P[m.id] || {}; return [m.numero, m.nome, m.email, nomeCargo(m), m.gerencia || '', m.area || (lugar(m) === 'Gestão' ? 'Gestão' : ''), mesAno2(m.entrada), m.ativo ? 'Ativo' : 'Inativo',
+    const COLS = ['ID UTFalcon', 'Nome', 'E-mail de login', 'Cargo', 'Gerência', 'Área', 'Entrada na equipe', 'Situação', 'CPF', 'RG', 'RA', 'Data de nascimento', 'Telefone', 'E-mail institucional', 'Endereço'];
+    const linhas = (ms.data || []).filter(passaFiltro).map(m => { const p = P[m.id] || {}; return [m.numero, m.nome, m.email, nomeCargo(m), m.gerencia || '', m.area || (lugar(m) === 'Gestão' ? 'Gestão' : ''), mesAno2(m.entrada), m.ativo ? 'Ativo' : 'Inativo',
       p.cpf || '', p.rg || '', p.ra || '', dataBr2(p.nascimento), p.telefone || '', p.email_inst || '', p.endereco || '']; });
     const dia = new Date(Date.now() - 3 * 3600000).toISOString().slice(0, 10), nome = 'UTFalcon-membros-' + dia;
     if (window.XLSX) {
@@ -521,9 +620,9 @@ async function gerarRelatorio() {
       const csv = '\ufeff' + [COLS, ...linhas].map(l => l.map(c => '"' + String(c).replace(/"/g, '""') + '"').join(';')).join('\r\n');
       const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' })); a.download = nome + '.csv'; a.click();
     }
-    nota('gerr', 'Relatório gerado com ' + linhas.length + ' membro(s). Ele contém dados pessoais: não compartilhe fora da gestão.', true);
-  } catch (e) { nota('gerr', 'Não consegui gerar o relatório: ' + msg(e)); }
-  b.disabled = false; b.textContent = 'Gerar relatório (planilha)';
+    nota('gerr', 'Planilha gerada com ' + linhas.length + ' membro(s)' + (FILTRO || BUSCA ? ' (respeitando o filtro)' : '') + '. Ela contém dados pessoais: não compartilhe fora da gestão.', true);
+  } catch (e) { nota('gerr', 'Não consegui gerar a planilha: ' + msg(e)); }
+  b.disabled = false; b.textContent = 'Baixar planilha';
 }
 
 async function cadastrar() {
@@ -531,49 +630,26 @@ async function cadastrar() {
   const b = $('cb'); b.disabled = true; b.textContent = 'Cadastrando…'; nota('cm', '');
   try {
     const r = await servidor({ acao: 'criar', nome: $('cn').value, email: $('ce').value, cargo: $('cc').value, area: $('ca').value, gerencia: $('cg').value });
-    await telaMem();
-    $('cr').innerHTML = '';
-    const el = document.createElement('p'); el.className = r.emailEnviado ? 'ok' : 'err';
-    el.textContent = r.emailEnviado ? `Cadastrado com o IDUTFalcon nº ${r.numero}. A senha foi enviada por e-mail.` : `Cadastrado com o IDUTFalcon nº ${r.numero}, mas o e-mail não foi enviado (${r.aviso}). Use "Nova senha" para tentar de novo.`;
-    $('ct').prepend(el);
+    NOVO = false; await telaMem();
+    nota('gerr', r.emailEnviado ? `Cadastrado com o ID UTFalcon ${r.numero}. A senha foi enviada por e-mail.` : `Cadastrado com o ID UTFalcon ${r.numero}, mas o e-mail não foi enviado (${r.aviso}). Abra a pessoa e use "Nova senha" para tentar de novo.`, r.emailEnviado);
   } catch (e) { b.disabled = false; b.textContent = 'Cadastrar e enviar senha'; nota('cm', msg(e)); }
 }
 
 async function redefinir(id) {
   const m = MEMBROS.find(x => x.id === id);
   if (!confirm('Gerar uma nova senha para ' + m.nome + ' e enviar por e-mail?')) return;
-  try { const r = await servidor({ acao: 'redefinir', id }); alert(r.emailEnviado ? 'Nova senha enviada por e-mail.' : 'Senha redefinida, mas o e-mail falhou: ' + r.aviso); }
+  try { const r = await servidor({ acao: 'redefinir', id }); nota('gerr', r.emailEnviado ? 'Nova senha enviada por e-mail para ' + m.nome + '.' : 'Senha redefinida, mas o e-mail falhou: ' + r.aviso, r.emailEnviado); }
   catch (e) { nota('gerr', msg(e)); }
-}
-
-function editarMem(id) {
-  const el = $('em_' + id); if (el.innerHTML) { el.innerHTML = ''; return; }
-  const m = MEMBROS.find(x => x.id === id);
-  const gers = [...new Set(AREAS.map(a => a.gerencia))].filter(g => CG.alcance === 'Todos' || g === EU.gerencia);
-  el.innerHTML = `<div class="dp"><div class="grid2">
-    <div><label for="mc_${id}">Cargo</label><select id="mc_${id}">${optsCargo(m.cargo)}</select></div>
-    <div><label for="ma_${id}">Área</label><select id="ma_${id}">${optsArea(m.area, 'Gestão')}</select></div>
-    <div><label for="mg_${id}">Gerência (só para o cargo Gerente, sem área)</label><select id="mg_${id}"><option value="">—</option>${gers.map(g => `<option ${g === m.gerencia ? 'selected' : ''}>${esc(g)}</option>`).join('')}</select></div></div>
-    <p class="meta">A pessoa mantém o mesmo ID. Use isto, por exemplo, para um ex-membro que volta como conselheiro (reative o acesso e altere o cargo).</p>
-    <p class="err" id="me_${id}"></p><div class="acts"><button class="sm" onclick="salvarMem('${id}')">Salvar</button><button class="sm sec" onclick="$('em_${id}').innerHTML=''">Cancelar</button></div></div>`;
-}
-async function salvarMem(id) {
-  const cargo = $('mc_' + id).value, area = $('ma_' + id).value, ger = $('mg_' + id).value;
-  if (cargo === 'Conselheiro' && !area) return nota('me_' + id, 'O conselheiro precisa de uma área.');
-  if (cargo === 'Gerente' && !area && !ger) return nota('me_' + id, 'Escolha a gerência do gerente.');
-  try { await servidor({ acao: 'atualizar', id, cargo, area, gerencia: area ? '' : ger }); await telaMem(); nota('gerr', 'Cadastro atualizado.', true); }
-  catch (e) { nota('me_' + id, msg(e)); }
 }
 async function alternarAtivo(id) {
   const m = MEMBROS.find(x => x.id === id);
   if (!confirm((m.ativo ? 'Desativar o acesso de ' : 'Reativar o acesso de ') + m.nome + '?')) return;
-  try { await servidor({ acao: 'atualizar', id, ativo: !m.ativo }); telaMem(); } catch (e) { nota('gerr', msg(e)); }
+  try { await servidor({ acao: 'atualizar', id, ativo: !m.ativo }); await telaMem(); } catch (e) { nota('gerr', msg(e)); }
 }
-
 async function excluirAcesso(id) {
   const m = MEMBROS.find(x => x.id === id);
-  if (!confirm('Excluir o acesso de ' + m.nome + '? O cadastro, a foto e os dados pessoais serão apagados e não dá para desfazer. O ID nº ' + m.numero + ' não será usado por mais ninguém. Se a pessoa só saiu da equipe, prefira Desativar.')) return;
-  try { await servidor({ acao: 'excluir', id }); await telaMem(); nota('gerr', 'Acesso de ' + m.nome + ' excluído. O ID nº ' + m.numero + ' continua reservado e não será reaproveitado.', true); } catch (e) { nota('gerr', msg(e)); }
+  if (!confirm('Excluir o acesso de ' + m.nome + '? O cadastro, a foto, os dados pessoais e as honrarias serão apagados e não dá para desfazer. Se a pessoa só saiu da equipe, prefira Desativar.')) return;
+  try { await servidor({ acao: 'excluir', id }); await telaMem(); nota('gerr', 'Acesso de ' + m.nome + ' excluído.', true); } catch (e) { nota('gerr', msg(e)); }
 }
 
 /* ---------- Frequência: faixas e cálculo ---------- */
@@ -630,9 +706,14 @@ async function blocoIni() {
     }
     let pj = 0, pt = 0;
     if (PJ()) { const j = await sb.rpc('justificativas_lista'); pj = (j.data || []).filter(x => x.status === 'Pendente' && x.pode_decidir).length; }
-    if (CG.trajetoria) { const t = await sb.from('trajetoria').select('id', { count: 'exact', head: true }).eq('status', 'Pendente').neq('membro_id', EU.id); pt = t.count || 0; }
+    if (CG.trajetoria) {
+      const [t, hn] = await Promise.all([
+        sb.from('trajetoria').select('id', { count: 'exact', head: true }).eq('status', 'Pendente').neq('membro_id', EU.id),
+        sb.from('honrarias').select('id', { count: 'exact', head: true }).eq('status', 'Pendente').neq('membro_id', EU.id)]);
+      pt = (t.count || 0) + (hn.count || 0);
+    }
     if (pj || pt) h += `<section><h3>Pendências</h3>${pj ? `<div class="pr top"><span>${pj} justificativa(s) aguardando análise</span><button class="sm" onclick="irPara('just')">Analisar</button></div>` : ''}
-      ${pt ? `<div class="pr top"><span>${pt} registro(s) de trajetória aguardando aprovação</span><button class="sm" onclick="irPara('aprov')">Analisar</button></div>` : ''}</section>`;
+      ${pt ? `<div class="pr top"><span>${pt} registro(s) de trajetória ou honraria aguardando aprovação</span><button class="sm" onclick="irPara('aprov')">Analisar</button></div>` : ''}</section>`;
   } catch (e) { h += `<p class="err">${esc(msg(e))}</p>`; }
   return h;
 }
@@ -677,12 +758,6 @@ async function enviarJust(id, b) {
   } catch (e) { b.disabled = false; nota('je_' + id, 'Não consegui enviar: ' + msg(e)); }
 }
 
-// ============================================================================
-// BLOCO 2 (Reuniões + Nova reunião). No index.html:
-//   Clique no INÍCIO da linha  /* ---------- Reuniões ---------- */
-//   Segure Shift e clique no INÍCIO da linha  /* ---------- Frequência (gestão) ---------- */
-//   Apague a seleção (a linha da Frequência NÃO entra) e COLE este bloco.
-// ============================================================================
 /* ---------- Reuniões ---------- */
 let RL = [], PENDQR = null;
 async function telaReun() {
@@ -779,7 +854,9 @@ async function criarReun() {
   }
   PENDQR = data; irPara('reun');
   if (aviso) nota('gerr', aviso, ok);
-}/* ---------- Frequência (gestão) ---------- */
+}
+
+/* ---------- Frequência (gestão) ---------- */
 const GESTAO = ['Capitão', 'Vice-capitão', 'Gerente'];
 const grupoDe = m => GESTAO.includes(m.cargo) ? 'Gestão' : (m.area || m.gerencia || 'Sem área');
 const linhaJan = (w, n, nivel) => w.tot
@@ -845,7 +922,7 @@ async function telaConta() {
   const v = p || {};
   const campo = (id, rot, val, tipo, max, ac) => `<div><label for="${id}">${rot}</label><input id="${id}" type="${tipo || 'text'}" ${max ? `maxlength="${max}"` : ''} ${ac ? `autocomplete="${ac}"` : ''} value="${esc(val || '')}"></div>`;
   $('ct').innerHTML = `<section><div class="conta">${avatar(EU.nome, 84, FOTOS[EU.id])}<div><b class="nm">${esc(EU.nome)}</b>
-    <p class="meta" style="margin:2px 0 8px">${esc(nomeCargo(EU))}${lugar(EU) ? ' · ' + esc(lugar(EU)) : ''}<br>IDUTFalcon <span class="num">nº ${EU.numero}</span><br>${esc(EU.email)}</p>
+    <p class="meta" style="margin:2px 0 8px">${esc(nomeCargo(EU))}${lugar(EU) ? ' · ' + esc(lugar(EU)) : ''}<br>ID UTFalcon <span class="num">${EU.numero}</span><br>${esc(EU.email)}</p>
     <div class="acts" style="margin:0"><button class="sm sec" onclick="$('pf').click()">${FOTOS[EU.id] ? 'Trocar foto' : 'Adicionar foto'}</button>${FOTOS[EU.id] ? '<button class="sm bad" onclick="tirarFoto()">Remover foto</button>' : ''}</div>
     <input id="pf" type="file" accept="image/*" hidden onchange="enviarFoto(this)"></div></div><p id="fe" class="err"></p></section>
     <section><h3>Dados pessoais</h3><p class="meta">Visíveis para você e para a gestão (capitão, vice-capitão e gerentes), para uso em cadastros e envios à UTFPR.</p>
@@ -924,24 +1001,84 @@ function ajustaLocal() {
   $('tl').disabled = g;
 }
 
-async function telaTraj(aviso) {
-  const { data, error } = await sb.from('trajetoria').select('*').eq('membro_id', EU.id).order('inicio', { ascending: false });
+// Honrarias: o tipo define a cor da medalha.
+const HON_TIPOS = { 'Menção honrosa': '#E8710A', 'Boné da SAE': '#111827', 'Destaque do ano': '#a16207', 'Tempo de equipe': '#64748b', 'Competição': '#0f766e', 'Outra honraria': '#7c3aed' };
+const medalha = (tipo, px) => {
+  const c = HON_TIPOS[tipo] || '#E8710A';
+  return `<svg class="med" viewBox="0 0 48 58" width="${px}" height="${Math.round(px * 58 / 48)}" aria-hidden="true">
+    <path d="M13 1h9l5 20h-9z" fill="${c}" opacity=".8"/><path d="M35 1h-9l-5 20h9z" fill="${c}" opacity=".55"/>
+    <circle cx="24" cy="36" r="17" fill="${c}"/><circle cx="24" cy="36" r="13" fill="none" stroke="#fff" stroke-width="1.5" opacity=".85"/>
+    <polygon points="24,28 26.4,33.2 32,33.9 27.8,37.7 29,43.3 24,40.5 19,43.3 20.2,37.7 16,33.9 21.6,33.2" fill="#fff"/></svg>`;
+};
+const cardHon = (x, extra) => `<div class="hc ${x.status === 'Pendente' ? 'pen' : ''}" title="${esc(x.obs || '')}">${medalha(x.tipo, 46)}<b>${esc(x.titulo)}</b><div class="meta">${dataBr2(x.data)}</div>
+  ${x.status !== 'Aprovada' ? `<span class="tag ${tagSt(x.status)}">${x.status === 'Pendente' ? 'Aguardando' : esc(x.status)}</span>` : ''}
+  ${x.status === 'Aprovada' && x.decisor ? `<div class="meta">por ${esc(x.decisor)}</div>` : ''}${extra || ''}</div>`;
+const contHon = k => $(k === 'eu' ? 'fz' : 'hf_' + k);
+function fecharHon(k) { contHon(k).innerHTML = ''; }
+function abrirHon(k) {
+  const eu = k === 'eu';
+  if (contHon(k).innerHTML) return fecharHon(k);
+  contHon(k).innerHTML = `<div class="dp" style="margin-top:12px"><h3 style="margin:0 0 4px">${eu ? 'Registrar uma honraria que você recebeu' : 'Conceder honraria'}</h3>
+    <p class="meta">${eu ? 'Honrarias antigas também valem. A capitania confirma e ela aparece na sua trajetória.' : 'Ela aparece na hora na trajetória da pessoa.'}</p>
+    <div class="grid2"><div><label for="ht_${k}">Tipo (define a cor da medalha)</label><select id="ht_${k}">${Object.keys(HON_TIPOS).map(t => `<option>${esc(t)}</option>`).join('')}</select></div>
+    <div><label for="hd_${k}">Data em que foi recebida</label><input id="hd_${k}" type="date" value="${hojeIso()}"></div></div>
+    <label for="hn_${k}">Título</label><input id="hn_${k}" maxlength="120" placeholder="Ex.: Menção honrosa 2024">
+    <label for="ho_${k}">Observação (opcional)</label><input id="ho_${k}" maxlength="300">
+    <p class="err" id="he_${k}"></p><div class="acts"><button class="sm" onclick="enviarHon('${k}', this)">${eu ? 'Enviar para aprovação' : 'Conceder'}</button><button class="sm sec" onclick="fecharHon('${k}')">Cancelar</button></div></div>`;
+  contHon(k).scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+async function enviarHon(k, b) {
+  const g = p => $(p + '_' + k).value.trim(), er = t => nota('he_' + k, t);
+  const tipo = g('ht'), titulo = g('hn') || tipo, data = g('hd'), obs = g('ho');
+  if (!data) return er('Informe a data.');
+  if (data > hojeIso()) return er('A data não pode ser no futuro.');
+  b.disabled = true;
+  const r = k === 'eu'
+    ? await sb.from('honrarias').insert({ membro_id: EU.id, tipo, titulo, data, obs })
+    : await sb.rpc('conceder_honraria', { p_membro: k, p_tipo: tipo, p_titulo: titulo, p_data: data, p_obs: obs });
+  if (r.error) { b.disabled = false; return er('Não consegui salvar: ' + r.error.message); }
+  if (k === 'eu') return telaTraj('Pedido enviado. Aguarde a confirmação da capitania.');
+  $('dm_' + k).innerHTML = ''; await abrirMem(k); nota('gerr', 'Honraria concedida.', true);
+}
+async function cancelarHon(id) {
+  const { error } = await sb.from('honrarias').delete().eq('id', id);
   if (error) return nota('gerr', error.message);
+  telaTraj();
+}
+async function remHon(id, mid) {
+  if (!confirm('Remover esta honraria da trajetória da pessoa?')) return;
+  const { error } = await sb.from('honrarias').delete().eq('id', id);
+  if (error) return nota('gerr', error.message);
+  $('dm_' + mid).innerHTML = ''; await abrirMem(mid);
+}
+
+async function telaTraj(aviso) {
+  const [tr, hn] = await Promise.all([
+    sb.from('trajetoria').select('*').eq('membro_id', EU.id).order('inicio', { ascending: false }),
+    sb.from('honrarias').select('*').eq('membro_id', EU.id).order('data', { ascending: false })]);
+  if (tr.error) return nota('gerr', tr.error.message);
+  const hon = hn.data || [];
   const item = x => `<div class="tli ${x.status === 'Pendente' ? 'pen' : x.status === 'Recusada' ? 'rec' : ''}"><div class="top"><b>${esc(x.cargo)} · ${esc(x.local)}</b><span class="tag ${tagSt(x.status)}">${x.status === 'Pendente' ? 'Aguardando aprovação' : esc(x.status)}</span></div>
     <div class="meta">${mesAno(x.inicio)} – ${x.fim ? mesAno(x.fim) : 'atual'}${x.status === 'Aprovada' && x.decisor ? ' · aprovado por ' + esc(x.decisor) : ''}</div>
     ${x.status === 'Pendente' ? `<div class="acts" style="margin-top:6px"><button class="sm sec" onclick="cancelarTraj('${x.id}')">Cancelar pedido</button></div>` : ''}</div>`;
-  const opt = a => a.map(v => `<option>${esc(v)}</option>`).join('');
   $('ct').innerHTML = (aviso ? `<p class="ok">${esc(aviso)}</p>` : '')
-    + `<section><h3>Linha do tempo na UT Falcon</h3><div class="tl">${(data || []).map(item).join('')}
+    + `<div class="acts" style="margin:0 0 14px"><button class="sm" onclick="formTraj()">+ Registrar cargo</button><button class="sm sec" onclick="abrirHon('eu')">+ Registrar honraria</button></div><div id="fz"></div>`
+    + `<section><h3>Linha do tempo na UT Falcon</h3><div class="tl">${(tr.data || []).map(item).join('')}
       <div class="tli"><b>Entrada na equipe</b><div class="meta">${EU.entrada ? 'Desde ' + mesAno(EU.entrada) + ' · como membro' : 'Informe sua data de entrada em Minha conta'}</div></div></div>
-      <p class="meta" style="margin-top:12px">Cargo atual: <b>${esc(nomeCargo(EU))}</b>${lugar(EU) ? ' · ' + esc(lugar(EU)) : ''}</p></section>
-    <section><h3>Registrar um cargo que você teve</h3><p class="meta">Informe cargos já exercidos, ou o atual. O registro entra na sua linha do tempo depois que a capitania aprovar.</p>
-    <div class="grid2"><div><label for="tc">Cargo</label><select id="tc" onchange="ajustaLocal()">${opt(cargosTraj())}</select></div>
+      <p class="meta" style="margin-top:12px">Cargo atual: <b>${esc(nomeCargo(EU))}</b>${lugar(EU) ? ' · ' + esc(lugar(EU)) : ''}</p></section>`
+    + `<section><h3>Honrarias</h3>${hon.length ? `<div class="hgrid">${hon.map(x => cardHon(x, x.status === 'Pendente' ? `<button class="sm sec" onclick="cancelarHon('${x.id}')">Cancelar pedido</button>` : '')).join('')}</div>`
+      : '<p class="meta">Nenhuma honraria ainda. Se você já recebeu alguma, use "Registrar honraria" e a capitania confirma.</p>'}</section>`;
+}
+
+function formTraj() {
+  if ($('fz').innerHTML) { $('fz').innerHTML = ''; return; }
+  $('fz').innerHTML = `<section><h3>Informe os cargos que você já exerceu</h3><p class="meta">Pode ser um cargo antigo ou o atual. O registro entra na sua linha do tempo depois que a capitania aprovar.</p>
+    <div class="grid2"><div><label for="tc">Cargo</label><select id="tc" onchange="ajustaLocal()">${cargosTraj().map(v => `<option>${esc(v)}</option>`).join('')}</select></div>
     <div><label for="tl">Área (capitão, vice e gerentes: Gestão)</label><select id="tl"></select></div>
     <div><label for="ti">Início</label><input id="ti" type="month"></div>
     <div><label for="tf">Fim (vazio se for o atual)</label><input id="tf" type="month"></div></div>
-    <p id="te" class="err"></p><button class="full" onclick="pedirTraj(this)">Enviar para aprovação</button></section>`;
-  ajustaLocal();
+    <p id="te" class="err"></p><div class="acts"><button class="sm" onclick="pedirTraj(this)">Enviar para aprovação</button><button class="sm sec" onclick="$('fz').innerHTML=''">Cancelar</button></div></section>`;
+  ajustaLocal(); $('fz').scrollIntoView({ behavior: 'smooth', block: 'center' });
 }
 
 async function pedirTraj(b) {
@@ -959,12 +1096,14 @@ async function cancelarTraj(id) {
   telaTraj();
 }
 
-/* ---------- Trajetórias: aprovação (capitania) ---------- */
-let TA = [];
+/* ---------- Aprovações (capitania): trajetórias e honrarias ---------- */
+let TA = [], HA = [];
 async function telaAprov() {
-  const { data, error } = await sb.from('trajetoria').select('*, membro:membros!membro_id(nome,cargo)').order('criado_em', { ascending: false }).limit(100);
-  if (error) return nota('gerr', error.message);
-  TA = data || []; desenharAprov();
+  const [t, h] = await Promise.all([
+    sb.from('trajetoria').select('*, membro:membros!membro_id(nome,cargo)').order('criado_em', { ascending: false }).limit(100),
+    sb.from('honrarias').select('*, membro:membros!membro_id(nome)').order('criado_em', { ascending: false }).limit(100)]);
+  if (t.error) return nota('gerr', t.error.message);
+  TA = t.data || []; HA = h.data || []; desenharAprov();
 }
 const podeSelf = () => CG.alcance === 'Todos';
 const itemAprov = x => `<div class="item"><div class="top"><span><b>${esc(x.membro ? x.membro.nome : '—')}</b><br><span class="meta">${esc(x.cargo)} · ${esc(x.local)} · ${mesAno(x.inicio)} – ${x.fim ? mesAno(x.fim) : 'atual'}</span></span>
@@ -973,6 +1112,12 @@ const itemAprov = x => `<div class="item"><div class="top"><span><b>${esc(x.memb
   <div class="acts">${x.membro_id === EU.id && !podeSelf() ? '<span class="meta">Outra pessoa da capitania decide o seu próprio registro.</span>'
     : x.status === 'Pendente' ? `<button class="sm" onclick="decTraj('${x.id}','Aprovada')">Aprovar</button><button class="sm bad" onclick="decTraj('${x.id}','Recusada')">Recusar</button><button class="sm sec" onclick="editarTraj('${x.id}')">Editar</button>`
     : `<button class="sm sec" onclick="decTraj('${x.id}','Pendente')">Reabrir análise</button>`}</div><div id="ed_${x.id}"></div></div>`;
+const itemHon = x => `<div class="item"><div class="top"><span class="mhon">${medalha(x.tipo, 34)}<span><b>${esc(x.membro ? x.membro.nome : '—')}</b><br><span class="meta">${esc(x.titulo)} · ${dataBr2(x.data)}${x.obs ? ' · ' + esc(x.obs) : ''}</span></span></span>
+  <span class="tag ${tagSt(x.status)}">${esc(x.status)}</span></div>
+  ${x.decisor ? `<div class="meta" style="margin-top:6px">${esc(x.status)} por ${esc(x.decisor)}</div>` : ''}
+  <div class="acts">${x.membro_id === EU.id ? '<span class="meta">Outra pessoa da capitania decide a sua própria honraria.</span>'
+    : x.status === 'Pendente' ? `<button class="sm" onclick="decHon('${x.id}','Aprovada')">Aprovar</button><button class="sm bad" onclick="decHon('${x.id}','Recusada')">Recusar</button>`
+    : `<button class="sm sec" onclick="decHon('${x.id}','Pendente')">Reabrir análise</button>`}</div></div>`;
 function ajustaLocalEd(id) {
   const g = CARGOS_GESTAO.includes($('ec_' + id).value), at = $('el_' + id).value;
   $('el_' + id).innerHTML = (g ? ['Gestão'] : AREAS.map(a => a.area)).map(v => `<option ${v === at ? 'selected' : ''}>${esc(v)}</option>`).join('');
@@ -997,12 +1142,18 @@ async function salvarTraj(id) {
   telaAprov();
 }
 function desenharAprov() {
-  const pe = TA.filter(x => x.status === 'Pendente'), de = TA.filter(x => x.status !== 'Pendente');
-  $('ct').innerHTML = `<section><h3>Pendentes (${pe.length})</h3>${pe.map(itemAprov).join('') || '<p class="meta">Nenhum registro aguardando aprovação.</p>'}</section>`
-    + (de.length ? `<section><h3>Últimas decisões</h3>${de.map(itemAprov).join('')}</section>` : '');
+  const tp = TA.filter(x => x.status === 'Pendente'), td = TA.filter(x => x.status !== 'Pendente');
+  const hp = HA.filter(x => x.status === 'Pendente'), hd = HA.filter(x => x.status !== 'Pendente');
+  $('ct').innerHTML = `<section><h3>Pendentes (${tp.length + hp.length})</h3>${tp.map(itemAprov).join('')}${hp.map(itemHon).join('')}${tp.length + hp.length ? '' : '<p class="meta">Nada aguardando aprovação.</p>'}</section>`
+    + (td.length + hd.length ? `<section><h3>Últimas decisões</h3>${td.map(itemAprov).join('')}${hd.map(itemHon).join('')}</section>` : '');
 }
 async function decTraj(id, d) {
   const { error } = await sb.rpc('decidir_trajetoria', { p_id: id, p_status: d });
+  if (error) return nota('gerr', error.message);
+  telaAprov();
+}
+async function decHon(id, d) {
+  const { error } = await sb.rpc('decidir_honraria', { p_id: id, p_status: d });
   if (error) return nota('gerr', error.message);
   telaAprov();
 }
@@ -1010,21 +1161,22 @@ async function decTraj(id, d) {
 /* ---------- Documentos (links do Drive) ---------- */
 const CATS = ['Estatuto social', 'Regulamento geral', 'Atas', 'Outros'];
 const podeDocs = () => !!(CG.documentos || (EU.cargo === 'Gerente' && EU.gerencia === 'Administrativo'));
-let DOCS = [];
+let DOCS = [], DOCNOVO = false;
 async function telaDocs() {
   const { data, error } = await sb.from('documentos').select('*').order('criado_em', { ascending: false });
   if (error) return nota('gerr', error.message);
   DOCS = data || []; desenharDocs();
 }
-function desenharDocs(aviso) {
-  const form = podeDocs() ? `<section><h3>Adicionar documento</h3><p class="meta">Cole o link de compartilhamento do Google Drive (a pasta ou o arquivo precisa estar com acesso para quem tem o link).</p>
+function desenharDocs() {
+  const topo = podeDocs() ? `<div class="acts" style="margin:0 0 14px"><button class="sm" onclick="DOCNOVO=!DOCNOVO;desenharDocs()">${DOCNOVO ? 'Fechar' : '+ Adicionar documento'}</button></div>` : '';
+  const form = podeDocs() && DOCNOVO ? `<section><h3>Adicionar documento</h3><p class="meta">Cole o link de compartilhamento do Google Drive (a pasta ou o arquivo precisa estar com acesso para quem tem o link).</p>
     <div class="grid2"><div><label for="dc">Categoria</label><select id="dc">${CATS.map(c => `<option>${c}</option>`).join('')}</select></div>
     <div><label for="dt">Título</label><input id="dt" maxlength="120" placeholder="Ex.: Ata da reunião geral de 12/03"></div></div>
     <label for="du">Link (começa com https://)</label><input id="du" type="url" maxlength="600" placeholder="https://drive.google.com/...">
-    <p id="de" class="err">${esc(aviso || '')}</p><button class="full" onclick="addDoc()">Adicionar</button></section>` : '';
-  const grupo = c => { const l = DOCS.filter(d => d.categoria === c); return l.length ? `<section><h3>${c}</h3>${l.map(d => `<div class="pr top"><span><b>${esc(d.titulo)}</b><br><span class="meta">${new Date(d.criado_em).toLocaleDateString('pt-BR')}</span></span>
+    <p id="de" class="err"></p><div class="acts"><button onclick="addDoc()">Adicionar</button><button class="sec" onclick="DOCNOVO=false;desenharDocs()">Cancelar</button></div></section>` : '';
+  const grupo = c => { const l = DOCS.filter(d => d.categoria === c); return l.length ? `<section class="cp"><h3 style="margin-bottom:4px">${c}</h3>${l.map(d => `<div class="pr top"><span><b>${esc(d.titulo)}</b> <span class="meta">${new Date(d.criado_em).toLocaleDateString('pt-BR')}</span></span>
     <span class="acts" style="margin:0"><a class="btnl sm" href="${esc(d.url)}" target="_blank" rel="noopener noreferrer">Abrir</a>${podeDocs() ? `<button class="sm bad" onclick="rmDoc('${d.id}')">Remover</button>` : ''}</span></div>`).join('')}</section>` : ''; };
-  $('ct').innerHTML = form + (CATS.map(grupo).join('') || '<section><p class="meta">Nenhum documento disponível ainda.</p></section>');
+  $('ct').innerHTML = topo + form + (CATS.map(grupo).join('') || '<section><p class="meta">Nenhum documento disponível ainda.</p></section>');
 }
 async function addDoc() {
   const url = $('du').value.trim(), t = $('dt').value.trim();
@@ -1032,7 +1184,7 @@ async function addDoc() {
   if (!/^https:\/\/\S+$/i.test(url)) return nota('de', 'O link precisa começar com https://');
   const { error } = await sb.from('documentos').insert({ categoria: $('dc').value, titulo: t, url, criado_por: EU.id });
   if (error) return nota('de', 'Não consegui adicionar: ' + error.message);
-  await telaDocs();
+  DOCNOVO = false; await telaDocs();
 }
 async function rmDoc(id) {
   const d = DOCS.find(x => x.id === id);
