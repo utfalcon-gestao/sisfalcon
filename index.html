@@ -309,6 +309,7 @@ async function iniciar() {
   if (error || !m || !m.ativo) { await sb.auth.signOut(); return telaLogin('Seu acesso não está ativo. Fale com a capitania.'); }
   const [c, a, cs] = await Promise.all([sb.from('cargos').select('*').eq('nome', m.cargo).single(), sb.from('areas').select('*').order('area'), sb.from('cargos').select('nome')]);
   EU = m; CG = c.data; AREAS = a.data || []; CARGOS = (cs.data || []).map(x => x.nome);
+  await carregarTipos();
   FOTOS = {}; const fo = await sb.from('fotos').select('foto').eq('membro_id', EU.id).maybeSingle(); if (fo.data) FOTOS[EU.id] = fo.data.foto;
   if (EU.deve_trocar_senha) return telaTrocaObrigatoria();
   await entrar_();
@@ -571,7 +572,7 @@ async function abrirMem(id) {
     ${podeEditaCons(m) ? `<label class="chk" style="padding:10px 0 0;font-size:.88rem"><input type="checkbox" ${m.edita_area ? 'checked' : ''} onchange="editaArea('${m.id}', this.checked)">Permitir edição na área</label>` : ''}
     <h3 style="margin:16px 0 6px">Trajetória na UTFalcon</h3>
     ${(tr.data || []).length ? tr.data.map(x => `<div class="meta">${esc(x.cargo)} · ${esc(x.local)} · ${mesAno(x.inicio)} – ${x.fim ? mesAno(x.fim) : 'atual'}</div>`).join('') : '<p class="meta" style="margin:0">Nada registrado ainda.</p>'}
-    ${hon.length ? `<h3 style="margin:16px 0 8px">Honrarias</h3>${hon.map(x => `<div class="mhon" style="padding:4px 0">${medalha(x.tipo, 30)}<span><b style="font-size:.9rem">${esc(x.titulo)}</b> <span class="meta">· ${dataBr2(x.data)}</span></span>${remBtn(x)}</div>`).join('')}` : ''}
+    ${hon.length ? `<h3 style="margin:16px 0 8px">Honrarias</h3>${hon.map(x => `<div class="mhon" style="padding:4px 0">${medalha(x.tipo, 30)}<span><b style="font-size:.9rem">${esc(x.titulo)}</b> <span class="meta">· ${dataHon(x)}</span></span>${remBtn(x)}</div>`).join('')}` : ''}
     <div class="acts">${mexe ? `<button class="sm" onclick="editarMem('${id}')">Editar dados</button><button class="sm sec" onclick="redefinir('${id}')">Nova senha</button>
       <button class="sm ${m.ativo ? 'bad' : 'sec'}" onclick="alternarAtivo('${id}')">${m.ativo ? 'Desativar' : 'Reativar'}</button>${CG.alcance === 'Todos' ? `<button class="sm bad" onclick="excluirAcesso('${id}')">Excluir</button>` : ''}` : ''}
       ${CG.trajetoria && id !== EU.id ? `<button class="sm sec" onclick="abrirHon('${id}')">Conceder honraria</button>` : ''}
@@ -1015,16 +1016,19 @@ function ajustaLocal() {
   $('tl').disabled = g;
 }
 
-// Honrarias: o tipo define a cor da medalha.
-const HON_TIPOS = { 'Menção honrosa': '#E8710A', 'Boné da SAE': '#111827', 'Destaque do ano': '#a16207', 'Tempo de equipe': '#64748b', 'Competição': '#0f766e', 'Outra honraria': '#7c3aed' };
+// Honrarias: cada categoria tem cor própria e pode valer só o ano (tabela honraria_tipos).
+let HON_T = [{ nome: 'Menção honrosa', cor: '#E8710A', so_ano: false }, { nome: 'Boné da SAE', cor: '#111827', so_ano: true }, { nome: 'Destaque do ano', cor: '#a16207', so_ano: true }, { nome: 'Competição', cor: '#0f766e', so_ano: true }];
+async function carregarTipos() { const r = await sb.from('honraria_tipos').select('nome,cor,so_ano').order('criado_em'); if (!r.error && r.data && r.data.length) HON_T = r.data; }
+const tipoHon = n => HON_T.find(t => t.nome === n) || { nome: n, cor: '#E8710A', so_ano: false };
+const dataHon = x => tipoHon(x.tipo).so_ano ? String(x.data).slice(0, 4) : dataBr2(x.data);
 const medalha = (tipo, px) => {
-  const c = HON_TIPOS[tipo] || '#E8710A';
+  const c = tipoHon(tipo).cor;
   return `<svg class="med" viewBox="0 0 48 58" width="${px}" height="${Math.round(px * 58 / 48)}" aria-hidden="true">
     <path d="M13 1h9l5 20h-9z" fill="${c}" opacity=".8"/><path d="M35 1h-9l-5 20h9z" fill="${c}" opacity=".55"/>
     <circle cx="24" cy="36" r="17" fill="${c}"/><circle cx="24" cy="36" r="13" fill="none" stroke="#fff" stroke-width="1.5" opacity=".85"/>
     <polygon points="24,28 26.4,33.2 32,33.9 27.8,37.7 29,43.3 24,40.5 19,43.3 20.2,37.7 16,33.9 21.6,33.2" fill="#fff"/></svg>`;
 };
-const cardHon = (x, extra) => `<div class="hc ${x.status === 'Pendente' ? 'pen' : ''}" title="${esc(x.obs || '')}">${medalha(x.tipo, 46)}<b>${esc(x.titulo)}</b><div class="meta">${dataBr2(x.data)}</div>
+const cardHon = (x, extra) => `<div class="hc ${x.status === 'Pendente' ? 'pen' : ''}" title="${esc(x.obs || '')}">${medalha(x.tipo, 46)}<b>${esc(x.titulo)}</b><div class="meta">${dataHon(x)}</div>
   ${x.status !== 'Aprovada' ? `<span class="tag ${tagSt(x.status)}">${x.status === 'Pendente' ? 'Aguardando' : esc(x.status)}</span>` : ''}
   ${x.status === 'Aprovada' && x.decisor ? `<div class="meta">por ${esc(x.decisor)}</div>` : ''}${extra || ''}</div>`;
 const contHon = k => $(k === 'eu' ? 'fz' : 'hf_' + k);
@@ -1034,19 +1038,43 @@ function abrirHon(k) {
   if (contHon(k).innerHTML) return fecharHon(k);
   contHon(k).innerHTML = `<div class="dp" style="margin-top:12px"><h3 style="margin:0 0 4px">${eu ? 'Registrar uma honraria que você recebeu' : 'Conceder honraria'}</h3>
     <p class="meta">${eu ? 'Honrarias antigas também valem. A capitania confirma e ela aparece na sua trajetória.' : 'Ela aparece na hora na trajetória da pessoa.'}</p>
-    <div class="grid2"><div><label for="ht_${k}">Tipo (define a cor da medalha)</label><select id="ht_${k}">${Object.keys(HON_TIPOS).map(t => `<option>${esc(t)}</option>`).join('')}</select></div>
-    <div><label for="hd_${k}">Data em que foi recebida</label><input id="hd_${k}" type="date" value="${hojeIso()}"></div></div>
+    <div class="grid2"><div><label for="ht_${k}">Tipo</label><select id="ht_${k}" onchange="ajustaHon('${k}')">${HON_T.map(t => `<option>${esc(t.nome)}</option>`).join('')}${CG.trajetoria ? '<option value="__nova">+ Nova categoria…</option>' : ''}</select></div>
+    <div id="hdw_${k}"></div></div>
+    <div id="hnw_${k}" hidden><div class="grid2"><div><label for="hc_${k}">Nome da nova categoria</label><input id="hc_${k}" maxlength="60"></div>
+    <div><label class="chk" style="margin-top:30px"><input type="checkbox" id="hy_${k}">Só o ano (sem dia e mês)</label></div></div>
+    <p class="meta" style="margin-top:6px">A categoria fica disponível para todas as honrarias a partir de agora.</p></div>
     <label for="hn_${k}">Título</label><input id="hn_${k}" maxlength="120" placeholder="Ex.: Menção honrosa 2024">
     <label for="ho_${k}">Observação (opcional)</label><input id="ho_${k}" maxlength="300">
     <p class="err" id="he_${k}"></p><div class="acts"><button class="sm" onclick="enviarHon('${k}', this)">${eu ? 'Enviar para aprovação' : 'Conceder'}</button><button class="sm sec" onclick="fecharHon('${k}')">Cancelar</button></div></div>`;
+  ajustaHon(k);
   contHon(k).scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+// Mostra o campo de data completa ou só o ano, conforme a categoria; e o quadro de nova categoria.
+function ajustaHon(k) {
+  const v = $('ht_' + k).value, nova = v === '__nova', soAno = nova ? $('hy_' + k).checked : tipoHon(v).so_ano;
+  $('hnw_' + k).hidden = !nova;
+  const w = $('hdw_' + k), ant = w.firstElementChild && w.firstElementChild.querySelector('input'), valor = ant ? ant.value : '';
+  const ano = new Date().getFullYear();
+  w.innerHTML = soAno
+    ? `<label for="hd_${k}">Ano em que foi recebida</label><input id="hd_${k}" type="number" min="2000" max="${ano}" step="1" value="${/^\d{4}$/.test(valor) ? valor : ano}">`
+    : `<label for="hd_${k}">Data em que foi recebida</label><input id="hd_${k}" type="date" value="${/^\d{4}-/.test(valor) ? valor : hojeIso()}">`;
+  if (nova) { const y = $('hy_' + k); y.onchange = () => ajustaHon(k); }
 }
 async function enviarHon(k, b) {
   const g = p => $(p + '_' + k).value.trim(), er = t => nota('he_' + k, t);
-  const tipo = g('ht'), titulo = g('hn') || tipo, data = g('hd'), obs = g('ho');
-  if (!data) return er('Informe a data.');
-  if (data > hojeIso()) return er('A data não pode ser no futuro.');
+  let tipo = g('ht'), titulo, data = g('hd'), obs = g('ho');
+  const nova = tipo === '__nova', soAno = nova ? $('hy_' + k).checked : tipoHon(tipo).so_ano;
+  if (nova) { tipo = g('hc'); if (tipo.length < 2) return er('Dê um nome para a nova categoria.'); }
+  titulo = g('hn') || tipo;
+  if (!data) return er(soAno ? 'Informe o ano.' : 'Informe a data.');
+  if (soAno) { if (!/^\d{4}$/.test(data) || +data < 2000) return er('Informe um ano válido, com 4 números.'); data += '-01-01'; }
+  if (data > hojeIso()) return er(soAno ? 'O ano não pode ser no futuro.' : 'A data não pode ser no futuro.');
   b.disabled = true;
+  if (nova) {
+    const c = await sb.rpc('criar_tipo_honraria', { p_nome: tipo, p_so_ano: soAno });
+    if (c.error) { b.disabled = false; return er(c.error.message); }
+    await carregarTipos();
+  }
   const r = k === 'eu'
     ? await sb.from('honrarias').insert({ membro_id: EU.id, tipo, titulo, data, obs })
     : await sb.rpc('conceder_honraria', { p_membro: k, p_tipo: tipo, p_titulo: titulo, p_data: data, p_obs: obs });
@@ -1126,7 +1154,7 @@ const itemAprov = x => `<div class="item"><div class="top"><span><b>${esc(x.memb
   <div class="acts">${x.membro_id === EU.id && !podeSelf() ? '<span class="meta">Outra pessoa da capitania decide o seu próprio registro.</span>'
     : x.status === 'Pendente' ? `<button class="sm" onclick="decTraj('${x.id}','Aprovada')">Aprovar</button><button class="sm bad" onclick="decTraj('${x.id}','Recusada')">Recusar</button><button class="sm sec" onclick="editarTraj('${x.id}')">Editar</button>`
     : `<button class="sm sec" onclick="decTraj('${x.id}','Pendente')">Reabrir análise</button>`}</div><div id="ed_${x.id}"></div></div>`;
-const itemHon = x => `<div class="item"><div class="top"><span class="mhon">${medalha(x.tipo, 34)}<span><b>${esc(x.membro ? x.membro.nome : '—')}</b><br><span class="meta">${esc(x.titulo)} · ${dataBr2(x.data)}${x.obs ? ' · ' + esc(x.obs) : ''}</span></span></span>
+const itemHon = x => `<div class="item"><div class="top"><span class="mhon">${medalha(x.tipo, 34)}<span><b>${esc(x.membro ? x.membro.nome : '—')}</b><br><span class="meta">${esc(x.titulo)} · ${dataHon(x)}${x.obs ? ' · ' + esc(x.obs) : ''}</span></span></span>
   <span class="tag ${tagSt(x.status)}">${esc(x.status)}</span></div>
   ${x.decisor ? `<div class="meta" style="margin-top:6px">${esc(x.status)} por ${esc(x.decisor)}</div>` : ''}
   <div class="acts">${x.membro_id === EU.id ? '<span class="meta">Outra pessoa da capitania decide a sua própria honraria.</span>'
