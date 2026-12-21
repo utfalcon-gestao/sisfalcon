@@ -214,6 +214,7 @@ section>.pr.top:first-of-type{border-top:0}
 .hc button{margin-top:8px}
 .med{display:block;margin:0 auto}
 .mhon{display:flex;gap:12px;align-items:center}
+.mhon .med{margin:0;flex:none}
 </style>
 </head>
 <body>
@@ -348,6 +349,7 @@ function telaTrocaObrigatoria() {
 const abas = () => [
   ['ini', 'Início', true, 'Meu espaço'],
   ['reun', 'Reuniões', true, 'Meu espaço'],
+  ['mem', 'Membros', true, 'Meu espaço'],
   ['falt', 'Minha frequência', true, 'Meu espaço'],
   ['traj', 'Minha trajetória', true, 'Meu espaço'],
   ['conta', 'Minha conta', true, 'Meu espaço'],
@@ -355,7 +357,6 @@ const abas = () => [
   ['nova', 'Nova reunião', CG.criar, 'Gestão'],
   ['freq', 'Frequência da equipe', CG.frequencia, 'Gestão'],
   ['just', 'Justificativas', PJ(), 'Gestão'],
-  ['mem', 'Membros', CG.cadastrar || EU.cargo === 'Coordenador', 'Gestão'],
   ['aprov', 'Aprovações', CG.trajetoria, 'Gestão']
 ].filter(a => a[2]);
 const TIT = { ini: 'Início', falt: 'Minha frequência', traj: 'Minha trajetória', conta: 'Minha conta', docs: 'Documentos', reun: 'Reuniões', nova: 'Nova reunião', freq: 'Frequência', just: 'Justificativas', mem: 'Membros', aprov: 'Aprovações' };
@@ -453,6 +454,7 @@ function verDia(iso) {
 /* ---------- Membros ---------- */
 let TEL = {}, PRIV = {}, FILTRO = '', BUSCA = '', NOVO = false;
 const WAI = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.4 8.4 0 0 1-12.4 7.4L3 20.5l1.7-5.4A8.4 8.4 0 1 1 21 11.5z"/></svg>';
+const MAI = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>';
 const waLink = t => { let d = String(t || '').replace(/\D/g, ''); if (d.length < 10) return ''; if (d.length <= 11) d = '55' + d; return 'https://wa.me/' + d; };
 const waBtn = id => waLink(TEL[id]) ? `<a class="wa" href="${waLink(TEL[id])}" target="_blank" rel="noopener noreferrer">${WAI}WhatsApp</a>` : '';
 const mesAno2 = d => { if (!d) return ''; const p = String(d).split('-'); return p[1] + '/' + p[0]; };
@@ -491,10 +493,14 @@ const optsFiltro = () => {
 };
 
 async function telaMem() {
-  const { data, error } = await sb.from('membros').select('id,numero,nome,email,cargo,gerencia,area,ativo,entrada,edita_area').order('numero');
-  if (error) return nota('gerr', error.message);
-  MEMBROS = data || [];
+  // Lista aberta a todos (só dados públicos da equipe) + dados completos quando o cargo permite.
+  const [dr, cm] = await Promise.all([sb.rpc('diretorio'), sb.from('membros').select('id,numero,nome,email,cargo,gerencia,area,ativo,entrada,edita_area').order('numero')]);
+  if (dr.error) return nota('gerr', dr.error.message);
+  const cheio = {}; (cm.data || []).forEach(x => { cheio[x.id] = x; });
   TEL = {};
+  MEMBROS = (dr.data || []).map(d => { if (d.telefone) TEL[d.id] = d.telefone; return Object.assign({ ativo: true, edita_area: false }, d, cheio[d.id] || {}); });
+  (cm.data || []).forEach(x => { if (!MEMBROS.some(m => m.id === x.id)) MEMBROS.push(x); });   // inativos que o cargo enxerga
+  MEMBROS.sort((a, b) => a.numero - b.numero);
   if (CG.dados_pessoais) { const t = await sb.from('membros_privado').select('membro_id,telefone'); (t.data || []).forEach(x => { TEL[x.membro_id] = x.telefone; }); }
   const fo = await sb.from('fotos').select('membro_id,foto');
   (fo.data || []).forEach(x => { FOTOS[x.membro_id] = x.foto; });
@@ -534,7 +540,7 @@ function listaMem() {
   const ordem = ['Gestão', 'Projetos', 'Administrativo', 'Membros conselheiros'];
   const chaves = Object.keys(g).sort((a, b) => (ordem.indexOf(a) + 1 || 99) - (ordem.indexOf(b) + 1 || 99) || a.localeCompare(b, 'pt-BR'));
   const porCargo = (a, b) => (ORD_C.indexOf(a.cargo) - ORD_C.indexOf(b.cargo)) || a.nome.localeCompare(b.nome, 'pt-BR');
-  $('mc').textContent = vis.length === MEMBROS.length ? MEMBROS.length + ' membros. Clique em um nome para ver os dados e as ações.' : vis.length + ' de ' + MEMBROS.length + ' membros.';
+  $('mc').textContent = vis.length === MEMBROS.length ? MEMBROS.length + ' membros. Clique em um nome para ver ' + (CG.dados_pessoais ? 'os dados e as ações.' : 'o contato e a trajetória.') : vis.length + ' de ' + MEMBROS.length + ' membros.';
   $('lista').innerHTML = chaves.map(k => `<section class="cp"><div class="gh"><b>${esc(k)}</b> <span class="meta">${g[k].length}</span></div>${g[k].sort(porCargo).map(linhaMem).join('')}</section>`).join('')
     || '<section><p class="meta">Ninguém encontrado com esse filtro.</p></section>';
 }
@@ -543,22 +549,29 @@ async function abrirMem(id) {
   const el = $('dm_' + id); if (el.innerHTML) { el.innerHTML = ''; return; }
   const m = MEMBROS.find(x => x.id === id);
   el.innerHTML = '<div class="dp meta">Carregando…</div>';
+  const ok = CG.dados_pessoais || id === EU.id;
   const [pv, tr, hn] = await Promise.all([
-    sb.from('membros_privado').select('*').eq('membro_id', id).maybeSingle(),
-    sb.from('trajetoria').select('*').eq('membro_id', id).eq('status', 'Aprovada').order('inicio', { ascending: false }),
+    ok ? sb.from('membros_privado').select('*').eq('membro_id', id).maybeSingle() : Promise.resolve({ data: null }),
+    sb.rpc('diretorio_trajetoria', { p_membro: id }),
     sb.from('honrarias').select('*').eq('membro_id', id).eq('status', 'Aprovada').order('data', { ascending: false })]);
-  const p = pv.data || {}, ok = CG.dados_pessoais || id === EU.id, mexe = podeMexer(m), hon = hn.data || [];
+  // quem não vê os dados pessoais enxerga só o contato que a pessoa deixou aberto aos colegas
+  const p = ok ? (pv.data || {}) : { telefone: m.telefone, ra: m.ra, email_inst: m.email_inst };
+  const mexe = podeMexer(m), hon = hn.data || [];
   PRIV[id] = p;
   const kv = (r, v) => `<div><small>${r}</small><span>${v ? esc(v) : '—'}</span></div>`;
   const remBtn = x => CG.trajetoria && id !== EU.id ? `<button class="sm bad" onclick="remHon('${x.id}','${id}')">Remover</button>` : '';
+  const mail = p.email_inst ? `<a class="wa" style="background:#374151" href="mailto:${esc(p.email_inst)}">${MAI}E-mail</a>` : '';
+  const contato = (waLink(p.telefone) || mail) ? `<div class="acts" style="margin:12px 0 0">${waLink(p.telefone) ? `<a class="wa" href="${waLink(p.telefone)}" target="_blank" rel="noopener noreferrer">${WAI}WhatsApp</a>` : ''}${mail}</div>` : '';
   el.innerHTML = `<div class="dp"><div class="kv">${kv('ID UTFalcon', String(m.numero))}${kv('Cargo', nomeCargo(m))}${kv('Gerência', m.gerencia)}${kv('Área', m.area || (lugar(m) === 'Gestão' ? 'Gestão' : ''))}
-    ${kv('E-mail de login', m.email)}${kv('Entrada na equipe', mesAno2(m.entrada))}${m.cargo === 'Conselheiro' ? kv('Edição na área', m.edita_area ? 'Permitida' : 'Somente leitura') : ''}
-    ${ok ? kv('Nascimento', dataBr2(p.nascimento)) + kv('CPF', p.cpf) + kv('RG', p.rg) + kv('RA', p.ra) + kv('Telefone', p.telefone) + kv('E-mail institucional', p.email_inst) + kv('Endereço', p.endereco) : ''}</div>
-    ${ok && waLink(p.telefone) ? `<div>${waBtn(id)}</div>` : ''}
-    ${ok ? '' : '<p class="meta" style="margin:10px 0 0">Os dados pessoais são visíveis só para a gestão.</p>'}
+    ${kv('Entrada na equipe', mesAno2(m.entrada))}${m.cargo === 'Conselheiro' && m.email !== undefined ? kv('Edição na área', m.edita_area ? 'Permitida' : 'Somente leitura') : ''}
+    ${p.telefone ? kv('Telefone', p.telefone) : ''}${ok || p.ra ? kv('RA', p.ra) : ''}${p.email_inst ? kv('E-mail', p.email_inst) : ''}
+    ${ok ? kv('E-mail de login', m.email) + kv('Nascimento', dataBr2(p.nascimento)) + kv('CPF', p.cpf) + kv('RG', p.rg) + kv('Endereço', p.endereco) : ''}</div>
+    ${contato}
+    ${!p.telefone && !p.email_inst && !ok ? '<p class="meta" style="margin:10px 0 0">Esta pessoa não informou contato, ou preferiu não mostrá-lo aos colegas.</p>' : ''}
     ${podeEditaCons(m) ? `<label class="chk" style="padding:10px 0 0;font-size:.88rem"><input type="checkbox" ${m.edita_area ? 'checked' : ''} onchange="editaArea('${m.id}', this.checked)">Permitir edição na área</label>` : ''}
-    ${(tr.data || []).length ? `<h3 style="margin:14px 0 6px">Trajetória aprovada</h3>${tr.data.map(x => `<div class="meta">${esc(x.cargo)} · ${esc(x.local)} · ${mesAno(x.inicio)} – ${x.fim ? mesAno(x.fim) : 'atual'}</div>`).join('')}` : ''}
-    ${hon.length ? `<h3 style="margin:14px 0 8px">Honrarias</h3><div class="hgrid">${hon.map(x => cardHon(x, remBtn(x))).join('')}</div>` : ''}
+    <h3 style="margin:16px 0 6px">Trajetória na UTFalcon</h3>
+    ${(tr.data || []).length ? tr.data.map(x => `<div class="meta">${esc(x.cargo)} · ${esc(x.local)} · ${mesAno(x.inicio)} – ${x.fim ? mesAno(x.fim) : 'atual'}</div>`).join('') : '<p class="meta" style="margin:0">Nada registrado ainda.</p>'}
+    ${hon.length ? `<h3 style="margin:16px 0 8px">Honrarias</h3>${hon.map(x => `<div class="mhon" style="padding:4px 0">${medalha(x.tipo, 30)}<span><b style="font-size:.9rem">${esc(x.titulo)}</b> <span class="meta">· ${dataBr2(x.data)}</span></span>${remBtn(x)}</div>`).join('')}` : ''}
     <div class="acts">${mexe ? `<button class="sm" onclick="editarMem('${id}')">Editar dados</button><button class="sm sec" onclick="redefinir('${id}')">Nova senha</button>
       <button class="sm ${m.ativo ? 'bad' : 'sec'}" onclick="alternarAtivo('${id}')">${m.ativo ? 'Desativar' : 'Reativar'}</button>${CG.alcance === 'Todos' ? `<button class="sm bad" onclick="excluirAcesso('${id}')">Excluir</button>` : ''}` : ''}
       ${CG.trajetoria && id !== EU.id ? `<button class="sm sec" onclick="abrirHon('${id}')">Conceder honraria</button>` : ''}
@@ -931,6 +944,7 @@ async function telaConta() {
     ${campo('tel', 'Telefone (WhatsApp)', v.telefone, 'tel', 17, 'tel')}${campo('en', 'Entrada no projeto (mês e ano)', EU.entrada ? String(EU.entrada).slice(0, 7) : '', 'month')}
     ${campo('ei', 'E-mail institucional', v.email_inst, 'email', 120)}</div>
     ${campo('end', 'Endereço', v.endereco, 'text', 200)}
+    <label class="chk" style="margin-top:10px"><input type="checkbox" id="cv" ${v.contato_visivel === false ? '' : 'checked'}>Mostrar meu telefone, RA e e-mail institucional aos colegas na aba Membros</label>
     <p id="ce" class="err"></p><button class="full" onclick="salvarConta()">Salvar dados</button></section>
     <section><h3>Alterar senha</h3><div class="grid2"><div><label for="s1">Nova senha (mínimo 8 caracteres)</label><input id="s1" type="password" autocomplete="new-password"></div>
     <div><label for="s2">Repita a nova senha</label><input id="s2" type="password" autocomplete="new-password"></div></div>
@@ -973,7 +987,7 @@ async function salvarConta() {
   const telD = soDig($('tel').value);
   if (telD && telD.length < 10) return nota('ce', 'Telefone incompleto. Use DDD + número.');
   const e1 = await sb.from('membros_privado').upsert({ membro_id: EU.id, nascimento: $('nas').value || null, rg: $('rg').value.trim(),
-    cpf: cpfD ? cpfFmt(cpfD) : '', ra: $('ra').value.trim(), telefone: telD ? foneFmt(telD) : '', email_inst: $('ei').value.trim(), endereco: $('end').value.trim() }, { onConflict: 'membro_id' });
+    cpf: cpfD ? cpfFmt(cpfD) : '', ra: $('ra').value.trim(), telefone: telD ? foneFmt(telD) : '', email_inst: $('ei').value.trim(), endereco: $('end').value.trim(), contato_visivel: $('cv').checked }, { onConflict: 'membro_id' });
   if (e1.error) return nota('ce', 'Não consegui salvar: ' + e1.error.message);
   const e2 = await sb.from('membros').update({ entrada: $('en').value ? $('en').value + '-01' : null }).eq('id', EU.id);
   if (e2.error) return nota('ce', 'Não consegui salvar a entrada: ' + e2.error.message);
