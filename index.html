@@ -1,4 +1,4 @@
-a<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
@@ -317,6 +317,57 @@ let QRP = (() => { const p = new URLSearchParams(location.search), r = p.get('r'
 let ULT = null;
 let EU = null, CG = null, ABA = 'ini', AREAS = [], CARGOS = [], MEMBROS = [], FOTOS = {};
 
+
+/* ---------- Encerramento por inatividade ---------- */
+const TEMPO_INATIVIDADE = 5 * 60 * 1000;
+let temporizadorInatividade = null, ultimaAtividadeRegistrada = 0;
+
+function agendarExpiracaoInatividade() {
+  if (temporizadorInatividade) clearTimeout(temporizadorInatividade);
+  temporizadorInatividade = setTimeout(encerrarPorInatividade, TEMPO_INATIVIDADE);
+}
+
+function registrarAtividade() {
+  if (!EU) return;
+  const agora = Date.now();
+  // Limita o reagendamento a uma vez por segundo mesmo com eventos contínuos de mouse/rolagem.
+  if (agora - ultimaAtividadeRegistrada < 1000) return;
+  ultimaAtividadeRegistrada = agora;
+  agendarExpiracaoInatividade();
+}
+
+function iniciarControleInatividade() {
+  ultimaAtividadeRegistrada = Date.now();
+  agendarExpiracaoInatividade();
+}
+
+function pararControleInatividade() {
+  if (temporizadorInatividade) clearTimeout(temporizadorInatividade);
+  temporizadorInatividade = null;
+  ultimaAtividadeRegistrada = 0;
+}
+
+async function encerrarPorInatividade() {
+  if (!EU) return;
+  pararControleInatividade();
+  try {
+    // Encerra apenas a sessão deste navegador/dispositivo.
+    await sb.auth.signOut({ scope: 'local' });
+  } catch (e) {
+    console.error('Não consegui encerrar a sessão por inatividade:', e);
+  }
+  EU = null; CG = null; AREAS = []; CARGOS = []; MEMBROS = []; FOTOS = {};
+  telaLogin('Sua sessão foi encerrada após 5 minutos de inatividade. Entre novamente.');
+}
+
+// Interações reais renovam o prazo. O movimento do mouse também conta como atividade.
+document.addEventListener('pointerdown', registrarAtividade, { passive: true });
+document.addEventListener('pointermove', registrarAtividade, { passive: true });
+document.addEventListener('keydown', registrarAtividade);
+document.addEventListener('wheel', registrarAtividade, { passive: true });
+document.addEventListener('scroll', registrarAtividade, { passive: true, capture: true });
+document.addEventListener('input', registrarAtividade, true);
+
 const iniciais = n => String(n).split(/\s+/).filter(w => w.length > 2).slice(0, 2).map(w => w[0]).join('').toUpperCase() || '?';
 const avatar = (n, px, foto) => foto ? `<img class="bdg ft" src="${esc(foto)}" width="${px}" height="${px}" alt="">` : `<span class="bdg fb" style="width:${px}px;height:${px}px;font-size:${Math.round(px * .36)}px">${esc(iniciais(n))}</span>`;
 const lugar = m => ['Capitão', 'Vice-capitão', 'Gerente'].includes(m.cargo) ? 'Gestão' : (m.area || (m.gerencia ? 'Gerência ' + m.gerencia : ''));
@@ -374,6 +425,7 @@ async function iniciar() {
   FOTOS = {}; const fo = await sb.from('fotos').select('foto').eq('membro_id', EU.id).maybeSingle(); if (fo.data) FOTOS[EU.id] = fo.data.foto;
   const rr = await sb.from('membros_privado').select('ra').eq('membro_id', EU.id).maybeSingle();
   EU.ra = rr.data && rr.data.ra ? rr.data.ra : '';
+  iniciarControleInatividade();
   if (EU.deve_trocar_senha || !raNorm(EU.ra)) return telaTrocaObrigatoria();
   await entrar_();
 }
@@ -387,7 +439,7 @@ async function entrar_() {
   ABA = 'ini'; casca();
 }
 
-async function sair() { await sb.auth.signOut(); EU = null; telaLogin(); }
+async function sair() { pararControleInatividade(); await sb.auth.signOut(); EU = null; CG = null; telaLogin(); }
 
 /* ---------- Troca obrigatória de senha ---------- */
 // RA sem espaços, pontos e traços, em minúsculas (é assim que o login o procura).
