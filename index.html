@@ -315,6 +315,17 @@ section>.pr.top:first-of-type{border-top:0}
 /* ---- Cartões: consultar primeiro; editar somente por ação explícita ---- */
 .kc{cursor:pointer}
 .kc:focus-within,.kc:focus-visible{outline:2px solid var(--or);outline-offset:2px}
+.ktype{display:inline-flex;align-items:center;gap:4px;font-size:.62rem;line-height:1;padding:3px 6px;border-radius:6px;background:#fff7ed;color:var(--ord);white-space:nowrap;font-weight:700}
+.ktype.note{background:#eef2ff;color:#4338ca}
+.kc-note{border-left:3px solid #818cf8}
+.kcol .kh{flex-wrap:wrap}
+.kcol .kh .ktype{flex:none}
+.kcol-form{margin-top:12px;padding:12px 14px;background:#fff;border:1px solid var(--line);border-radius:10px}
+.kcol-form .grid2{gap:0 10px}
+.kstatus-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.kstatus-actions button{padding:4px 8px;font-size:.74rem}
+.kdetail-type{font-size:.78rem;color:var(--mut);margin:5px 0 8px}
+
 .kdetail{padding:16px 18px}
 .kdetail-meta{display:flex;gap:8px 18px;flex-wrap:wrap;margin:9px 0;color:var(--mut);font-size:.8rem}
 .kdetail-description{white-space:pre-wrap;overflow-wrap:anywhere;margin:12px 0;padding:10px 12px;background:#f9fafb;border:1px solid var(--line);border-radius:8px;font-size:.9rem}
@@ -549,7 +560,7 @@ const podeVerArea = a => a && a.interno
 // Nos espaços internos, todos os membros autorizados podem organizar arquivos e cartões.
 const podeEditArea = a => a && a.interno
   ? podeVerEspacoInterno(a)
-  : !!a && (CG.alcance === 'Todos' || (CG.alcance === 'Gerência' && !!EU.gerencia && EU.gerencia === a.gerencia)
+  : !!a && (ehCapitania(EU) || CG.alcance === 'Todos' || (CG.alcance === 'Gerência' && !!EU.gerencia && EU.gerencia === a.gerencia)
     || (!!EU.area && EU.area === a.area && (EU.cargo === 'Coordenador' || !!EU.edita_area)));
 const abas = () => {
   const base = [
@@ -965,8 +976,8 @@ async function blocoProdutividadeGerencia() {
 
   const linhas = await Promise.all(areas.map(async a => {
     const [todos, concluidos] = await Promise.all([
-      sb.from('kanban_cartoes').select('id', { count: 'exact', head: true }).eq('area', a.area),
-      sb.from('kanban_cartoes').select('id', { count: 'exact', head: true }).eq('area', a.area).eq('status', 'concluida')
+      sb.from('kanban_cartoes').select('id', { count: 'exact', head: true }).eq('area', a.area).eq('tipo', 'tarefas'),
+      sb.from('kanban_cartoes').select('id', { count: 'exact', head: true }).eq('area', a.area).eq('tipo', 'tarefas').eq('status', 'concluida')
     ]);
     if (todos.error || concluidos.error) throw (todos.error || concluidos.error);
     const total = todos.count || 0;
@@ -1027,8 +1038,8 @@ async function blocoIni() {
     // Responsabilidades do quadro: concluídas só contam depois da aprovação.
     try {
       const tr = await sb.from('kanban_cartoes')
-        .select('id,titulo,descricao,link,area,status,responsavel,criado_em')
-        .eq('responsavel', EU.id).order('criado_em', { ascending: false });
+        .select('id,titulo,descricao,link,area,status,responsavel,criado_em,tipo')
+        .eq('tipo', 'tarefas').eq('responsavel', EU.id).order('criado_em', { ascending: false });
       if (!tr.error) {
         const tarefas = tr.data || [];
         const total = tarefas.length;
@@ -1087,7 +1098,7 @@ async function kanbanAcaoMinhaTarefa(id, acao) {
 // O coordenador vê no início quantas entregas da própria área aguardam aprovação.
     if (EU.cargo === 'Coordenador' && EU.area) {
       const ap = await sb.from('kanban_cartoes').select('id', { count: 'exact', head: true })
-        .eq('area', EU.area).eq('status', 'aguardando_aprovacao');
+        .eq('area', EU.area).eq('tipo', 'tarefas').eq('status', 'aguardando_aprovacao');
       if (!ap.error && ap.count) h += `<section><div class="pr top"><span><b>${ap.count}</b> tarefa(s) aguardando sua aprovação</span><button class="sm" onclick="abrirQuadroDaMinhaArea()">Analisar no quadro</button></div></section>`;
     }
 
@@ -1983,7 +1994,14 @@ const podeAprovarTarefaKanban = espaco => {
     return ehCapitania(EU) || (EU.cargo === 'Gerente' && EU.gerencia === 'Administrativo');
   if (espaco.interno === 'gerencia_projetos')
     return ehCapitania(EU) || (EU.cargo === 'Gerente' && EU.gerencia === 'Projetos');
-  return EU.cargo === 'Coordenador' && EU.area === espaco.area;
+  return ehCapitania(EU) || (EU.cargo === 'Coordenador' && EU.area === espaco.area);
+};
+const podeGerenciarStatusKanban = espaco => {
+  if (!espaco) return false;
+  if (espaco.interno) return podeAprovarTarefaKanban(espaco);
+  return ehCapitania(EU) || (EU.cargo === 'Coordenador' && EU.area === espaco.area)
+    || (EU.cargo === 'Gerente' && !!EU.gerencia && EU.gerencia === espaco.gerencia)
+    || (!!EU.area && EU.area === espaco.area && !!EU.edita_area);
 };
 function abrirQuadroDaArea(area) {
   const i = AREAS.findIndex(a => a.area === area);
@@ -2015,19 +2033,26 @@ async function telaQuadro(chave, a) {
 
 function desenharQuadro() {
   const a = areaAtual(), ed = podeEditArea(a);
-  const cartao = x => { const r = nomeResp(x.responsavel), st = statusKanban(x.status);
-    return `<div class="kc" ${ed ? 'draggable="true"' : ''} data-id="${x.id}" onclick="abrirCartao('${x.id}')"><b>${esc(x.titulo)}</b>${x.descricao ? `<div class="meta kd">${esc(x.descricao)}</div>` : ''}
-      <div class="kf"><span class="kst ${st[1]}">${st[0]}</span>${linkOk(x.link) ? '<span class="tag x">Link</span>' : ''}${r ? `<span class="kr">${avatar(r, 20, FOTOS[x.responsavel])}${esc(r.split(' ')[0])}</span>` : ''}</div></div>`; };
-  const col = c => { const l = QCAR.filter(x => x.coluna_id === c.id).sort(porPos);
-    return `<div class="kcol" data-col="${c.id}"><div class="kh"><b class="kn">${esc(c.nome)}</b><span class="meta">${l.length}</span>
-      ${ed ? `<button class="ib" aria-label="Renomear coluna" onclick="renCol('${c.id}')">${icS('edit')}</button><button class="ib del" aria-label="Excluir coluna" onclick="delCol('${c.id}')">${icS('del')}</button>` : ''}</div>
-      <div class="kl">${l.map(cartao).join('')}</div>${ed ? `<button class="sm sec kadd" onclick="abrirCartao(null,'${c.id}')">+ Cartão</button>` : ''}</div>`; };
+  const cartao = x => {
+    const anotacao = x.tipo === 'anotacoes';
+    const r = anotacao ? '' : nomeResp(x.responsavel);
+    const st = anotacao ? null : statusKanban(x.status);
+    return `<div class="kc ${anotacao ? 'kc-note' : ''}" ${ed ? 'draggable="true"' : ''} data-id="${x.id}" onclick="abrirCartao('${x.id}')"><b>${esc(x.titulo)}</b>${x.descricao ? `<div class="meta kd">${esc(x.descricao)}</div>` : ''}
+      <div class="kf">${anotacao ? '<span class="ktype note">Anotação</span>' : `<span class="kst ${st[1]}">${st[0]}</span>`}${linkOk(x.link) ? '<span class="tag x">Link</span>' : ''}${r ? `<span class="kr">${avatar(r, 20, FOTOS[x.responsavel])}${esc(r.split(' ')[0])}</span>` : ''}</div></div>`;
+  };
+  const col = c => {
+    const l = QCAR.filter(x => x.coluna_id === c.id).sort(porPos);
+    const anotacao = c.tipo === 'anotacoes';
+    return `<div class="kcol" data-col="${c.id}" data-tipo="${c.tipo || 'tarefas'}"><div class="kh"><b class="kn">${esc(c.nome)}</b><span class="ktype ${anotacao ? 'note' : ''}">${anotacao ? 'Anotações' : 'Tarefas'}</span><span class="meta">${l.length}</span>
+      ${ed ? `<button class="ib" aria-label="Editar coluna" onclick="editarColuna('${c.id}')">${icS('edit')}</button><button class="ib del" aria-label="Excluir coluna" onclick="delCol('${c.id}')">${icS('del')}</button>` : ''}</div>
+      <div class="kl">${l.map(cartao).join('')}</div>${ed ? `<button class="sm sec kadd" onclick="abrirCartao(null,'${c.id}')">+ ${anotacao ? 'Anotação' : 'Tarefa'}</button>` : ''}</div>`;
+  };
   $('ct').innerHTML = abasArea() + `<div class="kb" id="kb">${QCOL.map(col).join('')}${ed ? '<button class="sec kcol knew" onclick="novaCol()">+ Coluna</button>' : ''}</div>`
-    + (!QCOL.length ? `<p class="meta">${ed ? 'O quadro está vazio. Use + Coluna para começar (por exemplo: A fazer, Fazendo, Feito).' : 'O quadro desta área ainda está vazio.'}</p>` : '')
-    + (ed ? '<p class="meta">Arraste os cartões entre as colunas. No celular, abra o cartão e troque a coluna.</p>' : '') + '<div id="kform"></div>';
+    + (!QCOL.length ? `<p class="meta">${ed ? 'O quadro está vazio. Crie uma coluna de Tarefas ou Anotações para começar.' : 'O quadro está vazio.'}</p>` : '')
+    + (ed ? '<p class="meta">Arraste cartões somente entre colunas do mesmo tipo. Anotações não geram tarefas nem entram nos indicadores.</p>' : '')
+    + '<div id="kcolform"></div><div id="kform"></div>';
   if (ed) ligaDrag();
 }
-
 function ligaDrag() {
   const b = $('kb'); let arr = null;
   b.ondragstart = e => { const c = e.target.closest && e.target.closest('.kc'); if (!c) return; arr = c.dataset.id; e.dataTransfer.setData('text/plain', arr); c.classList.add('dg'); };
@@ -2035,13 +2060,18 @@ function ligaDrag() {
   b.ondragover = e => { if (arr && e.target.closest('.kcol[data-col]')) e.preventDefault(); };
   b.ondrop = e => {
     const col = arr && e.target.closest('.kcol[data-col]'); if (!col) return; e.preventDefault();
+    const movido = QCAR.find(x => x.id === arr), tipoDestino = col.dataset.tipo || 'tarefas';
+    if (!movido || (movido.tipo || 'tarefas') !== tipoDestino) {
+      nota('gerr', 'Não é possível mover um cartão entre colunas de tipos diferentes.'); arr = null; return;
+    }
     const dep = [...col.querySelectorAll('.kc')].filter(c => c.dataset.id !== arr).find(c => { const r = c.getBoundingClientRect(); return e.clientY < r.top + r.height / 2; });
     const id = arr; arr = null; moverCartao(id, col.dataset.col, dep ? dep.dataset.id : null);
   };
 }
 
 async function moverCartao(id, col, antes) {
-  const x = QCAR.find(c => c.id === id); if (!x) return;
+  const x = QCAR.find(c => c.id === id), destino = QCOL.find(c => c.id === col); if (!x || !destino) return;
+  if ((x.tipo || 'tarefas') !== (destino.tipo || 'tarefas')) return nota('gerr', 'Não é possível mover um cartão entre colunas de tipos diferentes.');
   const l = QCAR.filter(c => c.coluna_id === col && c.id !== id).sort(porPos);
   let i = antes ? l.findIndex(c => c.id === antes) : l.length; if (i < 0) i = l.length;
   const p = i > 0 ? l[i - 1].pos : null, n = i < l.length ? l[i].pos : null;
@@ -2051,15 +2081,34 @@ async function moverCartao(id, col, antes) {
   if (r.error) { x.coluna_id = ant.c; x.pos = ant.p; desenharQuadro(); nota('gerr', r.error.message); }
 }
 
-async function novaCol() {
-  const n = (prompt('Nome da coluna:') || '').trim(); if (!n) return;
-  const r = await sb.from('kanban_colunas').insert({ area: ARA, nome: n.slice(0, 60), pos: QCOL.reduce((m, c) => Math.max(m, c.pos), 0) + 1 });
-  if (r.error) return nota('gerr', r.error.message); telaArea();
+function novaCol() {
+  if (!podeEditArea(areaAtual())) return nota('gerr', 'Você não tem permissão para criar colunas.');
+  formColuna(null);
 }
-async function renCol(id) {
-  const c = QCOL.find(x => x.id === id), n = (prompt('Novo nome da coluna:', c.nome) || '').trim(); if (!n || n === c.nome) return;
-  const r = await sb.from('kanban_colunas').update({ nome: n.slice(0, 60) }).eq('id', id);
-  if (r.error) return nota('gerr', r.error.message); telaArea();
+function editarColuna(id) {
+  if (!podeEditArea(areaAtual())) return nota('gerr', 'Você não tem permissão para editar colunas.');
+  formColuna(id);
+}
+function formColuna(id) {
+  const x = id ? QCOL.find(c => c.id === id) : { nome: '', tipo: 'tarefas' };
+  if (!x) return;
+  const ocupada = id && QCAR.some(k => k.coluna_id === id);
+  $('kcolform').innerHTML = `<div class="kcol-form"><div class="top"><b>${id ? 'Editar coluna' : 'Nova coluna'}</b><span class="meta">${id ? 'A categoria não pode mudar enquanto houver cartões.' : 'Escolha o tipo de conteúdo.'}</span></div>
+    <div class="grid2"><div><label for="kcn">Nome da coluna</label><input id="kcn" maxlength="60" value="${esc(x.nome)}" placeholder="Ex.: A fazer, Referências, Ideias"></div>
+    <div><label for="kct">Tipo de coluna</label><select id="kct" ${ocupada ? 'disabled' : ''}><option value="tarefas" ${x.tipo !== 'anotacoes' ? 'selected' : ''}>Tarefas</option><option value="anotacoes" ${x.tipo === 'anotacoes' ? 'selected' : ''}>Anotações</option></select></div></div>
+    <p class="meta">Tarefas têm responsável e acompanhamento de status. Anotações servem para informações, referências e lembretes, sem atribuição individual.</p>
+    <p class="err" id="kcf_e"></p><div class="acts"><button class="sm" onclick="salvarColuna('${id || ''}',this)">Salvar coluna</button><button class="sm sec" onclick="$('kcolform').innerHTML=''">Cancelar</button></div></div>`;
+  $('kcn').focus();
+}
+async function salvarColuna(id, b) {
+  const nome = $('kcn').value.trim(), tipo = $('kct').value;
+  if (!nome) return nota('kcf_e', 'Informe o nome da coluna.');
+  b.disabled = true;
+  const r = id
+    ? await sb.from('kanban_colunas').update({ nome: nome.slice(0, 60), tipo }).eq('id', id)
+    : await sb.from('kanban_colunas').insert({ area: ARA, nome: nome.slice(0, 60), tipo, pos: QCOL.reduce((m, c) => Math.max(m, c.pos), 0) + 1 });
+  if (r.error) { b.disabled = false; return nota('kcf_e', msg(r.error)); }
+  $('kcolform').innerHTML = ''; await telaArea();
 }
 async function delCol(id) {
   const c = QCOL.find(x => x.id === id), n = QCAR.filter(x => x.coluna_id === id).length;
@@ -2069,41 +2118,37 @@ async function delCol(id) {
 }
 
 function abrirCartao(id, col) {
-  // Cartões existentes abrem em modo de consulta. A edição é uma ação separada.
   if (!id) return editarFormularioCartao(null, col);
-  const x = QCAR.find(c => c.id === id);
-  if (!x) return;
-  const status = statusKanban(x.status || 'pendente');
+  const x = QCAR.find(c => c.id === id); if (!x) return;
+  const anotacao = x.tipo === 'anotacoes';
+  const status = anotacao ? null : statusKanban(x.status || 'pendente');
   const coluna = QCOL.find(c => c.id === x.coluna_id);
-  const responsavel = nomeResp(x.responsavel);
+  const responsavel = anotacao ? '' : nomeResp(x.responsavel);
   const ed = podeEditArea(areaAtual());
-  const proprio = x.responsavel === EU.id;
-  const coord = podeAprovarTarefaKanban(areaAtual());
+  const proprio = !anotacao && x.responsavel === EU.id;
+  const coord = !anotacao && podeAprovarTarefaKanban(areaAtual());
+  const gerenciaStatus = !anotacao && podeGerenciarStatusKanban(areaAtual());
   const podeIniciar = proprio && (x.status || 'pendente') === 'pendente';
   const podeSolicitar = proprio && ['pendente', 'em_andamento'].includes(x.status || 'pendente');
   const podeDecidir = coord && x.status === 'aguardando_aprovacao';
   const origem = nomeOrigemKanban(x.area || areaAtual()?.area);
-
+  const podeReclassificar = gerenciaStatus && x.status !== 'concluida';
   QF = { id, col: x.coluna_id };
   $('kform').innerHTML = `<section class="kdetail">
-    <div class="top"><h3 style="margin:0">${esc(x.titulo)}</h3><span class="kst ${status[1]}">${status[0]}</span></div>
+    <div class="top"><h3 style="margin:0">${esc(x.titulo)}</h3>${anotacao ? '<span class="ktype note">Anotação</span>' : `<span class="kst ${status[1]}">${status[0]}</span>`}</div>
     <div class="kdetail-meta">
-      <span><b>Quadro:</b> ${esc(origem)}</span>
-      <span><b>Coluna:</b> ${esc(coluna ? coluna.nome : '—')}</span>
-      <span><b>Responsável:</b> ${responsavel ? esc(responsavel) : 'Não atribuído'}</span>
+      <span><b>Quadro:</b> ${esc(origem)}</span><span><b>Coluna:</b> ${esc(coluna ? coluna.nome : '—')}</span>
+      ${anotacao ? '<span><b>Categoria:</b> Anotação</span>' : `<span><b>Responsável:</b> ${responsavel ? esc(responsavel) : 'Não atribuído'}</span>`}
     </div>
     ${x.descricao ? `<div class="kdetail-description">${esc(x.descricao)}</div>` : '<p class="meta">Este cartão não possui descrição.</p>'}
-    ${x.conclusao_observacao ? `<div class="kdetail-note"><b>Orientação ${areaAtual()?.interno ? 'da gestão' : 'do coordenador'}:</b><div>${esc(x.conclusao_observacao)}</div></div>` : ''}
+    ${!anotacao && x.conclusao_observacao ? `<div class="kdetail-note"><b>Orientação ${areaAtual()?.interno ? 'da gestão' : 'do coordenador'}:</b><div>${esc(x.conclusao_observacao)}</div></div>` : ''}
     ${linkOk(x.link) ? `<div class="kdetail-link"><b>Link relacionado</b><a class="btnl sm sec" href="${esc(x.link)}" target="_blank" rel="noopener noreferrer">Abrir link em nova aba</a><div class="meta kdetail-url">${esc(x.link)}</div></div>` : ''}
-    ${(podeIniciar || podeSolicitar || podeDecidir) ? `<div class="kactions">${podeIniciar ? `<button class="sm sec" onclick="kanbanIniciarTarefa('${id}')">Iniciar tarefa</button>` : ''}${podeSolicitar ? `<button class="sm" onclick="kanbanSolicitarConclusao('${id}')">Solicitar conclusão</button>` : ''}${podeDecidir ? `<button class="sm" onclick="kanbanDecidirConclusao('${id}',true)">Aprovar conclusão</button><button class="sm bad" onclick="kanbanDecidirConclusao('${id}',false)">Devolver para ajustes</button>` : ''}</div>` : ''}
-    <div class="acts kdetail-footer">
-      ${ed ? `<button class="sm" onclick="editarCartao('${id}')">Editar cartão</button>` : ''}
-      <button class="sm sec" onclick="QF=null;$('kform').innerHTML=''">Fechar</button>
-    </div>
+    ${(podeIniciar || podeSolicitar || podeDecidir || podeReclassificar) ? `<div class="kactions">${podeIniciar ? `<button class="sm sec" onclick="kanbanIniciarTarefa('${id}')">Iniciar tarefa</button>` : ''}${podeSolicitar ? `<button class="sm" onclick="kanbanSolicitarConclusao('${id}')">Solicitar conclusão</button>` : ''}${podeDecidir ? `<button class="sm" onclick="kanbanDecidirConclusao('${id}',true)">Aprovar conclusão</button><button class="sm bad" onclick="kanbanDecidirConclusao('${id}',false)">Devolver para ajustes</button>` : ''}</div>` : ''}
+    ${podeReclassificar ? `<div class="kstatus-actions"><span class="meta" style="width:100%">Atualizar status da equipe:</span>${x.status !== 'pendente' ? `<button class="sm sec" onclick="kanbanGerenciarStatus('${id}','pendente')">Marcar A fazer</button>` : ''}${x.status !== 'em_andamento' ? `<button class="sm sec" onclick="kanbanGerenciarStatus('${id}','em_andamento')">Marcar Em andamento</button>` : ''}</div>` : ''}
+    <div class="acts kdetail-footer">${ed ? `<button class="sm" onclick="editarCartao('${id}')">Editar cartão</button>` : ''}<button class="sm sec" onclick="QF=null;$('kform').innerHTML=''">Fechar</button></div>
   </section>`;
   $('kform').scrollIntoView({ behavior: 'smooth', block: 'center' });
 }
-
 function editarCartao(id) {
   if (!podeEditArea(areaAtual())) return nota('gerr', 'Você não tem permissão para editar este cartão.');
   editarFormularioCartao(id, null);
@@ -2113,32 +2158,33 @@ function editarFormularioCartao(id, col) {
   const ed = podeEditArea(areaAtual());
   const x = id ? QCAR.find(c => c.id === id) : { coluna_id: col, status: 'pendente' };
   if (!x) return;
+  const tipo = (x.tipo || (QCOL.find(c => c.id === x.coluna_id) || {}).tipo || 'tarefas');
+  const anotacao = tipo === 'anotacoes';
   const dis = ed ? '' : 'disabled';
-  const responsaveis = QMEM.filter(m => kanbanResponsavelElegivel(m, areaAtual()) || m.id === x.responsavel);
+  const responsaveis = anotacao ? [] : QMEM.filter(m => kanbanResponsavelElegivel(m, areaAtual()) || m.id === x.responsavel);
   const atualForaDoDiretorio = x.responsavel && !QMEM.some(m => m.id === x.responsavel);
   const rotuloResponsavelKanban = m => {
     if (areaAtual()?.interno) return `${m.nome} · ${m.cargo}`;
     const origem = m.area || m.gerencia || 'Gestão';
     return `${m.nome}${origem !== areaAtual()?.area ? ' · ' + origem : ''}`;
   };
+  const colunasCompativeis = QCOL.filter(c => (c.tipo || 'tarefas') === tipo);
   QF = { id: id || null, col: x.coluna_id };
   $('kform').innerHTML = `<section>
-    <div class="top"><h3>${id ? 'Editar cartão' : 'Novo cartão'}</h3>${id ? `<button class="sm sec" onclick="abrirCartao('${id}')">Voltar aos detalhes</button>` : ''}</div>
+    <div class="top"><h3>${id ? 'Editar cartão' : (anotacao ? 'Nova anotação' : 'Nova tarefa')}</h3>${id ? `<button class="sm sec" onclick="abrirCartao('${id}')">Voltar aos detalhes</button>` : ''}</div>
+    <div class="kdetail-type">${anotacao ? 'Este cartão é uma anotação: não recebe responsável e não entra nas métricas de tarefas.' : 'Esta tarefa terá responsável e acompanhamento de status visível para quem acessa o quadro.'}</div>
     <label for="kq_t">Título</label><input id="kq_t" maxlength="120" value="${esc(x.titulo || '')}" ${dis}>
     <label for="kq_d">Descrição</label><textarea id="kq_d" rows="4" maxlength="2000" ${dis}>${esc(x.descricao || '')}</textarea>
     <label for="kq_l">Link (https://…)</label><input id="kq_l" type="url" maxlength="600" value="${esc(x.link || '')}" ${dis}>
-    <div class="grid2"><div><label for="kq_r">Responsável</label><select id="kq_r" ${dis}><option value="">— ninguém</option>${atualForaDoDiretorio ? `<option value="${x.responsavel}" selected>Responsável atual (fora do diretório)</option>` : ''}${responsaveis.map(m => `<option value="${m.id}" ${m.id === x.responsavel ? 'selected' : ''}>${esc(rotuloResponsavelKanban(m))}${!kanbanResponsavelElegivel(m, areaAtual()) ? ' · atribuição atual' : ''}</option>`).join('')}</select><p class="meta">${areaAtual()?.interno === 'capitania' ? 'Somente capitão e vice-capitão podem receber tarefas neste espaço.' : areaAtual()?.interno ? 'Somente a capitania e o gerente desta gerência podem receber tarefas neste espaço.' : 'Você pode atribuir a qualquer membro ativo de outra área, exceto conselheiros e integrantes da Qualidade. A área de origem continuará identificada nas Minhas tarefas.'}</p></div>
-    <div><label for="kq_c">Coluna</label><select id="kq_c" ${dis}>${QCOL.map(c => `<option value="${c.id}" ${c.id === x.coluna_id ? 'selected' : ''}>${esc(c.nome)}</option>`).join('')}</select></div></div>
-    <p class="err" id="kq_e"></p><div class="acts">
-      ${ed ? '<button class="sm" onclick="salvarCartao(this)">Salvar alterações</button>' : ''}
-      ${ed && id ? '<button class="sm bad" onclick="excluirCartao()">Excluir cartão</button>' : ''}
-      <button class="sm sec" onclick="QF=null;$('kform').innerHTML=''">Cancelar</button>
+    <div class="grid2">
+      ${anotacao ? '<div><label>Responsável</label><p class="meta">Não se aplica a anotações.</p></div>' : `<div><label for="kq_r">Responsável</label><select id="kq_r" ${dis}><option value="">— ninguém</option>${atualForaDoDiretorio ? `<option value="${x.responsavel}" selected>Responsável atual (fora do diretório)</option>` : ''}${responsaveis.map(m => `<option value="${m.id}" ${m.id === x.responsavel ? 'selected' : ''}>${esc(rotuloResponsavelKanban(m))}</option>`).join('')}</select><p class="meta">Pode ser qualquer membro ativo de outra área, exceto conselheiros e integrantes da Qualidade. A área de origem continuará identificada nas Minhas tarefas.</p></div>`}
+      <div><label for="kq_c">Coluna</label><select id="kq_c" ${dis}>${colunasCompativeis.map(c => `<option value="${c.id}" ${c.id === x.coluna_id ? 'selected' : ''}>${esc(c.nome)}</option>`).join('')}</select></div>
     </div>
+    <p class="err" id="kq_e"></p><div class="acts">${ed ? '<button class="sm" onclick="salvarCartao(this)">Salvar alterações</button>' : ''}${ed && id ? '<button class="sm bad" onclick="excluirCartao()">Excluir cartão</button>' : ''}<button class="sm sec" onclick="QF=null;$('kform').innerHTML=''">Cancelar</button></div>
   </section>`;
   $('kform').scrollIntoView({ behavior: 'smooth', block: 'center' });
   if (ed) $('kq_t').focus();
 }
-
 async function kanbanIniciarTarefa(id) {
   if (!confirm('Iniciar esta tarefa?')) return;
   const r = await sb.rpc('kanban_iniciar_tarefa', { p_cartao: id });
@@ -2165,17 +2211,27 @@ async function kanbanDecidirConclusao(id, aprovar) {
   if (r.error) return nota('gerr', 'Não consegui registrar a decisão: ' + msg(r.error));
   QF = null; await telaArea(); nota('gerr', aprovar ? 'Tarefa concluída e aprovada.' : 'Tarefa devolvida para ajustes.', true);
 }
+async function kanbanGerenciarStatus(id, status) {
+  const rotulo = status === 'pendente' ? 'A fazer' : 'Em andamento';
+  if (!confirm(`Alterar o status da tarefa para "${rotulo}"? A equipe toda verá a atualização no quadro.`)) return;
+  const r = await sb.rpc('kanban_gerenciar_status', { p_cartao: id, p_status: status });
+  if (r.error) return nota('gerr', 'Não consegui atualizar o status: ' + msg(r.error));
+  QF = null; await telaArea(); nota('gerr', 'Status atualizado para ' + rotulo + '.', true);
+}
 async function salvarCartao(b) {
   const t = $('kq_t').value.trim(), link = $('kq_l').value.trim(), col = $('kq_c').value;
+  const destino = QCOL.find(c => c.id === col);
+  if (!destino) return nota('kq_e', 'Escolha uma coluna válida.');
   if (!t) return nota('kq_e', 'Informe o título.');
   if (link && !/^https:\/\/\S+$/i.test(link)) return nota('kq_e', 'O link precisa começar com https://');
-  const dados = { titulo: t, descricao: $('kq_d').value.trim(), link: link || null, responsavel: $('kq_r').value || null, coluna_id: col };
+  const anotacao = destino.tipo === 'anotacoes';
+  const dados = { titulo: t, descricao: $('kq_d').value.trim(), link: link || null, responsavel: anotacao ? null : ($('kq_r').value || null), coluna_id: col };
   if (QF.id && col !== QF.col) dados.pos = proxPos(col);
   b.disabled = true;
   const r = QF.id ? await sb.from('kanban_cartoes').update(dados).eq('id', QF.id)
     : await sb.from('kanban_cartoes').insert(Object.assign({ area: ARA, pos: proxPos(col) }, dados));
   if (r.error) { b.disabled = false; return nota('kq_e', 'Não consegui salvar: ' + msg(r.error)); }
-  QF = null; telaArea();
+  QF = null; await telaArea();
 }
 async function excluirCartao() {
   const x = QCAR.find(c => c.id === QF.id);
