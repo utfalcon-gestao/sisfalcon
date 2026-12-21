@@ -251,6 +251,15 @@ section>.pr.top:first-of-type{border-top:0}
 .kf{display:flex;gap:8px;align-items:center;margin-top:6px;flex-wrap:wrap}
 .kr{display:inline-flex;align-items:center;gap:5px;font-size:.78rem;color:var(--ink2)}
 .kadd{width:100%;margin-top:8px}
+/* Fluxo de responsabilidades do quadro */
+.kst{display:inline-flex;align-items:center;border-radius:99px;padding:3px 8px;font-size:.72rem;font-weight:700;white-space:nowrap}
+.kst.pendente{background:#fef3c7;color:#92400e}
+.kst.em_andamento{background:#dbeafe;color:#1d4ed8}
+.kst.aguardando_aprovacao{background:#ffedd5;color:#9a3412}
+.kst.concluida{background:#d1fae5;color:#047857}
+.kprog{height:9px;background:#f3f4f6;border-radius:99px;overflow:hidden;margin:10px 0 6px}
+.kprog i{display:block;height:100%;background:var(--or);border-radius:99px}
+.kactions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
 </style>
 </head>
 <body>
@@ -801,6 +810,32 @@ async function blocoIni() {
         sb.from('honrarias').select('id', { count: 'exact', head: true }).eq('status', 'Pendente')]);
       pt = (t.count || 0) + (hn.count || 0);
     }
+    // Responsabilidades do quadro: concluídas só contam depois da aprovação.
+    try {
+      const tr = await sb.from('kanban_cartoes').select('id,status').eq('responsavel', EU.id);
+      if (!tr.error) {
+        const tarefas = tr.data || [];
+        const total = tarefas.length;
+        const concluidas = tarefas.filter(x => x.status === 'concluida').length;
+        const aguardando = tarefas.filter(x => x.status === 'aguardando_aprovacao').length;
+        const abertas = total - concluidas;
+        const pct = total ? Math.round(concluidas * 100 / total) : 0;
+        const temQuadro = AREAS.some(a => a.area === EU.area);
+        if (total) h += `<section><div class="top"><h3 style="margin:0">Minhas tarefas</h3><span class="kst ${abertas ? 'em_andamento' : 'concluida'}">${abertas} em aberto</span></div>
+          <div class="top" style="margin-top:10px"><b>${pct}% concluído</b><span class="meta">${concluidas} de ${total} tarefas</span></div>
+          <div class="kprog" role="progressbar" aria-label="Progresso das tarefas" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${pct}%"></i></div>
+          <div class="meta">${abertas} tarefa(s) ainda não concluída(s)${aguardando ? ' · ' + aguardando + ' aguardando aprovação' : ''}</div>
+          ${temQuadro ? '<div class="acts"><button class="sm" onclick="abrirQuadroDaMinhaArea()">Abrir meu quadro</button></div>' : ''}</section>`;
+      }
+    } catch (e) { /* O restante do início continua disponível se o quadro não carregar. */ }
+
+    // O coordenador vê no início quantas entregas da própria área aguardam aprovação.
+    if (EU.cargo === 'Coordenador' && EU.area) {
+      const ap = await sb.from('kanban_cartoes').select('id', { count: 'exact', head: true })
+        .eq('area', EU.area).eq('status', 'aguardando_aprovacao');
+      if (!ap.error && ap.count) h += `<section><div class="pr top"><span><b>${ap.count}</b> tarefa(s) aguardando sua aprovação</span><button class="sm" onclick="abrirQuadroDaMinhaArea()">Analisar no quadro</button></div></section>`;
+    }
+
     let tk = 0, ps = 0;
     if (CG.alcance === 'Todos') {
       const [a, b] = await Promise.all([sb.from('tickets').select('id', { count: 'exact', head: true }).eq('status', 'Aberto'), sb.from('passagens').select('id', { count: 'exact', head: true }).eq('status', 'Rascunho')]);
@@ -1657,6 +1692,22 @@ function setVista(v) { AVISTA = v; telaArea(); }
 const nomeResp = id => (QMEM.find(m => m.id === id) || {}).nome || '';
 const porPos = (a, b) => a.pos - b.pos;
 const proxPos = col => QCAR.filter(x => x.coluna_id === col).reduce((m, x) => Math.max(m, x.pos), 0) + 1;
+const STATUS_KANBAN = {
+  pendente: ['A fazer', 'pendente'],
+  em_andamento: ['Em andamento', 'em_andamento'],
+  aguardando_aprovacao: ['Aguardando aprovação', 'aguardando_aprovacao'],
+  concluida: ['Concluída', 'concluida']
+};
+const statusKanban = s => STATUS_KANBAN[s] || STATUS_KANBAN.pendente;
+// O banco também valida essa regra; o filtro aqui só evita oferecer essas pessoas no seletor.
+const kanbanResponsavelElegivel = m => !sa(m.cargo).includes('conselheiro')
+  && ![m.area, m.gerencia, m.cargo].some(v => sa(v).includes('qualidade'));
+function abrirQuadroDaMinhaArea() {
+  const i = AREAS.findIndex(a => a.area === EU.area);
+  if (i < 0) return;
+  ARA = EU.area; AVISTA = 'quadro';
+  irPara('ar:' + i);
+}
 
 async function telaQuadro(chave, a) {
   const [c, k, d] = await Promise.all([
@@ -1672,9 +1723,9 @@ async function telaQuadro(chave, a) {
 
 function desenharQuadro() {
   const a = areaAtual(), ed = podeEditArea(a);
-  const cartao = x => { const r = nomeResp(x.responsavel);
+  const cartao = x => { const r = nomeResp(x.responsavel), st = statusKanban(x.status);
     return `<div class="kc" ${ed ? 'draggable="true"' : ''} data-id="${x.id}" onclick="abrirCartao('${x.id}')"><b>${esc(x.titulo)}</b>${x.descricao ? `<div class="meta kd">${esc(x.descricao)}</div>` : ''}
-      <div class="kf">${linkOk(x.link) ? '<span class="tag x">Link</span>' : ''}${r ? `<span class="kr">${avatar(r, 20, FOTOS[x.responsavel])}${esc(r.split(' ')[0])}</span>` : ''}</div></div>`; };
+      <div class="kf"><span class="kst ${st[1]}">${st[0]}</span>${linkOk(x.link) ? '<span class="tag x">Link</span>' : ''}${r ? `<span class="kr">${avatar(r, 20, FOTOS[x.responsavel])}${esc(r.split(' ')[0])}</span>` : ''}</div></div>`; };
   const col = c => { const l = QCAR.filter(x => x.coluna_id === c.id).sort(porPos);
     return `<div class="kcol" data-col="${c.id}"><div class="kh"><b class="kn">${esc(c.nome)}</b><span class="meta">${l.length}</span>
       ${ed ? `<button class="ib" aria-label="Renomear coluna" onclick="renCol('${c.id}')">${icS('edit')}</button><button class="ib del" aria-label="Excluir coluna" onclick="delCol('${c.id}')">${icS('del')}</button>` : ''}</div>
@@ -1726,17 +1777,55 @@ async function delCol(id) {
 }
 
 function abrirCartao(id, col) {
-  const ed = podeEditArea(areaAtual()), x = id ? QCAR.find(c => c.id === id) : { coluna_id: col }, dis = ed ? '' : 'disabled';
+  const ed = podeEditArea(areaAtual()), x = id ? QCAR.find(c => c.id === id) : { coluna_id: col, status: 'pendente' };
+  if (!x) return;
+  const dis = ed ? '' : 'disabled', status = statusKanban(x.status || 'pendente');
+  const proprio = !!id && x.responsavel === EU.id;
+  const coord = !!id && EU.cargo === 'Coordenador' && EU.area === ARA;
+  const podeIniciar = proprio && (x.status || 'pendente') === 'pendente';
+  const podeSolicitar = proprio && ['pendente', 'em_andamento'].includes(x.status || 'pendente');
+  const podeDecidir = coord && x.status === 'aguardando_aprovacao';
+  const responsaveis = QMEM.filter(m => kanbanResponsavelElegivel(m) || m.id === x.responsavel);
+  const atualForaDoDiretorio = x.responsavel && !QMEM.some(m => m.id === x.responsavel);
   QF = { id: id || null, col: x.coluna_id };
-  $('kform').innerHTML = `<section><h3>${id ? (ed ? 'Editar cartão' : 'Cartão') : 'Novo cartão'}</h3>
+  $('kform').innerHTML = `<section><div class="top"><h3>${id ? (ed ? 'Editar cartão' : 'Cartão') : 'Novo cartão'}</h3>${id ? `<span class="kst ${status[1]}">${status[0]}</span>` : ''}</div>
     <label for="kq_t">Título</label><input id="kq_t" maxlength="120" value="${esc(x.titulo || '')}" ${dis}>
     <label for="kq_d">Descrição</label><textarea id="kq_d" rows="4" maxlength="2000" ${dis}>${esc(x.descricao || '')}</textarea>
     <label for="kq_l">Link (https://…)</label><input id="kq_l" type="url" maxlength="600" value="${esc(x.link || '')}" ${dis}>
-    <div class="grid2"><div><label for="kq_r">Responsável</label><select id="kq_r" ${dis}><option value="">— ninguém</option>${QMEM.map(m => `<option value="${m.id}" ${m.id === x.responsavel ? 'selected' : ''}>${esc(m.nome)}</option>`).join('')}</select></div>
+    <div class="grid2"><div><label for="kq_r">Responsável</label><select id="kq_r" ${dis}><option value="">— ninguém</option>${atualForaDoDiretorio ? `<option value="${x.responsavel}" selected>Responsável atual (fora do diretório)</option>` : ''}${responsaveis.map(m => `<option value="${m.id}" ${m.id === x.responsavel ? 'selected' : ''}>${esc(m.nome)}${!kanbanResponsavelElegivel(m) ? ' · atribuição atual' : ''}</option>`).join('')}</select><p class="meta">Conselheiros e integrantes da Qualidade não podem receber novas tarefas.</p></div>
     <div><label for="kq_c">Coluna</label><select id="kq_c" ${dis}>${QCOL.map(c => `<option value="${c.id}" ${c.id === x.coluna_id ? 'selected' : ''}>${esc(c.nome)}</option>`).join('')}</select></div></div>
-    <p class="err" id="kq_e"></p><div class="acts">${ed ? '<button class="sm" onclick="salvarCartao(this)">Salvar</button>' : ''}${linkOk(x.link) ? `<a class="btnl sm sec" href="${esc(x.link)}" target="_blank" rel="noopener noreferrer">Abrir link</a>` : ''}${ed && id ? '<button class="sm bad" onclick="excluirCartao()">Excluir</button>' : ''}<button class="sm sec" onclick="QF=null;$('kform').innerHTML=''">Fechar</button></div></section>`;
+    ${x.conclusao_observacao ? `<p class="meta"><b>Orientação do coordenador:</b> ${esc(x.conclusao_observacao)}</p>` : ''}
+    <p class="err" id="kq_e"></p><div class="acts">${ed ? '<button class="sm" onclick="salvarCartao(this)">Salvar</button>' : ''}${linkOk(x.link) ? `<a class="btnl sm sec" href="${esc(x.link)}" target="_blank" rel="noopener noreferrer">Abrir link</a>` : ''}${ed && id ? '<button class="sm bad" onclick="excluirCartao()">Excluir</button>' : ''}<button class="sm sec" onclick="QF=null;$('kform').innerHTML=''">Fechar</button></div>
+    ${(podeIniciar || podeSolicitar || podeDecidir) ? `<div class="kactions">${podeIniciar ? `<button class="sm sec" onclick="kanbanIniciarTarefa('${id}')">Iniciar tarefa</button>` : ''}${podeSolicitar ? `<button class="sm" onclick="kanbanSolicitarConclusao('${id}')">Solicitar conclusão</button>` : ''}${podeDecidir ? `<button class="sm" onclick="kanbanDecidirConclusao('${id}',true)">Aprovar conclusão</button><button class="sm bad" onclick="kanbanDecidirConclusao('${id}',false)">Devolver para ajustes</button>` : ''}</div>` : ''}</section>`;
   $('kform').scrollIntoView({ behavior: 'smooth', block: 'center' });
   if (ed) $('kq_t').focus();
+}
+
+async function kanbanIniciarTarefa(id) {
+  if (!confirm('Iniciar esta tarefa?')) return;
+  const r = await sb.rpc('kanban_iniciar_tarefa', { p_cartao: id });
+  if (r.error) return nota('gerr', 'Não consegui iniciar a tarefa: ' + msg(r.error));
+  QF = null; await telaArea(); nota('gerr', 'Tarefa iniciada.', true);
+}
+async function kanbanSolicitarConclusao(id) {
+  if (!confirm('Enviar esta tarefa ao coordenador para aprovação da conclusão?')) return;
+  const r = await sb.rpc('kanban_solicitar_conclusao', { p_cartao: id });
+  if (r.error) return nota('gerr', 'Não consegui solicitar a conclusão: ' + msg(r.error));
+  QF = null; await telaArea(); nota('gerr', 'Conclusão enviada para aprovação.', true);
+}
+async function kanbanDecidirConclusao(id, aprovar) {
+  let observacao = '';
+  if (aprovar) {
+    if (!confirm('Confirmar a conclusão desta tarefa?')) return;
+  } else {
+    observacao = prompt('Explique o que precisa ser ajustado para devolver a tarefa:');
+    if (observacao === null) return;
+    observacao = observacao.trim();
+    if (!observacao) return alert('Informe o que precisa ser ajustado.');
+  }
+  const r = await sb.rpc('kanban_decidir_conclusao', { p_cartao: id, p_aprovar: aprovar, p_observacao: observacao });
+  if (r.error) return nota('gerr', 'Não consegui registrar a decisão: ' + msg(r.error));
+  QF = null; await telaArea(); nota('gerr', aprovar ? 'Tarefa concluída e aprovada.' : 'Tarefa devolvida para ajustes.', true);
 }
 async function salvarCartao(b) {
   const t = $('kq_t').value.trim(), link = $('kq_l').value.trim(), col = $('kq_c').value;
