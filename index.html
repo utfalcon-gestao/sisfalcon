@@ -553,7 +553,7 @@ const abas = () => {
     ['conta', 'Minha conta', true, 'Meu espaço'],
     ['tick', 'Tickets', true, 'Meu espaço'],
     ['docs', 'Documentos', true, 'Secretaria'],
-    ['nova', 'Nova reunião', CG.criar, 'Gestão'],
+    ['nova', 'Novo evento', CG.criar, 'Gestão'],
     ['freq', 'Frequência da equipe', CG.frequencia, 'Gestão'],
     ['just', 'Justificativas', PJ(), 'Gestão'],
     ['aprov', 'Aprovações', CG.trajetoria, 'Gestão'],
@@ -587,7 +587,7 @@ const abas = () => {
   return principais;
 };
 const tituloAba = () => ABA.startsWith('ar:') ? esc((AREAS[+ABA.slice(3)] || {}).area || 'Área') : (ESPACOS_GESTAO[ABA]?.nome || TIT[ABA]);
-const TIT = { ini: 'Início', falt: 'Minha frequência', traj: 'Minha trajetória', conta: 'Minha conta', docs: 'Documentos', reun: 'Reuniões', nova: 'Nova reunião', freq: 'Frequência', just: 'Justificativas', mem: 'Membros', aprov: 'Aprovações', tick: 'Tickets', pass: 'Pacotes', gcap: 'Capitania', gadm: 'Gerência do Administrativo', gproj: 'Gerência de Projetos' };
+const TIT = { ini: 'Início', falt: 'Minha frequência', traj: 'Minha trajetória', conta: 'Minha conta', docs: 'Documentos', reun: 'Reuniões', nova: 'Novo evento', freq: 'Frequência', just: 'Justificativas', mem: 'Membros', aprov: 'Aprovações', tick: 'Tickets', pass: 'Pacotes', gcap: 'Capitania', gadm: 'Gerência do Administrativo', gproj: 'Gerência de Projetos' };
 
 function gaveta(a) { $('sd').classList.toggle('open', a); $('sc').classList.toggle('on', a); }
 function irPara(a) { ABA = a; casca(); window.scrollTo(0, 0); }
@@ -1169,7 +1169,7 @@ async function telaReun() {
   if (PENDQR) { const id = PENDQR; PENDQR = null; mostrarQR(id); }
 }
 const minhaSit = r => !r.aplica || EU.cargo === 'Conselheiro' ? '' : r.presente ? '<span class="tag n3">Você esteve presente</span>' : r.status === 'Encerrada' ? '<span class="tag n0">Você faltou</span>' : '';
-const cardReun = r => `<div class="item"><div class="top"><span><b>${esc(r.titulo)}</b> <span class="tag x">${esc(r.escopo)}</span><br>
+const cardReun = r => `<div class="item"><div class="top"><span><b>${esc(r.titulo)}</b> <span class="tag x">${esc(r.escopo)}</span>${r.categoria && r.categoria !== 'Reunião' ? ` <span class="tag n2">${esc(r.categoria)}</span>` : ''}${r.conta_presenca === false ? ' <span class="tag x">não conta na frequência</span>' : ''}<br>
   <span class="meta">${dataBr(r.data)}${r.hora ? ' · ' + esc(hr(r.hora)) : ''} · ${r.total} presente(s)${r.criada_por_nome ? ' · criada por ' + esc(r.criada_por_nome) : ''}</span></span>
   <span class="tag ${r.status === 'Aberta' ? 'n3' : 'x'}">${r.status}</span></div>
   ${minhaSit(r) ? `<div style="margin-top:8px">${minhaSit(r)}</div>` : ''}
@@ -1209,7 +1209,9 @@ async function excluirReun(id) {
   const e = await sb.rpc('excluir_reuniao', { p_id: id }); if (e.error) return nota('gerr', e.error.message); telaReun();
 }
 
-/* ---------- Nova reunião ---------- */
+/* ---------- Novo evento ---------- */
+const CATEGORIAS = ['Reunião', 'Festa', 'Confraternização', 'Imersão', 'Capacitação', 'Outro evento'];
+function ajustaCat() { const c = $('nc'); if (c) $('ncp').checked = c.value === 'Reunião'; }
 function escoposPermitidos() {
   const gers = [...new Set(AREAS.map(a => a.gerencia))], ars = AREAS.map(a => a.area);
   if (CG.alcance === 'Todos') return ['Geral', 'Gestão', 'Coordenadores', ...gers, ...ars];
@@ -1220,16 +1222,18 @@ const nomeEscopo = e => e === 'Projetos' ? 'Coordenadoria de Projetos' : e === '
 const rotuloEscopo = e => e === 'Geral' ? 'Geral (todos os membros)' : e === 'Gestão' ? 'Gestão (capitão, vice e gerentes)' : e === 'Coordenadores' ? 'Coordenadores (Projetos e Administrativo)' : nomeEscopo(e);
 function telaNova() {
   const d = new Date(Date.now() - 3 * 3600000), horaPadrao = String(d.getUTCHours()).padStart(2, '0') + ':' + String(Math.floor(d.getUTCMinutes() / 15) * 15).padStart(2, '0');
-  $('ct').innerHTML = `<section><h3>Nova reunião</h3><p class="meta">A reunião abre para confirmação de presença. Ao encerrá-la, ela entra no cálculo da frequência. Reunião do tipo Geral também vai para o Google Agenda.</p>
-    <label for="nt">Título</label><input id="nt" maxlength="120" placeholder="Ex.: Reunião geral de dezembro">
-    <div class="grid2"><div><label for="ne">Tipo de reunião</label><select id="ne" onchange="ajustaGG()">${escoposPermitidos().map(e => `<option value="${esc(e)}">${esc(rotuloEscopo(e))}</option>`).join('')}</select></div>
+  $('ct').innerHTML = `<section><h3>Novo evento</h3><p class="meta">O evento abre para confirmação de presença. Se a caixa "Conta na frequência" estiver marcada, ao encerrá-lo ele entra no cálculo da frequência. Evento do tipo Geral também vai para o Google Agenda.</p>
+    <label for="nc">O que é</label><select id="nc" onchange="ajustaCat()">${CATEGORIAS.map(c => `<option>${esc(c)}</option>`).join('')}</select>
+    <label for="nt">Título</label><input id="nt" maxlength="120" placeholder="Ex.: Reunião geral de dezembro ou Confraternização de fim de ano">
+    <div class="grid2"><div><label for="ne">Para quem</label><select id="ne" onchange="ajustaGG()">${escoposPermitidos().map(e => `<option value="${esc(e)}">${esc(rotuloEscopo(e))}</option>`).join('')}</select></div>
     <div><label for="nd">Data</label><input id="nd" type="date" value="${hojeIso()}"></div>
     <div><label for="nh">Hora de início</label><input id="nh" type="time" value="${horaPadrao}"></div>
     <div id="wf"><label for="nf">Hora de fim (opcional)</label><input id="nf" type="time"></div></div>
     <label for="nx">Descrição (opcional)</label><textarea id="nx" rows="3" maxlength="2000"></textarea>
+    <label class="chk" style="margin-top:12px"><input type="checkbox" id="ncp" checked>Conta na frequência (os membros que faltarem podem justificar)</label>
     <div id="wg"><label class="chk" style="margin-top:12px"><input type="checkbox" id="ng" onchange="ajustaGG()">Gerar link do Google Meet</label></div>
     <div id="wl"><label for="nl">Link do Google Meet (opcional, começa com https://)</label><input id="nl" type="url" maxlength="300"></div>
-    <p id="nm" class="err"></p><button class="full" id="nb" onclick="criarReun()">Criar reunião</button></section>`;
+    <p id="nm" class="err"></p><button class="full" id="nb" onclick="criarReun()">Criar evento</button></section>`;
   ajustaGG();
 }
 // Hora de fim e Meet automático só existem para reunião Geral (a que vai para o Google Agenda).
@@ -1247,13 +1251,14 @@ async function criarReun() {
   const { data, error } = await sb.rpc('criar_reuniao', { p_titulo: t, p_escopo: $('ne').value, p_data: $('nd').value, p_hora: $('nh').value,
     p_descricao: desc, p_link_meet: meet ? '' : $('nl').value });
   if (error) { $('nb').disabled = false; return nota('nm', error.message); }
-  let aviso = '', ok = false;
+  const ev = await sb.rpc('definir_evento', { p_id: data, p_categoria: $('nc').value, p_conta: $('ncp').checked });
+  let aviso = ev.error ? 'O evento foi criado, mas a categoria não foi salva: ' + ev.error.message : '', ok = false;
   if (geral) {
     const r = await sb.functions.invoke('reuniao-google', { body: { reuniao_id: data, hora_fim: fim, meet, descricao: desc } });
     if (r.error || !r.data || !r.data.ok) {
-      aviso = 'A reunião foi criada, mas não foi para o Google Agenda.';
+      aviso = 'O evento foi criado, mas não foi para o Google Agenda.';
       try { const j = await r.error.context.json(); if (j && j.erro) aviso += ' ' + j.erro; } catch (e) {}
-    } else { ok = true; aviso = 'Reunião criada e adicionada ao Google Agenda' + (r.data.meet ? ', com link do Meet.' : '.'); }
+    } else { ok = true; aviso = 'Evento criado e adicionado ao Google Agenda' + (r.data.meet ? ', com link do Meet.' : '.'); }
   }
   PENDQR = data; irPara('reun');
   if (aviso) nota('gerr', aviso, ok);
