@@ -260,20 +260,33 @@ section>.pr.top:first-of-type{border-top:0}
 .kprog{height:9px;background:#f3f4f6;border-radius:99px;overflow:hidden;margin:10px 0 6px}
 .kprog i{display:block;height:100%;background:var(--or);border-radius:99px}
 .kactions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
-/* Resumo gerencial dos quadros no Início */
-.koverview-wrap{overflow-x:auto;margin-top:12px}
-.koverview{width:100%;min-width:590px;border-collapse:collapse}
-.koverview th{padding:9px 8px;text-align:left;border-bottom:1px solid var(--line);color:var(--mut);font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.035em;white-space:nowrap}
-.koverview td{padding:11px 8px;border-bottom:1px solid var(--line);vertical-align:middle;font-size:.88rem}
+/* Painéis compactos do Kanban no Início */
+.khome-grid{display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,.88fr);gap:12px;align-items:stretch;margin:0 0 16px}
+.khome-card{padding:12px 14px;margin:0;min-width:0;overflow:hidden}
+.khome-card h3{font-size:.9rem}
+.khome-card .meta{font-size:.76rem;line-height:1.35}
+.khome-card .kprog{height:6px;margin:6px 0 5px}
+.khome-card .acts{margin-top:7px}
+.khome-card .acts button{padding:5px 10px;font-size:.78rem}
+.koverview-wrap{overflow-x:auto;margin-top:6px}
+.koverview{width:100%;min-width:0;border-collapse:collapse;table-layout:fixed}
+.koverview th{padding:5px 5px;text-align:left;border-bottom:1px solid var(--line);color:var(--mut);font-size:.63rem;font-weight:700;text-transform:uppercase;letter-spacing:.02em;white-space:nowrap}
+.koverview td{padding:6px 5px;border-bottom:1px solid var(--line);vertical-align:middle;font-size:.76rem;line-height:1.25}
 .koverview tbody tr:last-child td{border-bottom:1px solid var(--line)}
-.koverview tfoot td{padding-top:12px;border-bottom:0;background:#fafafa}
+.koverview tfoot td{padding:7px 5px;border-bottom:0;background:#fafafa}
 .koverview th:not(:first-child),.koverview td:not(:first-child){white-space:nowrap}
-.kovarea{background:transparent;border:0;color:var(--ink);padding:0;text-align:left;font:inherit;font-weight:600;cursor:pointer}
+.koverview th:first-child{width:36%}
+.koverview th:nth-child(2){width:19%}
+.koverview th:nth-child(3){width:20%}
+.koverview th:nth-child(4){width:25%}
+.kovarea{background:transparent;border:0;color:var(--ink);padding:0;text-align:left;font:inherit;font-size:.76rem;font-weight:600;cursor:pointer;line-height:1.2}
 .kovarea:hover{background:transparent;color:var(--ord);text-decoration:underline}
 .kovnum{font-variant-numeric:tabular-nums;font-weight:600}
-.kovprog{display:flex;align-items:center;gap:8px;min-width:125px}
-.kovprog .kprog{flex:1;min-width:72px;margin:0}
-.kovpct{font-size:.8rem;min-width:36px;text-align:right;font-variant-numeric:tabular-nums}
+.kovsub{display:block;color:var(--mut);font-size:.65rem;font-weight:400;margin-top:1px;white-space:normal}
+.kovprog{display:flex;align-items:center;gap:5px;min-width:0}
+.kovprog .kprog{flex:1;min-width:24px;margin:0;height:5px}
+.kovpct{font-size:.7rem;min-width:30px;text-align:right;font-variant-numeric:tabular-nums}
+@media(max-width:760px){.khome-grid{grid-template-columns:1fr}.khome-card{padding:11px 12px}}
 </style>
 </head>
 <body>
@@ -938,16 +951,18 @@ async function blocoProdutividadeGerencia() {
       ? 'Quantidade de trabalhos registrados nos quadros das áreas da sua gerência.'
       : 'Quantidade de trabalhos registrados no quadro da sua área.';
 
-  return `<section><div class="top"><div><h3 style="margin:0">${esc(titulo)}</h3><p class="meta" style="margin:4px 0 0">${esc(subtitulo)}</p></div><span class="tag x">${linhas.length} ${linhas.length === 1 ? 'área' : 'áreas'}</span></div>
-    <div class="koverview-wrap"><table class="koverview"><thead><tr><th>Área</th><th>Trabalhos</th><th>Concluídos</th><th>Em aberto</th><th>Progresso</th></tr></thead><tbody>
-      ${linhas.map(x => `<tr><td><button class="kovarea" onclick="abrirQuadroDaAreaCod('${encodeURIComponent(x.area)}')">${esc(x.area)}</button></td><td class="kovnum">${x.total}</td><td class="kovnum">${x.feitas}</td><td class="kovnum">${x.abertas}</td><td><div class="kovprog"><span class="kprog"><i style="width:${x.pct}%"></i></span><b class="kovpct">${x.pct}%</b></div></td></tr>`).join('')}
-    </tbody><tfoot><tr><td><b>Total</b></td><td class="kovnum"><b>${total}</b></td><td class="kovnum"><b>${feitas}</b></td><td class="kovnum"><b>${abertas}</b></td><td><div class="kovprog"><span class="kprog"><i style="width:${pct}%"></i></span><b class="kovpct">${pct}%</b></div></td></tr></tfoot></table></div>
-    <p class="meta" style="margin:10px 0 0">As tarefas só entram como concluídas depois da aprovação do coordenador.</p></section>`;
+  return `<section class="khome-card khome-overview-card"><div class="top"><div><h3 style="margin:0">${esc(titulo)}</h3><p class="meta" style="margin:3px 0 0">${esc(subtitulo)}</p></div><span class="tag x">${linhas.length} ${linhas.length === 1 ? 'área' : 'áreas'}</span></div>
+    <div class="koverview-wrap"><table class="koverview"><thead><tr><th>Área</th><th>Tarefas</th><th>Feitas</th><th>Progresso</th></tr></thead><tbody>
+      ${linhas.map(x => `<tr><td><button class="kovarea" onclick="abrirQuadroDaAreaCod('${encodeURIComponent(x.area)}')">${esc(x.area)}</button></td><td class="kovnum">${x.total}<span class="kovsub">${x.abertas} em aberto</span></td><td class="kovnum">${x.feitas}</td><td><div class="kovprog"><span class="kprog"><i style="width:${x.pct}%"></i></span><b class="kovpct">${x.pct}%</b></div></td></tr>`).join('')}
+    </tbody><tfoot><tr><td><b>Total</b></td><td class="kovnum"><b>${total}</b><span class="kovsub">${abertas} em aberto</span></td><td class="kovnum"><b>${feitas}</b></td><td><div class="kovprog"><span class="kprog"><i style="width:${pct}%"></i></span><b class="kovpct">${pct}%</b></div></td></tr></tfoot></table></div>
+    <p class="meta" style="margin:6px 0 0">Conclusões contabilizadas após aprovação.</p></section>`;
 }
 
 // Blocos do Início: resultado do QR, reuniões abertas, frequência e pendências.
 async function blocoIni() {
   let h = '';
+  let painelMinhasTarefas = '';
+  let painelVisaoGeral = '';
   if (ULT) { h += caixaRes(ULT); ULT = null; }
   try {
     const [rl, fl] = await Promise.all([sb.rpc('reunioes_lista'), sb.rpc('frequencia_lista')]);
@@ -983,10 +998,10 @@ async function blocoIni() {
         const abertas = total - concluidas;
         const pct = total ? Math.round(concluidas * 100 / total) : 0;
         const temQuadro = AREAS.some(a => a.area === EU.area);
-        h += `<section><div class="top"><div><h3 style="margin:0">Minhas tarefas</h3><p class="meta" style="margin:4px 0 0">Somente trabalhos atribuídos a você.</p></div><span class="kst ${abertas ? 'em_andamento' : 'concluida'}">${abertas} em aberto</span></div>
-          <div class="top" style="margin-top:10px"><b>${pct}% concluído</b><span class="meta">${concluidas} de ${total} tarefas</span></div>
+        painelMinhasTarefas = `<section class="khome-card khome-personal-card"><div class="top"><div><h3 style="margin:0">Minhas tarefas</h3><p class="meta" style="margin:3px 0 0">Atribuídas a você</p></div><span class="kst ${abertas ? 'em_andamento' : 'concluida'}">${abertas} em aberto</span></div>
+          <div class="top" style="margin-top:7px"><b>${pct}% concluído</b><span class="meta">${concluidas}/${total} tarefas</span></div>
           <div class="kprog" role="progressbar" aria-label="Progresso das tarefas" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${pct}%"></i></div>
-          <div class="meta">${total ? `${abertas} tarefa(s) ainda não concluída(s)${aguardando ? ' · ' + aguardando + ' aguardando aprovação' : ''}` : 'Você ainda não tem tarefas atribuídas.'}</div>
+          <div class="meta">${total ? `${abertas} em aberto${aguardando ? ' · ' + aguardando + ' aguardando aprovação' : ''}` : 'Você ainda não tem tarefas atribuídas.'}</div>
           ${temQuadro ? '<div class="acts"><button class="sm" onclick="abrirQuadroDaMinhaArea()">Abrir meu quadro</button></div>' : ''}</section>`;
       }
     } catch (e) { /* O restante do início continua disponível se o quadro não carregar. */ }
@@ -995,10 +1010,13 @@ async function blocoIni() {
     // A tabela também é exibida quando não há cartões: cada área mostra 0 trabalhos e 0%.
     // A visão individual abaixo é complementar e lista somente cartões atribuídos ao usuário logado.
     try {
-      const painel = await blocoProdutividadeGerencia();
-      if (painel) h += painel;
+      painelVisaoGeral = await blocoProdutividadeGerencia();
     } catch (e) {
-      h += `<section><p class="meta">Não foi possível carregar o resumo dos quadros: ${esc(msg(e))}</p></section>`;
+      painelVisaoGeral = `<section class="khome-card"><p class="meta">Não foi possível carregar o resumo dos quadros: ${esc(msg(e))}</p></section>`;
+    }
+
+    if (painelVisaoGeral || painelMinhasTarefas) {
+      h += `<div class="khome-grid">${painelVisaoGeral}${painelMinhasTarefas}</div>`;
     }
 
     // O coordenador vê no início quantas entregas da própria área aguardam aprovação.
