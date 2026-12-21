@@ -780,24 +780,18 @@ async function telaFalt(aviso) {
 }
 function abrirJust(id) {
   $('jf_' + id).innerHTML = `<label for="jt_${id}">O que aconteceu?</label><textarea id="jt_${id}" rows="3" maxlength="2000"></textarea>
-    <label for="ja_${id}">Anexo (opcional: PDF, JPG ou PNG, até 5 MB)</label><input id="ja_${id}" type="file" accept="application/pdf,image/jpeg,image/png">
+    <label for="ja_${id}">Comprovante (opcional) · link do Google Drive</label><input id="ja_${id}" type="url" inputmode="url" maxlength="400" placeholder="https://drive.google.com/…">
+    <p class="meta" style="margin:6px 0 0"><b>Importante:</b> suba o arquivo no seu Google Drive, clique em Compartilhar e, em "Acesso geral", escolha <b>Qualquer pessoa com o link</b>. Se o link ficar restrito, quem analisa não consegue abrir e a falta pode não ser justificada.</p>
     <p class="err" id="je_${id}"></p><div class="acts"><button class="sm" onclick="enviarJust('${id}', this)">Enviar justificativa</button><button class="sm sec" onclick="$('jf_${id}').innerHTML=''">Cancelar</button></div>`;
 }
 async function enviarJust(id, b) {
-  const t = $('jt_' + id).value.trim(), f = $('ja_' + id).files[0];
+  const t = $('jt_' + id).value.trim(), link = $('ja_' + id).value.trim();
   if (t.length < 3) return nota('je_' + id, 'Escreva o que aconteceu.');
-  if (f && !['application/pdf', 'image/jpeg', 'image/png'].includes(f.type)) return nota('je_' + id, 'O anexo precisa ser PDF, JPG ou PNG.');
-  if (f && f.size > 5 * 1024 * 1024) return nota('je_' + id, 'O anexo passa de 5 MB.');
+  if (link && !/^https:\/\/(drive|docs)\.google\.com\/\S+$/.test(link)) return nota('je_' + id, 'O comprovante precisa ser um link do Google Drive (começa com https://drive.google.com/).');
   b.disabled = true;
-  let path = '';
   try {
-    if (f) {
-      path = EU.id + '/' + id + '-' + Date.now() + '-' + f.name.replace(/[^\w.\-]+/g, '_').slice(-60);
-      const up = await sb.storage.from('anexos').upload(path, f, { contentType: f.type });
-      if (up.error) throw up.error;
-    }
-    const ins = await sb.from('justificativas').insert({ reuniao_id: id, membro_id: EU.id, motivo: t, anexo_path: path, anexo_nome: f ? f.name.slice(0, 120) : '' });
-    if (ins.error) { if (path) await sb.storage.from('anexos').remove([path]); throw ins.error; }
+    const ins = await sb.from('justificativas').insert({ reuniao_id: id, membro_id: EU.id, motivo: t, anexo_link: link });
+    if (ins.error) throw ins.error;
     let av = 'Justificativa enviada. O gerente do Administrativo foi avisado por e-mail.';
     try { const r = await sb.functions.invoke('avisos', { body: { acao: 'justificativa', reuniao_id: id } }); if (r.error || !r.data || !r.data.enviado) av = 'Justificativa enviada. (O aviso por e-mail não saiu, mas ela já aparece para quem analisa.)'; } catch (e) { av = 'Justificativa enviada. (O aviso por e-mail não saiu, mas ela já aparece para quem analisa.)'; }
     telaFalt(av);
@@ -931,6 +925,7 @@ async function telaJust() {
 }
 const itemJust = x => `<div class="item"><div class="top"><span><b>${esc(x.nome)}</b> <span class="meta">${esc(x.lugar || '')}</span><br><span class="meta">${esc(x.reuniao)} · ${dataBr(x.data)} · ${esc(x.escopo)}</span></span>
   <span class="tag ${tagSt(x.status)}">${esc(x.status)}</span></div><div class="txt">${esc(x.motivo)}</div>
+  ${x.anexo_link ? `<div style="margin-top:8px"><a class="btnl sm sec" href="${esc(x.anexo_link)}" target="_blank" rel="noopener noreferrer">Abrir comprovante (Drive)</a></div>` : ''}
   ${x.anexo_path ? `<div style="margin-top:8px"><button class="sm sec" data-p="${esc(x.anexo_path)}" onclick="verAnexo(this.dataset.p)">Ver anexo${x.anexo_nome ? ' (' + esc(x.anexo_nome) + ')' : ''}</button></div>` : ''}
   ${x.decisor ? `<div class="meta" style="margin-top:6px">${esc(x.status)} por ${esc(x.decisor)}</div>` : ''}
   <div class="acts">${!x.pode_decidir ? '<span class="meta">Outra pessoa precisa decidir a sua própria justificativa.</span>'
