@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+A<!DOCTYPE html>
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
@@ -351,6 +351,12 @@ section>.pr.top:first-of-type{border-top:0}
 .kchk-item:first-of-type{border-top:0}
 .kchk-item .chk{flex:1;min-width:0;overflow-wrap:anywhere}
 .kchk-item.feito .chk span{text-decoration:line-through;color:var(--mut)}
+
+/* ---- Etapa 17: histórico de atividades ---- */
+.kativ{margin:14px 0 0;padding:10px 14px;background:#fff;border:1px solid var(--line);border-radius:10px}
+.kativ summary{cursor:pointer;font-weight:600;font-size:.9rem}
+.kativ-item{padding:8px 0;border-top:1px solid var(--line);font-size:.88rem;overflow-wrap:anywhere}
+.kativ-item:first-child{border-top:0}
 </style>
 </head>
 <body>
@@ -2316,6 +2322,7 @@ function abrirCartao(id, col) {
     ${linkOk(x.link) ? `<div class="kdetail-link"><b>Link relacionado</b><a class="btnl sm sec" href="${esc(x.link)}" target="_blank" rel="noopener noreferrer">Abrir link em nova aba</a><div class="meta kdetail-url">${esc(x.link)}</div></div>` : ''}
     ${(podeIniciar || podeSolicitar || podeDecidir || podeReclassificar) ? `<div class="kactions">${podeIniciar ? `<button class="sm sec" onclick="kanbanIniciarTarefa('${id}')">Iniciar tarefa</button>` : ''}${podeSolicitar ? `<button class="sm" onclick="kanbanSolicitarConclusao('${id}')">${conclusaoDireta ? 'Concluir tarefa' : 'Solicitar conclusão'}</button>` : ''}${podeDecidir ? `<button class="sm" onclick="kanbanDecidirConclusao('${id}',true)">Aprovar conclusão</button><button class="sm bad" onclick="kanbanDecidirConclusao('${id}',false)">Devolver para ajustes</button>` : ''}</div>` : ''}
     ${podeReclassificar ? `<div class="kstatus-actions"><span class="meta" style="width:100%">Atualizar status da equipe:</span>${x.status !== 'pendente' ? `<button class="sm sec" onclick="kanbanGerenciarStatus('${id}','pendente')">Marcar A fazer</button>` : ''}${x.status !== 'em_andamento' ? `<button class="sm sec" onclick="kanbanGerenciarStatus('${id}','em_andamento')">Marcar Em andamento</button>` : ''}</div>` : ''}
+    <details class="kativ" ontoggle="if(this.open)atvCarregar('${id}')"><summary>Atividades</summary><div id="kativ"></div></details>
     <div class="acts kdetail-footer">${ed ? `<button class="sm" onclick="editarCartao('${id}')">Editar cartão</button>` : ''}<button class="sm sec" onclick="QF=null;$('kform').innerHTML=''">Fechar</button></div>
   </section>`;
   $('kform').scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -2602,6 +2609,23 @@ async function chkCarregar() {
   const rs = await Promise.all(blocos.map(b => sb.from('kanban_checklist_itens').select('id,cartao_id,texto,concluido,pos').in('cartao_id', b)));
   QCHK = [];
   rs.forEach(r => { if (r.error) console.warn('Checklist indisponível:', r.error.message); else QCHK.push(...(r.data || [])); });
+}
+
+/* ---------- Histórico de atividades (Etapa 17) ---------- */
+const ATV_ROT = { criado: 'Criação', excluido: 'Exclusão', editado: 'Edição', movido: 'Movimentação', responsavel: 'Responsável', prazo: 'Prazo', prioridade: 'Prioridade',
+  etiqueta: 'Etiqueta', checklist: 'Checklist', iniciada: 'Início', conclusao_solicitada: 'Conclusão solicitada', conclusao_aprovada: 'Conclusão aprovada',
+  conclusao_devolvida: 'Devolvida', concluida: 'Concluída', reaberta: 'Reaberta', convertido: 'Conversão', status: 'Status' };
+async function atvCarregar(id) {
+  const box = $('kativ'); if (!box) return;
+  box.innerHTML = '<p class="meta">Carregando…</p>';
+  const r = await sb.from('kanban_atividades').select('acao,descricao,autor_nome,criado_em').eq('cartao_id', id).order('criado_em', { ascending: false }).limit(60);
+  const alvo = $('kativ'); if (!alvo) return;                       // o cartão foi fechado enquanto carregava
+  if (r.error) { alvo.innerHTML = '<p class="err">Não consegui carregar as atividades: ' + esc(msg(r.error)) + '</p>'; return; }
+  const dados = r.data || [];
+  alvo.innerHTML = dados.length
+    ? dados.map(a => `<div class="kativ-item"><div class="meta">${esc(new Date(a.criado_em).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }))} · <b>${esc(a.autor_nome || 'Sistema')}</b> · ${esc(ATV_ROT[a.acao] || a.acao)}</div><div>${esc(a.descricao)}</div></div>`).join('')
+      + (dados.length >= 60 ? '<p class="meta">Mostrando as 60 atividades mais recentes.</p>' : '')
+    : '<p class="meta">Nenhuma atividade registrada ainda. O histórico vale a partir da instalação desta etapa.</p>';
 }
 
 sb.auth.getSession().then(({ data }) => data.session ? iniciar() : telaLogin());
