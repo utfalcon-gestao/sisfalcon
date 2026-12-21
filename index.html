@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+a<!DOCTYPE html>
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
@@ -260,6 +260,20 @@ section>.pr.top:first-of-type{border-top:0}
 .kprog{height:9px;background:#f3f4f6;border-radius:99px;overflow:hidden;margin:10px 0 6px}
 .kprog i{display:block;height:100%;background:var(--or);border-radius:99px}
 .kactions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+/* Resumo gerencial dos quadros no Início */
+.koverview-wrap{overflow-x:auto;margin-top:12px}
+.koverview{width:100%;min-width:590px;border-collapse:collapse}
+.koverview th{padding:9px 8px;text-align:left;border-bottom:1px solid var(--line);color:var(--mut);font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.035em;white-space:nowrap}
+.koverview td{padding:11px 8px;border-bottom:1px solid var(--line);vertical-align:middle;font-size:.88rem}
+.koverview tbody tr:last-child td{border-bottom:1px solid var(--line)}
+.koverview tfoot td{padding-top:12px;border-bottom:0;background:#fafafa}
+.koverview th:not(:first-child),.koverview td:not(:first-child){white-space:nowrap}
+.kovarea{background:transparent;border:0;color:var(--ink);padding:0;text-align:left;font:inherit;font-weight:600;cursor:pointer}
+.kovarea:hover{background:transparent;color:var(--ord);text-decoration:underline}
+.kovnum{font-variant-numeric:tabular-nums;font-weight:600}
+.kovprog{display:flex;align-items:center;gap:8px;min-width:125px}
+.kovprog .kprog{flex:1;min-width:72px;margin:0}
+.kovpct{font-size:.8rem;min-width:36px;text-align:right;font-variant-numeric:tabular-nums}
 </style>
 </head>
 <body>
@@ -412,14 +426,14 @@ function telaTrocaObrigatoria() {
 }
 
 /* ---------- Menu lateral ---------- */
-const ORD_GER = ['Projetos', 'Administrativo'];
+const ORD_GER = ['Administrativo', 'Gestão', 'Projetos'];
 // Quem vê a área: o próprio pessoal da área, o gerente da gerência e a capitania.
 const podeVerArea = a => CG.alcance === 'Todos' || (CG.alcance === 'Gerência' && !!EU.gerencia && EU.gerencia === a.gerencia) || (!!EU.area && EU.area === a.area);
 // Quem edita: capitania, gerente da gerência, coordenador da área e conselheiro com edição liberada.
 const podeEditArea = a => CG.alcance === 'Todos' || (CG.alcance === 'Gerência' && !!EU.gerencia && EU.gerencia === a.gerencia)
   || (!!EU.area && EU.area === a.area && (EU.cargo === 'Coordenador' || !!EU.edita_area));
 const abas = () => {
-  const L = [
+  const base = [
     ['ini', 'Início', true, 'Meu espaço'],
     ['reun', 'Reuniões', true, 'Meu espaço'],
     ['mem', 'Membros', true, 'Meu espaço'],
@@ -433,13 +447,29 @@ const abas = () => {
     ['just', 'Justificativas', PJ(), 'Gestão'],
     ['aprov', 'Aprovações', CG.trajetoria, 'Gestão'],
     ['pass', 'Pacotes', CG.alcance === 'Todos', 'Gestão']
-  ];
-  const ar = AREAS.map((a, i) => [a, i]).filter(([a]) => podeVerArea(a))
-    .sort(([a], [b]) => (ORD_GER.indexOf(a.gerencia) + 1 || 99) - (ORD_GER.indexOf(b.gerencia) + 1 || 99) || a.area.localeCompare(b.area, 'pt-BR'))
-    .map(([a, i]) => ['ar:' + i, a.area, true, a.gerencia]);
-  const k = L.findIndex(x => x[3] === 'Gestão');
-  L.splice(k < 0 ? L.length : k, 0, ...ar);
-  return L.filter(a => a[2]);
+  ].filter(a => a[2]);
+
+  const meuEspaco = base.filter(a => a[3] === 'Meu espaço');
+  const secretaria = base.filter(a => a[3] === 'Secretaria');
+  const gestao = base.filter(a => a[3] === 'Gestão');
+  const areasVisiveis = AREAS.map((a, i) => [a, i]).filter(([a]) => podeVerArea(a));
+  const porGerencia = gerencia => areasVisiveis
+    .filter(([a]) => (a.gerencia || 'Outras áreas') === gerencia)
+    .sort(([a], [b]) => a.area.localeCompare(b.area, 'pt-BR'))
+    .map(([a, i]) => ['ar:' + i, a.area, true, gerencia]);
+
+  // Ordem solicitada: Meu espaço → Secretaria → Administrativo → Gestão → Projetos.
+  // Áreas de outras gerências, se existirem, aparecem depois de Projetos.
+  const principais = [...meuEspaco, ...secretaria,
+    ...porGerencia('Administrativo'),
+    ...gestao,
+    ...porGerencia('Gestão'),
+    ...porGerencia('Projetos')];
+  const outrasGerencias = [...new Set(areasVisiveis.map(([a]) => a.gerencia || 'Outras áreas'))]
+    .filter(g => !['Administrativo', 'Gestão', 'Projetos'].includes(g))
+    .sort((a, b) => a.localeCompare(b, 'pt-BR'));
+  outrasGerencias.forEach(g => principais.push(...porGerencia(g)));
+  return principais;
 };
 const tituloAba = () => ABA.startsWith('ar:') ? esc((AREAS[+ABA.slice(3)] || {}).area || 'Área') : TIT[ABA];
 const TIT = { ini: 'Início', falt: 'Minha frequência', traj: 'Minha trajetória', conta: 'Minha conta', docs: 'Documentos', reun: 'Reuniões', nova: 'Nova reunião', freq: 'Frequência', just: 'Justificativas', mem: 'Membros', aprov: 'Aprovações', tick: 'Tickets', pass: 'Pacotes' };
@@ -783,6 +813,56 @@ const caixaRes = r => r.ok
 
 const kpi = (w, t) => `<div class="kpi"><div class="n">${w.pct == null ? '—' : w.pct + '%'}</div><div class="l">${t}</div><div class="s">${w.tot ? w.pr + ' de ' + w.tot + ' reuniões' : 'sem reuniões no período'}</div></div>`;
 
+// Painel gerencial: contabiliza todos os cartões dos quadros por área.
+// O estado Concluída só é registrado pelo coordenador após aprovar a entrega.
+function areasDoPainelKanban() {
+  let lista = [];
+  if (CG.alcance === 'Todos') {
+    lista = AREAS.filter(a => podeVerArea(a));
+  } else if (EU.cargo === 'Gerente' && EU.gerencia) {
+    lista = AREAS.filter(a => a.gerencia === EU.gerencia && podeVerArea(a));
+  }
+  const ordem = g => {
+    const i = ORD_GER.indexOf(g || '');
+    return i < 0 ? 99 : i;
+  };
+  return lista.sort((a, b) => ordem(a.gerencia) - ordem(b.gerencia)
+    || (a.gerencia || '').localeCompare(b.gerencia || '', 'pt-BR')
+    || a.area.localeCompare(b.area, 'pt-BR'));
+}
+
+async function blocoProdutividadeGerencia() {
+  const areas = areasDoPainelKanban();
+  if (!areas.length) return '';
+
+  const linhas = await Promise.all(areas.map(async a => {
+    const [todos, concluidos] = await Promise.all([
+      sb.from('kanban_cartoes').select('id', { count: 'exact', head: true }).eq('area', a.area),
+      sb.from('kanban_cartoes').select('id', { count: 'exact', head: true }).eq('area', a.area).eq('status', 'concluida')
+    ]);
+    if (todos.error || concluidos.error) throw (todos.error || concluidos.error);
+    const total = todos.count || 0;
+    const feitas = concluidos.count || 0;
+    return { area: a.area, gerencia: a.gerencia || 'Outras áreas', total, feitas,
+      abertas: Math.max(0, total - feitas), pct: total ? Math.round(feitas * 100 / total) : 0 };
+  }));
+
+  const total = linhas.reduce((n, x) => n + x.total, 0);
+  const feitas = linhas.reduce((n, x) => n + x.feitas, 0);
+  const abertas = Math.max(0, total - feitas);
+  const pct = total ? Math.round(feitas * 100 / total) : 0;
+  const titulo = CG.alcance === 'Todos' ? 'Visão geral dos quadros' : 'Acompanhamento da gerência ' + EU.gerencia;
+  const subtitulo = CG.alcance === 'Todos'
+    ? 'Quantidade de cartões e conclusões aprovadas em cada área.'
+    : 'Quantidade de trabalhos registrados nos quadros das áreas da sua gerência.';
+
+  return `<section><div class="top"><div><h3 style="margin:0">${esc(titulo)}</h3><p class="meta" style="margin:4px 0 0">${esc(subtitulo)}</p></div><span class="tag x">${linhas.length} ${linhas.length === 1 ? 'área' : 'áreas'}</span></div>
+    <div class="koverview-wrap"><table class="koverview"><thead><tr><th>Área</th><th>Trabalhos</th><th>Concluídos</th><th>Em aberto</th><th>Progresso</th></tr></thead><tbody>
+      ${linhas.map(x => `<tr><td><button class="kovarea" onclick="abrirQuadroDaAreaCod('${encodeURIComponent(x.area)}')">${esc(x.area)}</button></td><td class="kovnum">${x.total}</td><td class="kovnum">${x.feitas}</td><td class="kovnum">${x.abertas}</td><td><div class="kovprog"><span class="kprog"><i style="width:${x.pct}%"></i></span><b class="kovpct">${x.pct}%</b></div></td></tr>`).join('')}
+    </tbody><tfoot><tr><td><b>Total</b></td><td class="kovnum"><b>${total}</b></td><td class="kovnum"><b>${feitas}</b></td><td class="kovnum"><b>${abertas}</b></td><td><div class="kovprog"><span class="kprog"><i style="width:${pct}%"></i></span><b class="kovpct">${pct}%</b></div></td></tr></tfoot></table></div>
+    <p class="meta" style="margin:10px 0 0">As tarefas só entram como concluídas depois da aprovação do coordenador.</p></section>`;
+}
+
 // Blocos do Início: resultado do QR, reuniões abertas, frequência e pendências.
 async function blocoIni() {
   let h = '';
@@ -828,6 +908,15 @@ async function blocoIni() {
           ${temQuadro ? '<div class="acts"><button class="sm" onclick="abrirQuadroDaMinhaArea()">Abrir meu quadro</button></div>' : ''}</section>`;
       }
     } catch (e) { /* O restante do início continua disponível se o quadro não carregar. */ }
+
+    // Gerentes veem todas as áreas da própria gerência; a capitania vê o panorama geral.
+    // A tabela também é exibida quando não há cartões: cada área mostra 0 trabalhos e 0%.
+    try {
+      const painel = await blocoProdutividadeGerencia();
+      if (painel) h += painel;
+    } catch (e) {
+      h += `<section><p class="meta">Não foi possível carregar o resumo dos quadros: ${esc(msg(e))}</p></section>`;
+    }
 
     // O coordenador vê no início quantas entregas da própria área aguardam aprovação.
     if (EU.cargo === 'Coordenador' && EU.area) {
@@ -1702,11 +1791,18 @@ const statusKanban = s => STATUS_KANBAN[s] || STATUS_KANBAN.pendente;
 // O banco também valida essa regra; o filtro aqui só evita oferecer essas pessoas no seletor.
 const kanbanResponsavelElegivel = m => !sa(m.cargo).includes('conselheiro')
   && ![m.area, m.gerencia, m.cargo].some(v => sa(v).includes('qualidade'));
-function abrirQuadroDaMinhaArea() {
-  const i = AREAS.findIndex(a => a.area === EU.area);
-  if (i < 0) return;
-  ARA = EU.area; AVISTA = 'quadro';
+function abrirQuadroDaArea(area) {
+  const i = AREAS.findIndex(a => a.area === area);
+  if (i < 0 || !podeVerArea(AREAS[i])) return;
+  ARA = area; AVISTA = 'quadro';
   irPara('ar:' + i);
+}
+function abrirQuadroDaAreaCod(codigo) {
+  try { abrirQuadroDaArea(decodeURIComponent(codigo)); }
+  catch (_) { nota('gerr', 'Não consegui abrir esta área.'); }
+}
+function abrirQuadroDaMinhaArea() {
+  abrirQuadroDaArea(EU.area);
 }
 
 async function telaQuadro(chave, a) {
