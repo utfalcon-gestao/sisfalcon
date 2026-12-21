@@ -341,6 +341,16 @@ section>.pr.top:first-of-type{border-top:0}
 .kdetail-tags{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:10px 0}
 @supports not (background:color-mix(in srgb, red 10%, white)){.ketq{background:#f3f4f6}}
 
+
+/* ---- Etapa 16: checklist dos cartões ---- */
+.kchk-wrap .kchk-sum{display:flex;align-items:center;gap:8px;margin-top:7px}
+.kchk-sum .kprog{flex:1;height:6px;margin:0}
+.kchk{margin:14px 0;padding:12px 14px;background:#fff;border:1px solid var(--line);border-radius:10px}
+.kchk .kprog{margin:8px 0}
+.kchk-item{display:flex;align-items:center;gap:6px;justify-content:space-between;border-top:1px solid var(--line)}
+.kchk-item:first-of-type{border-top:0}
+.kchk-item .chk{flex:1;min-width:0;overflow-wrap:anywhere}
+.kchk-item.feito .chk span{text-decoration:line-through;color:var(--mut)}
 </style>
 </head>
 <body>
@@ -2126,6 +2136,7 @@ async function telaQuadro(chave, a) {
   const idsVisiveis = new Set(QCAR.map(x => x.id));
   QETQ = e.data || [];
   QCAR_ETQ = (ce.data || []).filter(x => idsVisiveis.has(x.cartao_id));
+  await chkCarregar();
   const diretorio = d.data || [];
   QMEM = diretorio.filter(m => kanbanResponsavelElegivel(m, a));
   QMEM.sort((x, y) => x.nome.localeCompare(y.nome, 'pt-BR'));
@@ -2139,7 +2150,7 @@ function desenharQuadro() {
     const r = anotacao ? '' : nomeResp(x.responsavel);
     const st = anotacao ? null : statusKanban(x.status);
     return `<div class="kc ${anotacao ? 'kc-note' : ''}" ${ed ? 'draggable="true"' : ''} data-id="${x.id}" onclick="abrirCartao('${x.id}')"><b>${esc(x.titulo)}</b>${x.descricao ? `<div class="meta kd">${esc(x.descricao)}</div>` : ''}
-      <div class="kf">${anotacao ? '<span class="ktype note">Anotação</span>' : `<span class="kst ${st[1]}">${st[0]}</span>${htmlPrioridade(x.prioridade)}`}${linkOk(x.link) ? '<span class="tag x">Link</span>' : ''}${r ? `<span class="kr">${avatar(r, 20, FOTOS[x.responsavel])}${esc(r.split(' ')[0])}</span>` : ''}${!anotacao && x.prazo_em ? `<span class="meta ${kanbanPrazoVencido(x.prazo_em) && !['concluida','aguardando_aprovacao'].includes(x.status) ? 'kdeadline-late' : ''}">Prazo ${esc(kanbanPrazoBr(x.prazo_em))}</span>` : ''}</div>${htmlEtiquetas(x.id) ? `<div class="kcard-extra">${htmlEtiquetas(x.id)}</div>` : ''}</div>`;
+      <div class="kf">${anotacao ? '<span class="ktype note">Anotação</span>' : `<span class="kst ${st[1]}">${st[0]}</span>${htmlPrioridade(x.prioridade)}`}${linkOk(x.link) ? '<span class="tag x">Link</span>' : ''}${r ? `<span class="kr">${avatar(r, 20, FOTOS[x.responsavel])}${esc(r.split(' ')[0])}</span>` : ''}${!anotacao && x.prazo_em ? `<span class="meta ${kanbanPrazoVencido(x.prazo_em) && !['concluida','aguardando_aprovacao'].includes(x.status) ? 'kdeadline-late' : ''}">Prazo ${esc(kanbanPrazoBr(x.prazo_em))}</span>` : ''}</div>${htmlEtiquetas(x.id) ? `<div class="kcard-extra">${htmlEtiquetas(x.id)}</div>` : ''}${anotacao ? '' : resumoChk(x.id)}</div>`;
   };
   const col = c => {
     const l = QCAR.filter(x => x.coluna_id === c.id).sort(porPos);
@@ -2301,6 +2312,7 @@ function abrirCartao(id, col) {
     ${htmlEtiquetas(id) ? `<div class="kdetail-tags"><b>Etiquetas:</b>${htmlEtiquetas(id)}</div>` : ''}
     ${x.descricao ? `<div class="kdetail-description">${esc(x.descricao)}</div>` : '<p class="meta">Este cartão não possui descrição.</p>'}
     ${!anotacao && x.conclusao_observacao ? `<div class="kdetail-note"><b>Orientação ${areaAtual()?.interno ? 'da gestão' : 'do coordenador'}:</b><div>${esc(x.conclusao_observacao)}</div></div>` : ''}
+    ${anotacao ? '' : `<div id="kchk">${htmlChecklist(x)}</div>`}
     ${linkOk(x.link) ? `<div class="kdetail-link"><b>Link relacionado</b><a class="btnl sm sec" href="${esc(x.link)}" target="_blank" rel="noopener noreferrer">Abrir link em nova aba</a><div class="meta kdetail-url">${esc(x.link)}</div></div>` : ''}
     ${(podeIniciar || podeSolicitar || podeDecidir || podeReclassificar) ? `<div class="kactions">${podeIniciar ? `<button class="sm sec" onclick="kanbanIniciarTarefa('${id}')">Iniciar tarefa</button>` : ''}${podeSolicitar ? `<button class="sm" onclick="kanbanSolicitarConclusao('${id}')">${conclusaoDireta ? 'Concluir tarefa' : 'Solicitar conclusão'}</button>` : ''}${podeDecidir ? `<button class="sm" onclick="kanbanDecidirConclusao('${id}',true)">Aprovar conclusão</button><button class="sm bad" onclick="kanbanDecidirConclusao('${id}',false)">Devolver para ajustes</button>` : ''}</div>` : ''}
     ${podeReclassificar ? `<div class="kstatus-actions"><span class="meta" style="width:100%">Atualizar status da equipe:</span>${x.status !== 'pendente' ? `<button class="sm sec" onclick="kanbanGerenciarStatus('${id}','pendente')">Marcar A fazer</button>` : ''}${x.status !== 'em_andamento' ? `<button class="sm sec" onclick="kanbanGerenciarStatus('${id}','em_andamento')">Marcar Em andamento</button>` : ''}</div>` : ''}
@@ -2511,6 +2523,85 @@ async function excluirCartao() {
   const r = await sb.from('kanban_cartoes').delete().eq('id', QF.id);
   if (r.error) return nota('gerr', r.error.message);
   QF = null; telaArea();
+}
+
+/* ---------- Checklist dos cartões (Etapa 16) ---------- */
+let QCHK = [];
+const chkDe = id => QCHK.filter(i => i.cartao_id === id).sort(porPos);
+const chkProg = l => { const t = l.length, f = l.filter(i => i.concluido).length; return { t, f, pct: t ? Math.round(f * 100 / t) : 0 }; };
+const resumoChkInner = id => {
+  const l = chkDe(id); if (!l.length) return '';
+  const p = chkProg(l);
+  return `<div class="kchk-sum" title="Checklist"><span class="meta">☑ ${p.f}/${p.t}</span><span class="kprog"><i style="width:${p.pct}%"></i></span></div>`;
+};
+const resumoChk = id => `<div class="kchk-wrap" data-chk="${id}">${resumoChkInner(id)}</div>`;
+const chkPerm = x => { const ed = podeEditArea(areaAtual()), proprio = x.responsavel === EU.id; return { ed, marcar: (ed || proprio) && (ed || x.status !== 'concluida') }; };
+function htmlChecklist(x) {
+  const l = chkDe(x.id), p = chkProg(l), pm = chkPerm(x);
+  if (!l.length && !pm.ed) return '';
+  const linha = (i, k) => `<div class="kchk-item ${i.concluido ? 'feito' : ''}"><label class="chk"><input type="checkbox" ${i.concluido ? 'checked' : ''} ${pm.marcar ? '' : 'disabled'} onchange="chkMarcar('${i.id}',this.checked)"><span>${esc(i.texto)}</span></label>
+    ${pm.ed ? `<span class="ara"><button class="ib" aria-label="Subir item" ${k === 0 ? 'disabled' : ''} onclick="chkMover('${i.id}',-1)">↑</button><button class="ib" aria-label="Descer item" ${k === l.length - 1 ? 'disabled' : ''} onclick="chkMover('${i.id}',1)">↓</button><button class="ib" aria-label="Editar item" onclick="chkEditar('${i.id}')">${icS('edit')}</button><button class="ib del" aria-label="Excluir item" onclick="chkExcluir('${i.id}')">${icS('del')}</button></span>` : ''}</div>`;
+  return `<div class="kchk"><div class="top"><b>Checklist</b><span class="meta">${p.f}/${p.t} · ${p.pct}%</span></div>
+    ${l.length ? `<div class="kprog" role="progressbar" aria-label="Progresso do checklist" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${p.pct}"><i style="width:${p.pct}%"></i></div>` : ''}
+    ${l.map(linha).join('') || '<p class="meta">Nenhum item ainda.</p>'}
+    ${pm.ed ? `<div class="tb" style="margin-top:8px"><input id="kchk_novo" maxlength="200" placeholder="Novo item do checklist" onkeydown="if(event.key==='Enter'){event.preventDefault();chkAdicionar('${x.id}')}"><button class="sm" onclick="chkAdicionar('${x.id}')">Adicionar</button></div>` : ''}
+    <p class="err" id="kchk_e"></p>
+    <p class="meta">Concluir o checklist não conclui a tarefa: o envio e a aprovação continuam separados.</p></div>`;
+}
+function chkRender(id) {
+  const x = QCAR.find(c => c.id === id); if (!x) return;
+  const a = $('kchk'); if (a) a.innerHTML = htmlChecklist(x);
+  document.querySelectorAll('.kchk-wrap[data-chk="' + id + '"]').forEach(w => { w.innerHTML = resumoChkInner(id); });
+}
+async function chkAdicionar(cid) {
+  const el = $('kchk_novo'), t = el ? el.value.trim() : '';
+  if (!t) return nota('kchk_e', 'Escreva o item.');
+  if (chkDe(cid).length >= 30) return nota('kchk_e', 'Limite de 30 itens por cartão.');
+  const pos = chkDe(cid).reduce((m, i) => Math.max(m, i.pos), 0) + 1;
+  const r = await sb.from('kanban_checklist_itens').insert({ cartao_id: cid, texto: t.slice(0, 200), pos }).select('id,cartao_id,texto,concluido,pos').single();
+  if (r.error) return nota('kchk_e', 'Não consegui adicionar: ' + msg(r.error));
+  QCHK.push(r.data); chkRender(cid);
+  const n = $('kchk_novo'); if (n) n.focus();
+}
+async function chkMarcar(id, v) {
+  const i = QCHK.find(x => x.id === id); if (!i) return;
+  const r = await sb.rpc('kanban_checklist_marcar', { p_item: id, p_concluido: v });
+  if (!r.error) i.concluido = v;
+  chkRender(i.cartao_id);
+  if (r.error) nota('kchk_e', 'Não consegui atualizar o item: ' + msg(r.error));
+}
+async function chkEditar(id) {
+  const i = QCHK.find(x => x.id === id); if (!i) return;
+  const t = (prompt('Editar item do checklist:', i.texto) || '').trim(); if (!t || t === i.texto) return;
+  const r = await sb.from('kanban_checklist_itens').update({ texto: t.slice(0, 200) }).eq('id', id);
+  if (!r.error) i.texto = t.slice(0, 200);
+  chkRender(i.cartao_id);
+  if (r.error) nota('kchk_e', 'Não consegui editar: ' + msg(r.error));
+}
+async function chkExcluir(id) {
+  const i = QCHK.find(x => x.id === id); if (!i || !confirm('Excluir este item do checklist?')) return;
+  const r = await sb.from('kanban_checklist_itens').delete().eq('id', id);
+  if (!r.error) QCHK = QCHK.filter(x => x.id !== id);
+  chkRender(i.cartao_id);
+  if (r.error) nota('kchk_e', 'Não consegui excluir: ' + msg(r.error));
+}
+async function chkMover(id, dir) {
+  const i = QCHK.find(x => x.id === id); if (!i) return;
+  const l = chkDe(i.cartao_id), k = l.findIndex(x => x.id === id), alvo = k + dir;
+  if (alvo < 0 || alvo >= l.length) return;
+  const pos = dir < 0 ? (l[alvo - 1] ? (l[alvo - 1].pos + l[alvo].pos) / 2 : l[alvo].pos - 1)
+                      : (l[alvo + 1] ? (l[alvo].pos + l[alvo + 1].pos) / 2 : l[alvo].pos + 1);
+  const r = await sb.from('kanban_checklist_itens').update({ pos }).eq('id', id);
+  if (!r.error) i.pos = pos;
+  chkRender(i.cartao_id);
+  if (r.error) nota('kchk_e', 'Não consegui reordenar: ' + msg(r.error));
+}
+async function chkCarregar() {
+  const ids = QCAR.filter(x => (x.tipo || 'tarefas') === 'tarefas').map(x => x.id), blocos = [];
+  for (let n = 0; n < ids.length; n += 80) blocos.push(ids.slice(n, n + 80));
+  const rs = await Promise.all(blocos.map(b => sb.from('kanban_checklist_itens').select('id,cartao_id,texto,concluido,pos').in('cartao_id', b)));
+  QCHK = [];
+  rs.forEach(r => { if (r.error) console.warn('Checklist indisponível:', r.error.message); else QCHK.push(...(r.data || [])); });
 }
 
 sb.auth.getSession().then(({ data }) => data.session ? iniciar() : telaLogin());
