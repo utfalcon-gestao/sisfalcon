@@ -850,11 +850,12 @@ async function excluirReun(id) {
 /* ---------- Nova reunião ---------- */
 function escoposPermitidos() {
   const gers = [...new Set(AREAS.map(a => a.gerencia))], ars = AREAS.map(a => a.area);
-  if (CG.alcance === 'Todos') return ['Geral', 'Gestão', ...gers, ...ars];
-  if (CG.alcance === 'Gerência') return ['Gestão', ...(EU.gerencia ? [EU.gerencia, ...AREAS.filter(a => a.gerencia === EU.gerencia).map(a => a.area)] : [])];
+  if (CG.alcance === 'Todos') return ['Geral', 'Gestão', 'Coordenadores', ...gers, ...ars];
+  if (CG.alcance === 'Gerência') return ['Gestão', 'Coordenadores', ...(EU.gerencia ? [EU.gerencia, ...AREAS.filter(a => a.gerencia === EU.gerencia).map(a => a.area)] : [])];
   return EU.area ? [EU.area] : [];
 }
-const rotuloEscopo = e => e === 'Geral' ? 'Geral (todos os membros)' : e === 'Gestão' ? 'Gestão (capitão, vice e gerentes)' : AREAS.some(a => a.gerencia === e) && !AREAS.some(a => a.area === e) ? 'Gerência ' + e : e;
+const nomeEscopo = e => e === 'Projetos' ? 'Coordenadoria de Projetos' : e === 'Administrativo' ? 'Coordenadoria do Administrativo' : e;
+const rotuloEscopo = e => e === 'Geral' ? 'Geral (todos os membros)' : e === 'Gestão' ? 'Gestão (capitão, vice e gerentes)' : e === 'Coordenadores' ? 'Coordenadores (Projetos e Administrativo)' : nomeEscopo(e);
 function telaNova() {
   const d = new Date(Date.now() - 3 * 3600000), horaPadrao = String(d.getUTCHours()).padStart(2, '0') + ':' + String(Math.floor(d.getUTCMinutes() / 15) * 15).padStart(2, '0');
   $('ct').innerHTML = `<section><h3>Nova reunião</h3><p class="meta">A reunião abre para confirmação de presença. Ao encerrá-la, ela entra no cálculo da frequência. Reunião do tipo Geral também vai para o Google Agenda.</p>
