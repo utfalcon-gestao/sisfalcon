@@ -1702,8 +1702,14 @@ let HON_T = [{ nome: 'Menção honrosa', cor: '#E8710A', so_ano: false }, { nome
 async function carregarTipos() { const r = await sb.from('honraria_tipos').select('nome,cor,so_ano').order('criado_em'); if (!r.error && r.data && r.data.length) HON_T = r.data; }
 const tipoHon = n => HON_T.find(t => t.nome === n) || { nome: n, cor: '#E8710A', so_ano: false };
 const dataHon = x => tipoHon(x.tipo).so_ano ? String(x.data).slice(0, 4) : dataBr2(x.data);
+const iconeHon = tipo => { const n = String(tipo || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); return /competi/.test(n) ? 'aviao' : /\bbone\b/.test(n) ? 'bone' : 'medalha'; };
 const medalha = (tipo, px) => {
-  const c = tipoHon(tipo).cor;
+  const c = tipoHon(tipo).cor, ic = iconeHon(tipo);
+  if (ic === 'aviao') return `<svg class="med" viewBox="0 0 48 58" width="${px}" height="${Math.round(px * 58 / 48)}" aria-hidden="true">
+    <g transform="rotate(-35 24 29)" fill="${c}"><path d="M24 4c2 0 3 2 3 5v14l17 9v5l-17-4v10l5 4v4l-8-2-8 2v-4l5-4V33l-17 4v-5l17-9V9c0-3 1-5 3-5z"/></g></svg>`;
+  if (ic === 'bone') return `<svg class="med" viewBox="0 0 48 58" width="${px}" height="${Math.round(px * 58 / 48)}" aria-hidden="true">
+    <path d="M7 38C7 24 14 15 25 15s17 9 17 23z" fill="${c}"/><path d="M4 40c10-3 26-3 39 0 3 1 3 5 0 5-13-2-27-2-39 0-2 0-2-4 0-5z" fill="${c}" opacity=".7"/>
+    <circle cx="25" cy="14" r="2.6" fill="${c}"/><path d="M25 16v21M16 19c-3 5-4 11-4 19M34 19c3 5 4 11 4 19" stroke="#fff" stroke-width="1.2" fill="none" opacity=".6"/></svg>`;
   return `<svg class="med" viewBox="0 0 48 58" width="${px}" height="${Math.round(px * 58 / 48)}" aria-hidden="true">
     <path d="M13 1h9l5 20h-9z" fill="${c}" opacity=".8"/><path d="M35 1h-9l-5 20h9z" fill="${c}" opacity=".55"/>
     <circle cx="24" cy="36" r="17" fill="${c}"/><circle cx="24" cy="36" r="13" fill="none" stroke="#fff" stroke-width="1.5" opacity=".85"/>
