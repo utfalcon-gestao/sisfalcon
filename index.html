@@ -750,12 +750,28 @@ button.grp:hover{background:#f3f4f6}button.grp::after{content:"+"}button.grp[ari
 @container (max-width:459px){.cn{display:none}}
 .side nav{overflow-x:hidden}.side .nv{max-width:100%;min-width:0}.side .nv span{min-width:0;overflow-wrap:anywhere;text-align:left}
 .grid-stack{margin:0 -7px}.grid-stack-item-content{overflow:hidden!important}
-.wb{container-type:inline-size;display:flow-root}.wb section,.wb .bloco{margin:0}.wb h2:first-child{margin-top:0}
-.wb .kpi{width:100%;padding:clamp(14px,6cqw,34px)}.wb .kpi .n{font-size:clamp(1.6rem,15cqw,4rem)}
+.wb{container:peca/size;height:100%;overflow:hidden auto}
+.wb section,.wb .bloco{margin:0}.wb>section,.wb>div>section{min-height:100cqh;padding:14px 16px}.wb h2:first-child{margin-top:0}
 [data-id="b_tar"] .wb{cursor:pointer}
-.tam{display:none;gap:4px;flex-wrap:wrap;margin-bottom:6px}.editando .tam{display:flex}
-.editando .grid-stack-item-content{outline:2px dashed var(--or);outline-offset:-2px;border-radius:10px;cursor:move;background:#fff7ed}
-.editando .tam~*{pointer-events:none}.editando .tam{padding:6px 6px 0}
+/* frequência: um número, dois ou os quatro, conforme o espaço */
+#w_freq .kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;margin:0;height:100cqh;background:#fff;border:1px solid var(--line);border-radius:var(--r)}
+#w_freq .kpi{border:0;box-shadow:none;background:none;padding:8px 14px;display:flex;flex-direction:column;justify-content:center;min-height:0}
+#w_freq .kpi .n{font-size:clamp(1.5rem,min(8cqw,34cqh),4rem)}
+@container peca (max-width:620px){#w_freq .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}#w_freq .kpi .s{display:none}}
+@container peca (max-width:620px) and (max-height:200px){#w_freq .kpis>:nth-child(n+3){display:none}#w_freq .kpi .n{font-size:clamp(1.4rem,14cqw,2.4rem)}}
+@container peca (max-width:260px){#w_freq .kpis{grid-template-columns:1fr}#w_freq .kpi .n{font-size:2.2rem}}
+@container peca (max-width:260px) and (max-height:200px){#w_freq .kpis>:nth-child(n+2){display:none}}
+/* versões resumidas */
+@container peca (max-width:380px){.wb section{padding:12px!important;font-size:.84rem}.wb h3{font-size:.86rem;margin-bottom:6px}.kmy-task-desc,.kmy-task-origin,.pa .pd,.pa .btnl,.kmy-task-actions{display:none}.pdt{width:36px;height:40px}.wb .pr.top{flex-wrap:wrap;gap:6px}}
+@container peca (max-height:240px){.wb section{padding:10px 14px!important}.wb h3{margin-bottom:4px}.kmy-task-desc,.kmy-task-origin,.kmy-task-actions,.pa .pd,.pa .btnl{display:none}.pa,.wb .pr.top{padding:6px 0}.pdt{width:36px;height:38px}}
+/* calendário preenche o bloco */
+#cal{display:flex;flex-direction:column;height:100cqh;overflow:auto}#cal .cg{flex:1;grid-auto-rows:minmax(0,1fr);grid-template-rows:auto}#cal .cd{min-height:0;overflow:hidden}
+@container peca (max-height:460px){#cal .lgd{display:none}#cal .calh{margin-bottom:4px}#cal .cd{padding:2px 4px;font-size:.72rem}#cal .cd span{margin-top:1px}#cal .cn{display:none}#cal .cd u{display:inline-block;width:6px;height:6px}}
+@container peca (max-width:340px){#cal{padding:8px!important}#cal .cg{gap:2px}#cal .cd{padding:1px;text-align:center}}
+.tira{display:none;position:absolute;top:-6px;right:-6px;z-index:5;width:26px;height:26px;padding:0;border-radius:99px;background:var(--ink);line-height:1}
+.editando .tira{display:block}.editando .grid-stack-item-content{overflow:visible!important;cursor:move}
+.editando .wb{pointer-events:none;outline:2px solid var(--or);border-radius:var(--r)}
+.editando .ui-resizable-se{width:22px;height:22px;background:#fff;border:2px solid var(--or);border-radius:99px;z-index:6}
 </style>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/gridstack@12.1.2/dist/gridstack.min.css">
 <script src="https://cdn.jsdelivr.net/npm/gridstack@12.1.2/dist/gridstack-all.js"></script>
@@ -1153,38 +1169,36 @@ function casca() {
 }
 
 /* ---------- Início personalizável (salvo no navegador e no Supabase) ---------- */
-// id, nome, x, y, largura padrão (de 12) e larguras P, M, G
-const PECAS = [['k1', 'Frequência 12 meses', 0, 0, 3], ['k2', 'Frequência 6 meses', 3, 0, 3], ['k3', 'Situação', 6, 0, 3], ['k4', 'Faltas sem justificativa', 9, 0, 3],
-  ['b_tar', 'Minhas tarefas', 0, 20, 7], ['b_pend', 'Pendências', 7, 20, 5], ['cal', 'Calendário', 0, 60, 7], ['prox', 'Próximas atividades', 7, 60, 5]];
-const TAMANHOS = id => id[0] === 'k' ? [2, 3, 6] : [4, 6, 12];
+// id, nome, x, y, largura (de 12), altura, largura mínima, altura mínima
+const PECAS = [['freq', 'Frequência', 0, 0, 12, 2, 2, 2], ['b_tar', 'Minhas tarefas', 0, 2, 7, 5, 3, 2], ['b_pend', 'Pendências', 7, 2, 5, 5, 3, 2],
+  ['cal', 'Calendário', 0, 7, 7, 7, 3, 4], ['prox', 'Próximas atividades', 7, 7, 5, 7, 3, 2]];
 let GRADE = null, EDITANDO = false;
-const htmlGrade = () => `<div class="grid-stack" id="grade">${PECAS.map(([id, nome, x, y, w]) => `<div class="grid-stack-item" data-id="${id}" gs-id="${id}" gs-x="${x}" gs-y="${y}" gs-w="${w}" gs-h="12" gs-min-w="${TAMANHOS(id)[0]}">
-  <div class="grid-stack-item-content"><div class="wb"><div class="tam">${['P', 'M', 'G'].map((t, i) => `<button class="sec sm" data-w="${TAMANHOS(id)[i]}">${t}</button>`).join('')}<button class="sec sm" data-w="0">Esconder</button></div>${
-  id[0] === 'k' ? `<div id="w_${id}"><span class="sk"></span></div>` : id === 'cal' || id === 'prox' ? `<section id="${id}"></section>` : `<div id="${id}"><span class="sk alto"></span></div>`}</div></div></div>`).join('')}</div>`;
+const htmlGrade = () => `<div class="grid-stack" id="grade">${PECAS.map(([id, nome, x, y, w, h, mw, mh]) => `<div class="grid-stack-item" data-id="${id}" gs-id="${id}" gs-x="${x}" gs-y="${y}" gs-w="${w}" gs-h="${h}" gs-min-w="${mw}" gs-min-h="${mh}">
+  <div class="grid-stack-item-content"><button class="tira" aria-label="Esconder ${nome}">×</button><div class="wb">${
+  id === 'freq' ? '<div id="w_freq"><span class="sk"></span></div>' : id === 'cal' || id === 'prox' ? `<section id="${id}"></section>` : `<div id="${id}"><span class="sk alto"></span></div>`}</div></div></div>`).join('')}</div>`;
 const pecaEl = id => document.querySelector(`#ct [data-id="${id}"]`);
 const escondidas = () => lerLocal('inicio').fora || [];
 function aplicarInicio() {
   if (!GRADE || !document.getElementById('grade')) return;
-  const c = lerLocal('inicio'), pos = c.pos || {}, fora = c.fora || [];
+  const c = lerLocal('inicio'), pos = c.v === 3 ? c.pos : {}, fora = c.fora || [];
   GRADE.batchUpdate();
-  PECAS.forEach(([id, , x, y, w]) => {
+  PECAS.forEach(([id, , x, y, w, h]) => {
     const el = pecaEl(id); if (!el) return;
     if (fora.includes(id)) { if (el.gridstackNode) GRADE.removeWidget(el, false); el.style.display = 'none'; return; }
     el.style.display = ''; if (!el.gridstackNode) GRADE.makeWidget(el);
-    if (GRADE.getColumn() === 12) GRADE.update(el, pos[id] || { x, y, w });
+    if (GRADE.getColumn() === 12) GRADE.update(el, pos[id] || { x, y, w, h });
   });
   GRADE.batchUpdate(false);
-  ajustarAlturas(); listarEscondidas();
+  listarEscondidas();
 }
-const ajustarAlturas = () => requestAnimationFrame(() => GRADE && GRADE.getGridItems().forEach(el => GRADE.resizeToContent(el)));
 function guardarGrade(fora) {
-  const c = lerLocal('inicio'), pos = c.pos || {};
-  if (GRADE.getColumn() === 12) GRADE.engine.nodes.forEach(n => pos[n.id] = { x: n.x, y: n.y, w: n.w });
-  salvarInicio({ pos, fora: fora || c.fora || [] });
+  const c = lerLocal('inicio'), pos = c.v === 3 ? c.pos : {};
+  if (GRADE.getColumn() === 12) GRADE.engine.nodes.forEach(n => pos[n.id] = { x: n.x, y: n.y, w: n.w, h: n.h });
+  salvarInicio({ v: 3, pos, fora: fora || c.fora || [] });
 }
 function listarEscondidas() {
   const p = $('pers'); if (!p) return;
-  p.innerHTML = EDITANDO ? `<p class="meta">Arraste os blocos para qualquer lugar. Puxe as laterais ou escolha P, M ou G. ${PECAS.filter(x => escondidas().includes(x[0])).map(x => `<button class="sec sm" onclick="mostrarPeca('${x[0]}')">+ ${x[1]}</button>`).join(' ')} <button class="sec sm" onclick="salvarInicio({});aplicarInicio()">Restaurar padrão</button></p>` : '';
+  p.innerHTML = EDITANDO ? `<p class="meta">Arraste para mover e puxe o canto para redimensionar. ${PECAS.filter(x => escondidas().includes(x[0])).map(x => `<button class="sec sm" onclick="mostrarPeca('${x[0]}')">+ ${x[1]}</button>`).join(' ')} <button class="sec sm" onclick="salvarInicio({});aplicarInicio()">Restaurar padrão</button></p>` : '';
 }
 function mostrarPeca(id) { guardarGrade(escondidas().filter(x => x !== id)); aplicarInicio(); }
 function editarInicio(ligar) {
@@ -1193,28 +1207,24 @@ function editarInicio(ligar) {
   $('ct').classList.toggle('editando', ligar);
   b.textContent = ligar ? '✓ Concluir' : '✎ Personalizar';
   b.onclick = () => editarInicio(!ligar);
-  GRADE.setStatic(!ligar); listarEscondidas(); ajustarAlturas();
+  GRADE.setStatic(!ligar); listarEscondidas();
 }
 function montarGrade() {
   EDITANDO = false; GRADE = null;
   if (!window.GridStack) return;   // sem a biblioteca, os blocos ficam empilhados
-  GRADE = GridStack.init({ column: 12, cellHeight: 10, margin: 7, sizeToContent: true, staticGrid: true, animate: true,
-    resizable: { handles: 'e,w' }, columnOpts: { breakpoints: [{ w: 700, c: 1 }] } }, $('grade'));
-  GRADE.on('dragstop resizestop', () => { guardarGrade(); ajustarAlturas(); });
-  const olho = new ResizeObserver(ajustarAlturas);
-  $('grade').querySelectorAll('.wb').forEach(x => olho.observe(x));
+  GRADE = GridStack.init({ column: 12, cellHeight: 72, margin: 7, staticGrid: true, animate: true, alwaysShowResizeHandle: true,
+    resizable: { handles: 'e,s,se' }, columnOpts: { breakpoints: [{ w: 700, c: 1 }] } }, $('grade'));
+  GRADE.on('dragstop resizestop', () => guardarGrade());
   $('grade').onclick = e => {
     const peca = e.target.closest('.grid-stack-item'); if (!peca) return;
-    const id = peca.dataset.id, t = e.target.closest('.tam button');
-    if (t) {
-      if (+t.dataset.w) { GRADE.update(peca, { w: +t.dataset.w }); guardarGrade(); ajustarAlturas(); }
-      else { guardarGrade([...escondidas(), id]); aplicarInicio(); }
-    } else if (!EDITANDO && id === 'b_tar' && !e.target.closest('a,button,input,label,[onclick]')) irPara('tar');
+    const id = peca.dataset.id;
+    if (e.target.closest('.tira')) { guardarGrade([...escondidas(), id]); aplicarInicio(); }
+    else if (!EDITANDO && id === 'b_tar' && !e.target.closest('a,button,input,label,[onclick]')) irPara('tar');
   };
   aplicarInicio();
 }
 function espalharIndicadores() {
-  [...document.querySelectorAll('#b_freq .kpis>*')].forEach((k, i) => { const d = $('w_k' + (i + 1)); if (d) d.replaceChildren(k); });
+  const k = document.querySelector('#b_freq .kpis'), d = $('w_freq'); if (d) d.replaceChildren(...(k ? [k] : []));
 }
 
 // Sincronização: o navegador guarda uma cópia; o Supabase leva a escolha para os outros aparelhos.
