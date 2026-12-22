@@ -358,9 +358,8 @@ section>.pr.top:first-of-type{border-top:0}
 .kativ-item{padding:8px 0;border-top:1px solid var(--line);font-size:.88rem;overflow-wrap:anywhere}
 .kativ-item:first-child{border-top:0}
 
-/* ---- Comunidade (visual do antigo Twitter) ----
-   Para trocar o azul pela cor da equipe, mude só --tw e --twd na linha abaixo (laranja: #E8710A e #B85408). */
-.twt{--tw:#1da1f2;--twd:#1a91da;--twl:rgba(29,161,242,.1);--tl:#e6ecf0;--tg:#657786;--tk:#14171a;--tp:#e0245e;--tpl:rgba(224,36,94,.1);
+/* ---- Comunidade (visual do antigo Twitter, nas cores da equipe) ---- */
+.twt{--tw:#E8710A;--twd:#B85408;--twdd:#9c4506;--twl:rgba(232,113,10,.1);--tl:#e6ecf0;--tg:#657786;--tk:#14171a;--tp:#e0245e;--tpl:rgba(224,36,94,.1);--tr:#17bf63;--trl:rgba(23,191,99,.1);
   max-width:600px;margin:0 auto;background:#fff;border:1px solid var(--tl);color:var(--tk);
   font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Helvetica,Arial,sans-serif;font-size:15px;line-height:20px}
 .main:has(.twt) .phd{display:none}
@@ -376,9 +375,9 @@ section>.pr.top:first-of-type{border-top:0}
 .tcbar{display:flex;align-items:center;justify-content:space-between;margin-top:6px}
 .twt button.tib{background:transparent;color:var(--tw);border:0;padding:8px;border-radius:50%;display:flex;align-items:center;justify-content:center;margin-left:-8px}
 .twt button.tib:hover{background:var(--twl)}
-.twt button.tpost{background:var(--tw);color:#fff;border:0;border-radius:999px;padding:9px 18px;font-size:15px;line-height:20px;font-weight:700}
-.twt button.tpost:hover{background:var(--twd)}
-.twt button.tpost:disabled{opacity:.5;cursor:default;background:var(--tw)}
+.twt button.tpost{background:var(--twd);color:#fff;border:0;border-radius:999px;padding:9px 18px;font-size:15px;line-height:20px;font-weight:700}
+.twt button.tpost:hover{background:var(--twdd)}
+.twt button.tpost:disabled{opacity:.5;cursor:default;background:var(--twd)}
 .cprev{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 4px}
 .cpv{position:relative}
 .cpv img{width:96px;height:96px;object-fit:cover;border-radius:14px;border:1px solid var(--tl);display:block}
@@ -400,9 +399,9 @@ section>.pr.top:first-of-type{border-top:0}
 .twt .twm button{display:flex;align-items:center;gap:10px;width:100%;background:#fff;color:var(--tp);font-weight:700;font-size:15px;padding:12px 16px;border:0;border-radius:0;text-align:left}
 .twt .twm button:hover{background:#f5f8fa}
 .tw-x{margin-top:2px;white-space:pre-wrap;word-break:break-word;overflow-wrap:anywhere;color:var(--tk)}
-.tw-x a{color:var(--tw);text-decoration:none}
+.tw-x a{color:var(--twd);text-decoration:none}
 .tw-x a:hover{text-decoration:underline}
-.tw-x .hs{color:var(--tw)}
+.tw-x .hs{color:var(--twd)}
 /* fotos */
 .cimgs{display:grid;gap:2px;margin-top:10px;border-radius:16px;overflow:hidden;border:1px solid var(--tl);aspect-ratio:16/9;grid-template-columns:1fr}
 .cimgs.n2,.cimgs.n3,.cimgs.n4{grid-template-columns:1fr 1fr}
@@ -414,13 +413,15 @@ section>.pr.top:first-of-type{border-top:0}
 .cimg:hover{background:#e6ecf0}
 .cimg img{width:100%;height:100%;object-fit:cover;display:block}
 /* ações */
-.cact{display:flex;gap:clamp(36px,14vw,100px);margin:4px 0 0 -8px}
+.cact{display:flex;justify-content:space-between;max-width:300px;margin:4px 0 0 -8px}
 .twt button.ta{background:transparent;color:var(--tg);border:0;padding:0;font-size:13px;font-weight:400;display:flex;align-items:center;gap:2px;border-radius:999px}
 .ta .ti{display:flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:50%}
 .ta span.n{min-width:8px}
 .twt button.ta:hover{background:transparent}
 .ta-r:hover{color:var(--tw)}
 .ta-r:hover .ti{background:var(--twl)}
+.ta-t:hover{color:var(--tr)}
+.ta-t:hover .ti{background:var(--trl)}
 .ta-l:hover{color:var(--tp)}
 .ta-l:hover .ti{background:var(--tpl)}
 .twt button.ta.on{color:var(--tp)}
@@ -434,15 +435,28 @@ section>.pr.top:first-of-type{border-top:0}
 .tw-nc{margin:0;padding:10px 0;color:var(--tg)}
 .trc{display:flex;gap:10px;align-items:center;padding:10px 0 6px;border-top:1px solid var(--tl)}
 .twt .trc input{border:1px solid var(--tl);border-radius:999px;padding:8px 14px;background:#f5f8fa;font:inherit}
-.twt .trc input:focus{border-color:var(--tw);box-shadow:0 0 0 1px var(--tw);background:#fff;outline:0}
-.twt button.trb{flex:none;background:var(--tw);color:#fff;border:0;border-radius:999px;padding:7px 14px;font-weight:700;font-size:14px}
-.twt button.trb:hover{background:var(--twd)}
+.twt .trc input:focus{border-color:var(--twd);box-shadow:0 0 0 1px var(--twd);background:#fff;outline:0}
+.twt button.trb{flex:none;background:var(--twd);color:#fff;border:0;border-radius:999px;padding:7px 14px;font-weight:700;font-size:14px}
+.twt button.trb:hover{background:var(--twdd)}
 .twt button.trb:disabled{opacity:.5}
+/* retweet com comentário */
+.twe{border:1px solid var(--tl);border-radius:12px;padding:10px 12px;margin-top:10px}
+.twe .tw-h{gap:6px}
+.twe .tw-x{margin-top:4px}
+.twe-i{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:8px;margin-top:8px;background:#e6ecf0}
+.twe-x{color:var(--tg);background:#f5f8fa}
+.rtb{border-top:1px solid var(--tl);margin-top:4px;padding:10px 0 6px}
+.rtc{display:flex;gap:10px}
+.twt .rtc textarea{flex:1;min-width:0;border:0;border-radius:0;padding:6px 0;font:inherit;font-size:17px;line-height:24px;resize:none;min-height:48px;max-height:240px;background:transparent;color:var(--tk)}
+.twt .rtc textarea:focus{outline:0;border:0;box-shadow:none}
+.rtf{display:flex;justify-content:flex-end;align-items:center;gap:6px;margin-top:8px}
+.twt button.tcan{background:none;color:var(--tg);border:0;font-weight:600;font-size:14px;padding:7px 10px}
+.twt button.tcan:hover{background:none;color:var(--tk)}
 /* vazio e carregar mais */
 .tw-empty{padding:40px 24px;text-align:center;color:var(--tg)}
 .tw-empty b{display:block;font-size:20px;color:var(--tk);margin-bottom:4px}
 .tw-empty p{margin:0}
-.twt button.tmore{display:block;width:100%;background:#fff;color:var(--tw);border:0;border-radius:0;padding:16px;font-size:15px;font-weight:400}
+.twt button.tmore{display:block;width:100%;background:#fff;color:var(--twd);border:0;border-radius:0;padding:16px;font-size:15px;font-weight:400}
 .twt button.tmore:hover{background:#f5f8fa}
 .cview{position:fixed;inset:0;background:rgba(17,24,39,.88);z-index:100;display:flex;align-items:center;justify-content:center;padding:16px;cursor:zoom-out}
 .cview img{max-width:100%;max-height:100%;border-radius:8px}
@@ -2778,7 +2792,7 @@ async function comprimir(file) {
   } finally { URL.revokeObjectURL(url); }
 }
 
-function telaCom() {
+async function telaCom() {
   COM = { posts: [], proximo: '', anexos: [], carregando: false, abertos: {}, enviando: false };
   $('ct').innerHTML = `<div class="twt"><div class="twh">Comunidade</div>
     <div class="tcomp">${avatar(EU.nome, 48, FOTOS[EU.id])}<div class="tcb">
@@ -2788,6 +2802,8 @@ function telaCom() {
       <input id="cm_f" type="file" accept="image/*" multiple hidden onchange="comEscolher(this)">
       <button class="tpost" id="cm_pb" onclick="comPublicar()" disabled>Publicar</button></div></div></div>
     <div id="cm_feed"></div><div id="cm_mais"></div></div>`;
+  try { const fo = await sb.from('fotos').select('membro_id,foto'); (fo.data || []).forEach(x => { FOTOS[x.membro_id] = x.foto; }); } catch (e) {}
+  if (!$('cm_feed')) return;
   comCarregar(true);
 }
 function comAuto(el) { el.style.height = 'auto'; el.style.height = Math.min(el.scrollHeight, 300) + 'px'; }
@@ -2844,6 +2860,7 @@ async function comCarregar(reset) {
 const TWI = {
   resp: '<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/>',
   cur: '<path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21.2l7.8-7.7 1-1.1a5.5 5.5 0 0 0 0-7.8z"/>',
+  rt: '<path d="M17 1l4 4-4 4"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><path d="M7 23l-4-4 4-4"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/>',
   img: '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/>',
   lixo: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>'
 };
@@ -2859,13 +2876,17 @@ const twTexto = t => esc(t).replace(/(https?:\/\/(?:(?!&quot;|&#39;|&lt;|&gt;)\S
   return pre + `<span class="hs">${tag}</span>`;
 });
 
-const comAcoes = p => `<button class="ta ta-r" aria-label="Comentários" onclick="comComents('${p.id}')"><span class="ti">${twi('resp', 18)}</span><span class="n">${p.comentarios || ''}</span></button><button class="ta ta-l ${p.curti ? 'on' : ''}" aria-label="${p.curti ? 'Descurtir' : 'Curtir'}" onclick="comCurtir('${p.id}')"><span class="ti">${twi('cur', 18, p.curti)}</span><span class="n">${p.curtidas || ''}</span></button>`;
+const comAcoes = p => `<button class="ta ta-r" aria-label="Comentários" onclick="comComents('${p.id}')"><span class="ti">${twi('resp', 18)}</span><span class="n">${p.comentarios || ''}</span></button><button class="ta ta-t" aria-label="Retweetar com comentário" title="Retweetar com comentário" onclick="comRT('${p.id}')"><span class="ti">${twi('rt', 18)}</span><span class="n">${p.retweets || ''}</span></button><button class="ta ta-l ${p.curti ? 'on' : ''}" aria-label="${p.curti ? 'Descurtir' : 'Curtir'}" onclick="comCurtir('${p.id}')"><span class="ti">${twi('cur', 18, p.curti)}</span><span class="n">${p.curtidas || ''}</span></button>`;
+// Publicação citada dentro de outra (retweet com comentário). x pode ser uma publicação ou o objeto "cita".
+const comEmbed = x => x.apagada ? '<div class="twe twe-x">Esta publicação não está mais disponível.</div>'
+  : `<div class="twe"><div class="tw-h">${avatar(x.autor_nome, 20, FOTOS[x.autor_id])}<b class="tw-n">${esc(x.autor_nome)}</b><span class="tw-t">· ${comTempo(x.criado_em)}</span></div>${x.texto ? `<div class="tw-x">${twTexto(x.texto)}</div>` : ''}${x.midias && x.midias.length ? `<img class="twe-i" alt="" data-img="${esc(x.midias[0].mini || x.midias[0].id)}">` : ''}</div>`;
 const comCard = p => `<article class="tw" id="cp_${p.id}">
   <div class="tw-av">${avatar(p.autor_nome, 48, FOTOS[p.autor_id])}</div>
   <div class="tw-b"><div class="tw-h"><b class="tw-n">${esc(p.autor_nome)}</b><span class="tw-t">· ${comTempo(p.criado_em)}</span><span class="tw-sp"></span>${p.pode_apagar ? `<span class="tw-mw"><button class="tw-mo" aria-label="Mais opções" onclick="comMenu(event,'${p.id}')">${TWI_MAIS}</button></span>` : ''}</div>
   ${p.texto ? `<div class="tw-x">${twTexto(p.texto)}</div>` : ''}
   ${p.midias.length ? `<div class="cimgs n${p.midias.length}">${p.midias.map(m => `<button class="cimg" aria-label="Abrir foto" onclick="comAbrirImg('${esc(m.id)}')"><img alt="" data-img="${esc(m.mini || m.id)}"></button>`).join('')}</div>` : ''}
-  <div class="cact">${comAcoes(p)}</div><div id="cc_${p.id}"></div></div></article>`;
+  ${p.cita ? comEmbed(p.cita) : ''}
+  <div class="cact">${comAcoes(p)}</div><div id="rt_${p.id}"></div><div id="cc_${p.id}"></div></div></article>`;
 function comDesenhar() {
   const f = $('cm_feed'); if (!f) return;
   COM.abertos = {};
@@ -2881,6 +2902,24 @@ function comMenu(ev, id) {
   const m = document.createElement('div'); m.className = 'twm';
   m.innerHTML = `<button onclick="comApagar('${id}')">${twi('lixo', 18)}Apagar publicação</button>`;
   w.appendChild(m);
+}
+function comRT(id) {
+  const box = $('rt_' + id); if (!box) return;
+  if (box.innerHTML) { box.innerHTML = ''; return; }
+  const p = COM.posts.find(x => x.id === id); if (!p) return;
+  box.innerHTML = `<div class="rtb"><div class="rtc">${avatar(EU.nome, 32, FOTOS[EU.id])}<textarea id="rt_t_${id}" rows="2" maxlength="2000" placeholder="Adicione um comentário" oninput="comAuto(this)"></textarea></div>
+    ${comEmbed(p)}<p class="err" id="rt_e_${id}"></p>
+    <div class="rtf"><button class="tcan" onclick="$('rt_${id}').innerHTML=''">Cancelar</button><button class="trb" onclick="comRTEnviar('${id}', this)">Retweetar</button></div></div>`;
+  comImagens(); $('rt_t_' + id).focus();
+}
+async function comRTEnviar(id, b) {
+  const t = $('rt_t_' + id).value.trim();
+  if (!t) return nota('rt_e_' + id, 'Escreva um comentário para retweetar.');
+  b.disabled = true;
+  try {
+    await comApi('publicar', { texto: t, midias: [], cita_id: id });
+    await comCarregar(true); window.scrollTo({ top: 0, behavior: 'smooth' });
+  } catch (e) { b.disabled = false; nota('rt_e_' + id, msg(e)); }
 }
 document.addEventListener('click', () => document.querySelectorAll('.twm').forEach(m => m.remove()));
 
