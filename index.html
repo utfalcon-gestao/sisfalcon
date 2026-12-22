@@ -321,6 +321,7 @@ section>.pr.top:first-of-type{border-top:0}
 .kprev{display:none;position:absolute;left:100%;top:8px;z-index:6;min-width:190px;max-width:260px;background:#fff;color:var(--ink);border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 30px rgba(16,24,40,.16);padding:10px 12px;text-align:left;font-style:normal;font-size:.83rem;font-weight:500}
 .kprev i{display:block;font-style:normal;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:2px 0}
 .kstrip:hover>.kprev,.kstrip:focus-visible>.kprev{display:block}
+.kfora{flex:0 0 190px;position:sticky;right:0;align-self:stretch;min-height:160px;display:flex;align-items:center;justify-content:center;text-align:center;padding:16px;border:2px dashed var(--or);border-radius:12px;background:#fff4e8;color:var(--ord);font-weight:600;font-size:.85rem}
 .kbox-b{display:flex;gap:8px;align-items:flex-start}
 .kbox-b>.kstrip{align-self:stretch}
 @media(hover:hover){.kcol .kh .ib{opacity:0}.kcol:hover .kh .ib,.kcol:focus-within .kh .ib{opacity:1}}
@@ -3842,7 +3843,7 @@ desenharQuadro = function () {
   QCOL.forEach(c => {
     const el = document.querySelector(`#kb .kcol[data-col="${c.id}"]`); if (!el) return;
     const g = c.grupo || '', gk = 'g:' + g, ck = 'c:' + c.id;
-    const faixa = (chave, nome, info, cor, alvo) => el.insertAdjacentHTML('beforebegin', `<button ${attrCor('kstrip', cor)} data-alvo="${alvo}" title="Expandir ${esc(nome)}" aria-label="Expandir ${esc(nome)}" onclick="recAlternar('${recCod(chave)}')">›<span><b>${esc(nome)}</b></span><small>${info}</small>${chave.startsWith('g:') ? previaGrupo(nome) : ''}</button>`);
+    const faixa = (chave, nome, info, cor, alvo) => el.insertAdjacentHTML('beforebegin', `<button ${attrCor('kstrip', cor)} data-alvo="${alvo}" ${chave.startsWith('g:') ? `data-grupo="${esc(nome)}"` : ''} title="Expandir ${esc(nome)}" aria-label="Expandir ${esc(nome)}" onclick="recAlternar('${recCod(chave)}')">›<span><b>${esc(nome)}</b></span><small>${info}</small>${chave.startsWith('g:') ? previaGrupo(nome) : ''}</button>`);
     if (g && rec.includes(gk)) {
       el.hidden = true;
       if (!feitos.has(g)) { feitos.add(g); faixa(gk, g, QCOL.filter(x => x.grupo === g).length, corGrupo(g), QCOL.filter(x => x.grupo === g).pop().id); }
@@ -3867,35 +3868,70 @@ desenharQuadro = function () {
     if (g !== atual) {
       atual = g;
       const n = QCOL.filter(c => c.grupo === g).length;
-      el.insertAdjacentHTML('beforebegin', `<div ${attrCor('kbox', corGrupo(g))}><div class="kbox-t"><button class="kbox-h" title="Recolher grupo" onclick="recAlternar('${recCod('g:' + g)}')">▾ ${esc(g)} <small>${n} ${n === 1 ? 'coluna' : 'colunas'}</small></button>${podeEditArea(areaAtual()) ? `<button class="ib" title="Editar grupo" aria-label="Editar grupo" onclick="formGrupo('${recCod(g)}')">${icS('edit')}</button>` : ''}</div><div class="kbox-b"></div></div>`);
+      el.insertAdjacentHTML('beforebegin', `<div ${attrCor('kbox', corGrupo(g))} data-grupo="${esc(g)}"><div class="kbox-t"><button class="kbox-h" title="Recolher grupo" onclick="recAlternar('${recCod('g:' + g)}')">▾ ${esc(g)} <small>${n} ${n === 1 ? 'coluna' : 'colunas'}</small></button>${podeEditArea(areaAtual()) ? `<button class="ib" title="Editar grupo" aria-label="Editar grupo" onclick="formGrupo('${recCod(g)}')">${icS('edit')}</button>` : ''}</div><div class="kbox-b"></div></div>`);
       caixa = el.previousElementSibling.lastElementChild;
     }
     caixa.appendChild(el);
   });
   if (podeEditArea(areaAtual())) ligaArrastoGrupo();
 };
-// Arrastar uma coluna sobre outra (ou sobre uma faixa) muda a posição e passa a usar o grupo do destino.
+// Arrastar colunas e grupos. Coluna assume o grupo de onde é solta (fora de grupo, sai); grupo se move inteiro.
 function ligaArrastoGrupo() {
   const b = $('kb'), { ondragstart, ondragover, ondrop, ondragend } = b;
-  let arrastada = null;
-  b.ondragstart = e => { arrastada = e.target.closest?.('.kh')?.closest('.kcol').dataset.col || null; ondragstart(e); };
-  b.ondragend = e => { arrastada = null; ondragend(e); };
-  b.ondragover = e => arrastada && e.target.closest('.kstrip') ? e.preventDefault() : ondragover(e);
+  let arr = null;   // { col } ou { grupo }
+  const limpar = () => { arr = null; $('kfora')?.remove(); };
+  b.querySelectorAll('.kbox-t, .kstrip').forEach(el => { el.draggable = true; });
+  b.querySelectorAll('.kbox-t').forEach(el => { el.style.cursor = 'grab'; el.title = 'Arraste para mover o grupo'; });
+  b.ondragstart = e => {
+    limpar();
+    const t = e.target.closest?.('.kbox-t'), f = e.target.closest?.('.kstrip'), h = e.target.closest?.('.kh');
+    if (t) arr = { grupo: t.closest('.kbox').dataset.grupo };
+    else if (f) arr = f.dataset.grupo ? { grupo: f.dataset.grupo } : { col: f.dataset.alvo };
+    else if (h) arr = { col: h.closest('.kcol').dataset.col };
+    if (!arr) return ondragstart(e);
+    e.dataTransfer.setData('text/plain', 'mover');
+    if (arr.col && QCOL.find(c => c.id === arr.col)?.grupo) setTimeout(() => {
+      if (arr) b.insertAdjacentHTML('beforeend', '<div id="kfora" class="kfora">Solte aqui para tirar do grupo</div>');
+    });
+  };
+  b.ondragend = e => { limpar(); ondragend(e); };
+  b.ondragover = e => arr ? e.preventDefault() : ondragover(e);
   b.ondrop = async e => {
-    if (!arrastada) return ondrop(e);
+    if (!arr) return ondrop(e);
     e.preventDefault();
-    const el = e.target.closest('.kcol[data-col], .kstrip'), id = arrastada; arrastada = null;
-    const alvo = el && (el.dataset.col || el.dataset.alvo);
-    if (!alvo || alvo === id) return;
-    const origem = QCOL.find(c => c.id === id), destino = QCOL.find(c => c.id === alvo);
-    if (!origem || !destino) return;
-    const l = QCOL.map(c => c.id), i = l.indexOf(alvo);
-    l.splice(l.indexOf(id), 1); l.splice(i, 0, id);
-    if ((origem.grupo || null) !== (destino.grupo || null)) {
-      const r = await sb.from('kanban_colunas').update({ grupo: destino.grupo || null, grupo_cor: corGrupo(destino.grupo) }).eq('id', id).select('id');
+    const a = arr, x = e.clientX, fora = e.target.closest('#kfora');
+    const el = e.target.closest('.kcol[data-col], .kstrip'), caixa = e.target.closest('.kbox');
+    limpar();
+    const ids = QCOL.map(c => c.id), col = id => QCOL.find(c => c.id === id);
+    const doGrupo = g => ids.filter(id => col(id).grupo === g);
+    const movidos = a.grupo ? doGrupo(a.grupo) : [a.col];
+    if (!movidos.length || !col(movidos[0])) return;
+    const resto = ids.filter(id => !movidos.includes(id)), origem = ids.indexOf(movidos[0]);
+    let grupo = null, pos;
+    // ao lado de um bloco: depois dele se veio de antes, antes dele se veio de depois
+    const junto = bloco => origem < ids.indexOf(bloco[0]) ? resto.indexOf(bloco[bloco.length - 1]) + 1 : resto.indexOf(bloco[0]);
+    if (fora) {
+      const irmas = doGrupo(col(a.col).grupo).filter(id => id !== a.col);
+      pos = irmas.length ? resto.indexOf(irmas[irmas.length - 1]) + 1 : ids.indexOf(a.col);
+    } else if (el || caixa) {
+      const alvo = el ? (el.dataset.col || el.dataset.alvo) : doGrupo(caixa.dataset.grupo).filter(id => !movidos.includes(id)).pop();
+      if (!alvo || movidos.includes(alvo)) return;
+      const g = col(alvo).grupo;
+      if (!a.grupo) grupo = g || null;
+      pos = junto(a.grupo && g ? doGrupo(g) : [alvo]);
+    } else {
+      // espaço vazio: a posição vem de onde o mouse está
+      const depois = [...b.children].find(n => !n.hidden && n.matches('.kcol[data-col], .kbox, .kstrip') && x < n.getBoundingClientRect().left + n.offsetWidth / 2);
+      const ref = !depois ? null : depois.dataset.grupo ? doGrupo(depois.dataset.grupo)[0] : depois.dataset.col || depois.dataset.alvo;
+      if (ref && movidos.includes(ref)) return;
+      pos = ref ? resto.indexOf(ref) : resto.length;
+    }
+    if (!a.grupo && (col(a.col).grupo || null) !== grupo) {
+      const r = await sb.from('kanban_colunas').update({ grupo, grupo_cor: corGrupo(grupo) }).eq('id', a.col).select('id');
       if (r.error || !r.data.length) return nota('gerr', r.error ? 'Não consegui mudar o grupo: ' + msg(r.error) : 'O banco não permitiu mudar o grupo.');
     }
-    await colOrdenar(l);
+    resto.splice(pos, 0, ...movidos);
+    await colOrdenar(resto);
   };
 }
 const corGrupo = g => (g && QCOL.find(c => c.grupo === g && c.grupo_cor)?.grupo_cor) || null;
