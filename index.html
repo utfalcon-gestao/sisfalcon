@@ -2937,6 +2937,10 @@ async function salvarCartao(b) {
   if (!destino) return nota('kq_e', 'Escolha uma coluna válida.');
   if (!t) return nota('kq_e', 'Informe o título.');
   if (link && !/^https:\/\/\S+$/i.test(link)) return nota('kq_e', 'O link precisa começar com https://');
+  const linhas = id => ($(id)?.value || '').split('\n').map(v => v.trim()).filter(Boolean);
+  const links = linhas('kq_ls'), itens = destino.tipo === 'anotacoes' ? [] : linhas('kq_itens');
+  if (links.length > 20 || links.some(u => !/^https:\/\/\S+$/i.test(u) || u.length > 600)) return nota('kq_e', 'Use até 20 links, um por linha, começando com https://');
+  if (itens.length > 30) return nota('kq_e', 'O checklist aceita até 30 itens.');
   kanbanAtualizarEtiquetasSelecionadas();
   const anotacao = destino.tipo === 'anotacoes';
   const anterior = QF.id ? QCAR.find(c => c.id === QF.id) : null;
@@ -2981,9 +2985,13 @@ async function salvarCartao(b) {
       const r = await sb.from('kanban_cartoes').update(dados).eq('id', QF.id);
       if (r.error) { b.disabled = false; return nota('kq_e', 'Não consegui salvar: ' + msg(r.error)); }
     } else {
-      const r = await sb.from('kanban_cartoes').insert(Object.assign({ area: ARA, pos: proxPos(col) }, dados)).select('id').single();
+      const r = await sb.from('kanban_cartoes').insert(Object.assign({ area: ARA, pos: proxPos(col), links }, dados)).select('id').single();
       if (r.error) { b.disabled = false; return nota('kq_e', 'Não consegui salvar: ' + msg(r.error)); }
       cartaoId = r.data.id;
+      if (itens.length) {
+        const ci = await sb.from('kanban_checklist_itens').insert(itens.map((texto, n) => ({ cartao_id: cartaoId, texto: texto.slice(0, 200), pos: n + 1 })));
+        if (ci.error) nota('gerr', 'O cartão foi criado, mas sem o checklist: ' + msg(ci.error));
+      }
     }
   }
 
@@ -3661,6 +3669,20 @@ function tempoAbrir() {
   $('kextra').innerHTML = `<section><h3>Linha do tempo</h3>${l.map(t => `<div style="margin:0 0 10px;cursor:pointer" onclick="$('kextra').innerHTML='';abrirCartao('${t.x.id}')"><b>${esc(t.x.titulo)}</b> <span class="meta">${dia(t.i)} a ${dia(t.f)}</span>
     <div style="background:#eee;height:8px;border-radius:4px"><div style="margin-left:${(t.i - de) / total * 98}%;width:${Math.max(2, (t.f - t.i) / total * 98)}%;height:8px;border-radius:4px;background:#E8710A"></div></div></div>`).join('') || '<p class="meta">Nenhuma tarefa com prazo.</p>'}<button class="sm sec" onclick="$('kextra').innerHTML=''">Fechar</button></section>`;
 }
+/* ---------- Cartão novo: vários links e checklist já na criação ---------- */
+const formBase = editarFormularioCartao, desenhar3 = desenharQuadro;
+editarFormularioCartao = function (id, col) {
+  formBase(id, col);
+  const um = $('kq_l'); if (id || !um) return;
+  um.style.display = document.querySelector('label[for="kq_l"]').style.display = 'none';
+  const anotacao = (QCOL.find(c => c.id === col) || {}).tipo === 'anotacoes';
+  $('kq_e').insertAdjacentHTML('beforebegin', `<label for="kq_ls">Links (um por linha, começando com https://)</label><textarea id="kq_ls" rows="3"></textarea>
+    ${anotacao ? '' : '<label for="kq_itens">Itens do checklist (um por linha)</label><textarea id="kq_itens" rows="4"></textarea>'}`);
+};
+desenharQuadro = function () {
+  desenhar3();
+  QCAR.filter(x => !x.link && (x.links || []).length).forEach(x => document.querySelector(`.kc[data-id="${x.id}"] .kf`)?.insertAdjacentHTML('beforeend', '<span class="tag x">Link</span>'));
+};
 </script>
 </body>
 </html>
