@@ -652,6 +652,7 @@ const carregarLib = src => LIBS[src] || (LIBS[src] = new Promise((ok, no) => {
 }));
 const nota = (id, t, ok) => { if (id === 'gerr' && t && (ok || document.querySelector('.jan:not(:empty)'))) return aviso(t); const e = $(id); if (e) { e.className = ok ? 'ok' : 'err'; e.textContent = t; if (t && id === 'gerr') e.scrollIntoView({ behavior: 'smooth', block: 'center' }); } };
 const ICO = {
+  tar: '<path d="M9 6h11M9 12h11M9 18h11M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2"/>',
   quad: '<rect x="3" y="4" width="5" height="16" rx="1"/><rect x="10" y="4" width="5" height="10" rx="1"/><rect x="17" y="4" width="4" height="13" rx="1"/>',
   com: '<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/>',
   ini: '<path d="M3 11l9-8 9 8"/><path d="M5 10v10h5v-6h4v6h5V10"/>',
@@ -894,6 +895,7 @@ const podeEditArea = a => a && a.interno
 const abas = () => {
   const base = [
     ['ini', 'Início', true, 'Meu espaço'],
+    ['tar', 'Minhas tarefas', true, 'Meu espaço'],
     ['reun', 'Reuniões', true, 'Meu espaço'],
     ['mem', 'Membros', true, 'Meu espaço'],
     ['com', 'Comunidade', true, 'Meu espaço'],
@@ -919,7 +921,7 @@ const abas = () => {
     ['gadm', 'Gerência do Administrativo', podeVerEspacoInterno(ESPACOS_GESTAO.gadm), 'Gestão'],
     ['gproj', 'Gerência de Projetos', podeVerEspacoInterno(ESPACOS_GESTAO.gproj), 'Gestão']
   ].filter(a => a[2]);
-  const areasVisiveis = AREAS.map((a, i) => [a, i]).filter(([a]) => podeVerArea(a) || ehConv(a));
+  const areasVisiveis = AREAS.map((a, i) => [a, i]).filter(([a]) => podeVerArea(a));
   const porGerencia = gerencia => areasVisiveis
     .filter(([a]) => (a.gerencia || 'Outras áreas') === gerencia)
     .sort(([a], [b]) => a.area.localeCompare(b.area, 'pt-BR'))
@@ -938,7 +940,7 @@ const abas = () => {
   return principais;
 };
 const tituloAba = () => ABA.startsWith('ar:') ? esc((AREAS[+ABA.slice(3)] || {}).area || 'Área') : (ESPACOS_GESTAO[ABA]?.nome || TIT[ABA]);
-const TIT = { quad: 'Visão dos quadros', com: 'Comunidade', ini: 'Início', falt: 'Minha frequência', traj: 'Minha trajetória', conta: 'Minha conta', docs: 'Documentos', cod: 'Códigos', reun: 'Reuniões', nova: 'Novo evento', freq: 'Frequência', just: 'Justificativas', mem: 'Membros', aprov: 'Aprovações', tick: 'Tickets', pass: 'Pacotes', gcap: 'Capitania', gadm: 'Gerência do Administrativo', gproj: 'Gerência de Projetos' };
+const TIT = { tar: 'Minhas tarefas', quad: 'Visão dos quadros', com: 'Comunidade', ini: 'Início', falt: 'Minha frequência', traj: 'Minha trajetória', conta: 'Minha conta', docs: 'Documentos', cod: 'Códigos', reun: 'Reuniões', nova: 'Novo evento', freq: 'Frequência', just: 'Justificativas', mem: 'Membros', aprov: 'Aprovações', tick: 'Tickets', pass: 'Pacotes', gcap: 'Capitania', gadm: 'Gerência do Administrativo', gproj: 'Gerência de Projetos' };
 
 function gaveta(a) { $('sd').classList.toggle('open', a); $('sc').classList.toggle('on', a); }
 function irPara(a) {
@@ -965,7 +967,7 @@ function casca() {
     <main class="main" id="conteudo"><div class="phd"><h1>${tituloAba()}</h1></div><p class="err" id="gerr" role="alert"></p><div id="ct"><span class="sk"></span><span class="sk alto"></span></div></main></div>`;
   document.title = (ESPACOS_GESTAO[ABA]?.nome || (ABA.startsWith('ar:') ? (AREAS[+ABA.slice(3)] || {}).area : TIT[ABA]) || 'Gestão') + ' · UTFalcon';
   if (ABA.startsWith('ar:') || ESPACOS_GESTAO[ABA]) return telaArea();
-  ({ ini: telaIni, quad: telaQuadros, com: telaCom, falt: telaFalt, mem: telaMem, conta: telaConta, traj: telaTraj, docs: telaDocs, cod: telaCod, aprov: telaAprov, reun: telaReun, nova: telaNova, freq: telaFreq, just: telaJust, tick: telaTick, pass: telaPass })[ABA]();
+  ({ tar: telaMinhas, ini: telaIni, quad: telaQuadros, com: telaCom, falt: telaFalt, mem: telaMem, conta: telaConta, traj: telaTraj, docs: telaDocs, cod: telaCod, aprov: telaAprov, reun: telaReun, nova: telaNova, freq: telaFreq, just: telaJust, tick: telaTick, pass: telaPass })[ABA]();
 }
 
 /* ---------- Início ---------- */
@@ -1461,6 +1463,7 @@ async function iniTarefas() {
     <div class="meta">${total ? `${abertas} em aberto${aguardando ? ' · ' + aguardando + ' aguardando aprovação' : ''}` : 'Você ainda não tem tarefas atribuídas.'}</div>
     ${emAberto.length ? `<div class="kmy-list">${emAberto.map(item).join('')}</div>` : ''}
     ${feitas.length ? `<details class="fim"><summary>Concluídas (${feitas.length})</summary><div class="kmy-list">${feitas.map(item).join('')}</div></details>` : ''}
+    <div class="acts"><button class="sm sec" onclick="irPara('tar')">Ver em quadro</button></div>
     ${temQuadro ? '<div class="acts"><button class="sm" onclick="abrirQuadroDaMinhaArea()">Abrir meu quadro</button></div>' : ''}</section>`;
 }
 
@@ -1520,7 +1523,7 @@ async function kanbanAcaoMinhaTarefa(id, acao) {
       ? 'Tarefa concluída e aprovada automaticamente.'
       : 'Conclusão solicitada. A coordenação ou gestão responsável fará a análise.';
   }
-  await telaIni();
+  await (ABA === 'tar' ? telaMinhas() : telaIni());
   nota('gerr', mensagem, true);
 }
 
@@ -2348,6 +2351,7 @@ const caminho = id => { const c = []; let x = itemPor(id); while (x) { c.unshift
 const descend = id => ITENS.filter(x => x.pai_id === id).reduce((n, x) => n + 1 + descend(x.id), 0);
 
 async function telaArea() {
+  if (ABA === 'tar') return telaMinhas();
   const chave = ABA;
   const a = ABA.startsWith('ar:') ? AREAS[+ABA.slice(3)] : ESPACOS_GESTAO[ABA];
   if (!a || !(podeVerArea(a) || ehConv(a))) { nota('gerr', 'Você não tem acesso a este espaço.'); return irPara('ini'); }
@@ -2468,6 +2472,64 @@ async function excluirItem(id) {
   const r = await sb.from(tabelaArquivosAtual()).delete().eq('id', id);
   if (r.error) return nota('gerr', r.error.message);
   telaArea();
+}
+
+/* ---------- Minhas tarefas: tudo o que é meu, de todas as áreas, por situação ---------- */
+async function telaMinhas() {
+  const alvo = $('ct');
+  await carregarConvidado();
+  const tr = await sb.from('kanban_cartoes').select('*').eq('tipo', 'tarefas')
+    .or(`responsavel.eq.${EU.id},participantes.cs.{${EU.id}}`).is('arquivado_em', null).eq('modelo', false);
+  if (!alvo.isConnected) return;
+  if (tr.error) return nota('gerr', tr.error.message);
+  const tarefas = tr.data || [];
+  // cartões de outras áreas em que a pessoa foi incluída sem ser responsável
+  const ids = [...MEUS].filter(id => !tarefas.some(x => x.id === id));
+  let outros = [];
+  if (ids.length) {
+    const o = await sb.from('kanban_cartoes').select('*').in('id', ids).is('arquivado_em', null).eq('modelo', false);
+    outros = (o.data || []).filter(x => CONV.includes(x.area));
+  }
+  const cols = [...new Set(tarefas.concat(outros).map(x => x.coluna_id))];
+  const c = cols.length ? await sb.from('kanban_colunas').select('id,nome').in('id', cols) : { data: [] };
+  if (!alvo.isConnected) return;
+  const nomeCol = Object.fromEntries((c.data || []).map(x => [x.id, x.nome]));
+  const prazo = x => x.prazo_em ? new Date(x.prazo_em).getTime() : Infinity;
+  const cartao = x => {
+    const direta = EU.cargo === 'Coordenador' && EU.area === x.area, meu = x.responsavel === EU.id && x.tipo !== 'anotacoes';
+    const botoes = !meu ? '' : `${x.status === 'pendente' ? `<button class="sm sec" onclick="event.stopPropagation();kanbanAcaoMinhaTarefa('${x.id}','iniciar')">Iniciar</button>` : ''}${['pendente', 'em_andamento'].includes(x.status) ? `<button class="sm" onclick="event.stopPropagation();kanbanAcaoMinhaTarefa('${x.id}','concluir')">${direta ? 'Concluir' : 'Pedir conclusão'}</button>` : ''}`;
+    return `<div ${attrCor('kc', x.cor)} tabindex="0" onclick="abrirMinha('${x.id}','${esc(encodeURIComponent(x.area).replace(/'/g, '%27'))}')" onkeydown="if(event.key==='Enter'&&event.target===this)this.click()">
+      <div class="meta">${esc(nomeOrigemKanban(x.area))} · ${esc(nomeCol[x.coluna_id] || '—')}</div><b>${esc(x.titulo)}</b>
+      <div class="kf">${x.tipo === 'anotacoes' ? '<span class="ktype note">Anotação</span>' : htmlPrioridade(x.prioridade)}${x.prazo_em ? `<span class="meta ${kanbanPrazoVencido(x.prazo_em) && !['concluida', 'aguardando_aprovacao'].includes(x.status) ? 'kdeadline-late' : ''}">Prazo ${esc(kanbanPrazoBr(x.prazo_em))}</span>` : ''}${meu || x.tipo === 'anotacoes' ? '' : '<span class="tag x">Você participa</span>'}</div>
+      ${botoes ? `<div class="kstatus-actions">${botoes}</div>` : ''}</div>`;
+  };
+  const coluna = (nome, lista) => `<div class="kcol"><div class="kh"><b class="kn">${nome}</b><span class="meta">${lista.length}</span></div>
+    <div class="kl">${lista.sort((a, b) => prazo(a) - prazo(b)).map(cartao).join('') || '<p class="meta">Nada aqui.</p>'}</div></div>`;
+  $('ct').innerHTML = `<div class="kb" id="kbm">${Object.entries(STATUS_KANBAN).map(([k, v]) => coluna(k === 'concluida' ? 'Concluídas' : v[0], tarefas.filter(x => (x.status || 'pendente') === k))).join('')}
+    ${outros.length ? coluna('Outros com você', outros) : ''}</div><div id="kextra" class="jan"></div><div id="kform" class="jan"></div>`;
+}
+// Prepara o quadro de origem e abre o cartão completo sem sair desta tela.
+async function abrirMinha(id, codigo) {
+  const area = decodeURIComponent(codigo);
+  ARA = area; AVISTA = 'quadro'; PASTA = null; AFORM = null; QF = null;
+  const a = areaAtual() || { area };
+  const [c, k, d, e, ce] = await Promise.all([
+    sb.from('kanban_colunas').select('*').eq('area', area).order('pos'),
+    sb.from('kanban_cartoes').select('*').eq('area', area).order('pos'),
+    sb.rpc('diretorio'),
+    sb.from('kanban_etiquetas').select('*').eq('area', area).order('nome'),
+    sb.from('kanban_cartao_etiquetas').select('*')]);
+  if (ABA !== 'tar' || ARA !== area) return;
+  const erro = c.error || k.error || d.error || e.error || ce.error;
+  if (erro) return nota('gerr', msg(erro));
+  QCOL = c.data || []; QCAR = (k.data || []).filter(x => !x.arquivado_em && !x.modelo);
+  if (ehConv(a)) QCAR = QCAR.filter(x => MEUS.has(x.id) || x.responsavel === EU.id || (x.participantes || []).includes(EU.id));
+  QDIR = d.data || [];
+  QMEM = QDIR.filter(m => kanbanResponsavelElegivel(m, a)).sort((x, y) => x.nome.localeCompare(y.nome, 'pt-BR'));
+  QETQ = e.data || [];
+  QCAR_ETQ = (ce.data || []).filter(x => QCAR.some(y => y.id === x.cartao_id));
+  await chkCarregar();
+  abrirCartao(id);
 }
 
 /* ---------- Quadro da área (estilo Trello) ---------- */
@@ -3562,7 +3624,7 @@ let qEspera;
 sb.channel('quadros')
   .on('postgres_changes', { event: '*', schema: 'public', table: 'kanban_cartoes' }, () => {
     clearTimeout(qEspera);
-    qEspera = setTimeout(() => { if ($('kb') && !document.querySelector('.jan:not(:empty)')) telaArea(); }, 800);
+    qEspera = setTimeout(() => { if (($('kb') || $('kbm')) && !document.querySelector('.jan:not(:empty)')) telaArea(); }, 800);
   })
   .on('postgres_changes', { event: '*', schema: 'public', table: 'kanban_comentarios' }, () => { if ($('kcom') && QF?.id) comsCarregar(QF.id); })
   .subscribe();
