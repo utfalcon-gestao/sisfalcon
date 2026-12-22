@@ -5,7 +5,6 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#E8710A">
 <meta name="utfalcon-kanban-version" content="14">
-<meta name="utfalcon-kanban-version" content="13">
 <title>UTFalcon · Gestão</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
 <style>
@@ -633,7 +632,7 @@ async function encerrarPorInatividade() {
     console.error('Não consegui encerrar a sessão por inatividade:', e);
   }
   EU = null; CG = null; AREAS = []; CARGOS = []; MEMBROS = []; FOTOS = {};
-  telaLogin('Sua sessão foi encerrada após 5 minutos de inatividade. Entre novamente.');
+  telaLogin('Sua sessão foi encerrada por inatividade. Entre novamente.');
 }
 
 // Interações reais renovam o prazo. O movimento do mouse também conta como atividade.
@@ -853,6 +852,7 @@ const chaveAtv = e => nomeAtv(e).normalize('NFD').replace(/[\u0300-\u036f]/g, ''
 const corDe = e => COR[chaveAtv(e)] || (COR[chaveAtv(e)] = PALETA[Object.keys(COR).length % PALETA.length]);
 const hh = e => String(e.hora || '').slice(0, 5);
 const linkOk = l => /^https:\/\//i.test(String(l || ''));
+const hrefSeguro = u => linkOk(u) ? esc(u) : '#';   // só deixa abrir endereços https
 const btnMeet = e => linkOk(e.link_meet) ? `<a class="btnl sm" href="${esc(e.link_meet)}" target="_blank" rel="noopener">Entrar no Google Meet</a>` : '';
 const mudaMes = n => { CAL.setMonth(CAL.getMonth() + n); DIA = ''; desenharCal(); };
 
@@ -869,9 +869,11 @@ async function lerAgenda() {
 }
 
 async function telaIni() {
+  const alvo = $('ct');   // cada troca de aba cria um #ct novo
   const h = new Date(), dt = h.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
   const extra = await blocoIni();
   try { EVT = await lerAgenda(); AGERR = ''; } catch (e) { EVT = []; AGERR = msg(e); }
+  if (!alvo.isConnected) return;   // a pessoa já saiu do Início
   COR = {}; EVT.forEach(corDe);
   $('ct').innerHTML = `<div class="hero">${avatar(EU.nome, 56, FOTOS[EU.id])}<div><b class="hi">Olá, ${esc(EU.nome.split(' ')[0])}. Vamos trabalhar?</b>
     <span class="meta">${esc(dt.charAt(0).toUpperCase() + dt.slice(1))} · ${esc(nomeCargo(EU))}${lugar(EU) ? ' · ' + esc(lugar(EU)) : ''}</span></div></div>${extra}
@@ -1552,7 +1554,7 @@ async function telaJust() {
 }
 const itemJust = x => `<div class="item"><div class="top"><span><b>${esc(x.nome)}</b> <span class="meta">${esc(x.lugar || '')}</span><br><span class="meta">${esc(x.reuniao)} · ${dataBr(x.data)} · ${esc(x.escopo)}</span></span>
   <span class="tag ${tagSt(x.status)}">${esc(x.status)}</span></div><div class="txt">${esc(x.motivo)}</div>
-  ${x.anexo_link ? `<div style="margin-top:8px"><a class="btnl sm sec" href="${esc(x.anexo_link)}" target="_blank" rel="noopener noreferrer">Abrir comprovante (Drive)</a></div>` : ''}
+  ${x.anexo_link ? `<div style="margin-top:8px"><a class="btnl sm sec" href="${hrefSeguro(x.anexo_link)}" target="_blank" rel="noopener noreferrer">Abrir comprovante (Drive)</a></div>` : ''}
   ${x.anexo_path ? `<div style="margin-top:8px"><button class="sm sec" data-p="${esc(x.anexo_path)}" onclick="verAnexo(this.dataset.p)">Ver anexo${x.anexo_nome ? ' (' + esc(x.anexo_nome) + ')' : ''}</button></div>` : ''}
   ${x.decisor ? `<div class="meta" style="margin-top:6px">${esc(x.status)} por ${esc(x.decisor)}</div>` : ''}
   <div class="acts">${!x.pode_decidir ? '<span class="meta">Outra pessoa precisa decidir a sua própria justificativa.</span>'
@@ -2077,7 +2079,7 @@ function desenharDocs() {
     <p id="de" class="err"></p><div class="acts"><button onclick="addDoc()">Adicionar</button><button class="sec" onclick="DOCNOVO=false;desenharDocs()">Cancelar</button></div></section>` : '';
   const cats = [...CATS, ...new Set(DOCS.map(d => d.categoria).filter(c => !CATS.includes(c)))];
   const grupo = c => { const l = DOCS.filter(d => d.categoria === c); return l.length ? `<section class="cp"><h3 style="margin-bottom:4px">${esc(c)}</h3>${l.map(d => `<div class="pr top"><span><b>${esc(d.titulo)}</b> <span class="meta">${new Date(d.criado_em).toLocaleDateString('pt-BR')}</span></span>
-    <span class="acts" style="margin:0"><a class="btnl sm" href="${esc(d.url)}" target="_blank" rel="noopener noreferrer">Abrir</a>${podeDocs() ? `<button class="sm bad" onclick="rmDoc('${d.id}')">Remover</button>` : ''}</span></div>`).join('')}</section>` : ''; };
+    <span class="acts" style="margin:0"><a class="btnl sm" href="${hrefSeguro(d.url)}" target="_blank" rel="noopener noreferrer">Abrir</a>${podeDocs() ? `<button class="sm bad" onclick="rmDoc('${d.id}')">Remover</button>` : ''}</span></div>`).join('')}</section>` : ''; };
   $('ct').innerHTML = topo + form + (cats.map(grupo).join('') || '<section><p class="meta">Nenhum documento disponível ainda.</p></section>');
 }
 async function addDoc() {
@@ -2121,7 +2123,7 @@ function desenharCod() {
     <label for="ku">Link (começa com https://)</label><input id="ku" type="url" maxlength="600" placeholder="https://github.com/...">
     <p id="ke" class="err"></p><div class="acts"><button onclick="addCod()">Adicionar</button><button class="sec" onclick="CODNOVO=false;desenharCod()">Cancelar</button></div></section>` : '';
   const lista = CODS.length ? `<section class="cp">${CODS.map(d => `<div class="pr top"><span><b>${esc(d.titulo)}</b> <span class="tag">${origemLink(d.url)}</span>${d.descricao ? `<br><span class="meta">${esc(d.descricao)}</span>` : ''}</span>
-    <span class="acts" style="margin:0"><a class="btnl sm" href="${esc(d.url)}" target="_blank" rel="noopener noreferrer">Abrir</a>${podeCod() ? `<button class="sm bad" onclick="rmCod('${d.id}')">Remover</button>` : ''}</span></div>`).join('')}</section>` : '<section><p class="meta">Nenhum código cadastrado ainda.</p></section>';
+    <span class="acts" style="margin:0"><a class="btnl sm" href="${hrefSeguro(d.url)}" target="_blank" rel="noopener noreferrer">Abrir</a>${podeCod() ? `<button class="sm bad" onclick="rmCod('${d.id}')">Remover</button>` : ''}</span></div>`).join('')}</section>` : '<section><p class="meta">Nenhum código cadastrado ainda.</p></section>';
   $('ct').innerHTML = topo + form + lista;
 }
 async function addCod() {
@@ -2211,7 +2213,7 @@ function listaArea() {
   const linha = x => {
     const pasta = x.tipo === 'pasta', t = pasta ? ['Pasta', '#E8710A'] : (TIPOS_ARQ[x.tipo] || TIPOS_ARQ.outro);
     const nome = pasta ? `<button class="arn" onclick="abrirPasta('${x.id}')">${esc(x.nome)}</button>`
-      : `<a class="arn" href="${esc(x.url)}" target="_blank" rel="noopener noreferrer" title="Abrir no Google Drive">${esc(x.nome)}</a>`;
+      : `<a class="arn" href="${hrefSeguro(x.url)}" target="_blank" rel="noopener noreferrer" title="Abrir no Google Drive">${esc(x.nome)}</a>`;
     const meta = busca ? caminho(x.pai_id).map(p => p.nome).join(' / ') || rotuloAreaAtual(a)
       : pasta ? (n => n + (n === 1 ? ' item' : ' itens'))(ITENS.filter(c => c.pai_id === x.id).length) : t[0];
     return `<div class="arl"><span class="ari" style="color:${t[1]}">${icA(x.tipo)}</span>${nome}<span class="arm">${esc(meta)}</span>
@@ -3074,15 +3076,18 @@ async function comPublicar() {
   COM.enviando = false; comBtn();
 }
 
+let COM_VEZ = 0;   // só a resposta do último carregamento vale
 async function comCarregar(reset) {
-  if (COM.carregando) return;
-  COM.carregando = true;
+  if (COM.carregando && !reset) return;
+  const vez = ++COM_VEZ, estado = COM;
+  estado.carregando = true;
   try {
-    const r = await comApi('feed', Object.assign({ limite: 10, antes: reset ? '' : COM.proximo }, COM.filtro || {}));
+    const r = await comApi('feed', Object.assign({ limite: 10, antes: reset ? '' : estado.proximo }, estado.filtro || {}));
+    if (vez !== COM_VEZ || estado !== COM) return;   // resposta velha
     COM.posts = reset ? r.posts : COM.posts.concat(r.posts); COM.proximo = r.proximo;
     comDesenhar();
-  } catch (e) { nota('gerr', msg(e)); }
-  COM.carregando = false;
+  } catch (e) { if (vez === COM_VEZ) nota('gerr', msg(e)); }
+  if (vez === COM_VEZ) estado.carregando = false;
 }
 const TWI = {
   resp: '<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/>',
