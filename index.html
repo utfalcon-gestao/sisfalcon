@@ -2794,7 +2794,7 @@ function formColuna(id) {
   $('kcolform').innerHTML = `<div class="kcol-form"><div class="top"><b>${id ? 'Editar coluna' : 'Nova coluna'}</b><span class="meta">${id ? `${qtd} cartão(ões) nesta coluna` : 'Escolha o tipo de conteúdo.'}</span></div>
     <div class="grid2"><div><label for="kcn">Nome da coluna</label><input id="kcn" maxlength="60" value="${esc(x.nome)}" placeholder="Ex.: A fazer, Referências, Ideias"></div>
     <div><label for="kct">Tipo de coluna</label><select id="kct"><option value="tarefas" ${x.tipo !== 'anotacoes' ? 'selected' : ''}>Tarefas</option><option value="anotacoes" ${x.tipo === 'anotacoes' ? 'selected' : ''}>Anotações</option></select></div></div>
-    <label for="kcg">Grupo (opcional)</label><input id="kcg" maxlength="30" list="kcgl" autocomplete="off" value="${esc(x.grupo || '')}" placeholder="Ex.: 2026"><datalist id="kcgl">${[...new Set(QCOL.map(c => c.grupo).filter(Boolean))].map(g => `<option value="${esc(g)}">`).join('')}</datalist>
+    <label for="kcg">Grupo (opcional)</label><input id="kcg" maxlength="30" list="kcgl" autocomplete="off" value="${esc(x.grupo || '')}"><datalist id="kcgl">${[...new Set(QCOL.map(c => c.grupo).filter(Boolean))].map(g => `<option value="${esc(g)}">`).join('')}</datalist>
     ${seletorCor('kccor', x.cor)}
     <p class="meta">Ao trocar o tipo, todos os cartões desta coluna também mudam. Ao converter para Anotações, responsáveis e dados de aprovação serão removidos. Ao converter para Tarefas, os cartões voltam como A fazer e sem responsável.</p>
     <p class="err" id="kcf_e"></p><div class="acts"><button class="sm" onclick="salvarColuna('${id || ''}',this)">Salvar coluna</button><button class="sm sec" onclick="$('kcolform').innerHTML=''">Cancelar</button></div></div>`;
@@ -3829,22 +3829,47 @@ desenharQuadro = function () {
   QCOL.forEach(c => {
     const el = document.querySelector(`#kb .kcol[data-col="${c.id}"]`); if (!el) return;
     const g = c.grupo || '', gk = 'g:' + g, ck = 'c:' + c.id;
-    const faixa = (chave, nome, info, cor) => el.insertAdjacentHTML('beforebegin', `<button ${attrCor('kstrip', cor)} title="Expandir ${esc(nome)}" aria-label="Expandir ${esc(nome)}" onclick="recAlternar('${recCod(chave)}')">›<span><b>${esc(nome)}</b></span><small>${info}</small></button>`);
+    const faixa = (chave, nome, info, cor, alvo) => el.insertAdjacentHTML('beforebegin', `<button ${attrCor('kstrip', cor)} data-alvo="${alvo}" title="Expandir ${esc(nome)}" aria-label="Expandir ${esc(nome)}" onclick="recAlternar('${recCod(chave)}')">›<span><b>${esc(nome)}</b></span><small>${info}</small></button>`);
     if (g && rec.includes(gk)) {
       el.hidden = true;
-      if (!feitos.has(g)) { feitos.add(g); faixa(gk, g, QCOL.filter(x => x.grupo === g).length, c.cor); }
+      if (!feitos.has(g)) { feitos.add(g); faixa(gk, g, QCOL.filter(x => x.grupo === g).length, c.cor, QCOL.filter(x => x.grupo === g).pop().id); }
       return;
     }
     if (rec.includes(ck)) {
       el.hidden = true;
-      faixa(ck, (g ? g + ' · ' : '') + c.nome, QCAR.filter(x => x.coluna_id === c.id).length, c.cor);
+      faixa(ck, (g ? g + ' · ' : '') + c.nome, QCAR.filter(x => x.coluna_id === c.id).length, c.cor, c.id);
       return;
     }
     const h = el.querySelector('.kh');
     h.insertAdjacentHTML('beforeend', `<button class="ib" title="Recolher coluna" aria-label="Recolher coluna" onclick="recAlternar('${recCod(ck)}')">«</button>`);
     if (g) h.insertAdjacentHTML('afterbegin', `<div class="kgrupo"><span>${esc(g)}</span><button class="ib" onclick="recAlternar('${recCod(gk)}')">Recolher grupo</button></div>`);
   });
+  if (podeEditArea(areaAtual())) ligaArrastoGrupo();
 };
+// Arrastar uma coluna sobre outra (ou sobre uma faixa) muda a posição e passa a usar o grupo do destino.
+function ligaArrastoGrupo() {
+  const b = $('kb'), { ondragstart, ondragover, ondrop, ondragend } = b;
+  let arrastada = null;
+  b.ondragstart = e => { arrastada = e.target.closest?.('.kh')?.closest('.kcol').dataset.col || null; ondragstart(e); };
+  b.ondragend = e => { arrastada = null; ondragend(e); };
+  b.ondragover = e => arrastada && e.target.closest('.kstrip') ? e.preventDefault() : ondragover(e);
+  b.ondrop = async e => {
+    if (!arrastada) return ondrop(e);
+    e.preventDefault();
+    const el = e.target.closest('.kcol[data-col], .kstrip'), id = arrastada; arrastada = null;
+    const alvo = el && (el.dataset.col || el.dataset.alvo);
+    if (!alvo || alvo === id) return;
+    const origem = QCOL.find(c => c.id === id), destino = QCOL.find(c => c.id === alvo);
+    if (!origem || !destino) return;
+    const l = QCOL.map(c => c.id), i = l.indexOf(alvo);
+    l.splice(l.indexOf(id), 1); l.splice(i, 0, id);
+    if ((origem.grupo || null) !== (destino.grupo || null)) {
+      const r = await sb.from('kanban_colunas').update({ grupo: destino.grupo || null }).eq('id', id).select('id');
+      if (r.error || !r.data.length) return nota('gerr', r.error ? 'Não consegui mudar o grupo: ' + msg(r.error) : 'O banco não permitiu mudar o grupo.');
+    }
+    await colOrdenar(l);
+  };
+}
 </script>
 </body>
 </html>
