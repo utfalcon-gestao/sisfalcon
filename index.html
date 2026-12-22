@@ -581,6 +581,12 @@ dialog.dlg::backdrop{background:rgba(17,24,39,.55)}
 @media(max-width:620px){.kpis{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
 .boot{min-height:100vh;display:flex;align-items:center;justify-content:center;color:var(--mut)}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+/* ---- Janelas de formulário ---- */
+.jan:not(:empty){position:fixed;inset:0;z-index:50;display:flex;overflow:auto;padding:24px 16px;background:rgba(17,24,39,.55)}
+.jan>*{margin:auto!important;width:100%;max-width:580px;background:#fff;border-radius:14px;box-shadow:0 24px 60px rgba(0,0,0,.3)}
+body:has(.jan:not(:empty)){overflow:hidden}
+@media(max-width:620px){.jan:not(:empty){padding:40px 0 0}.jan>*{margin:auto 0 0!important;border-radius:16px 16px 0 0}}
+button.bad.forte{background:var(--err);color:#fff}
 </style>
 </head>
 <body>
@@ -604,6 +610,7 @@ function dialogo(texto, { entrada, valor = '', ok = 'Confirmar' } = {}) {
   return new Promise(res => {
     const d = document.createElement('dialog'); d.className = 'dlg';
     d.innerHTML = `<form method="dialog"><p></p>${entrada ? '<input maxlength="500">' : ''}<div class="acts"><button class="sec" value="nao">Cancelar</button><button value="sim"></button></div></form>`;
+    if (/^(Excluir|Apagar|Remover|Cancelar)/.test(texto)) { const s = d.querySelector('[value=sim]'); s.className = 'bad forte'; ok = /^Excluir/.test(texto) ? 'Excluir' : /^Apagar/.test(texto) ? 'Apagar' : /^Remover/.test(texto) ? 'Remover' : 'Sim, cancelar'; d.querySelector('[value=nao]').textContent = 'Voltar'; }
     d.querySelector('p').textContent = texto; d.querySelector('[value=sim]').textContent = ok;
     const i = d.querySelector('input');
     if (i) { i.value = valor; i.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); d.close('sim'); } }; }
@@ -621,7 +628,7 @@ const carregarLib = src => LIBS[src] || (LIBS[src] = new Promise((ok, no) => {
   s.onerror = () => { delete LIBS[src]; s.remove(); no(new Error('Não consegui baixar um componente. Confira a internet e tente de novo.')); };
   document.head.appendChild(s);
 }));
-const nota = (id, t, ok) => { if (id === 'gerr' && ok && t) return aviso(t); const e = $(id); if (e) { e.className = ok ? 'ok' : 'err'; e.textContent = t; if (t && id === 'gerr') e.scrollIntoView({ behavior: 'smooth', block: 'center' }); } };
+const nota = (id, t, ok) => { if (id === 'gerr' && t && (ok || document.querySelector('.jan:not(:empty)'))) return aviso(t); const e = $(id); if (e) { e.className = ok ? 'ok' : 'err'; e.textContent = t; if (t && id === 'gerr') e.scrollIntoView({ behavior: 'smooth', block: 'center' }); } };
 const ICO = {
   quad: '<rect x="3" y="4" width="5" height="16" rx="1"/><rect x="10" y="4" width="5" height="10" rx="1"/><rect x="17" y="4" width="4" height="13" rx="1"/>',
   com: '<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/>',
@@ -1108,7 +1115,7 @@ function desenharMem() {
       <select id="fs" aria-label="Filtrar" onchange="setFiltro(this.value)">${optsFiltro()}</select>
       ${CG.cadastrar ? `<button class="sm" onclick="NOVO=!NOVO;desenharMem()">${NOVO ? 'Fechar cadastro' : '+ Novo membro'}</button>` : ''}
       ${CG.dados_pessoais ? '<button class="sm sec" id="rb" onclick="gerarRelatorio()">Baixar planilha</button>' : ''}</div>
-      <p class="meta" id="mc" style="margin:8px 0 0"></p></section>` + form + '<div id="lista"></div>';
+      <p class="meta" id="mc" style="margin:8px 0 0"></p></section>` + (form && '<div class="jan">' + form + '</div>') + '<div id="lista"></div>';
   listaMem();
 }
 
@@ -2036,7 +2043,7 @@ function desenharTick() {
       <div class="acts"><button class="sm" onclick="decTick('${t.id}')">Salvar</button></div>`
       : t.status === 'Aberto' && t.autor_id === EU.id ? `<div class="acts"><button class="sm bad" onclick="apagarTick('${t.id}')">Cancelar ticket</button></div>` : ''}</div>`;
   $('ct').innerHTML = `<section class="cp"><div class="tb">${adm ? `<select aria-label="Filtro" onchange="TICK_VER=this.value;desenharTick()"><option value="abertos" ${TICK_VER === 'abertos' ? 'selected' : ''}>Em aberto</option><option value="encerrados" ${TICK_VER === 'encerrados' ? 'selected' : ''}>Encerrados</option></select>` : '<span class="meta" style="flex:1">Achou um erro ou tem uma ideia? Abra um ticket.</span>'}
-    <button class="sm" onclick="TICK_NOVO=!TICK_NOVO;desenharTick()">${TICK_NOVO ? 'Fechar' : '+ Novo ticket'}</button></div></section>${form}
+    <button class="sm" onclick="TICK_NOVO=!TICK_NOVO;desenharTick()">${TICK_NOVO ? 'Fechar' : '+ Novo ticket'}</button></div></section>${form && `<div class="jan">${form}</div>`}
     <section>${lista.map(item).join('') || `<p class="meta">${adm ? 'Nenhum ticket aqui.' : 'Você ainda não abriu nenhum ticket.'}</p>`}</section>`;
 }
 async function enviarTick(b) {
@@ -2087,7 +2094,7 @@ function desenharPassL() {
     <div class="grid2"><div><label for="pn1">Nome do pacote</label><input id="pn1" maxlength="80" value="Gestão ${ano}"></div><div></div>
     <div><label for="pn2">Início da gestão</label><input id="pn2" type="date" value="${ano}-01-01"></div><div><label for="pn3">Fim da gestão</label><input id="pn3" type="date" value="${ano}-12-31"></div></div>
     <p class="err" id="pne"></p><div class="acts"><button class="sm" onclick="criarPass(this)">Abrir pacote</button><button class="sm sec" onclick="NOVAP=false;desenharPassL()">Cancelar</button></div></section>` : '';
-  $('ct').innerHTML = `<section><h3>Tipos de pacote</h3><div class="pr top"><span><b>Passagem de cargos</b><br><span class="meta">Define quem ocupa cada cargo e área na próxima gestão.</span></span><button class="sm" onclick="NOVAP=!NOVAP;desenharPassL()">${NOVAP ? 'Fechar' : 'Abrir pacote'}</button></div></section>${form}
+  $('ct').innerHTML = `<section><h3>Tipos de pacote</h3><div class="pr top"><span><b>Passagem de cargos</b><br><span class="meta">Define quem ocupa cada cargo e área na próxima gestão.</span></span><button class="sm" onclick="NOVAP=!NOVAP;desenharPassL()">${NOVAP ? 'Fechar' : 'Abrir pacote'}</button></div></section>${form && `<div class="jan">${form}</div>`}
     <section><h3>Pacotes</h3>${PASSL.map(p => `<div class="pr top"><span><b>${esc(p.nome)}</b> <span class="tag ${tagPs(p.status)}">${esc(p.status)}</span><br><span class="meta">Passagem de cargos · ${dataBr(p.inicio)} a ${dataBr(p.fim)} · aberta por ${esc(p.criado_por_nome)}</span></span><button class="sm sec" onclick="abrirPass('${p.id}')">Abrir</button></div>`).join('') || '<p class="meta">Nenhum pacote aberto ainda.</p>'}</section>`;
 }
 async function criarPass(b) {
@@ -2198,7 +2205,7 @@ function desenharDocs() {
   const cats = [...CATS, ...new Set(DOCS.map(d => d.categoria).filter(c => !CATS.includes(c)))];
   const grupo = c => { const l = DOCS.filter(d => d.categoria === c); return l.length ? `<section class="cp"><h3 style="margin-bottom:4px">${esc(c)}</h3>${l.map(d => `<div class="pr top"><span><b>${esc(d.titulo)}</b> <span class="meta">${new Date(d.criado_em).toLocaleDateString('pt-BR')}</span></span>
     <span class="acts" style="margin:0"><a class="btnl sm" href="${hrefSeguro(d.url)}" target="_blank" rel="noopener noreferrer">Abrir</a>${podeDocs() ? `<button class="sm bad" onclick="rmDoc('${d.id}')">Remover</button>` : ''}</span></div>`).join('')}</section>` : ''; };
-  $('ct').innerHTML = topo + form + (cats.map(grupo).join('') || '<section><p class="meta">Nenhum documento disponível ainda.</p></section>');
+  $('ct').innerHTML = topo + (form && '<div class="jan">' + form + '</div>') + (cats.map(grupo).join('') || '<section><p class="meta">Nenhum documento disponível ainda.</p></section>');
 }
 async function addDoc() {
   const url = $('du').value.trim(), t = $('dt').value.trim();
@@ -2244,7 +2251,7 @@ function desenharCod() {
     <p id="ke" class="err"></p><div class="acts"><button onclick="addCod()">Adicionar</button><button class="sec" onclick="CODNOVO=false;desenharCod()">Cancelar</button></div></section>` : '';
   const lista = CODS.length ? `<section class="cp">${CODS.map(d => `<div class="pr top"><span><b>${esc(d.titulo)}</b> <span class="tag">${origemLink(d.url)}</span>${d.descricao ? `<br><span class="meta">${esc(d.descricao)}</span>` : ''}</span>
     <span class="acts" style="margin:0"><a class="btnl sm" href="${hrefSeguro(d.url)}" target="_blank" rel="noopener noreferrer">Abrir</a>${podeCod() ? `<button class="sm bad" onclick="rmCod('${d.id}')">Remover</button>` : ''}</span></div>`).join('')}</section>` : '<section><p class="meta">Nenhum código cadastrado ainda.</p></section>';
-  $('ct').innerHTML = topo + form + lista;
+  $('ct').innerHTML = topo + (form && '<div class="jan">' + form + '</div>') + lista;
 }
 async function addCod() {
   const t = $('kt').value.trim(), u = $('ku').value.trim(), d = $('kd').value.trim();
@@ -2315,7 +2322,7 @@ function desenharArea() {
       <input id="aq" type="search" placeholder="Buscar nesta área" aria-label="Buscar nesta área" value="${esc(AQ)}" oninput="AQ=this.value;listaArea()">
       <select id="at" aria-label="Filtrar por tipo" onchange="AT=this.value;listaArea()"><option value="">Todos os tipos</option>${Object.entries(TIPOS_ARQ).map(([k, v]) => `<option value="${k}" ${k === AT ? 'selected' : ''}>${v[0]}</option>`).join('')}</select>
       ${ed ? `<span class="acts" id="abt" style="margin:0"><button class="sm" onclick="formArea('pasta')">+ Pasta</button><button class="sm" onclick="formArea('link')">+ Arquivo</button></span>` : ''}
-    </div><div id="aform"></div></section><section class="cp" id="alst"></section>`;
+    </div><div id="aform" class="jan"></div></section><section class="cp" id="alst"></section>`;
   listaArea();
   if (AFORM) { if (AFORM.kind === 'mover') formMover(AFORM.id); else formArea(AFORM.kind, AFORM.id); }
 }
@@ -2367,6 +2374,8 @@ function formArea(kind, id) {
 async function salvarItem(b) {
   const f = AFORM, pasta = f.kind === 'pasta', nome = $('af_n').value.trim();
   if (!nome) return nota('af_e', 'Informe o nome.');
+  const pai = f.id ? (itemPor(f.id).pai_id || null) : PASTA;
+  if (ITENS.some(x => x.id !== f.id && (x.pai_id || null) === pai && (x.tipo === 'pasta') === pasta && sa(x.nome) === sa(nome))) return nota('af_e', 'Já existe um item com esse nome nesta pasta.');
   let tipo = 'pasta', url = null;
   if (!pasta) {
     tipo = $('af_t').value; url = $('af_u').value.trim();
@@ -2557,11 +2566,37 @@ function desenharQuadro() {
       <div class="kl">${l.map(cartao).join('')}</div>${ed ? `<button class="sm sec kadd" onclick="abrirCartao(null,'${c.id}')">+ ${anotacao ? 'Anotação' : 'Tarefa'}</button>` : ''}</div>`;
   };
   const gestaoEtiquetas = ed ? `<div class="kboard-tags"><div class="kboard-tags-list"><b>Etiquetas do quadro</b>${QETQ.length ? QETQ.map(e => `<span class="kboard-tag-item"><span class="ketq" style="--ketq-cor:${esc(e.cor)}"><i class="ketq-dot"></i>${esc(e.nome)}</span><button class="ib" aria-label="Editar etiqueta" onclick="editarEtiqueta('${e.id}')">${icS('edit')}</button><button class="ib del" aria-label="Excluir etiqueta" onclick="excluirEtiqueta('${e.id}')">${icS('del')}</button></span>`).join('') : '<span class="meta">Nenhuma etiqueta cadastrada.</span>'}</div><button class="sm sec" onclick="abrirFormEtiqueta()">+ Nova etiqueta</button></div>` : '';
-  $('ct').innerHTML = abasArea() + gestaoEtiquetas + '<div id="ketiquetaform"></div>' + `<div class="kb" id="kb">${QCOL.map(col).join('')}${ed ? '<button class="sec kcol knew" onclick="novaCol()">+ Coluna</button>' : ''}</div>`
+  $('ct').innerHTML = abasArea() + barraFiltros() + gestaoEtiquetas + '<div id="ketiquetaform" class="jan"></div>' + `<div class="kb" id="kb">${QCOL.map(col).join('')}${ed ? '<button class="sec kcol knew" onclick="novaCol()">+ Coluna</button>' : ''}</div>`
     + (!QCOL.length ? `<p class="meta">${ed ? 'O quadro está vazio. Crie uma coluna de Tarefas ou Anotações para começar.' : 'O quadro está vazio.'}</p>` : '')
     + (ed ? '<p class="meta">Arraste cartões entre colunas. Etiquetas e prioridades ajudam a classificar os cartões; a prioridade não altera o fluxo de aprovação.</p>' : '')
-    + '<div id="kcolform"></div><div id="kform"></div>';
+    + '<div id="kcolform" class="jan"></div><div id="kform" class="jan"></div>';
   if (ed) ligaDrag();
+  filtrarQuadro();
+}
+let QFIL = { area: '', q: '', resp: '', prio: '', etq: '', prazo: '' };
+function barraFiltros() {
+  if (QFIL.area !== ARA) QFIL = { area: ARA, q: '', resp: '', prio: '', etq: '', prazo: '' };
+  const sel = (k, rotulo, itens) => `<select aria-label="${rotulo}" onchange="QFIL.${k}=this.value;filtrarQuadro()"><option value="">${rotulo}</option>${itens.map(([v, t]) => `<option value="${esc(v)}" ${QFIL[k] === v ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>`;
+  const pessoas = [...new Set(QCAR.map(x => x.responsavel).filter(Boolean))].map(id => [id, nomeResp(id) || 'Fora do diretório']);
+  return `<section class="cp"><div class="tb"><input type="search" placeholder="Buscar cartões" aria-label="Buscar cartões" value="${esc(QFIL.q)}" oninput="QFIL.q=this.value;filtrarQuadro()">
+    ${sel('resp', 'Todos os responsáveis', pessoas)}${sel('prio', 'Todas as prioridades', Object.entries(PRIORIDADES_KANBAN))}${sel('etq', 'Todas as etiquetas', QETQ.map(e => [e.id, e.nome]))}${sel('prazo', 'Qualquer prazo', [['vencido', 'Vencidos'], ['breve', 'Vencem em 48 h'], ['sem', 'Sem prazo']])}</div>
+    <p class="meta" id="qcont" style="margin:8px 0 0"></p></section>`;
+}
+function filtrarQuadro() {
+  const f = QFIL, ativo = f.q || f.resp || f.prio || f.etq || f.prazo;
+  let n = 0;
+  document.querySelectorAll('#kb .kc').forEach(el => {
+    const x = QCAR.find(c => c.id === el.dataset.id); if (!x) return;
+    const tarefa = x.tipo !== 'anotacoes', aberta = tarefa && !['concluida', 'aguardando_aprovacao'].includes(x.status);
+    const falta = x.prazo_em ? new Date(x.prazo_em) - Date.now() : null;
+    const ok = (!f.q || sa(x.titulo + ' ' + (x.descricao || '')).includes(sa(f.q)))
+      && (!f.resp || x.responsavel === f.resp)
+      && (!f.prio || (tarefa && prioridadeKanban(x.prioridade) === f.prio))
+      && (!f.etq || etiquetasDoCartao(x.id).some(e => e.id === f.etq))
+      && (!f.prazo || (f.prazo === 'sem' ? tarefa && !x.prazo_em : aberta && falta !== null && (f.prazo === 'vencido' ? falta < 0 : falta >= 0 && falta <= 172800000)));
+    el.hidden = !ok; if (ok) n++;
+  });
+  if ($('qcont')) $('qcont').textContent = ativo ? `Mostrando ${n} de ${QCAR.length} cartões.` : '';
 }
 function ligaDrag() {
   const b = $('kb'); let arr = null;
@@ -2613,7 +2648,7 @@ async function salvarEtiqueta(id, b) {
   const dados = { area: ARA, nome, cor };
   const r = id ? await sb.from('kanban_etiquetas').update({ nome, cor }).eq('id', id)
     : await sb.from('kanban_etiquetas').insert(dados);
-  if (r.error) { b.disabled = false; return nota('ketq_e', msg(r.error)); }
+  if (r.error) { b.disabled = false; return nota('ketq_e', r.error.code === '23505' ? 'Já existe uma etiqueta com esse nome.' : msg(r.error)); }
   $('ketiquetaform').innerHTML = '';
   await telaArea();
 }
@@ -2647,6 +2682,7 @@ function formColuna(id) {
 async function salvarColuna(id, b) {
   const nome = $('kcn').value.trim(), tipo = $('kct').value;
   if (!nome) return nota('kcf_e', 'Informe o nome da coluna.');
+  if (QCOL.some(c => c.id !== id && sa(c.nome) === sa(nome))) return nota('kcf_e', 'Já existe uma coluna com esse nome.');
   b.disabled = true;
   let r;
   if (id) {
@@ -2714,10 +2750,21 @@ function abrirCartao(id, col) {
     ${linkOk(x.link) ? `<div class="kdetail-link"><b>Link relacionado</b><a class="btnl sm sec" href="${esc(x.link)}" target="_blank" rel="noopener noreferrer">Abrir link em nova aba</a><div class="meta kdetail-url">${esc(x.link)}</div></div>` : ''}
     ${(podeIniciar || podeSolicitar || podeDecidir || podeReclassificar) ? `<div class="kactions">${podeIniciar ? `<button class="sm sec" onclick="kanbanIniciarTarefa('${id}')">Iniciar tarefa</button>` : ''}${podeSolicitar ? `<button class="sm" onclick="kanbanSolicitarConclusao('${id}')">${conclusaoDireta ? 'Concluir tarefa' : 'Solicitar conclusão'}</button>` : ''}${podeDecidir ? `<button class="sm" onclick="kanbanDecidirConclusao('${id}',true)">Aprovar conclusão</button><button class="sm bad" onclick="kanbanDecidirConclusao('${id}',false)">Devolver para ajustes</button>` : ''}</div>` : ''}
     ${podeReclassificar ? `<div class="kstatus-actions"><span class="meta" style="width:100%">Atualizar status da equipe:</span>${x.status !== 'pendente' ? `<button class="sm sec" onclick="kanbanGerenciarStatus('${id}','pendente')">Marcar A fazer</button>` : ''}${x.status !== 'em_andamento' ? `<button class="sm sec" onclick="kanbanGerenciarStatus('${id}','em_andamento')">Marcar Em andamento</button>` : ''}</div>` : ''}
+    ${ed && QCOL.length > 1 ? `<label for="kq_mover">Mover para</label><select id="kq_mover" onchange="moverPara('${id}', this)">${QCOL.map(c => `<option value="${c.id}" ${c.id === x.coluna_id ? 'selected' : ''}>${esc(c.nome)}</option>`).join('')}</select>` : ''}
     <details class="kativ" ontoggle="if(this.open)atvCarregar('${id}')"><summary>Atividades</summary><div id="kativ"></div></details>
     <div class="acts kdetail-footer">${ed ? `<button class="sm" onclick="editarCartao('${id}')">Editar cartão</button>` : ''}<button class="sm sec" onclick="QF=null;$('kform').innerHTML=''">Fechar</button></div>
   </section>`;
   $('kform').scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+async function moverPara(id, sel) {
+  const x = QCAR.find(c => c.id === id), destino = QCOL.find(c => c.id === sel.value);
+  if (!x || !destino) return;
+  const tipo = destino.tipo || 'tarefas';
+  if ((x.tipo || 'tarefas') !== tipo && !await confirmar(tipo === 'anotacoes'
+    ? 'Ao mover para Anotações, o cartão deixará de ser uma tarefa: responsável e fluxo de aprovação serão removidos. Continuar?'
+    : 'Ao mover para Tarefas, o cartão passará a ser uma tarefa A fazer, sem responsável. Continuar?')) { sel.value = x.coluna_id; return; }
+  QF = null;
+  await moverCartao(id, destino.id, null);
 }
 function editarCartao(id) {
   if (!podeEditArea(areaAtual())) return nota('gerr', 'Você não tem permissão para editar este cartão.');
@@ -3349,6 +3396,16 @@ async function comApagarCom(pid, cid) {
     comDesenhaComents(pid, (await comApi('comentarios', { post_id: pid })).comentarios);
   } catch (e) { nota('gerr', msg(e)); }
 }
+
+// Nas janelas, Esc cancela e Enter salva.
+document.addEventListener('keydown', e => {
+  const j = document.querySelector('.jan:not(:empty)');
+  if (!j || document.querySelector('dialog[open]')) return;
+  if (e.key === 'Escape') { const b = [...j.querySelectorAll('button.sec')].pop(); if (b) b.click(); }
+  else if (e.key === 'Enter' && e.target.matches('.jan input:not([type=checkbox]):not(#kchk_novo)')) {
+    const b = j.querySelector('button:not(.sec):not(.bad):not(.ib)'); if (b) { e.preventDefault(); b.click(); }
+  }
+});
 
 sb.auth.getSession().then(({ data }) => data.session ? iniciar() : telaLogin());
 </script>
