@@ -1337,10 +1337,10 @@ function feriados(y) {
     [f(11,15),'Proclamação da República'], [f(11,20),'Zumbi e Consciência Negra'], [f(12,25),'Natal']]
     .map(([d, titulo]) => ({ data: d.toLocaleDateString('en-CA'), titulo, escopo: 'Feriado / data especial', cor: '#6b7280', fer: true }));
 }
-let ANIV = [], FER_VER = true, ANIV_VER = true;
+let ANIV = [], FER_VER = true, ANIV_VER = true, CRON_VER = true;
 const aniversarios = y => ANIV.map(p => ({ data: new Date(y, p.mes - 1, p.dia).toLocaleDateString('en-CA'), titulo: '🎂 ' + p.nome, escopo: 'Aniversário', cor: '#db2777' }));
 let MARCOS_CAL = [];
-const datasExtras = y => [y, y + 1].flatMap(a => [...(FER_VER ? feriados(a) : []), ...(ANIV_VER ? aniversarios(a) : []), ...MARCOS_CAL.filter(x => x.data.startsWith(a + '-'))]);
+const datasExtras = y => [y, y + 1].flatMap(a => [...(FER_VER ? feriados(a) : []), ...(ANIV_VER ? aniversarios(a) : []), ...(CRON_VER ? MARCOS_CAL.filter(x => x.data.startsWith(a + '-')) : [])]);
 
 function desenharCal() {
   const y = CAL.getFullYear(), m = CAL.getMonth(), ini = new Date(y, m, 1).getDay(), dias = new Date(y, m + 1, 0).getDate();
@@ -1361,7 +1361,7 @@ function desenharCal() {
   $('cal').innerHTML = `<div class="calh"><button class="sec sm" aria-label="Mês anterior" onclick="mudaMes(-1)">‹</button>
     <b>${CAL.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })}</b><button class="sec sm" aria-label="Próximo mês" onclick="mudaMes(1)">›</button></div>
     <div class="cg">${['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'].map(x => `<span>${x}</span>`).join('')}${c}</div>
-    <div class="cpe">${AGERR ? `<span class="err">${esc(AGERR)}</span>` : ''}<label><input type="checkbox" ${PRZ_VER ? 'checked' : ''} onchange="PRZ_VER=this.checked;desenharCal()">Prazos de tarefas</label><label><input type="checkbox" ${ANIV_VER ? 'checked' : ''} onchange="ANIV_VER=this.checked;desenharCal()">Aniversários</label><label><input type="checkbox" ${FER_VER ? 'checked' : ''} onchange="FER_VER=this.checked;desenharCal()">Feriados</label></div>`;
+    <div class="cpe">${AGERR ? `<span class="err">${esc(AGERR)}</span>` : ''}<label><input type="checkbox" ${PRZ_VER ? 'checked' : ''} onchange="PRZ_VER=this.checked;desenharCal()">Prazos de tarefas</label><label><input type="checkbox" ${ANIV_VER ? 'checked' : ''} onchange="ANIV_VER=this.checked;desenharCal()">Aniversários</label><label><input type="checkbox" ${FER_VER ? 'checked' : ''} onchange="FER_VER=this.checked;desenharCal()">Feriados</label>${MARCOS_CAL.length ? `<label><input type="checkbox" ${CRON_VER ? 'checked' : ''} onchange="CRON_VER=this.checked;desenharCal()">Cronograma</label>` : ''}</div>`;
   const hojeIso = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
   const mesIso = `${y}-${String(m + 1).padStart(2, '0')}`;
   const desde = mesIso + '-01';   // o mês inteiro, para dar para voltar aos dias que já passaram
@@ -5142,6 +5142,13 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 @keyframes hcsobe{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
 @media(prefers-reduced-motion:reduce){.hc-in{animation:none}}
 .ferr-kb>.kcol>button+button{margin-left:8px}
+@media(min-width:621px){
+.hero{padding-top:10px;padding-bottom:10px}
+.hero .hs .hn,.hero .ht,.hero .hcron{box-sizing:border-box;height:88px;min-height:88px}
+.hero .ht .st{height:70px}
+.hero .hcron{gap:2px;padding-top:4px;padding-bottom:4px}
+.hero .hcron b{font-size:1.6rem}
+}
 @media(max-width:620px){.hcron{width:100%}}
 @media(min-width:1750px){.hero .hs.com-cron{margin-right:40px}}
 </style>`);
