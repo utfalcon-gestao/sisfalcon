@@ -809,6 +809,12 @@ div.cd.sel{border-color:var(--or);box-shadow:0 0 0 2px var(--or)}
 .ht-p{display:flex;align-items:center;gap:8px;color:var(--mut)}.ht .ht-p .kprog{flex:1}
 @media(max-width:1600px){.hs{margin-right:0}.hero>svg.hp{opacity:.55}}
 @media(max-width:620px){.hero{min-height:0}.hero>svg.hp{height:290px;top:-60px;right:-110px;opacity:.3}.ht{width:100%;min-height:0}.st.zero,.st.ok{display:none}.ht-s:not(:has(.ruim,.logo)){display:none}.st{flex:0 1 auto}#cal .cn{display:none}#cal .cd u{display:inline-block}}
+/* Minhas tarefas: comprido na horizontal, na mesma altura dos outros cartões */
+.ht{display:grid;grid-template-columns:200px 1fr;grid-template-areas:"t s" "p s";align-content:center;column-gap:14px;flex:1 1 480px;max-width:620px;width:auto;height:72px;min-height:0}
+.ht>.ht-l{grid-area:t}.ht>.ht-p{grid-area:p}.ht>.ht-s{grid-area:s}
+.st{flex-direction:column;justify-content:center;gap:0;height:56px;line-height:1.2}.st b{font-size:1.25rem}
+@media(max-width:1900px){.hero{flex-wrap:wrap}.hs{order:3;width:100%;margin-right:0}.hero>svg.hp{opacity:.55}}
+@media(max-width:620px){.ht{grid-template-columns:1fr;grid-template-areas:"t" "p" "s";flex-basis:100%;height:auto;row-gap:5px}.st{flex-direction:row;gap:4px;height:auto}.st b{font-size:.9rem}}
 /* login */
 .lg.noite{position:relative;overflow:hidden;background:var(--graf)}.lg.noite>*{position:relative;z-index:1}.lg.noite .lgf{color:#c9ccd1}
 .lg.noite>svg.lgp{position:absolute;z-index:0;height:110vh;width:auto;right:-22vh;bottom:-24vh;opacity:.85;pointer-events:none}
@@ -905,7 +911,11 @@ if (typeof SUPABASE_URL === 'undefined' || !/^https:\/\/.+\.supabase\.co$/.test(
   app.innerHTML = '<div class="lg"><div class="lgc"><h1>Falta configurar</h1><p class="meta">Confira SUPABASE_URL e SUPABASE_KEY no arquivo config.js.</p></div></div>';
   throw new Error('config');
 }
-const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+// O login vale só para esta aba: fechou, precisa entrar de novo. Cada aba tem a sua chave.
+const ABA_ID = sessionStorage.getItem('utf_aba') || String(Date.now()) + Math.random().toString(36).slice(2);
+sessionStorage.setItem('utf_aba', ABA_ID);
+try { Object.keys(localStorage).filter(k => /^sb-.*-auth-token/.test(k)).forEach(k => localStorage.removeItem(k)); } catch (e) {}   // apaga logins antigos salvos
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { storage: sessionStorage, storageKey: 'utf-auth-' + ABA_ID } });
 
 let QRP = (() => { const p = new URLSearchParams(location.search), r = p.get('r'), t = p.get('t'); if (r && t) history.replaceState(null, '', location.pathname); return r && t ? { r, t } : null; })();
 let ULT = null;
@@ -915,36 +925,26 @@ let ANALISTAS = new Set();   // membros de TH liberados para analisar justificat
 
 
 /* ---------- Encerramento por inatividade ---------- */
-const TEMPO_INATIVIDADE = 0;   // 0 = sem limite de tempo (para voltar a limitar, use por exemplo 30 * 60 * 1000)
-let temporizadorInatividade = null, ultimaAtividadeRegistrada = 0;
-
-function agendarExpiracaoInatividade() {
-  if (temporizadorInatividade) clearTimeout(temporizadorInatividade);
-  if (!TEMPO_INATIVIDADE) return;
-  temporizadorInatividade = setTimeout(encerrarPorInatividade, TEMPO_INATIVIDADE);
-}
-
+// Sem limite de tempo. Só pede login de novo se a página ficou parada (computador suspenso, aba congelada).
+const PAUSA_MAXIMA = 5 * 60 * 1000;
+let temporizadorInatividade = null;
+const sinal = () => sessionStorage.setItem('utf_vivo', Date.now());
+const ficouSuspensa = () => { const v = +sessionStorage.getItem('utf_vivo'); return v > 0 && Date.now() - v > PAUSA_MAXIMA; };
+const MSG_PAUSA = 'A página ficou suspensa. Entre novamente.';
 function registrarAtividade() {
   if (!EU) return;
-  const agora = Date.now();
-  // Limita o reagendamento a uma vez por segundo mesmo com eventos contínuos de mouse/rolagem.
-  if (agora - ultimaAtividadeRegistrada < 1000) return;
-  ultimaAtividadeRegistrada = agora;
-  agendarExpiracaoInatividade();
+  if (ficouSuspensa()) return encerrarPorInatividade(MSG_PAUSA);
+  sinal();
 }
-
 function iniciarControleInatividade() {
-  ultimaAtividadeRegistrada = Date.now();
-  agendarExpiracaoInatividade();
+  pararControleInatividade(); sinal();
+  temporizadorInatividade = setInterval(registrarAtividade, 20000);
 }
+function pararControleInatividade() { clearInterval(temporizadorInatividade); temporizadorInatividade = null; }
+document.addEventListener('visibilitychange', registrarAtividade);
+window.addEventListener('pageshow', registrarAtividade);
 
-function pararControleInatividade() {
-  if (temporizadorInatividade) clearTimeout(temporizadorInatividade);
-  temporizadorInatividade = null;
-  ultimaAtividadeRegistrada = 0;
-}
-
-async function encerrarPorInatividade() {
+async function encerrarPorInatividade(motivo) {
   if (!EU) return;
   pararControleInatividade();
   try {
@@ -954,7 +954,7 @@ async function encerrarPorInatividade() {
     console.error('Não consegui encerrar a sessão por inatividade:', e);
   }
   EU = null; CG = null; AREAS = []; CARGOS = []; MEMBROS = []; FOTOS = {};
-  telaLogin('Sua sessão foi encerrada por inatividade. Entre novamente.');
+  telaLogin(motivo);
 }
 
 // Interações reais renovam o prazo. O movimento do mouse também conta como atividade.
@@ -1011,6 +1011,7 @@ function telaLogin(aviso) {
       }
     } catch (e) { falhou = true; rede = true; }
     if (falhou) { b.disabled = false; b.textContent = 'Entrar'; return nota('e', rede ? 'Não consegui conectar ao servidor. Confira a internet e tente de novo.' : 'RA ou senha incorretos.'); }
+    sinal();
     iniciar();
   };
 }
@@ -1018,6 +1019,7 @@ function telaLogin(aviso) {
 async function iniciar() {
   const { data: s } = await sb.auth.getSession();
   if (!s.session) return telaLogin();
+  if (ficouSuspensa()) { await sb.auth.signOut({ scope: 'local' }); return telaLogin(MSG_PAUSA); }
   const { data: m, error } = await sb.from('membros').select('*').eq('id', s.session.user.id).maybeSingle();
   if (error) throw error;
   if (!m || !m.ativo) { await sb.auth.signOut(); return telaLogin('Seu acesso não está ativo. Fale com a capitania.'); }
