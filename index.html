@@ -772,6 +772,12 @@ button.grp:hover{background:#f3f4f6}button.grp::after{content:"+"}button.grp[ari
 .editando .tira{display:block}.editando .grid-stack-item-content{overflow:visible!important;cursor:move}
 .editando .wb{pointer-events:none;outline:2px solid var(--or);border-radius:var(--r)}
 .editando .ui-resizable-se{width:22px;height:22px;background:#fff;border:2px solid var(--or);border-radius:99px;z-index:6}
+[data-id="b_tar"] .wb{overflow:hidden}#b_tar>section{height:100cqh;min-height:0;overflow:hidden;padding:10px 14px!important}#b_tar [hidden]{display:none!important}
+[data-id="b_tar"] .ui-resizable-s{display:none!important}#b_tar h3+p{display:none}
+#cal{position:relative}#cal .cg{grid-template-rows:auto repeat(6,minmax(0,1fr))}
+#cal .cn{white-space:nowrap;text-overflow:ellipsis}
+#cal .lgd{flex:none;height:22px;overflow:hidden;margin-top:8px}
+#cal #dia:not(:empty){position:absolute;left:0;right:0;bottom:0;max-height:60%;overflow-y:auto;background:#fff;border-top:2px solid var(--line);padding:0 16px 12px;cursor:pointer}
 </style>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/gridstack@12.1.2/dist/gridstack.min.css">
 <script src="https://cdn.jsdelivr.net/npm/gridstack@12.1.2/dist/gridstack-all.js"></script>
@@ -1170,8 +1176,8 @@ function casca() {
 
 /* ---------- Início personalizável (salvo no navegador e no Supabase) ---------- */
 // id, nome, x, y, largura (de 12), altura, largura mínima, altura mínima
-const PECAS = [['freq', 'Frequência', 0, 0, 12, 2, 2, 2], ['b_tar', 'Minhas tarefas', 0, 2, 7, 5, 3, 2], ['b_pend', 'Pendências', 7, 2, 5, 5, 3, 2],
-  ['cal', 'Calendário', 0, 7, 7, 7, 3, 4], ['prox', 'Próximas atividades', 7, 7, 5, 7, 3, 2]];
+const PECAS = [['freq', 'Frequência', 0, 0, 12, 2, 2, 2], ['b_tar', 'Minhas tarefas', 0, 2, 7, 2, 3, 2], ['b_pend', 'Pendências', 7, 2, 5, 2, 3, 2],
+  ['cal', 'Calendário', 0, 4, 7, 7, 3, 4], ['prox', 'Próximas atividades', 7, 4, 5, 7, 3, 2]];
 let GRADE = null, EDITANDO = false;
 const htmlGrade = () => `<div class="grid-stack" id="grade">${PECAS.map(([id, nome, x, y, w, h, mw, mh]) => `<div class="grid-stack-item" data-id="${id}" gs-id="${id}" gs-x="${x}" gs-y="${y}" gs-w="${w}" gs-h="${h}" gs-min-w="${mw}" gs-min-h="${mh}">
   <div class="grid-stack-item-content"><button class="tira" aria-label="Esconder ${nome}">×</button><div class="wb">${
@@ -1189,7 +1195,7 @@ function aplicarInicio() {
     if (GRADE.getColumn() === 12) GRADE.update(el, pos[id] || { x, y, w, h });
   });
   GRADE.batchUpdate(false);
-  listarEscondidas();
+  igualarTarefas(); listarEscondidas();
 }
 function guardarGrade(fora) {
   const c = lerLocal('inicio'), pos = c.v === 3 ? c.pos : {};
@@ -1214,14 +1220,29 @@ function montarGrade() {
   if (!window.GridStack) return;   // sem a biblioteca, os blocos ficam empilhados
   GRADE = GridStack.init({ column: 12, cellHeight: 72, margin: 7, staticGrid: true, animate: true, alwaysShowResizeHandle: true,
     resizable: { handles: 'e,s,se' }, columnOpts: { breakpoints: [{ w: 700, c: 1 }] } }, $('grade'));
-  GRADE.on('dragstop resizestop', () => guardarGrade());
+  GRADE.on('dragstop resizestop', () => { igualarTarefas(); guardarGrade(); });
+  new ResizeObserver(ajustarTarefas).observe(pecaEl('b_tar').querySelector('.wb'));
   $('grade').onclick = e => {
+    if (e.target.closest('#dia') && !e.target.closest('a,button')) { DIA = ''; return desenharCal(); }   // toque fecha o detalhe do dia
     const peca = e.target.closest('.grid-stack-item'); if (!peca) return;
     const id = peca.dataset.id;
     if (e.target.closest('.tira')) { guardarGrade([...escondidas(), id]); aplicarInicio(); }
     else if (!EDITANDO && id === 'b_tar' && !e.target.closest('a,button,input,label,summary,[onclick]')) irPara('tar');
   };
   aplicarInicio();
+}
+// Minhas tarefas tem sempre a altura do bloco de frequência e mostra só o que cabe, sem rolagem.
+function igualarTarefas() {
+  const f = pecaEl('freq')?.gridstackNode, t = pecaEl('b_tar');
+  if (f && t?.gridstackNode && t.gridstackNode.h !== f.h) GRADE.update(t, { h: f.h });
+}
+function ajustarTarefas() {
+  const sec = document.querySelector('#b_tar > section'); if (!sec) return;
+  const extras = [...sec.querySelectorAll(':scope > .acts, :scope > details, .kmy-list:not(details .kmy-list) > .kmy-task, :scope > .kmy-list, :scope > .meta, :scope > .kprog')];
+  extras.forEach(x => x.hidden = false);
+  const ordem = [...extras.filter(x => x.matches('.acts')), ...extras.filter(x => x.matches('details')), ...extras.filter(x => x.matches('.kmy-task')).reverse(),
+    ...extras.filter(x => x.matches('.kmy-list')), ...extras.filter(x => x.matches('.meta')), ...extras.filter(x => x.matches('.kprog'))];
+  for (const x of ordem) { if (sec.scrollHeight <= sec.clientHeight + 1) break; x.hidden = true; }
 }
 function espalharIndicadores() {
   const k = document.querySelector('#b_freq .kpis'), d = $('w_freq'); if (d) d.replaceChildren(...(k ? [k] : []));
@@ -1257,7 +1278,7 @@ const isoDe = d => new Date(d).toLocaleDateString('en-CA', { timeZone: 'America/
 const corArea = a => { a = a || ''; const i = AREAS.findIndex(x => x.area === a); return ['#2563eb', '#059669', '#db2777', '#d97706', '#7c3aed', '#0891b2', '#dc2626', '#65a30d'][(i < 0 ? a.length : i) % 8]; };
 // Quem vê: a própria área; gerente, a gerência dele; capitania, todos. Tarefas suas de fora também entram.
 async function carregarPrazos() {
-  const base = () => sb.from('kanban_cartoes').select('id,titulo,area,prazo_em,status').eq('tipo', 'tarefas').eq('modelo', false)
+  const base = () => sb.from('kanban_cartoes').select('id,titulo,area,prazo_em,status,responsavel,participantes').eq('tipo', 'tarefas').eq('modelo', false)
     .is('arquivado_em', null).neq('status', 'concluida').not('prazo_em', 'is', null);
   const areas = quadrosDoPainelKanban().map(q => q.area);
   const rs = await Promise.all([areas.length ? base().in('area', areas) : { data: [] }, base().or(`responsavel.eq.${EU.id},participantes.cs.{${EU.id}}`)]);
@@ -1316,7 +1337,7 @@ async function telaIni() {
 
   const por = (id, fn) => fn().then(html => { if (alvo.isConnected) $(id).innerHTML = html; })
     .catch(e => { if (alvo.isConnected) $(id).innerHTML = `<section><p class="err">Não consegui carregar este bloco: ${esc(msg(e))}</p></section>`; });
-  await Promise.all([agenda, por('b_reun', iniReunioes), por('b_freq', iniFrequencia).then(() => { if (alvo.isConnected) espalharIndicadores(); }), por('b_tar', iniTarefas), por('b_pend', iniPendencias)]);
+  await Promise.all([agenda, por('b_reun', iniReunioes), por('b_freq', iniFrequencia).then(() => { if (alvo.isConnected) espalharIndicadores(); }), por('b_tar', iniTarefas).then(() => { if (alvo.isConnected) ajustarTarefas(); }), por('b_pend', iniPendencias)]);
 }
 
 function desenharCal() {
@@ -1331,6 +1352,7 @@ function desenharCal() {
     const pts = `<b>${d}</b>${ev.map(e => `<em class="cn" style="border-color:${corDe(e)}">${esc(nomeAtv(e))}</em>`).join('')}${[...new Set(pz.map(x => x.area))].map(a => `<em class="cn" style="border-color:${corArea(a)}">${esc(nomeOrigemKanban(a))}</em>`).join('')}<span>${ev.map(e => `<u class="ev" style="background:${corDe(e)}"></u>`).join('')}${[...new Set(pz.map(x => x.area))].map(a => `<u class="t" style="background:${corArea(a)}"></u>`).join('')}</span>`;
     c += ev.length || pz.length ? `<button class="${cl}" aria-label="Dia ${d}: ${ev.length} atividade(s), ${pz.length} prazo(s)" onclick="verDia('${iso(d)}')">${pts}</button>` : `<div class="${cl}">${pts}</div>`;
   }
+  c += '<i></i>'.repeat(42 - ini - dias);
   const grupos = {};
   doMes.forEach(e => { const k = chaveAtv(e); (grupos[k] = grupos[k] || { e, n: 0 }).n++; });
   if (!$('cal')) return;
@@ -1342,10 +1364,12 @@ function desenharCal() {
     <div class="lgd"><label class="chk" style="padding:0;font-size:.8rem;gap:6px"><input type="checkbox" ${PRZ_VER ? 'checked' : ''} onchange="PRZ_VER=this.checked;desenharCal()">Prazos de tarefas</label>${PRZ_VER ? areasMes.map(a => `<span><i style="border-radius:1px;background:${corArea(a)}"></i>${esc(nomeOrigemKanban(a))}</span>`).join('') : ''}</div><div id="dia"></div>`;
   if (DIA) verDia(DIA);
   const hojeIso = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
-  const prox = EVT.filter(e => String(e.data) >= hojeIso).slice(0, 6);
+  const meu = x => x.responsavel === EU.id || (x.participantes || []).includes(EU.id) || x.area === EU.area;
+  const prazos = PRZ_VER ? PRZ.filter(meu).map(x => ({ data: isoDe(x.prazo_em), titulo: x.titulo, escopo: 'Prazo · ' + nomeOrigemKanban(x.area), cor: corArea(x.area) })) : [];
+  const prox = [...EVT, ...prazos].filter(e => String(e.data) >= hojeIso).sort((a, b) => String(a.data).localeCompare(String(b.data))).slice(0, 6);
   $('prox').innerHTML = '<h3>Próximas atividades</h3>' + (prox.map(e => {
     const p = String(e.data).split('-');
-    return `<div class="pa"><div class="pdt" style="border-color:${corDe(e)}"><b>${+p[2]}</b><span>${MESES[+p[1] - 1]}</span></div>
+    return `<div class="pa"><div class="pdt" style="border-color:${e.cor || corDe(e)}"><b>${+p[2]}</b><span>${MESES[+p[1] - 1]}</span></div>
       <div><b>${esc(nomeAtv(e))}</b><div class="meta">${hh(e) ? esc(hh(e)) + ' · ' : ''}${esc(e.escopo || 'Geral')}</div>
       ${e.descricao ? `<div class="meta pd">${esc(e.descricao)}</div>` : ''}${btnMeet(e) ? `<div style="margin-top:6px">${btnMeet(e)}</div>` : ''}</div></div>`;
   }).join('') || '<p class="meta">Nenhuma atividade marcada.</p>');
