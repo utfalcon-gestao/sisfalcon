@@ -749,15 +749,16 @@ button.grp:hover{background:#f3f4f6}button.grp::after{content:"+"}button.grp[ari
 @container (min-width:460px){.cd u{display:none}.cd{min-height:max(62px,10cqw)}}
 @container (max-width:459px){.cn{display:none}}
 .side nav{overflow-x:hidden}.side .nv{max-width:100%;min-width:0}.side .nv span{min-width:0;overflow-wrap:anywhere;text-align:left}
-.ed-item{position:relative;outline:2px dashed var(--or);outline-offset:2px;padding-top:42px!important}
-.ed-bar{position:absolute;top:6px;left:6px;right:6px;display:flex;flex-wrap:wrap;align-content:flex-start;gap:3px}
-.kpis>.ed-item{padding-top:70px!important}
-.ed-bar>[role=button]{min-width:26px;padding:2px 5px;border:1px solid var(--line);border-radius:5px;background:#fff;color:var(--ink);font-size:.82rem;line-height:1.4;text-align:center;cursor:pointer}
-.ed-bar>[role=button]:first-child{cursor:grab;touch-action:none}
-.ed-item>.ed-bar{bottom:0;pointer-events:none}.ed-bar>*{pointer-events:auto;height:max-content}
-.ed-canto{position:absolute;right:-6px;bottom:2px;width:18px;height:18px;border-right:4px solid var(--or);border-bottom:4px solid var(--or);cursor:ew-resize;touch-action:none}
-.kstrip[data-grupo]>small{min-width:24px;height:24px;border-radius:99px;background:#fff;border:1px solid #c7ccd4;display:flex;align-items:center;justify-content:center}
+.grid-stack{margin:0 -7px}.grid-stack-item-content{overflow:hidden!important}
+.wb{container-type:inline-size;display:flow-root}.wb section,.wb .bloco{margin:0}.wb h2:first-child{margin-top:0}
+.wb .kpi{width:100%;padding:clamp(14px,6cqw,34px)}.wb .kpi .n{font-size:clamp(1.6rem,15cqw,4rem)}
+[data-id="b_tar"] .wb{cursor:pointer}
+.tam{display:none;gap:4px;flex-wrap:wrap;margin-bottom:6px}.editando .tam{display:flex}
+.editando .grid-stack-item-content{outline:2px dashed var(--or);outline-offset:-2px;border-radius:10px;cursor:move;background:#fff7ed}
+.editando .tam~*{pointer-events:none}.editando .tam{padding:6px 6px 0}
 </style>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/gridstack@12.1.2/dist/gridstack.min.css">
+<script src="https://cdn.jsdelivr.net/npm/gridstack@12.1.2/dist/gridstack-all.js"></script>
 </head>
 <body>
 <div id="app"><div class="boot" role="status">Carregando…</div></div>
@@ -1152,80 +1153,68 @@ function casca() {
 }
 
 /* ---------- Início personalizável (salvo no navegador e no Supabase) ---------- */
-const CARTOES = [['k1', 3], ['k2', 3], ['k3', 3], ['k4', 3]];
-const SECOES = [['b_tar', 6], ['b_pend', 6], ['cal', 6], ['prox', 6]];
-let EDITANDO = false, OBS = null;
-function itensInicio(base, c) {
-  return base.map(([id, w], i) => { const x = c[id] || {}; return { id, pos: x.pos ?? i, w: x.w || (x.g ? 12 : w), ver: x.ver !== false }; }).sort((a, b) => a.pos - b.pos);
-}
-const seletor = id => id[0] === 'k' ? `#b_freq .kpis>:nth-child(${id[1]})` : `.gini #${id}`;
-function aplicarInicio(previa) {
-  let st = document.getElementById('st-inicio');
-  if (!st) { st = document.createElement('style'); st.id = 'st-inicio'; document.head.appendChild(st); }
-  const c = previa || lerLocal('inicio'); let css = '';
-  for (const base of [CARTOES, SECOES]) {
-    if (!EDITANDO && !base.some(([id]) => c[id])) continue;
-    css += base === CARTOES ? '#b_freq .kpis{grid-template-columns:repeat(12,minmax(0,1fr))}'
-      : '.gini{grid-template-columns:repeat(12,minmax(0,1fr));align-items:start;gap:16px}.gini>.col{display:contents}.gini>.col>*{min-width:0;margin:0}.gini>.col>:empty{display:none}';
-    itensInicio(base, c).forEach((x, i) => {
-      const q = seletor(x.id);
-      css += `${q}{order:${i};grid-column:span ${x.w};${x.ver ? '' : EDITANDO ? 'opacity:.4;' : 'display:none'}}`
-        + `@media(max-width:720px){${q}{grid-column:span ${base === CARTOES && x.w <= 6 ? 6 : 12}}}`;
-    });
-  }
-  st.textContent = css;
-}
-function mudarInicio(id, mudar, soPrevia) {
-  const base = id[0] === 'k' ? CARTOES : SECOES, c = lerLocal('inicio'), l = itensInicio(base, c);
-  mudar(l, l.findIndex(x => x.id === id));
-  l.forEach((x, pos) => c[x.id] = { pos, w: x.w, ver: x.ver });
-  if (soPrevia) return aplicarInicio(c);
-  salvarInicio(c); aplicarInicio();
-}
-const limitar = (id, w) => Math.max(id[0] === 'k' ? 2 : 4, Math.min(12, w));
-function decorar() {
-  [...CARTOES, ...SECOES].forEach(([id]) => {
-    const el = document.querySelector(seletor(id));
-    if (!el || !el.children.length || el.querySelector(':scope > .ed-bar')) return;
-    el.classList.add('ed-item'); el.dataset.ed = id;
-    const bar = document.createElement('span'); bar.className = 'ed-bar';
-    const botao = (txt, rotulo, acao) => { const b = document.createElement('span'); b.textContent = txt; b.title = rotulo; b.tabIndex = 0; b.setAttribute('role', 'button'); b.setAttribute('aria-label', rotulo);
-      b.onclick = e => { e.preventDefault(); e.stopPropagation(); if (acao) acao(); }; b.onkeydown = e => { if (e.key === 'Enter' && acao) { e.preventDefault(); e.stopPropagation(); acao(); } }; bar.appendChild(b); return b; };
-    const mover = botao('⠿', 'Arrastar para mover');
-    const passo = d => mudarInicio(id, (l, i) => { const j = i + d; if (l[j]) [l[i], l[j]] = [l[j], l[i]]; });
-    botao('←', 'Mover para antes', () => passo(-1)); botao('→', 'Mover para depois', () => passo(1));
-    botao('−', 'Diminuir', () => mudarInicio(id, (l, i) => l[i].w = limitar(id, l[i].w - 1)));
-    botao('+', 'Aumentar', () => mudarInicio(id, (l, i) => l[i].w = limitar(id, l[i].w + 1)));
-    botao('👁', 'Mostrar ou esconder', () => mudarInicio(id, (l, i) => l[i].ver = !l[i].ver));
-    const canto = document.createElement('span'); canto.className = 'ed-canto'; canto.title = 'Arraste para mudar a largura'; bar.appendChild(canto);
-    const arrastar = (alca, aoMover, aoSoltar) => alca.onpointerdown = e => { e.preventDefault(); e.stopPropagation(); alca.setPointerCapture(e.pointerId);
-      alca.onpointermove = aoMover; alca.onpointerup = alca.onpointercancel = () => { alca.onpointermove = null; if (aoSoltar) aoSoltar(); }; };
-    arrastar(mover, e => {
-      const alvo = document.elementFromPoint(e.clientX, e.clientY)?.closest('.ed-item'), outro = alvo && alvo.dataset.ed;
-      if (!outro || outro === id || (outro[0] === 'k') !== (id[0] === 'k')) return;
-      mudarInicio(id, (l, i) => { const j = l.findIndex(x => x.id === outro), [x] = l.splice(i, 1); l.splice(j, 0, x); });
-    });
-    let largura = 0;
-    arrastar(canto, e => {
-      const r = el.getBoundingClientRect(), col = el.closest('.kpis, .gini').clientWidth / 12;
-      largura = limitar(id, Math.round((e.clientX - r.left) / col));
-      mudarInicio(id, (l, i) => l[i].w = largura, true);
-    }, () => { if (largura) mudarInicio(id, (l, i) => l[i].w = largura); });
-    el.appendChild(bar);
+// id, nome, x, y, largura padrão (de 12) e larguras P, M, G
+const PECAS = [['k1', 'Frequência 12 meses', 0, 0, 3], ['k2', 'Frequência 6 meses', 3, 0, 3], ['k3', 'Situação', 6, 0, 3], ['k4', 'Faltas sem justificativa', 9, 0, 3],
+  ['b_tar', 'Minhas tarefas', 0, 20, 7], ['b_pend', 'Pendências', 7, 20, 5], ['cal', 'Calendário', 0, 60, 7], ['prox', 'Próximas atividades', 7, 60, 5]];
+const TAMANHOS = id => id[0] === 'k' ? [2, 3, 6] : [4, 6, 12];
+let GRADE = null, EDITANDO = false;
+const htmlGrade = () => `<div class="grid-stack" id="grade">${PECAS.map(([id, nome, x, y, w]) => `<div class="grid-stack-item" data-id="${id}" gs-id="${id}" gs-x="${x}" gs-y="${y}" gs-w="${w}" gs-h="12" gs-min-w="${TAMANHOS(id)[0]}">
+  <div class="grid-stack-item-content"><div class="wb"><div class="tam">${['P', 'M', 'G'].map((t, i) => `<button class="sec sm" data-w="${TAMANHOS(id)[i]}">${t}</button>`).join('')}<button class="sec sm" data-w="0">Esconder</button></div>${
+  id[0] === 'k' ? `<div id="w_${id}"><span class="sk"></span></div>` : id === 'cal' || id === 'prox' ? `<section id="${id}"></section>` : `<div id="${id}"><span class="sk alto"></span></div>`}</div></div></div>`).join('')}</div>`;
+const pecaEl = id => document.querySelector(`#ct [data-id="${id}"]`);
+const escondidas = () => lerLocal('inicio').fora || [];
+function aplicarInicio() {
+  if (!GRADE || !document.getElementById('grade')) return;
+  const c = lerLocal('inicio'), pos = c.pos || {}, fora = c.fora || [];
+  GRADE.batchUpdate();
+  PECAS.forEach(([id, , x, y, w]) => {
+    const el = pecaEl(id); if (!el) return;
+    if (fora.includes(id)) { if (el.gridstackNode) GRADE.removeWidget(el, false); el.style.display = 'none'; return; }
+    el.style.display = ''; if (!el.gridstackNode) GRADE.makeWidget(el);
+    if (GRADE.getColumn() === 12) GRADE.update(el, pos[id] || { x, y, w });
   });
+  GRADE.batchUpdate(false);
+  ajustarAlturas(); listarEscondidas();
 }
+const ajustarAlturas = () => requestAnimationFrame(() => GRADE && GRADE.getGridItems().forEach(el => GRADE.resizeToContent(el)));
+function guardarGrade(fora) {
+  const c = lerLocal('inicio'), pos = c.pos || {};
+  if (GRADE.getColumn() === 12) GRADE.engine.nodes.forEach(n => pos[n.id] = { x: n.x, y: n.y, w: n.w });
+  salvarInicio({ pos, fora: fora || c.fora || [] });
+}
+function listarEscondidas() {
+  const p = $('pers'); if (!p) return;
+  p.innerHTML = EDITANDO ? `<p class="meta">Arraste os blocos para qualquer lugar. Puxe as laterais ou escolha P, M ou G. ${PECAS.filter(x => escondidas().includes(x[0])).map(x => `<button class="sec sm" onclick="mostrarPeca('${x[0]}')">+ ${x[1]}</button>`).join(' ')} <button class="sec sm" onclick="salvarInicio({});aplicarInicio()">Restaurar padrão</button></p>` : '';
+}
+function mostrarPeca(id) { guardarGrade(escondidas().filter(x => x !== id)); aplicarInicio(); }
 function editarInicio(ligar) {
   EDITANDO = ligar;
-  if (OBS) OBS.disconnect();
-  document.querySelectorAll('.ed-bar').forEach(x => x.remove());
-  document.querySelectorAll('.ed-item').forEach(x => x.classList.remove('ed-item'));
-  const b = $('b_ed'); if (!b) return;
+  const b = $('b_ed'); if (!b || !GRADE) return;
   $('ct').classList.toggle('editando', ligar);
   b.textContent = ligar ? '✓ Concluir' : '✎ Personalizar';
   b.onclick = () => editarInicio(!ligar);
-  $('pers').innerHTML = ligar ? '<p class="meta">Arraste ⠿ para mover e o canto inferior direito para mudar a largura. <button class="sec sm" onclick="salvarInicio({});aplicarInicio()">Restaurar padrão</button></p>' : '';
+  GRADE.setStatic(!ligar); listarEscondidas(); ajustarAlturas();
+}
+function montarGrade() {
+  EDITANDO = false; GRADE = null;
+  if (!window.GridStack) return;   // sem a biblioteca, os blocos ficam empilhados
+  GRADE = GridStack.init({ column: 12, cellHeight: 10, margin: 7, sizeToContent: true, staticGrid: true, animate: true,
+    resizable: { handles: 'e,w' }, columnOpts: { breakpoints: [{ w: 700, c: 1 }] } }, $('grade'));
+  GRADE.on('dragstop resizestop', () => { guardarGrade(); ajustarAlturas(); });
+  const olho = new ResizeObserver(ajustarAlturas);
+  $('grade').querySelectorAll('.wb').forEach(x => olho.observe(x));
+  $('grade').onclick = e => {
+    const peca = e.target.closest('.grid-stack-item'); if (!peca) return;
+    const id = peca.dataset.id, t = e.target.closest('.tam button');
+    if (t) {
+      if (+t.dataset.w) { GRADE.update(peca, { w: +t.dataset.w }); guardarGrade(); ajustarAlturas(); }
+      else { guardarGrade([...escondidas(), id]); aplicarInicio(); }
+    } else if (!EDITANDO && id === 'b_tar' && !e.target.closest('a,button,input,label,[onclick]')) irPara('tar');
+  };
   aplicarInicio();
-  if (ligar) { decorar(); OBS = new MutationObserver(decorar); OBS.observe($('ct'), { childList: true, subtree: true }); }
+}
+function espalharIndicadores() {
+  [...document.querySelectorAll('#b_freq .kpis>*')].forEach((k, i) => { const d = $('w_k' + (i + 1)); if (d) d.replaceChildren(k); });
 }
 
 // Sincronização: o navegador guarda uma cópia; o Supabase leva a escolha para os outros aparelhos.
@@ -1296,11 +1285,9 @@ async function telaIni() {
   const qr = ULT ? caixaRes(ULT) : ''; ULT = null;
   alvo.innerHTML = `<div class="hero">${avatar(EU.nome, 56, FOTOS[EU.id])}<div><b class="hi">Olá, ${esc(EU.nome.split(' ')[0])}. Vamos trabalhar?</b>
     <span class="meta">${esc(dt.charAt(0).toUpperCase() + dt.slice(1))} · ${esc(nomeCargo(EU))}${lugar(EU) ? ' · ' + esc(lugar(EU)) : ''}</span></div><button class="sec sm" style="margin-left:auto" id="b_ed" onclick="editarInicio(true)">✎ Personalizar</button></div><div id="pers"></div>
-    ${qr}<div class="bloco" id="b_reun"></div><div class="bloco" id="b_freq"><span class="sk"></span></div>
-    <div class="gini"><div class="col"><div class="bloco" id="b_tar"><span class="sk alto"></span></div><section id="cal"></section></div>
-    <div class="col"><div class="bloco" id="b_pend"></div><section id="prox"></section></div></div><div id="kextra" class="jan"></div><div id="kform" class="jan"></div>`;
+    ${qr}<div class="bloco" id="b_reun"></div><div id="b_freq" hidden></div>${htmlGrade()}<div id="kextra" class="jan"></div><div id="kform" class="jan"></div>`;
 
-  editarInicio(false);
+  montarGrade();
   sincronizarInicio();
   const chave = 'agenda:' + EU.id;
   let salvo = null;
@@ -1319,7 +1306,7 @@ async function telaIni() {
 
   const por = (id, fn) => fn().then(html => { if (alvo.isConnected) $(id).innerHTML = html; })
     .catch(e => { if (alvo.isConnected) $(id).innerHTML = `<section><p class="err">Não consegui carregar este bloco: ${esc(msg(e))}</p></section>`; });
-  await Promise.all([agenda, por('b_reun', iniReunioes), por('b_freq', iniFrequencia), por('b_tar', iniTarefas), por('b_pend', iniPendencias)]);
+  await Promise.all([agenda, por('b_reun', iniReunioes), por('b_freq', iniFrequencia).then(() => { if (alvo.isConnected) espalharIndicadores(); }), por('b_tar', iniTarefas), por('b_pend', iniPendencias)]);
 }
 
 function desenharCal() {
