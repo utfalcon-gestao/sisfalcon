@@ -320,7 +320,7 @@ section>.pr.top:first-of-type{border-top:0}
 .kstrip[data-grupo]{flex-basis:56px;margin-right:8px;background:#e5e7eb;border:1px solid #c7ccd4;box-shadow:4px 4px 0 -1px #f3f4f6,4px 4px 0 0 #c7ccd4,8px 8px 0 -1px #f3f4f6,8px 8px 0 0 #c7ccd4}
 .kstrip[data-grupo].cor{background:color-mix(in srgb,var(--c) 30%,white);border-color:var(--c);border-top-width:8px;box-shadow:4px 4px 0 -1px color-mix(in srgb,var(--c) 18%,white),4px 4px 0 0 var(--c),8px 8px 0 -1px color-mix(in srgb,var(--c) 10%,white),8px 8px 0 0 var(--c)}
 .kstrip[data-grupo] span{text-transform:uppercase;letter-spacing:.06em}
-.kstrip[data-grupo]>small{font-size:.72rem;font-weight:700;color:var(--ink2)}
+.kstrip[data-grupo]>small{flex:none;box-sizing:border-box;min-width:28px;height:28px;border-radius:99px;background:#fff;border:2px solid var(--c,#6b7280);display:flex;align-items:center;justify-content:center;font-size:.72rem;font-weight:700;color:var(--ink2)}
 
 .kcol .kh .ib[title="Recolher coluna"]{opacity:1!important}
 .kbox{flex:none;border:1px solid #d9dce1;border-radius:14px;padding:0 8px 8px;background:#eceef1}
@@ -799,6 +799,8 @@ div.cd.sel{border-color:var(--or);box-shadow:0 0 0 2px var(--or)}
 #prox .pmes+.pa{border-top:1px solid var(--line)}
 .pa.ir{cursor:pointer}#prox .pa.ir:hover{background:#fff7ed;border-color:var(--or)}.pa.ir:hover b{color:var(--ord)}
 #cal{overflow:hidden}
+.cd.fds:not(.hj){background:#eceef1}.cd.fer:not(.hj){background:#dfe2e7}
+.cpe{flex-wrap:wrap}
 .pmes{margin-top:10px;padding-top:8px;border-top:1px solid var(--line);font-size:.8rem;font-weight:700;color:var(--mut)}.pmes::first-letter{text-transform:uppercase}.pmes+.pa{border-top:0}
 </style>
 </head>
@@ -1262,6 +1264,7 @@ async function telaIni() {
   if (Array.isArray(salvo)) usar(salvo);
   else { $('cal').innerHTML = '<span class="sk alto"></span>'; $('prox').innerHTML = '<h3>Próximas atividades</h3><span class="sk"></span>'; }
   PRZ = [];
+  sb.rpc('aniversariantes').then(r => { if (!alvo.isConnected) return; if (r.error) return console.error('Aniversários:', r.error); ANIV = r.data || []; desenharCal(); });
   sb.rpc('reunioes_lista').then(r => {
     if (!alvo.isConnected || r.error) return;
     reunEv = (r.data || []).filter(x => x.aplica).map(x => ({ data: String(x.data), hora: x.hora, titulo: x.titulo, escopo: nomeEscopo(x.escopo) }));
@@ -1280,28 +1283,46 @@ async function telaIni() {
   await Promise.all([agenda, por('b_reun', iniReunioes), por('h_freq', iniFrequencia), por('h_tar', iniTarefas), por('b_pend', iniPendencias)]);
 }
 
+// Feriados e datas da equipe, calculados para qualquer ano (as móveis partem da Páscoa).
+function feriados(y) {
+  const a = y % 19, b = Math.floor(y / 100), c = y % 100, h = (19 * a + b - Math.floor(b / 4) - Math.floor((b - Math.floor((b + 8) / 25) + 1) / 3) + 15) % 30;
+  const l = (32 + 2 * (b % 4) + 2 * Math.floor(c / 4) - h - c % 4) % 7, n = h + l - 7 * Math.floor((a + 11 * h + 22 * l) / 451) + 114;
+  const pascoa = dif => new Date(y, Math.floor(n / 31) - 1, n % 31 + 1 + dif), f = (m, d) => new Date(y, m - 1, d);
+  return [[f(1,1),'Confraternização Universal'], [pascoa(-47),'Carnaval'], [pascoa(-2),'Sexta-feira Santa'], [pascoa(0),'Páscoa'], [f(4,21),'Tiradentes'],
+    [f(5,1),'Dia do Trabalho'], [pascoa(60),'Corpus Christi'], [f(7,26),'Padroeira de Ponta Grossa'], [f(9,7),'Independência do Brasil'],
+    [f(9,15),'Aniversário de Ponta Grossa'], [f(10,12),'Padroeira do Brasil'], [f(10,28),'Dia do Servidor Público'], [f(11,2),'Finados'],
+    [f(11,15),'Proclamação da República'], [f(11,20),'Zumbi e Consciência Negra'], [f(12,25),'Natal']]
+    .map(([d, titulo]) => ({ data: d.toLocaleDateString('en-CA'), titulo, escopo: 'Feriado / data especial', cor: '#6b7280', fer: true }));
+}
+let ANIV = [], FER_VER = true, ANIV_VER = true;
+const aniversarios = y => ANIV.map(p => ({ data: new Date(y, p.mes - 1, p.dia).toLocaleDateString('en-CA'), titulo: '🎂 ' + p.nome, escopo: 'Aniversário', cor: '#db2777' }));
+const datasExtras = y => [y, y + 1].flatMap(a => [...(FER_VER ? feriados(a) : []), ...(ANIV_VER ? aniversarios(a) : [])]);
+
 function desenharCal() {
   const y = CAL.getFullYear(), m = CAL.getMonth(), ini = new Date(y, m, 1).getDay(), dias = new Date(y, m + 1, 0).getDate();
   const iso = d => `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
   const h = new Date(), hoje = h.getFullYear() === y && h.getMonth() === m ? h.getDate() : -1;
   const doMes = EVT.filter(e => String(e.data).startsWith(iso(1).slice(0, 7)));
+  const extras = datasExtras(y);
   let c = '<i></i>'.repeat(ini);
   for (let d = 1; d <= dias; d++) {
     const ev = doMes.filter(e => String(e.data) === iso(d)), cl = `cd ${d === hoje ? 'hj' : ''} ${iso(d) === ALVO ? 'sel' : ''}`;
+    const ex = extras.filter(e => e.data === iso(d));
+    const fundo = (new Date(y, m, d).getDay() % 6 === 0 ? ' fds' : '') + (ex.some(e => e.fer) ? ' fer' : '');
     const pz = PRZ_VER ? PRZ.filter(x => isoDe(x.prazo_em) === iso(d)) : [];
-    const pts = `<b>${d}</b>${ev.map(e => `<em class="cn" style="border-color:${corDe(e)}">${esc(nomeAtv(e))}</em>`).join('')}${[...new Set(pz.map(x => x.area))].map(a => `<em class="cn" style="border-color:${corArea(a)}">${esc(nomeOrigemKanban(a))}</em>`).join('')}<span>${ev.map(e => `<u style="background:${corDe(e)}"></u>`).join('')}${[...new Set(pz.map(x => x.area))].map(a => `<u class="t" style="background:${corArea(a)}"></u>`).join('')}</span>`;
-    c += ev.length || pz.length ? `<div class="${cl} ir" data-d="${iso(d)}" role="button" tabindex="0" aria-label="Dia ${d}: ${ev.length} atividade(s), ${pz.length} prazo(s)" onclick="irDia('${iso(d)}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}">${pts}</div>` : `<div class="${cl}">${pts}</div>`;
+    const pts = `<b>${d}</b>${ex.map(e => `<em class="cn" title="${esc(e.titulo)}" style="border-color:${e.cor}">${esc(e.titulo)}</em>`).join('')}${ev.map(e => `<em class="cn" style="border-color:${corDe(e)}">${esc(nomeAtv(e))}</em>`).join('')}${[...new Set(pz.map(x => x.area))].map(a => `<em class="cn" style="border-color:${corArea(a)}">${esc(nomeOrigemKanban(a))}</em>`).join('')}<span>${ex.map(e => `<u title="${esc(e.titulo)}" style="background:${e.cor}"></u>`).join('')}${ev.map(e => `<u style="background:${corDe(e)}"></u>`).join('')}${[...new Set(pz.map(x => x.area))].map(a => `<u class="t" style="background:${corArea(a)}"></u>`).join('')}</span>`;
+    c += ev.length || pz.length || ex.length ? `<div class="${cl}${fundo} ir" data-d="${iso(d)}" role="button" tabindex="0" aria-label="Dia ${d}: ${ex.map(e => esc(e.titulo) + ', ').join('')}${ev.length} atividade(s), ${pz.length} prazo(s)" onclick="irDia('${iso(d)}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}">${pts}</div>` : `<div class="${cl}${fundo}">${pts}</div>`;
   }
   if (!$('cal')) return;
   $('cal').innerHTML = `<div class="calh"><button class="sec sm" aria-label="Mês anterior" onclick="mudaMes(-1)">‹</button>
     <b>${CAL.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })}</b><button class="sec sm" aria-label="Próximo mês" onclick="mudaMes(1)">›</button></div>
     <div class="cg">${['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'].map(x => `<span>${x}</span>`).join('')}${c}</div>
-    <div class="cpe">${AGERR ? `<span class="err">${esc(AGERR)}</span>` : ''}<label><input type="checkbox" ${PRZ_VER ? 'checked' : ''} onchange="PRZ_VER=this.checked;desenharCal()">Prazos de tarefas</label></div>`;
+    <div class="cpe">${AGERR ? `<span class="err">${esc(AGERR)}</span>` : ''}<label><input type="checkbox" ${PRZ_VER ? 'checked' : ''} onchange="PRZ_VER=this.checked;desenharCal()">Prazos de tarefas</label><label><input type="checkbox" ${ANIV_VER ? 'checked' : ''} onchange="ANIV_VER=this.checked;desenharCal()">Aniversários</label><label><input type="checkbox" ${FER_VER ? 'checked' : ''} onchange="FER_VER=this.checked;desenharCal()">Feriados</label></div>`;
   const hojeIso = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
   const mesIso = `${y}-${String(m + 1).padStart(2, '0')}`;
   const desde = mesIso + '-01';   // o mês inteiro, para dar para voltar aos dias que já passaram
   const prazos = PRZ_VER ? PRZ.map(x => ({ data: isoDe(x.prazo_em), titulo: x.titulo, id: x.id, area: x.area, escopo: 'Prazo · ' + nomeOrigemKanban(x.area), cor: corArea(x.area) })) : [];
-  const prox = [...EVT, ...prazos].filter(e => String(e.data) >= desde).sort((a, b) => String(a.data).localeCompare(String(b.data))).slice(0, 80);
+  const prox = [...EVT, ...prazos, ...extras].filter(e => String(e.data) >= desde).sort((a, b) => String(a.data).localeCompare(String(b.data))).slice(0, 80);
   const antes = $('prox').querySelector('.plist'), rolagem = antes && antes.dataset.mes === mesIso ? antes.scrollTop : null;
   $('prox').innerHTML = `<h3>Próximas atividades</h3><div class="plist" data-mes="${mesIso}">` + (prox.map((e, i) => {
     const p = String(e.data).split('-');
