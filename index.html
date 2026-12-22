@@ -334,6 +334,14 @@ section>.pr.top:first-of-type{border-top:0}
 .abl-t small{color:var(--mut);font-size:.76rem}
 .abl .ara{justify-content:flex-end;padding:0 6px 6px}
 .cd u.t{border-radius:1px;width:9px;height:9px}
+@media(min-width:900px){
+.jan:not(:empty)>section.klargo{max-width:min(1150px,100%);max-height:calc(100vh - 48px);overflow:auto;padding-bottom:0}
+.k2{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:0 32px;align-items:start}
+.k2>div{min-width:0;padding-bottom:14px}
+.kpe{position:sticky;bottom:0;z-index:3;background:#fff;border-top:1px solid var(--line);padding:6px 0 14px;margin:0}
+.kpe .acts{margin:6px 0 0}
+}
+.kadd.flut{position:relative;z-index:2;background:#fff;border-color:var(--or);box-shadow:0 6px 18px rgba(16,24,40,.22)}
 .kbox-b{display:flex;gap:8px;align-items:flex-start}
 .kbox-b>.kstrip{align-self:stretch}
 @media(hover:hover){.kcol .kh .ib{opacity:0}.kcol:hover .kh .ib,.kcol:focus-within .kh .ib{opacity:1}}
@@ -4030,6 +4038,48 @@ async function salvarGrupo(codigo, b) {
   if (r.error || !r.data.length) { b.disabled = false; return nota('kg_e', r.error ? msg(r.error) : 'Sem permissão para alterar este grupo.'); }
   $('kcolform').innerHTML = ''; await telaArea();
 }
+/* ---------- Computador: cartão em duas colunas e botão de adicionar que acompanha a tela ---------- */
+const telaLarga = () => matchMedia('(min-width:900px)').matches;
+function duasColunas(sec, fixos, naEsquerda, rodape) {
+  const grade = document.createElement('div'); grade.className = 'k2';
+  const esq = document.createElement('div'), dir = document.createElement('div'); grade.append(esq, dir);
+  const pe = document.createElement('div'); pe.className = 'kpe';
+  [...sec.children].filter(el => !fixos(el)).forEach(el => (rodape(el) ? pe : naEsquerda(el) ? esq : dir).appendChild(el));
+  sec.append(grade, pe); sec.classList.add('klargo');
+}
+const formLargo = editarFormularioCartao;
+editarFormularioCartao = function (id, col) {
+  formLargo(id, col);
+  const sec = document.querySelector('#kform > section'); if (!sec || !telaLarga()) return;
+  const cor = sec.querySelector(':scope > .kcores'), rotuloCor = cor?.previousElementSibling;
+  const todos = [...sec.children], ini = todos.indexOf(rotuloCor), fim = todos.indexOf($('kq_e'));
+  const direita = new Set(todos.slice(ini, fim).filter(el => !el.classList.contains('kmais')));
+  duasColunas(sec, el => el.matches('.top, .kdetail-type'), el => !direita.has(el), el => el.id === 'kq_e' || el.matches('.acts'));
+};
+const verLargo = abrirCartao;
+abrirCartao = function (id, col) {
+  verLargo(id, col);
+  const sec = document.querySelector('#kform > section.kdetail'); if (!id || !sec || !telaLarga()) return;
+  const todos = [...sec.children], c = todos.findIndex(el => el.tagName === 'H3' && el.textContent === 'Comentários');
+  const esquerda = new Set(todos.filter((el, i) => (c >= 0 && i >= c) || el.matches('.kdetail-description, .kdetail-note, #kchk, p.meta')
+    || el.nextElementSibling?.matches('.kdetail-description')));
+  duasColunas(sec, el => el.matches('.top'), el => esquerda.has(el), el => el.matches('.kdetail-footer'));
+  sec.scrollTop = 0;
+};
+function flutuarBotoes() {
+  document.querySelectorAll('#kb .kadd').forEach(b => {
+    b.style.transform = ''; b.classList.remove('flut');
+    const coluna = b.closest('.kcol'); if (coluna.hidden || !telaLarga()) return;
+    const r = b.getBoundingClientRect(), c = coluna.getBoundingClientRect();
+    const sobe = Math.min(r.bottom - (innerHeight - 14), r.top - c.top - 70);
+    if (sobe > 0) { b.style.transform = `translateY(${-sobe}px)`; b.classList.add('flut'); }
+  });
+}
+addEventListener('scroll', flutuarBotoes, { passive: true, capture: true });
+addEventListener('resize', flutuarBotoes);
+const desenhar5 = desenharQuadro, filtrar5 = filtrarQuadro;
+desenharQuadro = function () { desenhar5(); flutuarBotoes(); };
+filtrarQuadro = function () { filtrar5(); flutuarBotoes(); };
 </script>
 </body>
 </html>
