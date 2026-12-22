@@ -8,6 +8,9 @@
 <title>UTFalcon · Gestão</title>
 <meta name="description" content="Sistema de gestão da equipe UTFalcon Aerodesign, UTFPR Ponta Grossa.">
 <meta name="robots" content="noindex">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23E8710A'/%3E%3Cpath d='M12 45l15-27 8 14 6-9 11 22z' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Barlow+Semi+Condensed:wght@600;700&display=swap">
 <link rel="preconnect" href="https://cdn.jsdelivr.net">
 <style>
@@ -698,6 +701,26 @@ section>select+textarea,section>button+label,section>button+div{margin-top:10px}
 .klinha>input,.klinha>select{flex:1;min-width:0;margin:0}
 .klinha>button{flex:none}
 .kmais>label{margin-top:16px}
+/* ---------- revisão: avisos, carregamento e extras do quadro ---------- */
+.toast{animation:tin .18s ease-out}
+.toast.err{border-left-color:#f87171}
+@keyframes tin{from{opacity:0;transform:translateY(8px)}}
+.boot::before{content:"";width:18px;height:18px;border:2px solid #d1d5db;border-top-color:var(--or);border-radius:50%;margin-right:10px;animation:gira .7s linear infinite}
+@keyframes gira{to{transform:rotate(360deg)}}
+::selection{background:#fed7aa;color:var(--ink)}
+.kcal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.kcal-h{font-size:.7rem;text-transform:uppercase;letter-spacing:.06em;color:var(--mut);text-align:center;font-weight:600;padding:4px 0}
+.kcal-d{min-width:0;min-height:64px;border:1px solid var(--line);border-radius:8px;padding:4px;font-size:.74rem;background:#fff}
+.kcal-d.hj{border-color:var(--or);background:#fff7ed}
+.kcal-d>b{display:block;color:var(--ink2);margin-bottom:2px}
+.kcal-e{display:block;width:100%;padding:2px 5px;margin-top:2px;font-size:.68rem;font-weight:500;text-align:left;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;background:#fff4e8;color:var(--ord);border:0;border-radius:4px}
+.kcal-e:hover{background:#ffe4cc}
+.ktl{display:block;width:100%;text-align:left;background:none;color:var(--ink);border:0;padding:8px;border-radius:8px;font-weight:400}
+.ktl:hover{background:#f3f4f6}
+.ktl-t{display:block;background:#eef0f3;height:8px;border-radius:99px;margin-top:6px}
+.ktl-t i{display:block;height:8px;border-radius:99px;background:var(--or)}
+.kcm{padding:10px 0;border-top:1px solid var(--line);color:var(--ink);font-size:.92rem}
+.kcm:first-child{border-top:0;padding-top:0}
 </style>
 </head>
 <body>
@@ -712,9 +735,24 @@ const $ = id => document.getElementById(id);
 const app = $('app');
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const msg = e => String(e && e.message || e).replace(/^Error:\s*/, '');
-function aviso(t) {
-  const d = document.createElement('div'); d.className = 'toast'; d.textContent = t;
-  $('toasts').appendChild(d); setTimeout(() => d.remove(), 5000);
+function aviso(t, erro) {
+  const d = document.createElement('div'); d.className = 'toast' + (erro ? ' err' : ''); d.textContent = t;
+  $('toasts').appendChild(d); setTimeout(() => d.remove(), erro ? 7000 : 5000);
+}
+// Mensagens técnicas do servidor viram texto que qualquer pessoa entende.
+const TRADUCOES = [
+  [/failed to fetch|networkerror|load failed/i, 'Sem conexão com o servidor. Confira a internet e tente de novo.'],
+  [/jwt expired|invalid jwt|refresh token/i, 'Sua sessão expirou. Saia e entre novamente.'],
+  [/row-level security|permission denied|not authorized/i, 'Você não tem permissão para fazer isso.'],
+  [/duplicate key/i, 'Esse registro já existe.'],
+  [/violates foreign key/i, 'Este item está em uso e não pode ser alterado.'],
+  [/statement timeout|canceling statement/i, 'O servidor demorou para responder. Tente de novo.']
+];
+const traduzir = t => { const r = t && TRADUCOES.find(([x]) => x.test(t)); return r ? r[1] : t; };
+// Se a tela ainda está só no esqueleto de carregamento e deu erro, oferece tentar de novo.
+function telaTravada() {
+  const c = $('ct'); if (!c || !c.querySelector(':scope > .sk')) return;
+  c.innerHTML = '<section><p class="meta" style="margin:0 0 12px">Não foi possível carregar esta tela.</p><button class="sm" onclick="casca()">Tentar de novo</button></section>';
 }
 // Substituem await confirmar() e prompt() do navegador por janelas com o visual do sistema.
 function dialogo(texto, { entrada, valor = '', ok = 'Confirmar' } = {}) {
@@ -739,7 +777,13 @@ const carregarLib = src => LIBS[src] || (LIBS[src] = new Promise((ok, no) => {
   s.onerror = () => { delete LIBS[src]; s.remove(); no(new Error('Não consegui baixar um componente. Confira a internet e tente de novo.')); };
   document.head.appendChild(s);
 }));
-const nota = (id, t, ok) => { if (id === 'gerr' && t && (ok || document.querySelector('.jan:not(:empty)'))) return aviso(t); const e = $(id); if (e) { e.className = ok ? 'ok' : 'err'; e.textContent = t; if (t && id === 'gerr') e.scrollIntoView({ behavior: 'smooth', block: 'center' }); } };
+const nota = (id, t, ok) => {
+  if (!ok) t = traduzir(t);
+  if (id === 'gerr' && t && (ok || document.querySelector('.jan:not(:empty)'))) return aviso(t, !ok);
+  const e = $(id);
+  if (e) { e.className = ok ? 'ok' : 'err'; e.textContent = t; if (t && id === 'gerr') e.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+  if (id === 'gerr' && t && !ok) telaTravada();
+};
 const ICO = {
   tar: '<path d="M9 6h11M9 12h11M9 18h11M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2"/>',
   quad: '<rect x="3" y="4" width="5" height="16" rx="1"/><rect x="10" y="4" width="5" height="10" rx="1"/><rect x="17" y="4" width="4" height="13" rx="1"/>',
@@ -849,7 +893,7 @@ function telaLogin(aviso) {
   app.innerHTML = `<div class="lg"><div class="lgc">
     <img class="lgl" src="${LOGO}" alt="UTFalcon">
     <h1>Acesse sua conta</h1><p class="meta sub">Entre com o seu RA e sua senha. No primeiro acesso, use o e-mail que você recebeu e a senha temporária.</p>
-    <form id="f"><label for="u">RA</label><input id="u" type="text" autocomplete="username" autocapitalize="none" required>
+    <form id="f"><label for="u">RA</label><input id="u" type="text" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required>
     <label for="p">Senha</label><input id="p" type="password" autocomplete="current-password" required>
     <label class="ver"><input type="checkbox" onchange="$('p').type = this.checked ? 'text' : 'password'">Mostrar senha</label>
     <p class="err" id="e" role="alert">${esc(aviso || '')}</p><button class="full">Entrar</button></form>
@@ -859,18 +903,19 @@ function telaLogin(aviso) {
     ev.preventDefault();
     const b = ev.target.querySelector('button'); b.disabled = true; b.textContent = 'Entrando…';
     const quem = $('u').value.trim(), senha = $('p').value;
-    let falhou = false;
+    let falhou = false, rede = false;
+    const semRede = er => !!er && (/fetch/i.test(er.name || '') || /failed to fetch|networkerror|load failed/i.test(er.message || ''));
     try {
       if (quem.includes('@')) {            // reserva: ainda aceita o e-mail
         const { error } = await sb.auth.signInWithPassword({ email: quem, password: senha });
-        falhou = !!error;
+        falhou = !!error; rede = semRede(error);
       } else {
         const { data, error } = await sb.functions.invoke('entrar-id', { body: { id: quem, senha } });
-        if (error || !data || !data.ok) falhou = true;
+        if (error || !data || !data.ok) { falhou = true; rede = semRede(error); }
         else { const r = await sb.auth.setSession({ access_token: data.access_token, refresh_token: data.refresh_token }); falhou = !!r.error; }
       }
-    } catch (e) { falhou = true; }
-    if (falhou) { b.disabled = false; b.textContent = 'Entrar'; return nota('e', 'RA ou senha incorretos.'); }
+    } catch (e) { falhou = true; rede = true; }
+    if (falhou) { b.disabled = false; b.textContent = 'Entrar'; return nota('e', rede ? 'Não consegui conectar ao servidor. Confira a internet e tente de novo.' : 'RA ou senha incorretos.'); }
     iniciar();
   };
 }
@@ -879,7 +924,8 @@ async function iniciar() {
   const { data: s } = await sb.auth.getSession();
   if (!s.session) return telaLogin();
   const { data: m, error } = await sb.from('membros').select('*').eq('id', s.session.user.id).maybeSingle();
-  if (error || !m || !m.ativo) { await sb.auth.signOut(); return telaLogin('Seu acesso não está ativo. Fale com a capitania.'); }
+  if (error) throw error;
+  if (!m || !m.ativo) { await sb.auth.signOut(); return telaLogin('Seu acesso não está ativo. Fale com a capitania.'); }
   EU = m;
   const an = await sb.from('justificativa_analistas').select('membro_id');
   ANALISTAS = new Set((an.data || []).map(x => x.membro_id));
@@ -890,6 +936,7 @@ async function iniciar() {
     carregarTipos(),
     sb.from('fotos').select('foto').eq('membro_id', m.id).maybeSingle(),
     sb.from('membros_privado').select('ra').eq('membro_id', m.id).maybeSingle()]);
+  if (!c.data) throw (c.error || new Error('Cargo não encontrado.'));
   CG = c.data; AREAS = a.data || []; CARGOS = (cs.data || []).map(x => x.nome);
   FOTOS = {}; if (fo.data) FOTOS[EU.id] = fo.data.foto;
   EU.ra = rr.data && rr.data.ra ? rr.data.ra : '';
@@ -919,7 +966,7 @@ window.addEventListener('popstate', () => {
 });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('sd')) gaveta(false); });
 
-async function sair() { pararControleInatividade(); await sb.auth.signOut(); try { localStorage.removeItem('agenda:' + (EU && EU.id)); } catch (e) {} EU = null; CG = null; history.replaceState(null, '', location.pathname); telaLogin(); }
+async function sair() { const meuId = EU && EU.id; pararControleInatividade(); await sb.auth.signOut(); try { localStorage.removeItem('agenda:' + meuId); } catch (e) {} EU = null; CG = null; history.replaceState(null, '', location.pathname); telaLogin(); }
 
 /* ---------- Troca obrigatória de senha ---------- */
 // RA sem espaços, pontos e traços, em minúsculas (é assim que o login o procura).
@@ -934,6 +981,7 @@ function telaTrocaObrigatoria() {
     <label for="n2">Repita a nova senha</label><input id="n2" type="password" autocomplete="new-password">` : ''}
     <p class="err" id="e"></p><button class="full" id="b">${senhaTb ? 'Salvar e entrar' : 'Salvar e continuar'}</button>
     <p style="text-align:center;margin-top:10px"><a href="#" onclick="sair();return false" class="meta">Sair</a></p></div></div>`;
+  app.querySelectorAll('.lgc input').forEach(i => { i.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $('b').click(); } }; });
   $('b').onclick = async () => {
     const ra = $('ra1').value.trim(), rn = raNorm(ra);
     if (rn.length < 5 || rn.length > 20) return nota('e', 'Informe o seu RA completo (por exemplo, a1234567).');
@@ -1063,7 +1111,7 @@ function casca() {
 /* ---------- Início ---------- */
 let CAL = new Date(), EVT = [], COR = {}, DIA = '', AGERR = '', PRZ = [], PRZ_VER = true;
 const isoDe = d => new Date(d).toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
-const corArea = a => { const i = AREAS.findIndex(x => x.area === a); return ['#2563eb', '#059669', '#db2777', '#d97706', '#7c3aed', '#0891b2', '#dc2626', '#65a30d'][(i < 0 ? a.length : i) % 8]; };
+const corArea = a => { a = a || ''; const i = AREAS.findIndex(x => x.area === a); return ['#2563eb', '#059669', '#db2777', '#d97706', '#7c3aed', '#0891b2', '#dc2626', '#65a30d'][(i < 0 ? a.length : i) % 8]; };
 // Quem vê: a própria área; gerente, a gerência dele; capitania, todos. Tarefas suas de fora também entram.
 async function carregarPrazos() {
   const base = () => sb.from('kanban_cartoes').select('id,titulo,area,prazo_em,status').eq('tipo', 'tarefas').eq('modelo', false)
@@ -1187,7 +1235,7 @@ async function editaArea(id, v) {
   const { error } = await sb.rpc('area_definir_edicao', { p_membro: id, p_pode: v });
   if (error) { nota('gerr', error.message); return telaMem(); }
   const m = MEMBROS.find(x => x.id === id); if (m) m.edita_area = v;
-  nota('gerr', v ? 'Edição na área liberada para ' + m.nome + '.' : 'Edição na área retirada de ' + (m ? m.nome : '') + '.', true);
+  nota('gerr', (v ? 'Edição na área liberada para ' : 'Edição na área retirada de ') + (m ? m.nome : 'este membro') + '.', true);
 }
 
 async function definirAnalista(id, v) {
@@ -1195,7 +1243,7 @@ async function definirAnalista(id, v) {
   if (error) { nota('gerr', error.message); return telaMem(); }
   v ? ANALISTAS.add(id) : ANALISTAS.delete(id);
   const m = MEMBROS.find(x => x.id === id);
-  nota('gerr', (v ? 'Análise de justificativas liberada para ' : 'Análise de justificativas retirada de ') + m.nome + '.', true);
+  nota('gerr', (v ? 'Análise de justificativas liberada para ' : 'Análise de justificativas retirada de ') + (m ? m.nome : 'este membro') + '.', true);
 }
 
 // Mesmo critério do servidor: capitão e vice mexem em todos; gerente só na própria gerência.
@@ -1247,7 +1295,7 @@ const setFiltro = v => { FILTRO = v; listaMem(); };
 
 function desenharMem() {
   const form = CG.cadastrar && NOVO ? `<section><h3>Cadastrar novo membro</h3>
-    <p class="meta">O ID UTFalcon é gerado em ordem e é o login da pessoa. Uma senha aleatória é enviada ao e-mail informado.</p>
+    <p class="meta">O ID UTFalcon é gerado em ordem. Uma senha temporária é enviada ao e-mail informado; no primeiro acesso a pessoa cria a própria senha e informa o RA, que passa a ser o login.</p>
     <div class="grid2"><div><label for="cn">Nome completo</label><input id="cn" maxlength="120"></div>
     <div><label for="ce">E-mail</label><input id="ce" type="email" maxlength="120"></div>
     <div><label for="cc">Cargo</label><select id="cc">${optsCargo('Membro')}</select></div>
@@ -1484,8 +1532,8 @@ async function blocoProdutividadeGerencia() {
 
   const linhas = await Promise.all(quadros.map(async q => {
     const [todos, concluidos] = await Promise.all([
-      sb.from('kanban_cartoes').select('id', { count: 'exact', head: true }).eq('area', q.area).eq('tipo', 'tarefas'),
-      sb.from('kanban_cartoes').select('id', { count: 'exact', head: true }).eq('area', q.area).eq('tipo', 'tarefas').eq('status', 'concluida')
+      sb.from('kanban_cartoes').select('id', { count: 'exact', head: true }).eq('area', q.area).eq('tipo', 'tarefas').eq('modelo', false),
+      sb.from('kanban_cartoes').select('id', { count: 'exact', head: true }).eq('area', q.area).eq('tipo', 'tarefas').eq('modelo', false).eq('status', 'concluida')
     ]);
     if (todos.error || concluidos.error) throw (todos.error || concluidos.error);
     const total = todos.count || 0;
@@ -1595,7 +1643,7 @@ async function iniPendencias() {
   const pj = (j.data || []).filter(x => x.status === 'Pendente' && x.pode_decidir).length;
   const pt = (t.count || 0) + (hn.count || 0), area = (ap.data && ap.data[0] && ap.data[0].area) || '';
   const linha = (texto, acao, rotulo) => `<div class="pr top"><span>${texto}</span><button class="sm" onclick="${acao}">${rotulo}</button></div>`;
-  const l = (ap.count ? linha(`<b>${ap.count}</b> tarefa(s) aguardando aprovação nos seus quadros`, `abrirQuadroPorCodigo('${esc(area)}')`, 'Analisar') : '')
+  const l = (ap.count ? linha(`<b>${ap.count}</b> tarefa(s) aguardando aprovação nos seus quadros`, `abrirQuadroPorCodigo(decodeURIComponent('${recCod(area)}'))`, 'Analisar') : '')
     + (tk.count ? linha(`${tk.count} ticket(s) aberto(s)`, "irPara('tick')", 'Ver') : '')
     + (ps.count ? linha(`${ps.count} passagem(ns) de cargos em andamento`, "irPara('pass')", 'Abrir') : '')
     + (pj ? linha(`${pj} justificativa(s) aguardando análise`, "irPara('just')", 'Analisar') : '')
@@ -1705,13 +1753,14 @@ async function mostrarQR(id) {
   const url = location.origin + location.pathname + '?r=' + r.id + '&t=' + r.token;
   $('d_' + id).innerHTML = `<div class="qrbox dp"><div id="qr"></div><p class="meta">Os membros confirmam presença apontando a câmera do celular para este QR Code e entrando com a conta.</p>
     <p class="meta" style="word-break:break-all">${esc(url)}</p><div class="acts" style="justify-content:center"><button class="sm sec" onclick="$('d_${id}').innerHTML=''">Fechar</button></div></div>`;
-  new QRCode($('qr'), { text: url, width: 280, height: 280 });
+  document.querySelectorAll('#qr').forEach(q => { if (!caixa.contains(q)) q.closest('.jan').innerHTML = ''; });   // só um QR aberto por vez
+  new QRCode(caixa.querySelector('#qr'), { text: url, width: 280, height: 280 });
   $('d_' + id).scrollIntoView({ behavior: 'smooth', block: 'center' });
 }
 async function verLista(id) {
   const { data, error } = await sb.rpc('lista_reuniao', { p_id: id });
   if (error) return nota('gerr', error.message);
-  const pres = data.filter(x => x.presente), aus = data.filter(x => !x.presente);
+  const lista = data || [], pres = lista.filter(x => x.presente), aus = lista.filter(x => !x.presente);
   const lin = (x, p) => `<div class="pr top"><span><b>${esc(x.nome)}</b> <span class="meta">${esc(x.cargo)}${x.area ? ' · ' + esc(x.area) : ''}${p ? ' · ' + new Date(x.registrada_em).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) + ' · ' + esc(x.metodo) : ''}</span></span>
     ${p ? (CG.status ? `<button class="sm bad" onclick="remPres('${id}','${x.membro_id}')">Remover</button>` : '') : (CG.registro || CG.status ? `<button class="sm sec" onclick="addPres('${id}','${x.membro_id}')">Registrar presença</button>` : '')}</div>`;
   $('d_' + id).innerHTML = `<div class="dp"><h3>Presentes (${pres.length})</h3>${pres.map(x => lin(x, true)).join('') || '<p class="meta">Ninguém registrou presença ainda.</p>'}
@@ -2070,7 +2119,7 @@ async function telaTraj(aviso) {
     ${x.status === 'Pendente' ? `<div class="acts" style="margin-top:6px"><button class="sm sec" onclick="cancelarTraj('${x.id}')">Cancelar pedido</button></div>` : ''}</div>`;
   $('ct').innerHTML = (aviso ? `<p class="ok">${esc(aviso)}</p>` : '')
     + `<div class="acts" style="margin:0 0 14px"><button class="sm" onclick="formTraj()">+ Registrar cargo</button><button class="sm sec" onclick="abrirHon('eu')">+ Registrar honraria</button></div><div id="fz" class="jan"></div>`
-    + `<section><h3>Linha do tempo na UT Falcon</h3><div class="tl">${(tr.data || []).map(item).join('')}
+    + `<section><h3>Linha do tempo na UTFalcon</h3><div class="tl">${(tr.data || []).map(item).join('')}
       <div class="tli"><b>Entrada na equipe</b><div class="meta">${EU.entrada ? 'Desde ' + mesAno(EU.entrada) + ' · como membro' : 'Informe sua data de entrada em Minha conta'}</div></div></div>
       <p class="meta" style="margin-top:12px">Cargo atual: <b>${esc(nomeCargo(EU))}</b>${lugar(EU) ? ' · ' + esc(lugar(EU)) : ''}</p></section>`
     + `<section><h3>Honrarias</h3>${hon.length ? `<div class="hgrid">${hon.map(x => cardHon(x, x.status === 'Pendente' ? `<button class="sm sec" onclick="cancelarHon('${x.id}')">Cancelar pedido</button>` : '')).join('')}</div>`
@@ -3002,7 +3051,7 @@ function desenharQuadro() {
     const anotacao = x.tipo === 'anotacoes';
     const r = anotacao ? '' : nomeResp(x.responsavel);
     const st = anotacao ? null : statusKanban(x.status);
-    return `<div ${attrCor('kc' + (anotacao ? ' kc-note' : ''), x.cor)} ${ed ? 'draggable="true"' : ''} data-id="${x.id}" onclick="abrirCartao('${x.id}')"><b>${esc(x.titulo)}</b>${x.descricao ? `<div class="meta kd">${esc(x.descricao)}</div>` : ''}
+    return `<div ${attrCor('kc' + (anotacao ? ' kc-note' : ''), x.cor)} ${ed ? 'draggable="true"' : ''} data-id="${x.id}" tabindex="0" onclick="abrirCartao('${x.id}')" onkeydown="if(event.key==='Enter'&&event.target===this)this.click()"><b>${esc(x.titulo)}</b>${x.descricao ? `<div class="meta kd">${esc(x.descricao)}</div>` : ''}
       <div class="kf">${anotacao ? '<span class="ktype note">Anotação</span>' : `<span class="kst ${st[1]}">${st[0]}</span>${htmlPrioridade(x.prioridade)}`}${linkOk(x.link) ? '<span class="tag x">Link</span>' : ''}${r ? `<span class="kr">${avatar(r, 20, FOTOS[x.responsavel])}${esc(r.split(' ')[0])}</span>` : ''}${!anotacao && x.prazo_em ? `<span class="meta ${kanbanPrazoVencido(x.prazo_em) && !['concluida','aguardando_aprovacao'].includes(x.status) ? 'kdeadline-late' : ''}">Prazo ${esc(kanbanPrazoBr(x.prazo_em))}</span>` : ''}</div>${htmlEtiquetas(x.id) ? `<div class="kcard-extra">${htmlEtiquetas(x.id)}</div>` : ''}${anotacao ? '' : resumoChk(x.id)}</div>`;
   };
   const col = c => {
@@ -3637,11 +3686,11 @@ async function comApelidoSalvar(b) {
 
 async function telaCom(editar) {
   COM = { posts: [], proximo: '', anexos: [], carregando: false, abertos: {}, enviando: false };
-  $('ct').innerHTML = `<div class="tw-layout"><div class="twt"><div class="twh"><span></span><img class="twh-logo" src="${LOGO}" alt="Falcon"><span></span></div></div></div>`;
+  $('ct').innerHTML = `<div class="tw-layout"><div class="twt"><div class="twh"><span></span><img class="twh-logo" src="${LOGO}" alt="UTFalcon"><span></span></div></div></div>`;
   try { await comPerfil(); } catch (e) { return nota('gerr', 'Não consegui abrir a Comunidade: ' + msg(e)); }
   if (ABA !== 'com') return;
   if (editar === true || !APEL[EU.id]) return comApelidoTela(editar === true);
-  $('ct').innerHTML = `<div class="tw-layout"><div class="twt"><div class="twh"><span></span><img class="twh-logo" src="${LOGO}" alt="Falcon"><button class="tapb" onclick="telaCom(true)" title="Alterar meu apelido">${twi('ed', 15)}Apelido</button></div>
+  $('ct').innerHTML = `<div class="tw-layout"><div class="twt"><div class="twh"><span></span><img class="twh-logo" src="${LOGO}" alt="UTFalcon"><button class="tapb" onclick="telaCom(true)" title="Alterar meu apelido">${twi('ed', 15)}Apelido</button></div>
     <div class="tcomp">${avatar(EU.nome, 48, FOTOS[EU.id])}<div class="tcb">
       <textarea id="cm_txt" rows="1" maxlength="2000" placeholder="O que está acontecendo?" oninput="comAuto(this);comBtn()"></textarea>
       <div id="cm_prev" class="cprev"></div><p class="err" id="cm_err"></p>
@@ -3753,7 +3802,7 @@ const twTexto = t => esc(t).replace(/(https?:\/\/(?:(?!&quot;|&#39;|&lt;|&gt;)\S
   return pre + `<span class="hs">${tag}</span>`;
 });
 
-const comAcoes = p => `<button class="ta ta-r" aria-label="Comentários" onclick="comComents('${p.id}')"><span class="ti">${twi('resp', 18)}</span><span class="n">${p.comentarios || ''}</span></button><button class="ta ta-t" aria-label="Retweetar com comentário" title="Retweetar com comentário" onclick="comRT('${p.id}')"><span class="ti">${twi('rt', 18)}</span><span class="n">${p.retweets || ''}</span></button><button class="ta ta-l ${p.curti ? 'on' : ''}" aria-label="${p.curti ? 'Descurtir' : 'Curtir'}" onclick="comCurtir('${p.id}')"><span class="ti">${twi('cur', 18, p.curti)}</span><span class="n">${p.curtidas || ''}</span></button>`;
+const comAcoes = p => `<button class="ta ta-r" aria-label="Comentários" onclick="comComents('${p.id}')"><span class="ti">${twi('resp', 18)}</span><span class="n">${p.comentarios || ''}</span></button><button class="ta ta-t" aria-label="Republicar com comentário" title="Republicar com comentário" onclick="comRT('${p.id}')"><span class="ti">${twi('rt', 18)}</span><span class="n">${p.retweets || ''}</span></button><button class="ta ta-l ${p.curti ? 'on' : ''}" aria-label="${p.curti ? 'Descurtir' : 'Curtir'}" onclick="comCurtir('${p.id}')"><span class="ti">${twi('cur', 18, p.curti)}</span><span class="n">${p.curtidas || ''}</span></button>`;
 // Publicação citada dentro de outra (retweet com comentário). x pode ser uma publicação ou o objeto "cita".
 const comEmbed = x => x.apagada ? '<div class="twe twe-x">Esta publicação não está mais disponível.</div>'
   : `<div class="twe"><div class="tw-h">${avatar(x.autor_nome, 20, FOTOS[x.autor_id])}${comQuem(x.autor_id, x.autor_nome)}<span class="tw-t">· ${comTempo(x.criado_em)}</span></div>${x.texto ? `<div class="tw-x">${twTexto(x.texto)}</div>` : ''}${x.midias && x.midias.length ? `<img class="twe-i" alt="" data-img="${esc(x.midias[0].mini || x.midias[0].id)}">` : ''}</div>`;
@@ -3790,12 +3839,12 @@ function comRT(id) {
   const p = COM.posts.find(x => x.id === id); if (!p) return;
   box.innerHTML = `<div class="rtb"><div class="rtc">${avatar(EU.nome, 32, FOTOS[EU.id])}<textarea id="rt_t_${id}" rows="2" maxlength="2000" placeholder="Adicione um comentário" oninput="comAuto(this)"></textarea></div>
     ${comEmbed(p)}<p class="err" id="rt_e_${id}"></p>
-    <div class="rtf"><button class="tcan" onclick="$('rt_${id}').innerHTML=''">Cancelar</button><button class="trb" onclick="comRTEnviar('${id}', this)">Retweetar</button></div></div>`;
+    <div class="rtf"><button class="tcan" onclick="$('rt_${id}').innerHTML=''">Cancelar</button><button class="trb" onclick="comRTEnviar('${id}', this)">Republicar</button></div></div>`;
   comImagens(); $('rt_t_' + id).focus();
 }
 async function comRTEnviar(id, b) {
   const t = $('rt_t_' + id).value.trim();
-  if (!t) return nota('rt_e_' + id, 'Escreva um comentário para retweetar.');
+  if (!t) return nota('rt_e_' + id, 'Escreva um comentário para republicar.');
   b.disabled = true;
   try {
     await comApi('publicar', { texto: t, midias: [], cita_id: id });
@@ -3877,12 +3926,12 @@ document.addEventListener('keydown', e => {
   const j = [...document.querySelectorAll('.jan:not(:empty)')].pop();
   if (!j || document.querySelector('dialog[open]')) return;
   if (e.key === 'Escape') { const b = [...j.querySelectorAll('button.sec')].pop(); if (b) b.click(); }
-  else if (e.key === 'Enter' && e.target.matches('.jan input:not([type=checkbox]):not(#kchk_novo)')) {
+  else if (e.key === 'Enter' && e.target.matches('.jan input:not([type=checkbox]):not(#kchk_novo)') && !e.target.closest('.kdetail')) {
     const b = j.querySelector('button:not(.sec):not(.bad):not(.ib)'); if (b) { e.preventDefault(); b.click(); }
   }
 });
 
-sb.auth.getSession().then(({ data }) => data.session ? iniciar() : telaLogin());
+sb.auth.getSession().then(({ data }) => data.session ? iniciar() : telaLogin()).catch(() => telaFalha());
 /* ---------- Quadros: extras ---------- */
 let QARQ = [], QDIR = [], QMES = null, qFiltrado = null;
 const desenharBase = desenharQuadro, cartaoBase = abrirCartao;
@@ -3910,7 +3959,7 @@ abrirCartao = function (id, col) {
   if (!x || !pe) return;
   if (podeEditArea(areaAtual()) && x.tipo !== 'anotacoes' && x.status === 'concluida') pe.insertAdjacentHTML('afterbegin', `<button class="sm" onclick="reabrir('${id}')">Reabrir tarefa</button>`);
   if (podeEditArea(areaAtual())) pe.insertAdjacentHTML('afterbegin', `<button class="sm sec" onclick="duplicar('${id}')">Duplicar</button>${x.tipo === 'anotacoes' || x.status === 'concluida' ? `<button class="sm sec" onclick="arquivar('${id}',true)">Arquivar</button>` : ''}`);
-  pe.insertAdjacentHTML('beforebegin', `<h3>Comentários</h3><div id="kcom" class="meta">Carregando…</div><label for="kcom_t">Novo comentário (use @nome para citar alguém)</label><textarea id="kcom_t" rows="2" maxlength="1000"></textarea><button class="sm" onclick="comentar('${id}')">Comentar</button>`);
+  pe.insertAdjacentHTML('beforebegin', `<h3>Comentários</h3><div id="kcom" class="meta">Carregando…</div><label for="kcom_t">Novo comentário (use @nome para citar alguém)</label><textarea id="kcom_t" rows="2" maxlength="1000"></textarea><button class="sm" style="margin-top:8px" onclick="comentar('${id}')">Comentar</button>`);
   comsCarregar(id);
 };
 async function comsCarregar(id) {
@@ -3918,8 +3967,8 @@ async function comsCarregar(id) {
   QDIR = d.data || [];
   const el = $('kcom'); if (!el || QF?.id !== id) return;
   if (r.error) return el.textContent = 'Não consegui carregar: ' + r.error.message;
-  el.innerHTML = r.data.map(c => `<div style="margin:0 0 10px"><b>${esc((QDIR.find(m => m.id === c.autor) || {}).nome || 'Membro')}</b> · ${esc(kanbanPrazoBr(c.criado_em))}
-    <div style="white-space:pre-wrap">${esc(c.texto).replace(/(^|\s)(@[\p{L}\d._-]+)/gu, '$1<b>$2</b>')}</div>${c.autor === EU.id ? `<button class="sm sec" onclick="comApagar('${c.id}','${id}')">Apagar</button>` : ''}</div>`).join('') || 'Nenhum comentário ainda.';
+  el.innerHTML = (r.data || []).map(c => `<div class="kcm"><div class="top"><span><b>${esc((QDIR.find(m => m.id === c.autor) || {}).nome || 'Membro')}</b> <span class="meta">· ${esc(kanbanPrazoBr(c.criado_em))}</span></span>${c.autor === EU.id ? `<button class="sm sec" onclick="kcomApagar('${c.id}','${id}')">Apagar</button>` : ''}</div>
+    <div class="txt">${esc(c.texto).replace(/(^|\s)(@[\p{L}\d._-]+)/gu, '$1<b>$2</b>')}</div></div>`).join('') || 'Nenhum comentário ainda.';
 }
 async function comentar(id) {
   const t = $('kcom_t').value.trim(); if (!t) return;
@@ -3927,7 +3976,10 @@ async function comentar(id) {
   if (r.error) return nota('gerr', msg(r.error));
   $('kcom_t').value = ''; comsCarregar(id);
 }
-async function comApagar(c, id) { const r = await sb.from('kanban_comentarios').delete().eq('id', c); if (r.error) return nota('gerr', msg(r.error)); comsCarregar(id); }
+async function kcomApagar(c, id) {
+  if (!await confirmar('Apagar este comentário?')) return;
+  const r = await sb.from('kanban_comentarios').delete().eq('id', c); if (r.error) return nota('gerr', msg(r.error)); comsCarregar(id);
+}
 // Volta uma tarefa concluída (arquivada ou não) para Em andamento, com o motivo registrado.
 async function reabrir(id) {
   let motivo = await perguntar('Por que esta tarefa está sendo reaberta?');
@@ -3953,18 +4005,19 @@ async function duplicar(id) {
 }
 function arqAbrir() {
   const ed = podeEditArea(areaAtual());
-  $('kextra').innerHTML = `<section><h3>Arquivados</h3>${QARQ.map(x => `<div class="pr top"><span>${esc(x.titulo)}</span>${ed ? `<span class="acts" style="margin:0">${x.tipo !== 'anotacoes' && x.status === 'concluida' ? `<button class="sm" onclick="reabrir('${x.id}')">Reabrir</button>` : ''}<button class="sm sec" onclick="arquivar('${x.id}',false)">Restaurar</button></span>` : ''}</div>`).join('') || '<p class="meta">Nada arquivado.</p>'}<button class="sm sec" onclick="$('kextra').innerHTML=''">Fechar</button></section>`;
+  $('kextra').innerHTML = `<section><h3>Arquivados</h3>${QARQ.map(x => `<div class="pr top"><span>${esc(x.titulo)}</span>${ed ? `<span class="acts" style="margin:0">${x.tipo !== 'anotacoes' && x.status === 'concluida' ? `<button class="sm" onclick="reabrir('${x.id}')">Reabrir</button>` : ''}<button class="sm sec" onclick="arquivar('${x.id}',false)">Restaurar</button></span>` : ''}</div>`).join('') || '<p class="meta">Nada arquivado.</p>'}<div class="acts"><button class="sm sec" onclick="$('kextra').innerHTML=''">Fechar</button></div></section>`;
 }
 function calAbrir(d = 0) {
   QMES = new Date(QMES.getFullYear(), QMES.getMonth() + d, 1);
   const a = QMES.getFullYear(), m = QMES.getMonth(), dias = new Date(a, m + 1, 0).getDate();
   let g = '<span></span>'.repeat(QMES.getDay());
+  const hoje = new Date().toDateString();
   for (let n = 1; n <= dias; n++) {
     const dia = new Date(a, m, n).toDateString();
-    g += `<div style="min-width:0;min-height:56px;border:1px solid #ddd;padding:2px;font-size:.7rem"><b>${n}</b>${QCAR.filter(x => x.prazo_em && new Date(x.prazo_em).toDateString() === dia)
-      .map(x => `<button class="sec" style="display:block;width:100%;padding:1px;font-size:.65rem;overflow:hidden;white-space:nowrap;text-overflow:ellipsis" title="${esc(x.titulo)}" onclick="$('kextra').innerHTML='';abrirCartao('${x.id}')">${esc(x.titulo)}</button>`).join('')}</div>`;
+    g += `<div class="kcal-d ${dia === hoje ? 'hj' : ''}"><b>${n}</b>${QCAR.filter(x => x.prazo_em && new Date(x.prazo_em).toDateString() === dia)
+      .map(x => `<button class="kcal-e" title="${esc(x.titulo)}" onclick="$('kextra').innerHTML='';abrirCartao('${x.id}')">${esc(x.titulo)}</button>`).join('')}</div>`;
   }
-  $('kextra').innerHTML = `<section><h3>Prazos de ${QMES.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })}</h3><div style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px">${['D', 'S', 'T', 'Q', 'Q', 'S', 'S'].map(s => `<b>${s}</b>`).join('')}${g}</div>
+  $('kextra').innerHTML = `<section><h3>Prazos de ${QMES.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })}</h3><div class="kcal">${['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'].map(s => `<span class="kcal-h">${s}</span>`).join('')}${g}</div>
     <div class="acts"><button class="sm sec" onclick="calAbrir(-1)">Mês anterior</button><button class="sm sec" onclick="calAbrir(1)">Próximo mês</button><button class="sm sec" onclick="$('kextra').innerHTML=''">Fechar</button></div></section>`;
 }
 let qEspera;
@@ -3991,9 +4044,9 @@ abrirCartao = function (id, col) {
   if (!x || !meta) return;
   const atual = x.participantes || [], ed = podeEditArea(areaAtual()) && x.tipo !== 'anotacoes';
   meta.insertAdjacentHTML('afterend', `${atual.length ? `<p><b>Participantes:</b> ${atual.map(p => esc(nomeDir(p))).join(', ')}</p>` : ''}
-    ${ed ? `<details><summary>Escolher participantes</summary><div id="kpart">${QMEM.filter(m => m.id !== x.responsavel).map(m => `<label class="chk"><input type="checkbox" value="${m.id}" ${atual.includes(m.id) ? 'checked' : ''}>${esc(m.nome)}</label>`).join('')}</div><button class="sm" onclick="partSalvar('${id}')">Salvar participantes</button></details>` : ''}
+    ${ed ? `<details><summary>Escolher participantes</summary><div id="kpart">${QMEM.filter(m => m.id !== x.responsavel).map(m => `<label class="chk"><input type="checkbox" value="${m.id}" ${atual.includes(m.id) ? 'checked' : ''}>${esc(m.nome)}</label>`).join('')}</div><button class="sm" style="margin-top:8px" onclick="partSalvar('${id}')">Salvar participantes</button></details>` : ''}
     <h3>Links</h3>${(x.links || []).filter(linkOk).map((u, i) => `<div class="pr top"><a href="${esc(u)}" target="_blank" rel="noopener noreferrer" style="overflow-wrap:anywhere">${esc(u)}</a>${podeEditArea(areaAtual()) ? `<button class="sm sec" onclick="linkRemover('${id}',${i})">Remover</button>` : ''}</div>`).join('') || '<p class="meta">Nenhum link.</p>'}
-    ${podeEditArea(areaAtual()) ? `<label for="klk">Novo link (https://…)</label><input id="klk" type="url" maxlength="600"><button class="sm" onclick="linkAdicionar('${id}')">Adicionar link</button>` : ''}`);
+    ${podeEditArea(areaAtual()) ? `<label for="klk">Novo link (https://…)</label><input id="klk" type="url" maxlength="600" onkeydown="if(event.key==='Enter'){event.preventDefault();linkAdicionar('${id}')}"><button class="sm" style="margin-top:8px" onclick="linkAdicionar('${id}')">Adicionar link</button>` : ''}`);
 };
 async function partSalvar(id) {
   const p = [...document.querySelectorAll('#kpart input:checked')].map(i => i.value);
@@ -4026,13 +4079,14 @@ const comsBase = comsCarregar;
 comsCarregar = async function (id) {
   await comsBase(id);
   const t = $('kcom_t'); if (!t || $('kcit')) return;
-  t.insertAdjacentHTML('beforebegin', `<select id="kcit" aria-label="Citar alguém" onchange="if(this.value){$('kcom_t').value+='@'+this.value+' ';this.value=''}"><option value="">Citar alguém…</option>${QDIR.map(m => `<option>${esc(m.nome)}</option>`).join('')}</select>`);
+  t.insertAdjacentHTML('beforebegin', `<select id="kcit" aria-label="Citar alguém" style="margin-bottom:8px" onchange="if(this.value){$('kcom_t').value+='@'+this.value+' ';this.value=''}"><option value="">Citar alguém…</option>${QDIR.map(m => `<option>${esc(m.nome)}</option>`).join('')}</select>`);
 };
 telaIni = async function () {
   await iniBase();
   const r = await sb.from('kanban_comentarios').select('texto,criado_em,kanban_cartoes(titulo,area)').contains('mencionados', [EU.id]).gte('criado_em', new Date(Date.now() - 14 * 864e5).toISOString()).order('criado_em', { ascending: false }).limit(5);
   if (ABA !== 'ini' || !r.data?.length || $('kmenc')) return;
-  $('ct').insertAdjacentHTML('afterbegin', `<section id="kmenc"><h3>Citaram você</h3>${r.data.map(c => `<p><b>${esc(c.kanban_cartoes?.titulo || 'Cartão')}</b> · ${esc(kanbanPrazoBr(c.criado_em))}<br>${esc(c.texto)}</p>${AREAS.some(a => a.area === c.kanban_cartoes?.area) ? `<button class="sm sec" onclick="irPara('ar:${AREAS.findIndex(a => a.area === c.kanban_cartoes.area)}')">Abrir quadro</button>` : ''}`).join('')}</section>`);
+  const heroi = $('ct').querySelector('.hero');
+  (heroi || $('ct')).insertAdjacentHTML(heroi ? 'afterend' : 'afterbegin', `<section id="kmenc"><h3>Citaram você</h3>${r.data.map(c => `<div class="item"><div class="top"><span><b>${esc(c.kanban_cartoes?.titulo || 'Cartão')}</b><br><span class="meta">${esc(kanbanPrazoBr(c.criado_em))}</span></span>${AREAS.some(a => a.area === c.kanban_cartoes?.area && podeVerArea(a)) ? `<button class="sm sec" onclick="irPara('ar:${AREAS.findIndex(a => a.area === c.kanban_cartoes.area)}')">Abrir quadro</button>` : ''}</div><div class="txt">${esc(c.texto)}</div></div>`).join('')}</section>`);
 };
 /* ---------- Quadros: arrastar colunas, modelos, repetição e linha do tempo ---------- */
 let QMOD = [], qSemMod = null;
@@ -4097,7 +4151,7 @@ function modAbrir() {
   const ed = podeEditArea(areaAtual());
   $('kextra').innerHTML = `<section><h3>Modelos</h3><p class="meta">Para criar um, abra um cartão e use “Salvar como modelo”. A repetição cria um cartão novo, sem responsável nem prazo.</p>${QMOD.map(x => `<div class="pr top"><b>${esc(x.titulo)}</b>${ed ? `<span><button class="sm" onclick="copiar(QMOD.find(c => c.id === '${x.id}'), {})">Usar</button>
     <select aria-label="Repetição" onchange="modRepetir('${x.id}', this.value)">${[['', 'Não repetir'], ['semanal', 'Toda semana'], ['mensal', 'Todo mês']].map(([v, t]) => `<option value="${v}" ${(x.repetir || '') === v ? 'selected' : ''}>${t}</option>`).join('')}</select>
-    <button class="sm bad" onclick="modApagar('${x.id}')">Excluir</button></span>` : ''}</div>`).join('') || '<p class="meta">Nenhum modelo.</p>'}<button class="sm sec" onclick="$('kextra').innerHTML=''">Fechar</button></section>`;
+    <button class="sm bad" onclick="modApagar('${x.id}')">Excluir</button></span>` : ''}</div>`).join('') || '<p class="meta">Nenhum modelo.</p>'}<div class="acts"><button class="sm sec" onclick="$('kextra').innerHTML=''">Fechar</button></div></section>`;
 }
 function proximaData(tipo) { const d = new Date(); tipo === 'mensal' ? d.setMonth(d.getMonth() + 1) : d.setDate(d.getDate() + 7); return d.toISOString(); }
 const modRepetir = (id, v) => cartaoMudar(id, { repetir: v || null, proxima: v ? proximaData(v) : null });
@@ -4113,8 +4167,8 @@ function tempoAbrir() {
     return { x, f, i: Math.min(+new Date(x.inicio ? x.inicio + 'T00:00' : x.criado_em), f) };
   }).sort((a, b) => a.i - b.i);
   const de = Math.min(...l.map(t => t.i)), total = Math.max(...l.map(t => t.f)) - de || 1, dia = t => new Date(t).toLocaleDateString('pt-BR');
-  $('kextra').innerHTML = `<section><h3>Linha do tempo</h3>${l.map(t => `<div style="margin:0 0 10px;cursor:pointer" onclick="$('kextra').innerHTML='';abrirCartao('${t.x.id}')"><b>${esc(t.x.titulo)}</b> <span class="meta">${dia(t.i)} a ${dia(t.f)}</span>
-    <div style="background:#eee;height:8px;border-radius:4px"><div style="margin-left:${(t.i - de) / total * 98}%;width:${Math.max(2, (t.f - t.i) / total * 98)}%;height:8px;border-radius:4px;background:#E8710A"></div></div></div>`).join('') || '<p class="meta">Nenhuma tarefa com prazo.</p>'}<button class="sm sec" onclick="$('kextra').innerHTML=''">Fechar</button></section>`;
+  $('kextra').innerHTML = `<section><h3>Linha do tempo</h3>${l.map(t => `<button class="ktl" onclick="$('kextra').innerHTML='';abrirCartao('${t.x.id}')"><b>${esc(t.x.titulo)}</b> <span class="meta">${dia(t.i)} a ${dia(t.f)}</span>
+    <span class="ktl-t"><i style="margin-left:${(t.i - de) / total * 98}%;width:${Math.max(2, (t.f - t.i) / total * 98)}%"></i></span></button>`).join('') || '<p class="meta">Nenhuma tarefa com prazo.</p>'}<div class="acts"><button class="sm sec" onclick="$('kextra').innerHTML=''">Fechar</button></div></section>`;
 }
 /* ---------- Cartão novo: vários links e checklist já na criação ---------- */
 const formBase = editarFormularioCartao, desenhar3 = desenharQuadro;
@@ -4313,7 +4367,7 @@ abrirCartao = function (id, col) {
   const todos = [...sec.children], c = todos.findIndex(el => el.tagName === 'H3' && el.textContent === 'Comentários');
   const esquerda = new Set(todos.filter((el, i) => (c >= 0 && i >= c) || el.matches('.kdetail-description, .kdetail-note, #kchk, p.meta')
     || el.nextElementSibling?.matches('.kdetail-description')));
-  duasColunas(sec, el => el.matches('.top'), el => esquerda.has(el), el => el.matches('.kdetail-footer'));
+  duasColunas(sec, el => el.matches('.top:not(.pr)'), el => esquerda.has(el), el => el.matches('.kdetail-footer'));
   sec.scrollTop = 0;
 };
 function flutuarBotoes() {
@@ -4330,6 +4384,39 @@ addEventListener('resize', flutuarBotoes);
 const desenhar5 = desenharQuadro, filtrar5 = filtrarQuadro;
 desenharQuadro = function () { desenhar5(); flutuarBotoes(); };
 filtrarQuadro = function () { filtrar5(); flutuarBotoes(); };
+
+/* ---------- Proteções gerais ---------- */
+// Se o sistema não abre (sem internet, servidor fora), mostra uma tela clara em vez de ficar em "Carregando…".
+function telaFalha() {
+  document.title = 'UTFalcon · Gestão';
+  app.innerHTML = `<div class="lg"><div class="lgc"><img class="lgl" src="${LOGO}" alt="UTFalcon">
+    <h1>Não foi possível carregar</h1><p class="meta sub">Confira sua conexão com a internet e tente de novo. Se continuar, avise a capitania.</p>
+    <button class="full" onclick="this.disabled=true;this.textContent='Carregando…';iniciar()">Tentar de novo</button>
+    <p style="text-align:center;margin:14px 0 0"><a href="#" class="meta" onclick="sair();return false">Sair</a></p></div></div>`;
+}
+const iniciarBase = iniciar;
+iniciar = async function () {
+  try { await iniciarBase(); }
+  catch (e) { console.error('Falha ao abrir o sistema:', e); telaFalha(); }
+};
+// Sessão encerrada em outra aba ou expirada: volta para a tela de entrada.
+sb.auth.onAuthStateChange(ev => {
+  if (ev !== 'SIGNED_OUT' || !EU) return;
+  pararControleInatividade(); EU = null; CG = null;
+  telaLogin('Sua sessão terminou. Entre novamente.');
+});
+// Erro inesperado enquanto a tela carregava: não deixa a pessoa olhando para um esqueleto vazio.
+addEventListener('unhandledrejection', e => { console.error(e.reason); telaTravada(); });
+addEventListener('offline', () => aviso('Você está sem internet. As alterações só são salvas quando a conexão voltar.', true));
+addEventListener('online', () => aviso('Conexão restabelecida.'));
+// Clique duplo não pode gravar a mesma coisa duas vezes.
+const umaVez = fn => { let rodando = false; return async function (...a) { if (rodando) return; rodando = true; try { return await fn.apply(this, a); } finally { rodando = false; } }; };
+addDoc = umaVez(addDoc); addCod = umaVez(addCod); salvarConta = umaVez(salvarConta); trocar = umaVez(trocar);
+comentar = umaVez(comentar); partSalvar = umaVez(partSalvar); linksSalvar = umaVez(linksSalvar); chkAdicionar = umaVez(chkAdicionar);
+copiar = umaVez(copiar); arquivar = umaVez(arquivar); moverCartao = umaVez(moverCartao); colOrdenar = umaVez(colOrdenar);
+decJust = umaVez(decJust); decTraj = umaVez(decTraj); decHon = umaVez(decHon); decTick = umaVez(decTick); salvarTraj = umaVez(salvarTraj);
+addPres = umaVez(addPres); alternarReun = umaVez(alternarReun); cancelarHon = umaVez(cancelarHon); cancelarTraj = umaVez(cancelarTraj);
+enviarFoto = umaVez(enviarFoto); tirarFoto = umaVez(tirarFoto);
 </script>
 </body>
 </html>
