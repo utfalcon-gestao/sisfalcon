@@ -820,7 +820,9 @@ div.cd.sel{border-color:var(--or);box-shadow:0 0 0 2px var(--or)}
 /* computador: o Início cabe na tela, sem rolar a página */
 @media(min-width:861px){.main:has(.hero){padding-top:16px;padding-bottom:16px}#ct:has(>.hero){display:flex;flex-direction:column;height:calc(100vh - 60px)}#ct>.hero{flex:none;margin-bottom:12px}#ct>.fixo{flex:1;min-height:430px;grid-template-rows:minmax(0,1fr)}}
 /* tela larga: saudação, frequência e tarefas na mesma linha */
-@media(min-width:1750px){.hero{flex-wrap:nowrap;min-height:0;padding:14px 20px}.hero>div:not(.hs){flex:1;min-width:230px}.hero .hi{font-size:1.25rem}.hs{order:0;width:auto;flex:none;flex-wrap:nowrap;gap:6px;margin:0 230px 0 0}.hn{width:78px}.hn.sit{width:90px}.hn small{text-align:center}.ht{flex:none;width:390px;grid-template-columns:118px 1fr;column-gap:8px;padding:8px 10px}.ht>.ht-l{flex-direction:column;align-items:flex-start;gap:2px;white-space:nowrap}.ht .st{font-size:.66rem;padding:3px;white-space:normal;text-align:center}.hero>svg.hp{height:270px;top:-70px;right:14px;opacity:1}}
+@media(min-width:1750px){.hero{flex-wrap:nowrap;min-height:0;padding:14px 20px}.hero>div:not(.hs){flex:1;min-width:230px}.hero .hi{font-size:1.25rem}.hs{order:0;width:auto;flex:none;flex-wrap:nowrap;gap:6px;margin:0 170px 0 0}.hn{width:78px}.hn.sit{width:90px}.hn small{text-align:center}.ht{flex:none;width:450px;grid-template-columns:136px 1fr;column-gap:12px;padding:8px 12px}.ht>.ht-l{flex-direction:column;align-items:flex-start;gap:2px;white-space:nowrap}.ht .st{font-size:.67rem;padding:2px}.hero>svg.hp{height:270px;top:-70px;right:14px;opacity:1}}
+.sino{display:block;margin-top:6px;padding:2px 10px;font-size:.72rem;background:transparent;color:#fff;border:1px solid #4b4e55;border-radius:99px}
+.trava{max-width:720px;margin:0 auto;padding:24px 16px}.av{white-space:pre-wrap}.fundo{position:fixed;inset:0;z-index:60;background:#0008;overflow:auto}
 /* login */
 .lg.noite{position:relative;overflow:hidden;background:var(--graf)}.lg.noite>*{position:relative;z-index:1}.lg.noite .lgf{color:#c9ccd1}
 .lg.noite>svg.lgp{position:absolute;z-index:0;height:110vh;width:auto;right:-22vh;bottom:-24vh;opacity:.85;pointer-events:none}
@@ -1077,6 +1079,7 @@ async function iniciar() {
   iniciarControleInatividade();
   if (EU.deve_trocar_senha || !raNorm(EU.ra)) return telaTrocaObrigatoria();
   await entrar_();
+  await conferirAvisos();
 }
 
 async function entrar_() {
@@ -1296,7 +1299,7 @@ async function telaIni() {
   const h = new Date(), dt = h.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
   const qr = ULT ? caixaRes(ULT) : ''; ULT = null;
   alvo.innerHTML = `<div class="hero">${avatar(EU.nome, 56, FOTOS[EU.id])}<div><b class="hi">Olá, ${esc(EU.nome.split(' ')[0])}. Vamos trabalhar?</b>
-    <span class="meta">${esc(dt.charAt(0).toUpperCase() + dt.slice(1))} · ${esc(nomeCargo(EU))}${lugar(EU) ? ' · ' + esc(lugar(EU)) : ''}</span></div><div class="hs"><span id="h_freq"></span><span id="h_tar"></span></div>${passaro('hp')}</div>
+    <span class="meta">${esc(dt.charAt(0).toUpperCase() + dt.slice(1))} · ${esc(nomeCargo(EU))}${lugar(EU) ? ' · ' + esc(lugar(EU)) : ''}</span><button class="sino" onclick="verAvisos()">🔔 Notificações</button></div><div class="hs"><span id="h_freq">${'<span class="hn"></span>'.repeat(4)}</span><span id="h_tar"><span class="ht"></span></span></div>${passaro('hp')}</div>
     ${qr}<div class="bloco" id="b_reun"></div>${htmlFixo()}<div id="kextra" class="jan"></div><div id="kform" class="jan"></div>`;
 
   ALVO = '';
@@ -2798,6 +2801,7 @@ async function telaArea() {
   if (ARA !== a.area) { ARA = a.area; PASTA = null; AQ = ''; AT = ''; AFORM = null; AVISTA = 'quadro'; QF = null; }
   if (ehConv(a)) AVISTA = 'quadro';
   if (AVISTA === 'quadro') return telaQuadro(chave, a);
+  if (AVISTA === 'ferr') return telaFerramentas();
   const [r, tl, mem] = await Promise.all([sb.from(tabelaArquivosAtual()).select('*').eq('area', a.area), sb.from('tipos_link').select('nome'), sb.from(tabelaMemoria()).select('texto').eq('area', a.area)]);
   MEMORIA = mem.error ? null : ((mem.data || [])[0]?.texto || '');
   const lay = await sb.from(tabelaMemoria()).select('layout').eq('area', a.area);
@@ -3106,7 +3110,7 @@ async function abrirMinha(id, codigo) {
 
 /* ---------- Quadro da área (estilo Trello) ---------- */
 let AVISTA = 'quadro', QCOL = [], QCAR = [], QMEM = [], QETQ = [], QCAR_ETQ = [], QF = null;
-const abasAreaBase = () => `<div class="acts" style="margin:0 0 14px"><button class="sm ${AVISTA === 'quadro' ? '' : 'sec'}" onclick="setVista('quadro')">Quadro</button><button class="sm ${AVISTA === 'pasta' ? '' : 'sec'}" onclick="setVista('pasta')">Acessos</button></div>`;
+const abasAreaBase = () => `<div class="acts" style="margin:0 0 14px"><button class="sm ${AVISTA === 'quadro' ? '' : 'sec'}" onclick="setVista('quadro')">Quadro</button><button class="sm ${AVISTA === 'pasta' ? '' : 'sec'}" onclick="setVista('pasta')">Acessos</button>${areaAtual()?.interno === 'capitania' && ehCapitania(EU) ? `<button class="sm ${AVISTA === 'ferr' ? '' : 'sec'}" onclick="setVista('ferr')">Ferramentas</button>` : ''}</div>`;
 const abasArea = () => ehConv(areaAtual()) ? '<p class="meta" style="margin:0 0 14px">Você vê neste quadro apenas as tarefas atribuídas a você. Abra o cartão para iniciar a tarefa e pedir a conclusão.</p>' : abasAreaBase();
 function setVista(v) { AVISTA = v; telaArea(); }
 const nomeResp = id => (QMEM.find(m => m.id === id) || {}).nome || '';
@@ -4610,6 +4614,106 @@ copiar = umaVez(copiar); arquivar = umaVez(arquivar); moverCartao = umaVez(mover
 decJust = umaVez(decJust); decTraj = umaVez(decTraj); decHon = umaVez(decHon); decTick = umaVez(decTick); salvarTraj = umaVez(salvarTraj);
 addPres = umaVez(addPres); alternarReun = umaVez(alternarReun); cancelarHon = umaVez(cancelarHon); cancelarTraj = umaVez(cancelarTraj);
 enviarFoto = umaVez(enviarFoto); tirarFoto = umaVez(tirarFoto);
+
+/* ---------- Ferramentas da capitania: avisos e atualização de dados ---------- */
+let TRAVADO = false;
+const irLivre = irPara; irPara = a => { if (!TRAVADO) irLivre(a); };
+const hojeLocal = () => new Date().toLocaleDateString('en-CA');
+// Data da cobrança em vigor: a criação (aviso único) ou a última data periódica que já chegou.
+function cicloDe(c) {
+  const criado = new Date(c.criado_em).toLocaleDateString('en-CA'), hoje = hojeLocal(), y = +hoje.slice(0, 4);
+  if (!c.datas?.length) return criado;
+  return [y - 1, y].flatMap(a => c.datas.map(d => a + '-' + d)).filter(d => d <= hoje && d >= criado).sort().pop() || null;
+}
+const paraMim = c => !c.destinatarios || c.destinatarios.includes(EU.id);
+const corpoAviso = (c, marcar) => `<h3>${esc(c.titulo)}</h3><p class="av">${esc(c.descricao || '')}</p>
+  ${(c.links || []).map(l => `<p><a class="btnl sm sec" href="${hrefSeguro(l)}" target="_blank" rel="noopener noreferrer">Abrir link</a> <span class="meta">${esc(l)}</span></p>`).join('')}
+  ${(c.checklist || []).map(i => `<label class="chk">${marcar ? '<input type="checkbox" class="ck">' : '•'} ${esc(i)}</label>`).join('')}`;
+
+async function conferirAvisos() {
+  if (!EU || EU.deve_trocar_senha) return;
+  const [a, o] = await Promise.all([sb.from('comunicados').select('*').eq('ativo', true).order('criado_em'), sb.from('comunicado_oks').select('comunicado_id,ciclo').eq('membro_id', EU.id)]);
+  if (a.error || o.error) return console.error('Avisos:', a.error || o.error);
+  const c = (a.data || []).find(c => paraMim(c) && cicloDe(c) && !(o.data || []).some(x => x.comunicado_id === c.id && x.ciclo === cicloDe(c)));
+  if (!c) { if (TRAVADO) { TRAVADO = false; await entrar_(); } return; }
+  TRAVADO = true;
+  app.innerHTML = `<div class="trava"><section>${corpoAviso(c, true)}<p class="err" id="ave" role="alert"></p>
+    ${c.tipo === 'dados' ? '<p class="meta">Preencha todos os campos (só o complemento é opcional) e salve para continuar.</p>' : '<button class="full" id="avok">OK</button>'}
+    <button class="sm sec" onclick="TRAVADO=false;sair()">Sair</button></section><div id="ct"></div></div>`;
+  const confirmarAviso = async () => {
+    if ([...document.querySelectorAll('.trava .ck')].some(x => !x.checked)) return nota('ave', 'Marque todos os itens para continuar.');
+    const { error } = await sb.from('comunicado_oks').upsert({ comunicado_id: c.id, membro_id: EU.id, ciclo: cicloDe(c) });
+    if (error) return nota('ave', 'Não consegui registrar: ' + error.message);
+    conferirAvisos();
+  };
+  if (c.tipo !== 'dados') { $('avok').onclick = confirmarAviso; return; }
+  APOS_SALVAR = async () => {
+    const end = lerEnd('ec', '');
+    const falta = ['nas', 'rg', 'cpf', 'ra', 'tel', 'en', 'ei'].some(i => $(i) && !$(i).value.trim())
+      || end.erro || Object.entries(end.dados).some(([k, v]) => !/compl/i.test(k) && !v);
+    if (falta) return nota('ave', 'Ainda há campos em branco.');
+    await confirmarAviso();
+  };
+  await telaConta();
+}
+let APOS_SALVAR = null;
+const salvarContaBase = salvarConta;
+salvarConta = async () => {
+  await salvarContaBase();
+  if (TRAVADO && APOS_SALVAR && /Dados salvos/.test($('ce')?.textContent || '')) await APOS_SALVAR();
+};
+
+async function verAvisos() {
+  const { data, error } = await sb.from('comunicados').select('*').order('criado_em', { ascending: false }).limit(30);
+  const d = document.createElement('div'); d.className = 'fundo';
+  d.innerHTML = `<div class="trava"><section><button class="sm sec">Fechar</button>${error ? '<p class="err">Não consegui carregar.</p>'
+    : data.filter(paraMim).map(c => `<div class="item"><span class="meta">${new Date(c.criado_em).toLocaleDateString('pt-BR')}</span>${corpoAviso(c)}</div>`).join('') || '<p class="meta">Nenhuma notificação.</p>'}</section></div>`;
+  d.querySelector('button').onclick = () => d.remove();
+  document.body.append(d);
+}
+
+async function telaFerramentas() {
+  const alvo = $('ct');
+  const [a, m, o] = await Promise.all([sb.from('comunicados').select('*').eq('ativo', true).order('criado_em', { ascending: false }),
+    sb.from('membros').select('id,nome').eq('ativo', true).order('nome'), sb.from('comunicado_oks').select('comunicado_id,membro_id,ciclo')]);
+  if (!alvo.isConnected) return;
+  if (a.error) { alvo.innerHTML = abasArea() + '<section><p class="err">Falta rodar o arquivo ferramentas.sql no Supabase.</p></section>'; return; }
+  const item = c => {
+    const ciclo = cicloDe(c), quem = (m.data || []).filter(x => !c.destinatarios || c.destinatarios.includes(x.id));
+    const falta = quem.filter(x => !(o.data || []).some(y => y.comunicado_id === c.id && y.membro_id === x.id && y.ciclo === ciclo));
+    return `<div class="item"><b>${esc(c.titulo)}</b> <span class="meta">${c.tipo === 'dados' ? 'Atualizar dados' : 'Aviso'}${c.datas?.length ? ' · todo ' + c.datas.map(d => d.split('-').reverse().join('/')).join(' e ') : ''}</span>
+      ${ciclo ? `<details><summary>${quem.length - falta.length} de ${quem.length} confirmaram</summary><p class="meta">Faltam: ${falta.map(x => esc(x.nome)).join(', ') || 'ninguém'}</p></details>` : '<p class="meta">Aguardando a primeira data.</p>'}
+      <button class="sm sec" onclick="encerrarAviso('${c.id}')">Encerrar</button></div>`;
+  };
+  alvo.innerHTML = abasArea() + `<section><h3>Novo aviso ou cobrança</h3><form id="fa">
+    <label for="at1">Tipo</label><select id="at1"><option value="aviso">Aviso com OK obrigatório</option><option value="dados">Atualização obrigatória de dados</option></select>
+    <label for="at2">Título</label><input id="at2" required maxlength="120">
+    <label for="at3">Descrição</label><textarea id="at3" rows="3"></textarea>
+    <label for="at4">Links (um por linha, começando com https://)</label><textarea id="at4" rows="2"></textarea>
+    <label for="at5">Checklist (um item por linha)</label><textarea id="at5" rows="2"></textarea>
+    <label for="at6">Repetir todo ano em (ex.: 10/01, 10/07). Vazio = uma vez, a partir de agora</label><input id="at6">
+    <label for="at7">Para quem (nada selecionado = todos; Ctrl para escolher vários)</label><select id="at7" multiple size="6">${(m.data || []).map(x => `<option value="${x.id}">${esc(x.nome)}</option>`).join('')}</select>
+    <p class="err" id="ate" role="alert"></p><button>Publicar</button></form></section>
+    <section><h3>Ativos</h3>${(a.data || []).map(item).join('') || '<p class="meta">Nenhum.</p>'}</section>`;
+  $('fa').onsubmit = async ev => {
+    ev.preventDefault();
+    const linhas = i => $(i).value.split('\n').map(x => x.trim()).filter(Boolean);
+    const datas = $('at6').value.split(/[,;]/).map(x => x.trim()).filter(Boolean).map(x => /^(\d\d)\/(\d\d)$/.exec(x));
+    if (datas.some(x => !x || +x[1] < 1 || +x[1] > 31 || +x[2] < 1 || +x[2] > 12)) return nota('ate', 'Datas no formato dia/mês, como 10/01.');
+    const para = [...$('at7').selectedOptions].map(x => x.value);
+    const b = ev.target.querySelector('button'); b.disabled = true;
+    const { error } = await sb.from('comunicados').insert({ tipo: $('at1').value, titulo: $('at2').value.trim(), descricao: $('at3').value.trim(),
+      links: linhas('at4'), checklist: linhas('at5'), datas: datas.map(x => x[2] + '-' + x[1]), destinatarios: para.length ? para : null });
+    if (error) { b.disabled = false; return nota('ate', 'Não consegui publicar: ' + error.message); }
+    telaFerramentas();
+  };
+}
+async function encerrarAviso(id) {
+  if (!await confirmar('Encerrar este aviso? Ninguém mais será cobrado.')) return;
+  const { error } = await sb.from('comunicados').update({ ativo: false }).eq('id', id);
+  if (error) return nota('gerr', error.message);
+  telaFerramentas();
+}
 </script>
 </body>
 </html>
