@@ -749,7 +749,11 @@ button.grp:hover{background:#f3f4f6}button.grp::after{content:"+"}button.grp[ari
 @container (min-width:460px){.cd u{display:none}.cd{min-height:max(62px,10cqw)}}
 @container (max-width:459px){.cn{display:none}}
 .side nav{overflow-x:hidden}.side .nv{max-width:100%;min-width:0}.side .nv span{min-width:0;overflow-wrap:anywhere;text-align:left}
-.grid-stack{margin:0 -7px}.grid-stack-item-content{overflow:hidden!important}
+/* Início: posições fixas */
+.fixo{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);grid-template-rows:130px 562px;gap:14px}
+@media(max-width:860px){.fixo{grid-template-columns:minmax(0,1fr);grid-template-rows:130px 130px 520px 460px}}
+.fixo>[data-id]{min-width:0;min-height:0}
+#b_pend{margin-top:14px}
 .wb{container:peca/size;height:100%;overflow:hidden auto}
 .wb section,.wb .bloco{margin:0}.wb>section,.wb>div>section{min-height:100cqh;padding:14px 16px}.wb h2:first-child{margin-top:0}
 [data-id="b_tar"] .wb{cursor:pointer}
@@ -768,12 +772,7 @@ button.grp:hover{background:#f3f4f6}button.grp::after{content:"+"}button.grp[ari
 #cal{display:flex;flex-direction:column;height:100cqh;overflow:auto}#cal .cg{flex:1;grid-auto-rows:minmax(0,1fr);grid-template-rows:auto}#cal .cd{min-height:0;overflow:hidden}
 @container peca (max-height:460px){#cal .calh{margin-bottom:4px}#cal .cd{padding:2px 4px;font-size:.72rem}#cal .cd span{margin-top:1px}#cal .cn{display:none}#cal .cd u{display:inline-block;width:6px;height:6px}}
 @container peca (max-width:340px){#cal{padding:8px!important}#cal .cg{gap:2px}#cal .cd{padding:1px;text-align:center}}
-.tira{display:none;position:absolute;top:-6px;right:-6px;z-index:5;width:26px;height:26px;padding:0;border-radius:99px;background:var(--ink);line-height:1}
-.editando .tira{display:block}.editando .grid-stack-item-content{overflow:visible!important;cursor:move}
-.editando .wb{pointer-events:none;outline:2px solid var(--or);border-radius:var(--r)}
-.editando .ui-resizable-se{width:22px;height:22px;background:#fff;border:2px solid var(--or);border-radius:99px;z-index:6}
-[data-id="b_tar"] .wb{overflow:hidden}#b_tar>section{height:100cqh;min-height:0;overflow:hidden;padding:10px 14px!important}#b_tar [hidden]{display:none!important}
-[data-id="b_tar"] .ui-resizable-s{display:none!important}#b_tar h3+p{display:none}
+[data-id] .wb{overflow:hidden}[data-id="freq"] .wb{overflow:hidden auto}[data-id="b_tar"] .wb{overflow:hidden}#b_tar>section{height:100cqh;min-height:0;overflow:hidden;padding:10px 14px!important}#b_tar [hidden]{display:none!important}
 #cal .cg{grid-template-rows:auto;min-height:0}
 #cal .cn{white-space:nowrap;text-overflow:ellipsis}
 .wb #cal{padding:12px 14px 8px}#cal .calh{margin-bottom:6px}
@@ -781,12 +780,14 @@ button.grp:hover{background:#f3f4f6}button.grp::after{content:"+"}button.grp[ari
 .cpe .err{margin:0 auto 0 0}
 .cpe label{display:flex;align-items:center;gap:5px;margin:0;font-weight:500;color:var(--mut);cursor:pointer}
 .cpe input{width:13px;height:13px;margin:0;padding:0;accent-color:var(--or);cursor:pointer}
+#prox{height:100cqh;display:flex;flex-direction:column}#prox h3{flex:none}
+.plist{flex:1;min-height:0;overflow-y:auto;position:relative}
+div.cd.ir{cursor:pointer}div.cd.ir:hover{background:#fff7ed;border-color:var(--or)}
+div.cd.sel{border-color:var(--or);box-shadow:0 0 0 2px var(--or)}
 .pa.ir{cursor:pointer;border-radius:6px}.pa.ir:hover{background:#fff7ed}.pa.ir:hover b{color:var(--ord)}
 #cal{overflow:hidden}
 .pmes{margin-top:10px;padding-top:8px;border-top:1px solid var(--line);font-size:.8rem;font-weight:700;color:var(--mut)}.pmes::first-letter{text-transform:uppercase}.pmes+.pa{border-top:0}
 </style>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/gridstack@12.1.2/dist/gridstack.min.css">
-<script src="https://cdn.jsdelivr.net/npm/gridstack@12.1.2/dist/gridstack-all.js"></script>
 </head>
 <body>
 <div id="app"><div class="boot" role="status">Carregando…</div></div>
@@ -1180,70 +1181,17 @@ function casca() {
   ({ tar: telaMinhas, ini: telaIni, quad: telaQuadros, com: telaCom, falt: telaFalt, mem: telaMem, conta: telaConta, traj: telaTraj, docs: telaDocs, cod: telaCod, aprov: telaAprov, reun: telaReun, nova: telaNova, freq: telaFreq, just: telaJust, tick: telaTick, pass: telaPass })[ABA]();
 }
 
-/* ---------- Início personalizável (salvo no navegador e no Supabase) ---------- */
-// id, nome, x, y, largura (de 12), altura, largura mínima, altura mínima
-const PECAS = [['freq', 'Frequência', 0, 0, 12, 2, 2, 2], ['b_tar', 'Minhas tarefas', 0, 2, 7, 2, 3, 2], ['b_pend', 'Pendências', 7, 2, 5, 2, 3, 2],
-  ['cal', 'Calendário', 0, 4, 7, 7, 3, 4], ['prox', 'Próximas atividades', 7, 4, 5, 7, 3, 2]];
-let GRADE = null, EDITANDO = false;
-const htmlGrade = () => `<div class="grid-stack" id="grade">${PECAS.map(([id, nome, x, y, w, h, mw, mh]) => `<div class="grid-stack-item" data-id="${id}" gs-id="${id}" gs-x="${x}" gs-y="${y}" gs-w="${w}" gs-h="${h}" gs-min-w="${mw}" gs-min-h="${mh}">
-  <div class="grid-stack-item-content"><button class="tira" aria-label="Esconder ${nome}">×</button><div class="wb">${
-  id === 'freq' ? '<div id="w_freq"><span class="sk"></span></div>' : id === 'cal' || id === 'prox' ? `<section id="${id}"></section>` : `<div id="${id}"><span class="sk alto"></span></div>`}</div></div></div>`).join('')}</div>`;
-const pecaEl = id => document.querySelector(`#ct [data-id="${id}"]`);
-const escondidas = () => lerLocal('inicio').fora || [];
-function aplicarInicio() {
-  if (!GRADE || !document.getElementById('grade')) return;
-  const c = lerLocal('inicio'), pos = c.v === 3 ? c.pos : {}, fora = c.fora || [];
-  GRADE.batchUpdate();
-  PECAS.forEach(([id, , x, y, w, h]) => {
-    const el = pecaEl(id); if (!el) return;
-    if (fora.includes(id)) { if (el.gridstackNode) GRADE.removeWidget(el, false); el.style.display = 'none'; return; }
-    el.style.display = ''; if (!el.gridstackNode) GRADE.makeWidget(el);
-    if (GRADE.getColumn() === 12) GRADE.update(el, pos[id] || { x, y, w, h });
-  });
-  GRADE.batchUpdate(false);
-  igualarTarefas(); listarEscondidas();
-}
-function guardarGrade(fora) {
-  const c = lerLocal('inicio'), pos = c.v === 3 ? c.pos : {};
-  if (GRADE.getColumn() === 12) GRADE.engine.nodes.forEach(n => pos[n.id] = { x: n.x, y: n.y, w: n.w, h: n.h });
-  salvarInicio({ v: 3, pos, fora: fora || c.fora || [] });
-}
-function listarEscondidas() {
-  const p = $('pers'); if (!p) return;
-  p.innerHTML = EDITANDO ? `<p class="meta">Arraste para mover e puxe o canto para redimensionar. ${PECAS.filter(x => escondidas().includes(x[0])).map(x => `<button class="sec sm" onclick="mostrarPeca('${x[0]}')">+ ${x[1]}</button>`).join(' ')} <button class="sec sm" onclick="salvarInicio({});aplicarInicio()">Restaurar padrão</button></p>` : '';
-}
-function mostrarPeca(id) { guardarGrade(escondidas().filter(x => x !== id)); aplicarInicio(); }
-function editarInicio(ligar) {
-  EDITANDO = ligar;
-  const b = $('b_ed'); if (!b || !GRADE) return;
-  $('ct').classList.toggle('editando', ligar);
-  b.textContent = ligar ? '✓' : '✎'; b.title = ligar ? 'Concluir' : 'Personalizar o início'; b.setAttribute('aria-label', b.title);
-  b.onclick = () => editarInicio(!ligar);
-  GRADE.setStatic(!ligar); listarEscondidas();
-}
-function montarGrade() {
-  EDITANDO = false; GRADE = null;
-  if (!window.GridStack) return;   // sem a biblioteca, os blocos ficam empilhados
-  GRADE = GridStack.init({ column: 12, cellHeight: 72, margin: 7, staticGrid: true, animate: true, alwaysShowResizeHandle: true,
-    resizable: { handles: 'e,s,se' }, columnOpts: { breakpoints: [{ w: 700, c: 1 }] } }, $('grade'));
-  GRADE.on('dragstop resizestop', () => { igualarTarefas(); guardarGrade(); });
-  new ResizeObserver(ajustarTarefas).observe(pecaEl('b_tar').querySelector('.wb'));
-  $('grade').onclick = e => {
-    const peca = e.target.closest('.grid-stack-item'); if (!peca) return;
-    const id = peca.dataset.id;
-    if (e.target.closest('.tira')) { guardarGrade([...escondidas(), id]); aplicarInicio(); }
-    else if (!EDITANDO && id === 'b_tar' && !e.target.closest('a,button,input,label,summary,[onclick]')) irPara('tar');
-  };
-  aplicarInicio();
-}
-// Minhas tarefas tem sempre a altura do bloco de frequência e mostra só o que cabe, sem rolagem.
-function igualarTarefas() {
-  const f = pecaEl('freq')?.gridstackNode, t = pecaEl('b_tar');
-  if (f && t?.gridstackNode && t.gridstackNode.h !== f.h) GRADE.update(t, { h: f.h });
-}
-function ajustarPendencias() {
-  const el = pecaEl('b_pend'), w = el?.querySelector('.wb'), n = el?.gridstackNode;
-  if (n && w.scrollHeight > w.clientHeight + 1) GRADE.update(el, { h: Math.ceil((w.scrollHeight + 14) / 72) });
+/* ---------- Início: blocos em posições fixas ---------- */
+const htmlFixo = () => `<div class="fixo">
+  <div data-id="freq"><div class="wb"><div id="w_freq"><span class="sk"></span></div></div></div>
+  <div data-id="b_tar"><div class="wb"><div id="b_tar"><span class="sk alto"></span></div></div></div>
+  <div data-id="cal"><div class="wb"><section id="cal"></section></div></div>
+  <div data-id="prox"><div class="wb"><section id="prox"></section></div></div></div><div class="bloco" id="b_pend"></div>`;
+// Minhas tarefas mostra só o que cabe no bloco, sem rolagem, e o clique nele abre a tela de tarefas.
+function ligarBlocos() {
+  const t = document.querySelector('#ct [data-id="b_tar"]');
+  new ResizeObserver(ajustarTarefas).observe(t.querySelector('.wb'));
+  t.onclick = e => { if (!e.target.closest('a,button,input,label,summary,[onclick]')) irPara('tar'); };
 }
 function ajustarTarefas() {
   const sec = document.querySelector('#b_tar > section'); if (!sec) return;
@@ -1257,32 +1205,8 @@ function espalharIndicadores() {
   const k = document.querySelector('#b_freq .kpis'), d = $('w_freq'); if (d) d.replaceChildren(...(k ? [k] : []));
 }
 
-// Sincronização: o navegador guarda uma cópia; o Supabase leva a escolha para os outros aparelhos.
-let FILA = Promise.resolve();
-function salvarInicio(v) { gravarLocal('inicio', v); gravarLocal('pendente', { sim: true }); enviarInicio(); }
-function enviarInicio() {
-  const id = EU.id;
-  FILA = FILA.then(async () => {
-    if (!EU || EU.id !== id) return;
-    const inicio = lerLocal('inicio');
-    const { data } = await sb.auth.getSession();
-    const r = await sb.from('preferencias').upsert({ user_id: data.session.user.id, inicio }, { onConflict: 'user_id' });
-    if (r.error) throw r.error;
-    if (EU && EU.id === id && JSON.stringify(inicio) === JSON.stringify(lerLocal('inicio'))) gravarLocal('pendente', {});
-  }).catch(e => { console.error('Preferências:', e); if (EU) aviso('A personalização ficou salva só neste aparelho por enquanto.', true); });
-}
-async function sincronizarInicio() {
-  await FILA;
-  if (lerLocal('pendente').sim) return enviarInicio();   // mudança que ainda não subiu
-  const id = EU.id, r = await sb.from('preferencias').select('inicio').maybeSingle();
-  if (r.error) return console.error('Preferências:', r.error);
-  if (!EU || EU.id !== id || lerLocal('pendente').sim) return;
-  if (r.data) { gravarLocal('inicio', r.data.inicio); aplicarInicio(); }
-  else if (Object.keys(lerLocal('inicio')).length) salvarInicio(lerLocal('inicio'));
-}
-
 /* ---------- Início ---------- */
-let CAL = new Date(), EVT = [], COR = {}, AGERR = '', PRZ = [], PRZ_VER = true;
+let CAL = new Date(), EVT = [], COR = {}, ALVO = '', AGERR = '', PRZ = [], PRZ_VER = true;
 const isoDe = d => new Date(d).toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
 const corArea = a => { a = a || ''; const i = AREAS.findIndex(x => x.area === a); return ['#2563eb', '#059669', '#db2777', '#d97706', '#7c3aed', '#0891b2', '#dc2626', '#65a30d'][(i < 0 ? a.length : i) % 8]; };
 // Quem vê: a própria área; gerente, a gerência dele; capitania, todos. Tarefas suas de fora também entram.
@@ -1304,7 +1228,7 @@ const hh = e => String(e.hora || '').slice(0, 5);
 const linkOk = l => /^https:\/\//i.test(String(l || ''));
 const hrefSeguro = u => linkOk(u) ? esc(u) : '#';   // só deixa abrir endereços https
 const btnMeet = e => linkOk(e.link_meet) ? `<a class="btnl sm" href="${esc(e.link_meet)}" target="_blank" rel="noopener">Entrar no Google Meet</a>` : '';
-const mudaMes = n => { CAL.setMonth(CAL.getMonth() + n); desenharCal(); };
+const mudaMes = n => { CAL.setMonth(CAL.getMonth() + n); ALVO = ''; desenharCal(); };
 
 // Eventos da agenda "UTFalcon Geral" do Google, lidos pela função "agenda" do Supabase.
 async function lerAgenda() {
@@ -1324,11 +1248,11 @@ async function telaIni() {
   const h = new Date(), dt = h.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
   const qr = ULT ? caixaRes(ULT) : ''; ULT = null;
   alvo.innerHTML = `<div class="hero">${avatar(EU.nome, 56, FOTOS[EU.id])}<div><b class="hi">Olá, ${esc(EU.nome.split(' ')[0])}. Vamos trabalhar?</b>
-    <span class="meta">${esc(dt.charAt(0).toUpperCase() + dt.slice(1))} · ${esc(nomeCargo(EU))}${lugar(EU) ? ' · ' + esc(lugar(EU)) : ''}</span></div><button class="sec sm" style="margin-left:auto" id="b_ed" title="Personalizar o início" aria-label="Personalizar o início" onclick="editarInicio(true)">✎</button></div><div id="pers"></div>
-    ${qr}<div class="bloco" id="b_reun"></div><div id="b_freq" hidden></div>${htmlGrade()}<div id="kextra" class="jan"></div><div id="kform" class="jan"></div>`;
+    <span class="meta">${esc(dt.charAt(0).toUpperCase() + dt.slice(1))} · ${esc(nomeCargo(EU))}${lugar(EU) ? ' · ' + esc(lugar(EU)) : ''}</span></div></div>
+    ${qr}<div class="bloco" id="b_reun"></div><div id="b_freq" hidden></div>${htmlFixo()}<div id="kextra" class="jan"></div><div id="kform" class="jan"></div>`;
 
-  montarGrade();
-  sincronizarInicio();
+  ligarBlocos();
+  ALVO = '';
   const chave = 'agenda:' + EU.id;
   let salvo = null;
   try { salvo = JSON.parse(localStorage.getItem(chave)); } catch (e) {}
@@ -1346,7 +1270,7 @@ async function telaIni() {
 
   const por = (id, fn) => fn().then(html => { if (alvo.isConnected) $(id).innerHTML = html; })
     .catch(e => { if (alvo.isConnected) $(id).innerHTML = `<section><p class="err">Não consegui carregar este bloco: ${esc(msg(e))}</p></section>`; });
-  await Promise.all([agenda, por('b_reun', iniReunioes), por('b_freq', iniFrequencia).then(() => { if (alvo.isConnected) espalharIndicadores(); }), por('b_tar', iniTarefas).then(() => { if (alvo.isConnected) ajustarTarefas(); }), por('b_pend', iniPendencias).then(() => { if (alvo.isConnected && GRADE) ajustarPendencias(); })]);
+  await Promise.all([agenda, por('b_reun', iniReunioes), por('b_freq', iniFrequencia).then(() => { if (alvo.isConnected) espalharIndicadores(); }), por('b_tar', iniTarefas).then(() => { if (alvo.isConnected) ajustarTarefas(); }), por('b_pend', iniPendencias)]);
 }
 
 function desenharCal() {
@@ -1356,10 +1280,10 @@ function desenharCal() {
   const doMes = EVT.filter(e => String(e.data).startsWith(iso(1).slice(0, 7)));
   let c = '<i></i>'.repeat(ini);
   for (let d = 1; d <= dias; d++) {
-    const ev = doMes.filter(e => String(e.data) === iso(d)), cl = `cd ${d === hoje ? 'hj' : ''}`;
+    const ev = doMes.filter(e => String(e.data) === iso(d)), cl = `cd ${d === hoje ? 'hj' : ''} ${iso(d) === ALVO ? 'sel' : ''}`;
     const pz = PRZ_VER ? PRZ.filter(x => isoDe(x.prazo_em) === iso(d)) : [];
     const pts = `<b>${d}</b>${ev.map(e => `<em class="cn" style="border-color:${corDe(e)}">${esc(nomeAtv(e))}</em>`).join('')}${[...new Set(pz.map(x => x.area))].map(a => `<em class="cn" style="border-color:${corArea(a)}">${esc(nomeOrigemKanban(a))}</em>`).join('')}<span>${ev.map(e => `<u class="ev" style="background:${corDe(e)}"></u>`).join('')}${[...new Set(pz.map(x => x.area))].map(a => `<u class="t" style="background:${corArea(a)}"></u>`).join('')}</span>`;
-    c += `<div class="${cl}">${pts}</div>`;
+    c += ev.length || pz.length ? `<div class="${cl} ir" data-d="${iso(d)}" role="button" tabindex="0" aria-label="Dia ${d}: ${ev.length} atividade(s), ${pz.length} prazo(s)" onclick="irDia('${iso(d)}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}">${pts}</div>` : `<div class="${cl}">${pts}</div>`;
   }
   if (!$('cal')) return;
   $('cal').innerHTML = `<div class="calh"><button class="sec sm" aria-label="Mês anterior" onclick="mudaMes(-1)">‹</button>
@@ -1368,18 +1292,36 @@ function desenharCal() {
     <div class="cpe">${AGERR ? `<span class="err">${esc(AGERR)}</span>` : ''}<label><input type="checkbox" ${PRZ_VER ? 'checked' : ''} onchange="PRZ_VER=this.checked;desenharCal()">Prazos de tarefas</label></div>`;
   const hojeIso = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
   const mesIso = `${y}-${String(m + 1).padStart(2, '0')}`;
-  const desde = mesIso === hojeIso.slice(0, 7) ? hojeIso : mesIso + '-01';
+  const desde = mesIso + '-01';   // o mês inteiro, para dar para voltar aos dias que já passaram
   const prazos = PRZ_VER ? PRZ.map(x => ({ data: isoDe(x.prazo_em), titulo: x.titulo, id: x.id, area: x.area, escopo: 'Prazo · ' + nomeOrigemKanban(x.area), cor: corArea(x.area) })) : [];
-  const prox = [...EVT, ...prazos].filter(e => String(e.data) >= desde).sort((a, b) => String(a.data).localeCompare(String(b.data))).slice(0, 40);
-  const rolar = $('prox').closest('.wb');
-  if (rolar && rolar.dataset.mes !== mesIso) { rolar.dataset.mes = mesIso; rolar.scrollTop = 0; }
-  $('prox').innerHTML = '<h3>Próximas atividades</h3>' + (prox.map((e, i) => {
+  const prox = [...EVT, ...prazos].filter(e => String(e.data) >= desde).sort((a, b) => String(a.data).localeCompare(String(b.data))).slice(0, 80);
+  const antes = $('prox').querySelector('.plist'), rolagem = antes && antes.dataset.mes === mesIso ? antes.scrollTop : null;
+  $('prox').innerHTML = `<h3>Próximas atividades</h3><div class="plist" data-mes="${mesIso}">` + (prox.map((e, i) => {
     const p = String(e.data).split('-');
     const novoMes = String(e.data).slice(0, 7) !== (i ? String(prox[i - 1].data).slice(0, 7) : mesIso);
-    return (novoMes ? `<div class="pmes">${new Date(p[0], p[1] - 1, 1).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })}</div>` : '') + `<div class="pa${e.id ? ` ir" role="button" tabindex="0" onclick="abrirMinha('${e.id}','${encodeURIComponent(e.area).replace(/'/g, '%27')}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}` : ''}"><div class="pdt" style="border-color:${e.cor || corDe(e)}"><b>${+p[2]}</b><span>${MESES[+p[1] - 1]}</span></div>
+    return (novoMes ? `<div class="pmes">${new Date(p[0], p[1] - 1, 1).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })}</div>` : '') + `<div data-d="${e.data}" class="pa${e.id ? ` ir" role="button" tabindex="0" onclick="abrirMinha('${e.id}','${encodeURIComponent(e.area).replace(/'/g, '%27')}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}` : ''}"><div class="pdt" style="border-color:${e.cor || corDe(e)}"><b>${+p[2]}</b><span>${MESES[+p[1] - 1]}</span></div>
       <div><b>${esc(nomeAtv(e))}</b><div class="meta">${hh(e) ? esc(hh(e)) + ' · ' : ''}${esc(e.escopo || 'Geral')}</div>
       ${e.descricao ? `<div class="meta pd">${esc(e.descricao)}</div>` : ''}${btnMeet(e) ? `<div style="margin-top:6px">${btnMeet(e)}</div>` : ''}</div></div>`;
-  }).join('') || '<p class="meta">Nenhuma atividade marcada.</p>');
+  }).join('') || '<p class="meta">Nenhuma atividade marcada.</p>') + '</div>';
+  // Sem dia clicado, a lista começa em hoje (ou no início do mês); ao redesenhar, fica onde estava.
+  if (ALVO) rolarPara(ALVO);
+  else if (rolagem) $('prox').querySelector('.plist').scrollTop = rolagem;
+  else rolarPara(mesIso === hojeIso.slice(0, 7) ? hojeIso : desde);
+}
+// Leva a primeira atividade da data (ou a seguinte) para o topo da lista.
+function rolarPara(iso, suave) {
+  const l = $('prox').querySelector('.plist'), el = l && [...l.querySelectorAll('.pa')].find(x => x.dataset.d >= iso);
+  if (!el) return;
+  l.style.paddingBottom = '0px';
+  const topo = el === l.querySelector('.pa') ? 0 : el.offsetTop;
+  if (topo) l.style.paddingBottom = Math.max(0, topo + l.clientHeight - l.scrollHeight) + 'px';
+  l.scrollTo({ top: topo, behavior: suave ? 'smooth' : 'auto' });
+}
+function irDia(iso) {
+  ALVO = iso;
+  document.querySelectorAll('.cd').forEach(x => x.classList.toggle('sel', x.dataset.d === iso));
+  rolarPara(iso, true);
+  if (matchMedia('(max-width:860px)').matches) $('prox').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
 const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 
