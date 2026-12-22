@@ -322,6 +322,18 @@ section>.pr.top:first-of-type{border-top:0}
 .kprev i{display:block;font-style:normal;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:2px 0}
 .kstrip:hover>.kprev,.kstrip:focus-visible>.kprev{display:block}
 .kfora{flex:0 0 190px;position:sticky;right:0;align-self:stretch;min-height:160px;display:flex;align-items:center;justify-content:center;text-align:center;padding:16px;border:2px dashed var(--or);border-radius:12px;background:#fff4e8;color:var(--ord);font-weight:600;font-size:.85rem}
+.ablg{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px;margin-bottom:16px}
+.ablg.grande{grid-template-columns:repeat(auto-fill,minmax(300px,1fr))}
+.abl{display:flex;flex-direction:column;background:#fff;border:1px solid var(--line);border-top:4px solid var(--c);border-radius:12px;box-shadow:var(--sh)}
+.abl:hover{border-color:var(--c)}
+.abl.grande{background:color-mix(in srgb,var(--c) 10%,white)}
+.abl-a,.abl-a:hover{display:flex;flex:1;gap:12px;align-items:flex-start;width:100%;background:transparent;color:var(--ink);border:0;padding:14px;text-align:left;text-decoration:none;font-weight:400}
+.abl-i{color:var(--c);flex:none;display:flex}
+.abl-t{display:flex;flex-direction:column;gap:3px;min-width:0;overflow-wrap:anywhere}
+.abl-d{color:var(--ink2);font-size:.84rem}
+.abl-t small{color:var(--mut);font-size:.76rem}
+.abl .ara{justify-content:flex-end;padding:0 6px 6px}
+.cd u.t{border-radius:1px;width:9px;height:9px}
 .kbox-b{display:flex;gap:8px;align-items:flex-start}
 .kbox-b>.kstrip{align-self:stretch}
 @media(hover:hover){.kcol .kh .ib{opacity:0}.kcol:hover .kh .ib,.kcol:focus-within .kh .ib{opacity:1}}
@@ -992,7 +1004,19 @@ function casca() {
 }
 
 /* ---------- Início ---------- */
-let CAL = new Date(), EVT = [], COR = {}, DIA = '', AGERR = '';
+let CAL = new Date(), EVT = [], COR = {}, DIA = '', AGERR = '', PRZ = [], PRZ_VER = true;
+const isoDe = d => new Date(d).toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+const corArea = a => { const i = AREAS.findIndex(x => x.area === a); return ['#2563eb', '#059669', '#db2777', '#d97706', '#7c3aed', '#0891b2', '#dc2626', '#65a30d'][(i < 0 ? a.length : i) % 8]; };
+// Quem vê: a própria área; gerente, a gerência dele; capitania, todos. Tarefas suas de fora também entram.
+async function carregarPrazos() {
+  const base = () => sb.from('kanban_cartoes').select('id,titulo,area,prazo_em,status').eq('tipo', 'tarefas').eq('modelo', false)
+    .is('arquivado_em', null).neq('status', 'concluida').not('prazo_em', 'is', null);
+  const areas = quadrosDoPainelKanban().map(q => q.area);
+  const rs = await Promise.all([areas.length ? base().in('area', areas) : { data: [] }, base().or(`responsavel.eq.${EU.id},participantes.cs.{${EU.id}}`)]);
+  const falha = rs.find(x => x.error);
+  if (falha) throw falha.error;
+  return [...new Map(rs.flatMap(x => x.data || []).map(x => [x.id, x])).values()].sort((a, b) => new Date(a.prazo_em) - new Date(b.prazo_em));
+}
 CAL.setDate(1);
 const PALETA = ['#E8710A', '#111827', '#0f766e', '#7c3aed', '#be123c', '#4d7c0f', '#a16207', '#64748b'];
 const nomeAtv = e => String(e.titulo || 'Atividade').trim();
@@ -1025,7 +1049,7 @@ async function telaIni() {
     <span class="meta">${esc(dt.charAt(0).toUpperCase() + dt.slice(1))} · ${esc(nomeCargo(EU))}${lugar(EU) ? ' · ' + esc(lugar(EU)) : ''}</span></div></div>
     ${qr}<div class="bloco" id="b_reun"></div><div class="bloco" id="b_freq"><span class="sk"></span></div>
     <div class="gini"><div class="col"><div class="bloco" id="b_tar"><span class="sk alto"></span></div><section id="cal"></section></div>
-    <div class="col"><div class="bloco" id="b_pend"></div><section id="prox"></section></div></div>`;
+    <div class="col"><div class="bloco" id="b_pend"></div><section id="prox"></section></div></div><div id="kextra" class="jan"></div><div id="kform" class="jan"></div>`;
 
   const chave = 'agenda:' + EU.id;
   let salvo = null;
@@ -1034,6 +1058,9 @@ async function telaIni() {
   AGERR = '';
   if (Array.isArray(salvo)) usar(salvo);
   else { $('cal').innerHTML = '<span class="sk alto"></span>'; $('prox').innerHTML = '<h3>Próximas atividades</h3><span class="sk"></span>'; }
+  PRZ = [];
+  carregarPrazos().then(l => { if (alvo.isConnected) { PRZ = l; desenharCal(); } })
+    .catch(e => { if (alvo.isConnected) nota('gerr', 'Não consegui carregar os prazos: ' + msg(e)); });
   const agenda = lerAgenda().then(ev => {
     try { localStorage.setItem(chave, JSON.stringify(ev)); } catch (e) {}
     if (alvo.isConnected) { AGERR = ''; usar(ev); }
@@ -1052,16 +1079,19 @@ function desenharCal() {
   let c = '<i></i>'.repeat(ini);
   for (let d = 1; d <= dias; d++) {
     const ev = doMes.filter(e => String(e.data) === iso(d)), cl = `cd ${d === hoje ? 'hj' : ''} ${iso(d) === DIA ? 'sel' : ''}`;
-    const pts = `<b>${d}</b><span>${ev.map(e => `<u style="background:${corDe(e)}"></u>`).join('')}</span>`;
-    c += ev.length ? `<button class="${cl}" aria-label="Dia ${d}: ${ev.length} atividade(s)" onclick="verDia('${iso(d)}')">${pts}</button>` : `<div class="${cl}">${pts}</div>`;
+    const pz = PRZ_VER ? PRZ.filter(x => isoDe(x.prazo_em) === iso(d)) : [];
+    const pts = `<b>${d}</b><span>${ev.map(e => `<u style="background:${corDe(e)}"></u>`).join('')}${[...new Set(pz.map(x => x.area))].map(a => `<u class="t" style="background:${corArea(a)}"></u>`).join('')}</span>`;
+    c += ev.length || pz.length ? `<button class="${cl}" aria-label="Dia ${d}: ${ev.length} atividade(s), ${pz.length} prazo(s)" onclick="verDia('${iso(d)}')">${pts}</button>` : `<div class="${cl}">${pts}</div>`;
   }
   const grupos = {};
   doMes.forEach(e => { const k = chaveAtv(e); (grupos[k] = grupos[k] || { e, n: 0 }).n++; });
   if (!$('cal')) return;
+  const areasMes = [...new Set(PRZ.filter(x => isoDe(x.prazo_em).startsWith(iso(1).slice(0, 7))).map(x => x.area))];
   $('cal').innerHTML = `<div class="calh"><button class="sec sm" aria-label="Mês anterior" onclick="mudaMes(-1)">‹</button>
     <b>${CAL.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })}</b><button class="sec sm" aria-label="Próximo mês" onclick="mudaMes(1)">›</button></div>
     <div class="cg">${['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'].map(x => `<span>${x}</span>`).join('')}${c}</div>
-    <div class="lgd">${Object.values(grupos).map(g => `<span><i style="background:${corDe(g.e)}"></i>${esc(nomeAtv(g.e))} (${g.n})</span>`).join('') || `<span>${esc(AGERR || 'Nenhuma atividade neste mês.')}</span>`}</div><div id="dia"></div>`;
+    <div class="lgd">${Object.values(grupos).map(g => `<span><i style="background:${corDe(g.e)}"></i>${esc(nomeAtv(g.e))} (${g.n})</span>`).join('') || `<span>${esc(AGERR || 'Nenhuma atividade neste mês.')}</span>`}</div>
+    <div class="lgd"><label class="chk" style="padding:0;font-size:.8rem;gap:6px"><input type="checkbox" ${PRZ_VER ? 'checked' : ''} onchange="PRZ_VER=this.checked;desenharCal()">Prazos de tarefas</label>${PRZ_VER ? areasMes.map(a => `<span><i style="border-radius:1px;background:${corArea(a)}"></i>${esc(nomeOrigemKanban(a))}</span>`).join('') : ''}</div><div id="dia"></div>`;
   if (DIA) verDia(DIA);
   const hojeIso = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
   const prox = EVT.filter(e => String(e.data) >= hojeIso).slice(0, 6);
@@ -1082,6 +1112,8 @@ function verDia(iso) {
   $('dia').innerHTML = `<h3 style="margin:18px 0 0;text-transform:capitalize">${esc(t)}</h3>` + ev.map(e => `<div class="ev" style="border-color:${corDe(e)}">
     <b>${esc(nomeAtv(e))}</b> <span class="meta">${hh(e) ? esc(hh(e)) + ' · ' : ''}${esc(e.escopo || 'Geral')}</span>
     ${e.descricao ? `<div class="dsc">${esc(e.descricao)}</div>` : ''}${btnMeet(e) ? `<div style="margin-top:8px">${btnMeet(e)}</div>` : ''}</div>`).join('');
+  const pz = PRZ_VER ? PRZ.filter(x => isoDe(x.prazo_em) === iso) : [];
+  $('dia').insertAdjacentHTML('beforeend', [...new Set(pz.map(x => x.area))].map(a => `<div class="ev" style="border-color:${corArea(a)}"><b>Tarefas · ${esc(nomeOrigemKanban(a))}</b>${pz.filter(x => x.area === a).map(x => `<div style="margin-top:4px"><button class="lnk" style="font-weight:500" onclick="abrirMinha('${x.id}','${encodeURIComponent(a).replace(/'/g, '%27')}')">${esc(x.titulo)}</button> <span class="meta">${new Date(x.prazo_em).toLocaleTimeString('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit' })}${kanbanPrazoVencido(x.prazo_em) && x.status !== 'aguardando_aprovacao' ? ' · <span class="kdeadline-late">vencida</span>' : ''}</span></div>`).join('')}</div>`).join(''));
 }
 
 /* ---------- Membros ---------- */
@@ -2373,6 +2405,7 @@ const descend = id => ITENS.filter(x => x.pai_id === id).reduce((n, x) => n + 1 
 
 async function telaArea() {
   if (ABA === 'tar') return telaMinhas();
+  if (ABA === 'ini') return telaIni();
   const chave = ABA;
   const a = ABA.startsWith('ar:') ? AREAS[+ABA.slice(3)] : ESPACOS_GESTAO[ABA];
   if (!a || !(podeVerArea(a) || ehConv(a))) { nota('gerr', 'Você não tem acesso a este espaço.'); return irPara('ini'); }
@@ -2386,13 +2419,32 @@ async function telaArea() {
   desenharArea();
 }
 
+const ESTILOS_ARQ = {
+  drive: ['Drive', '#188038', '<path d="M7 18h10a4 4 0 0 0 .6-7.950A6 6 0 0 0 6 9a4.5 4.500 0 0 0 1 9z"/>'],
+  codigo: ['Código', '#1f2937', '<path d="M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/>'],
+  pdf: ['PDF', '#dc2626', ICA.pdf],
+  youtube: ['YouTube', '#e11d48', '<circle cx="12" cy="12" r="9"/><path d="M10 8.500v7l6-3.500z"/>']
+};
+function estiloDe(x) {
+  if (x.estilo) return x.estilo;
+  const u = x.url || '';
+  return /youtube\.com|youtu\.be/i.test(u) ? 'youtube' : /github\.com|gitlab\.com/i.test(u) ? 'codigo'
+    : x.tipo === 'pdf' || /\.pdf(\?|$)/i.test(u) ? 'pdf' : /drive\.google|docs\.google/i.test(u) ? 'drive' : '';
+}
+function visualDe(x) {
+  if (x.tipo === 'pasta') return ['Pasta', '#E8710A', ICA.pasta];
+  const t = TIPOS_ARQ[x.tipo] || TIPOS_ARQ.outro;
+  return ESTILOS_ARQ[estiloDe(x)] || [t[0] === 'Outro' ? 'Link' : t[0], t[1], ICA[x.tipo] || ICA.outro];
+}
+const iconeArq = (d, px) => `<svg viewBox="0 0 24 24" width="${px}" height="${px}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+
 function desenharArea() {
   const a = areaAtual(), ed = podeEditArea(a);
   $('ct').innerHTML = abasArea() + `<section class="cp"><div class="tb">
-      <input id="aq" type="search" placeholder="Buscar nesta área" aria-label="Buscar nesta área" value="${esc(AQ)}" oninput="AQ=this.value;listaArea()">
-      <select id="at" aria-label="Filtrar por tipo" onchange="AT=this.value;listaArea()"><option value="">Todos os tipos</option>${Object.entries(TIPOS_ARQ).map(([k, v]) => `<option value="${k}" ${k === AT ? 'selected' : ''}>${v[0]}</option>`).join('')}</select>
-      ${ed ? `<span class="acts" id="abt" style="margin:0"><button class="sm" onclick="formArea('pasta')">+ Pasta</button><button class="sm" onclick="formArea('link')">+ Arquivo</button></span>` : ''}
-    </div><div id="aform" class="jan"></div></section><section class="cp" id="alst"></section>`;
+      <input id="aq" type="search" placeholder="Buscar nos arquivos" aria-label="Buscar nos arquivos" value="${esc(AQ)}" oninput="AQ=this.value;listaArea()">
+      <select id="at" aria-label="Filtrar por tipo" onchange="AT=this.value;listaArea()"><option value="">Todos os tipos</option>${Object.entries(ESTILOS_ARQ).map(([k, v]) => `<option value="${k}" ${k === AT ? 'selected' : ''}>${v[0]}</option>`).join('')}</select>
+      ${ed ? `<span class="acts" id="abt" style="margin:0"><button class="sm sec" onclick="formArea('pasta')">+ Pasta</button><button class="sm" onclick="formArea('link')">+ Bloco</button></span>` : ''}
+    </div><div id="aform" class="jan"></div></section><div id="alst"></div>`;
   listaArea();
   if (AFORM) { if (AFORM.kind === 'mover') formMover(AFORM.id); else formArea(AFORM.kind, AFORM.id); }
 }
@@ -2401,42 +2453,64 @@ function listaArea() {
   const a = areaAtual(), ed = podeEditArea(a), q = sa(AQ.trim()), busca = !!(q || AT);
   if (PASTA && !itemPor(PASTA)) PASTA = null;
   const ordem = (x, y) => (x.tipo === 'pasta' ? 0 : 1) - (y.tipo === 'pasta' ? 0 : 1) || x.nome.localeCompare(y.nome, 'pt-BR');
+  const atalhos = busca || PASTA ? [] : ITENS.filter(x => x.destaque && x.tipo !== 'pasta').sort(ordem);
   const lista = (busca
-    ? ITENS.filter(x => (!AT || x.tipo === AT) && (!q || sa(x.nome).includes(q)))
-    : ITENS.filter(x => (x.pai_id || null) === PASTA)).sort(ordem);
+    ? ITENS.filter(x => (!AT || (x.tipo !== 'pasta' && estiloDe(x) === AT)) && (!q || sa(x.nome + ' ' + (x.descricao || '')).includes(q)))
+    : ITENS.filter(x => (x.pai_id || null) === PASTA && !atalhos.includes(x))).sort(ordem);
   if ($('abt')) $('abt').style.display = busca ? 'none' : '';
-  const trilha = busca ? `<span class="meta">Resultados em toda a área</span>`
-    : `<span class="abc"><button class="lnk" onclick="abrirPasta(null)">${esc(rotuloAreaAtual(a))}</button>${caminho(PASTA).map((p, i, v) => `<span class="sep">›</span>${i === v.length - 1 ? `<span class="at">${esc(p.nome)}</span>` : `<button class="lnk" onclick="abrirPasta('${p.id}')">${esc(p.nome)}</button>`}`).join('')}</span>`;
-  const linha = x => {
-    const pasta = x.tipo === 'pasta', t = pasta ? ['Pasta', '#E8710A'] : (TIPOS_ARQ[x.tipo] || TIPOS_ARQ.outro);
-    const nome = pasta ? `<button class="arn" onclick="abrirPasta('${x.id}')">${esc(x.nome)}</button>`
-      : `<a class="arn" href="${hrefSeguro(x.url)}" target="_blank" rel="noopener noreferrer" title="Abrir no Google Drive">${esc(x.nome)}</a>`;
-    const meta = busca ? caminho(x.pai_id).map(p => p.nome).join(' / ') || rotuloAreaAtual(a)
-      : pasta ? (n => n + (n === 1 ? ' item' : ' itens'))(ITENS.filter(c => c.pai_id === x.id).length) : t[0];
-    return `<div class="arl"><span class="ari" style="color:${t[1]}">${icA(x.tipo)}</span>${nome}<span class="arm">${esc(meta)}</span>
+  const cartao = (x, grande) => {
+    const pasta = x.tipo === 'pasta', v = visualDe(x), n = ITENS.filter(c => c.pai_id === x.id).length;
+    const info = busca ? caminho(x.pai_id).map(p => p.nome).join(' / ') || rotuloAreaAtual(a) : pasta ? n + (n === 1 ? ' item' : ' itens') : v[0];
+    const corpo = `<span class="abl-i">${iconeArq(v[2], grande ? 30 : 24)}</span><span class="abl-t"><b>${esc(x.nome)}</b>${x.descricao ? `<span class="abl-d">${esc(x.descricao)}</span>` : ''}<small>${esc(info)}</small></span>`;
+    return `<div class="abl ${grande ? 'grande' : ''}" style="--c:${v[1]}" data-id="${x.id}" ${pasta ? 'data-pasta="1"' : ''} ${ed ? 'draggable="true"' : ''}>
+      ${pasta ? `<button class="abl-a" draggable="false" onclick="abrirPasta('${x.id}')">${corpo}</button>` : `<a class="abl-a" draggable="false" href="${hrefSeguro(x.url)}" target="_blank" rel="noopener noreferrer">${corpo}</a>`}
       ${ed ? `<span class="ara"><button class="ib" aria-label="Mover" onclick="formMover('${x.id}')">${icS('move')}</button><button class="ib" aria-label="Editar" onclick="formArea('${pasta ? 'pasta' : 'link'}','${x.id}')">${icS('edit')}</button><button class="ib del" aria-label="Excluir" onclick="excluirItem('${x.id}')">${icS('del')}</button></span>` : ''}</div>`;
   };
-  $('alst').innerHTML = `<div class="top" style="margin-bottom:6px">${trilha}<span class="meta">${lista.length} ${lista.length === 1 ? 'item' : 'itens'}${ed ? '' : ' · somente leitura'}</span></div>`
-    + (lista.map(linha).join('') || `<p class="meta" style="margin:8px 0 2px">${busca ? 'Nada encontrado.' : 'Esta pasta está vazia.' + (ed ? ' Use + Pasta ou + Arquivo.' : '')}</p>`);
+  const trilha = busca ? '<span class="meta">Resultados em todos os arquivos</span>'
+    : `<span class="abc"><button class="lnk" data-destino="" onclick="abrirPasta(null)">${esc(rotuloAreaAtual(a))}</button>${caminho(PASTA).map((p, i, v) => `<span class="sep">›</span>${i === v.length - 1 ? `<span class="at">${esc(p.nome)}</span>` : `<button class="lnk" data-destino="${p.id}" onclick="abrirPasta('${p.id}')">${esc(p.nome)}</button>`}`).join('')}</span>`;
+  $('alst').innerHTML = (atalhos.length ? `<div class="ablg grande">${atalhos.map(x => cartao(x, true)).join('')}</div>` : '')
+    + `<div class="top" style="margin:6px 0 10px">${trilha}<span class="meta">${ed ? 'Arraste um bloco para uma pasta' : 'Somente leitura'}</span></div>`
+    + (lista.length ? `<div class="ablg">${lista.map(x => cartao(x)).join('')}</div>` : `<p class="meta">${busca ? 'Nada encontrado.' : atalhos.length ? '' : 'Nada por aqui ainda.' + (ed ? ' Use + Bloco para guardar o Drive da área, um código, um PDF ou um vídeo.' : '')}</p>`);
+  if (ed) ligaArrastoArq();
+}
+function ligaArrastoArq() {
+  const el = $('alst'); let id = null;
+  const destinoDe = e => {
+    const d = e.target.closest('.abl[data-pasta], [data-destino]'); if (!d || !id) return undefined;
+    const alvo = d.dataset.pasta ? d.dataset.id : d.dataset.destino || null;
+    let x = alvo && itemPor(alvo);
+    while (x) { if (x.id === id) return undefined; x = x.pai_id && itemPor(x.pai_id); }
+    return alvo === (itemPor(id).pai_id || null) ? undefined : alvo;
+  };
+  el.ondragstart = e => { const c = e.target.closest?.('.abl'); id = c ? c.dataset.id : null; if (id) e.dataTransfer.setData('text/plain', id); };
+  el.ondragend = () => { id = null; };
+  el.ondragover = e => { if (destinoDe(e) !== undefined) e.preventDefault(); };
+  el.ondrop = async e => {
+    const alvo = destinoDe(e); if (alvo === undefined) return;
+    e.preventDefault();
+    const movido = id; id = null;
+    const res = await sb.from(tabelaArquivosAtual()).update({ pai_id: alvo }).eq('id', movido);
+    if (res.error) return nota('gerr', 'Não consegui mover: ' + msg(res.error));
+    await telaArea();
+  };
 }
 
 function abrirPasta(id) { PASTA = id; AQ = ''; AT = ''; AFORM = null; desenharArea(); }
 
 function autoTipo(u) {
-  const t = /docs\.google\.com\/spreadsheets|\.xlsx?(\?|$)/i.test(u) ? 'planilha'
-    : /docs\.google\.com\/(document|presentation)|\.docx?(\?|$)/i.test(u) ? 'documento'
-    : /\.pdf(\?|$)/i.test(u) ? 'pdf' : '';
-  if (t && $('af_t')) $('af_t').value = t;
+  const e = estiloDe({ url: u });
+  if (e && $('af_t')) $('af_t').value = e;
 }
 
 function formArea(kind, id) {
   AFORM = { kind, id: id || null };
   const x = id ? itemPor(id) || {} : {}, pasta = kind === 'pasta';
-  $('aform').innerHTML = `<div class="dp" style="margin:12px 0 0"><div class="grid2">
-      <div><label for="af_n">${pasta ? 'Nome da pasta' : 'Nome do arquivo'}</label><input id="af_n" maxlength="120" value="${esc(x.nome || '')}"></div>
-      ${pasta ? '' : `<div><label for="af_t">Tipo</label><select id="af_t">${Object.entries(TIPOS_ARQ).map(([k, v]) => `<option value="${k}" ${k === (x.tipo || 'documento') ? 'selected' : ''}>${v[0]}</option>`).join('')}</select></div>`}</div>
-    ${pasta ? '' : `<label for="af_u">Link do Google Drive (arquivo, pasta ou álbum)</label><input id="af_u" type="url" maxlength="600" placeholder="https://drive.google.com/…" value="${esc(x.url || '')}" oninput="autoTipo(this.value)">
-      <p class="meta" style="margin:6px 0 0">Deixe o compartilhamento como "Qualquer pessoa com o link", ou a equipe não consegue abrir.</p>`}
+  $('aform').innerHTML = `<div class="dp" style="margin:12px 0 0">
+    <label for="af_n">${pasta ? 'Nome da pasta' : 'Nome'}</label><input id="af_n" maxlength="120" value="${esc(x.nome || '')}">
+    ${pasta ? '' : `<label for="af_u">Link (https://…)</label><input id="af_u" type="url" maxlength="600" value="${esc(x.url || '')}" oninput="autoTipo(this.value)">
+      <label for="af_t">Tipo</label><select id="af_t"><option value="">Outro link</option>${Object.entries(ESTILOS_ARQ).map(([k, v]) => `<option value="${k}" ${id && estiloDe(x) === k ? 'selected' : ''}>${v[0]}</option>`).join('')}</select>`}
+    <label for="af_d">Descrição (opcional)</label><input id="af_d" maxlength="200" value="${esc(x.descricao || '')}">
+    ${pasta ? '' : `<label class="chk"><input type="checkbox" id="af_x" ${x.destaque ? 'checked' : ''}>Mostrar como atalho no topo (ex.: Drive da área)</label>`}
     <p class="err" id="af_e"></p><div class="acts" style="margin-top:6px"><button class="sm" onclick="salvarItem(this)">Salvar</button><button class="sm sec" onclick="AFORM=null;$('aform').innerHTML=''">Cancelar</button></div></div>`;
   $('af_n').focus();
 }
@@ -2446,16 +2520,17 @@ async function salvarItem(b) {
   if (!nome) return nota('af_e', 'Informe o nome.');
   const pai = f.id ? (itemPor(f.id).pai_id || null) : PASTA;
   if (ITENS.some(x => x.id !== f.id && (x.pai_id || null) === pai && (x.tipo === 'pasta') === pasta && sa(x.nome) === sa(nome))) return nota('af_e', 'Já existe um item com esse nome nesta pasta.');
-  let tipo = 'pasta', url = null;
+  const dados = { nome, descricao: $('af_d').value.trim() || null };
   if (!pasta) {
-    tipo = $('af_t').value; url = $('af_u').value.trim();
+    const url = $('af_u').value.trim(), estilo = $('af_t').value || null;
     if (!/^https:\/\/\S+$/i.test(url)) return nota('af_e', 'O link precisa começar com https://');
+    Object.assign(dados, { url, estilo, tipo: estilo === 'pdf' ? 'pdf' : 'outro', destaque: $('af_x').checked });
   }
   b.disabled = true;
   const tabela = tabelaArquivosAtual();
   const r = f.id
-    ? await sb.from(tabela).update(pasta ? { nome } : { nome, tipo, url }).eq('id', f.id)
-    : await sb.from(tabela).insert({ area: ARA, pai_id: PASTA, tipo, nome, url });
+    ? await sb.from(tabela).update(dados).eq('id', f.id)
+    : await sb.from(tabela).insert(Object.assign({ area: ARA, pai_id: PASTA, tipo: 'pasta', url: null }, dados));
   if (r.error) { b.disabled = false; return nota('af_e', 'Não consegui salvar: ' + msg(r.error)); }
   AFORM = null; await telaArea();
 }
@@ -2540,7 +2615,7 @@ async function abrirMinha(id, codigo) {
     sb.rpc('diretorio'),
     sb.from('kanban_etiquetas').select('*').eq('area', area).order('nome'),
     sb.from('kanban_cartao_etiquetas').select('*')]);
-  if (ABA !== 'tar' || ARA !== area) return;
+  if (!['tar', 'ini'].includes(ABA) || ARA !== area) return;
   const erro = c.error || k.error || d.error || e.error || ce.error;
   if (erro) return nota('gerr', msg(erro));
   QCOL = c.data || []; QCAR = (k.data || []).filter(x => !x.arquivado_em && !x.modelo);
@@ -2555,7 +2630,7 @@ async function abrirMinha(id, codigo) {
 
 /* ---------- Quadro da área (estilo Trello) ---------- */
 let AVISTA = 'quadro', QCOL = [], QCAR = [], QMEM = [], QETQ = [], QCAR_ETQ = [], QF = null;
-const abasAreaBase = () => `<div class="acts" style="margin:0 0 14px"><button class="sm ${AVISTA === 'quadro' ? '' : 'sec'}" onclick="setVista('quadro')">Quadro</button><button class="sm ${AVISTA === 'pasta' ? '' : 'sec'}" onclick="setVista('pasta')">Pasta</button></div>`;
+const abasAreaBase = () => `<div class="acts" style="margin:0 0 14px"><button class="sm ${AVISTA === 'quadro' ? '' : 'sec'}" onclick="setVista('quadro')">Quadro</button><button class="sm ${AVISTA === 'pasta' ? '' : 'sec'}" onclick="setVista('pasta')">Arquivos</button></div>`;
 const abasArea = () => ehConv(areaAtual()) ? '<p class="meta" style="margin:0 0 14px">Você vê neste quadro apenas as tarefas atribuídas a você. Abra o cartão para iniciar a tarefa e pedir a conclusão.</p>' : abasAreaBase();
 function setVista(v) { AVISTA = v; telaArea(); }
 const nomeResp = id => (QMEM.find(m => m.id === id) || {}).nome || '';
