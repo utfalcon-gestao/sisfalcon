@@ -873,18 +873,18 @@ const abas = () => {
     ['reun', 'Reuniões', true, 'Meu espaço'],
     ['mem', 'Membros', true, 'Meu espaço'],
     ['com', 'Comunidade', true, 'Meu espaço'],
-    ['quad', 'Visão dos quadros', quadrosDoPainelKanban().length > 0, CG.alcance === 'Todos' || EU.cargo === 'Gerente' ? 'Gestão' : 'Meu espaço'],
+    ['quad', 'Visão dos quadros', quadrosDoPainelKanban().length > 0, CG.alcance === 'Todos' || ['Gerente', 'Coordenador'].includes(EU.cargo) ? 'Gestão' : 'Meu espaço'],
     ['falt', 'Minha frequência', true, 'Meu espaço'],
     ['traj', 'Minha trajetória', true, 'Meu espaço'],
     ['conta', 'Minha conta', true, 'Meu espaço'],
     ['tick', 'Tickets', true, 'Meu espaço'],
     ['docs', 'Documentos', true, 'Biblioteca'],
     ['cod', 'Códigos', true, 'Biblioteca'],
-    ['nova', 'Novo evento', CG.criar, 'Gestão'],
-    ['freq', 'Frequência da equipe', CG.frequencia, 'Gestão'],
+    ['nova', 'Novo evento', ['Capitão', 'Vice-capitão', 'Gerente', 'Coordenador'].includes(EU.cargo), 'Gestão'],
+    ['freq', 'Frequência da equipe', ['Capitão', 'Vice-capitão', 'Gerente', 'Coordenador'].includes(EU.cargo), 'Gestão'],
     ['just', 'Justificativas', PJ(), 'Gestão'],
-    ['aprov', 'Aprovações', CG.trajetoria, 'Gestão'],
-    ['pass', 'Pacotes', CG.alcance === 'Todos', 'Gestão']
+    ['aprov', 'Aprovações', ehCapitania(EU), 'Gestão'],
+    ['pass', 'Pacotes', ehCapitania(EU), 'Gestão']
   ].filter(a => a[2]);
 
   const meuEspaco = base.filter(a => a[3] === 'Meu espaço');
@@ -1279,7 +1279,7 @@ const hojeIso = () => new Date(Date.now() - 3 * 3600000).toISOString().slice(0, 
 const isoMenos = d => new Date(Date.now() - 3 * 3600000 - d * 86400000).toISOString().slice(0, 10);
 const dataBr = d => String(d).split('-').reverse().join('/');
 const hr = h => h ? String(h).slice(0, 5) : '';
-const PJ = () => !!(CG.justificar || EU.area === 'Talentos Humanos' || (['Coordenador', 'Gerente'].includes(EU.cargo) && EU.gerencia === 'Administrativo'));
+const PJ = () => ehCapitania(EU) || (EU.cargo === 'Gerente' && EU.gerencia === 'Administrativo') || (EU.cargo === 'Coordenador' && EU.area === 'Talentos Humanos');
 const temReun = () => !!(CG.criar || CG.presentes || CG.status || CG.registro || CG.qr);
 
 const caixaRes = r => r.ok
@@ -1441,8 +1441,8 @@ async function iniPendencias() {
   const [ap, j, t, hn, tk, ps] = await Promise.all([
     espacos.length ? sb.from('kanban_cartoes').select('area', { count: 'exact' }).in('area', espacos).eq('tipo', 'tarefas').eq('status', 'aguardando_aprovacao').limit(1) : nada,
     PJ() ? sb.rpc('justificativas_lista') : nada,
-    CG.trajetoria ? conta('trajetoria').eq('status', 'Pendente') : nada,
-    CG.trajetoria ? conta('honrarias').eq('status', 'Pendente') : nada,
+    ehCapitania(EU) ? conta('trajetoria').eq('status', 'Pendente') : nada,
+    ehCapitania(EU) ? conta('honrarias').eq('status', 'Pendente') : nada,
     tudo ? conta('tickets').eq('status', 'Aberto') : nada,
     tudo ? conta('passagens').eq('status', 'Rascunho') : nada]);
   const pj = (j.data || []).filter(x => x.status === 'Pendente' && x.pode_decidir).length;
@@ -1585,9 +1585,9 @@ const CATEGORIAS = ['Reunião', 'Festa', 'Confraternização', 'Imersão', 'Capa
 function ajustaCat() { const c = $('nc'); if (c) $('ncp').checked = c.value === 'Reunião'; }
 function escoposPermitidos() {
   const gers = [...new Set(AREAS.map(a => a.gerencia))], ars = AREAS.map(a => a.area);
-  if (CG.alcance === 'Todos') return ['Geral', 'Gestão', 'Coordenadores', ...gers, ...ars];
-  if (CG.alcance === 'Gerência') return ['Gestão', 'Coordenadores', ...(EU.gerencia ? [EU.gerencia, ...AREAS.filter(a => a.gerencia === EU.gerencia).map(a => a.area)] : [])];
-  return EU.area ? [EU.area] : [];
+  if (ehCapitania(EU)) return ['Geral', 'Gestão', 'Coordenadores', ...gers, ...ars];
+  if (EU.cargo === 'Gerente' && EU.gerencia) return [EU.gerencia, ...AREAS.filter(a => a.gerencia === EU.gerencia).map(a => a.area)];
+  return EU.cargo === 'Coordenador' && EU.area ? [EU.area] : [];
 }
 const nomeEscopo = e => e === 'Projetos' ? 'Coordenadoria de Projetos' : e === 'Administrativo' ? 'Coordenadoria do Administrativo' : e;
 const rotuloEscopo = e => e === 'Geral' ? 'Geral (todos os membros)' : e === 'Gestão' ? 'Gestão (capitão, vice e gerentes)' : e === 'Coordenadores' ? 'Coordenadores (Projetos e Administrativo)' : nomeEscopo(e);
@@ -1651,7 +1651,7 @@ async function telaFreq() {
   if (!alvo.isConnected) return;
   if (fl.error) return nota('gerr', fl.error.message);
   (fo.data || []).forEach(x => { FOTOS[x.membro_id] = x.foto; });
-  const g = {}; (fl.data || []).forEach(m => (g[grupoDe(m)] = g[grupoDe(m)] || []).push(m));
+  const g = {}; (fl.data || []).filter(m => ehCapitania(EU) || (EU.cargo === 'Gerente' ? m.gerencia === EU.gerencia : m.area === EU.area)).forEach(m => (g[grupoDe(m)] = g[grupoDe(m)] || []).push(m));
   const chaves = Object.keys(g).sort((a, b) => a === 'Gestão' ? -1 : b === 'Gestão' ? 1 : a.localeCompare(b, 'pt-BR'));
   $('ct').innerHTML = `<section><h3>Faixas de frequência</h3>${FAIXAS.map(f => `<div class="top" style="margin-top:8px"><span class="tag n${f.nivel}">${esc(f.rotulo)}</span><span class="meta">${f.min}% ou mais nos últimos ${f.meses} meses</span></div>`).join('')}</section>`
     + (chaves.map(k => `<section><div class="gh"><b>${esc(k)}</b> <span class="meta">${g[k].length}</span></div>${g[k].map(itemFreq).join('')}</section>`).join('') || '<p class="meta">Nenhum membro visível.</p>');
@@ -2094,7 +2094,7 @@ async function carregaPM() {
 }
 async function telaPass() {
   const alvo = $('ct');
-  if (CG.alcance !== 'Todos') return nota('gerr', 'Só a capitania acessa este pacote.');
+  if (!ehCapitania(EU)) return nota('gerr', 'Só a capitania acessa este pacote.');
   PASS = null;
   const r = await sb.from('passagens').select('*').order('criado_em', { ascending: false });
   if (!alvo.isConnected) return;
