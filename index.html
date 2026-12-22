@@ -496,6 +496,15 @@ html{-webkit-text-size-adjust:100%}
   .twt{margin:-16px -14px 0}
   .twh{top:calc(51px + env(safe-area-inset-top))}
 }
+
+/* ---- Visão geral dos quadros: Capitania, gerências e áreas ---- */
+.koverview .kov-cap td,.koverview .kov-ger td{background:#fff7ed;font-weight:700}
+.koverview .kov-cap td{border-bottom:2px solid #fed7aa}
+.koverview .kov-ger td{border-top:2px solid #fed7aa}
+.koverview .kov-cap .kovarea,.koverview .kov-ger .kovarea{font-weight:700}
+.koverview .kov-sub td:first-child{padding-left:32px;position:relative}
+.koverview .kov-sub td:first-child::before{content:"";position:absolute;left:16px;top:50%;width:9px;height:1px;background:#d1d5db}
+.koverview .kov-sub .kovarea{font-weight:500}
 </style>
 </head>
 <body>
@@ -1137,38 +1146,59 @@ function areasDoPainelKanban() {
     || a.area.localeCompare(b.area, 'pt-BR'));
 }
 
-async function blocoProdutividadeGerencia() {
-  const areas = areasDoPainelKanban();
-  if (!areas.length) return '';
+// Quadros que entram na visão geral, já na ordem de exibição:
+// Capitania (sozinha), depois cada gerência seguida das suas áreas em ordem alfabética (Projetos, depois Administrativo).
+function quadrosDoPainelKanban() {
+  const alf = (a, b) => a.nome.localeCompare(b.nome, 'pt-BR');
+  const areas = areasDoPainelKanban().map(a => ({ area: a.area, nome: a.area, gerencia: a.gerencia || '', k: 'area' }));
+  const agrupa = CG.alcance === 'Todos' || (EU.cargo === 'Gerente' && !!EU.gerencia);
+  if (!agrupa) return areas.sort(alf);          // coordenador e membro: só a própria área
+  const out = [];
+  const cap = ESPACOS_GESTAO.gcap;
+  if (podeVerEspacoInterno(cap)) out.push({ area: cap.area, nome: cap.nome, gerencia: '', k: 'cap' });
+  [['gproj', 'Projetos'], ['gadm', 'Administrativo']].forEach(([chave, ger]) => {
+    const esp = ESPACOS_GESTAO[chave], filhas = areas.filter(a => a.gerencia === ger).sort(alf);
+    if (podeVerEspacoInterno(esp)) out.push({ area: esp.area, nome: esp.nome, gerencia: ger, k: 'ger' });
+    out.push(...filhas.map(a => Object.assign({}, a, { k: 'sub' })));
+  });
+  out.push(...areas.filter(a => !['Projetos', 'Administrativo'].includes(a.gerencia)).sort(alf));   // áreas de outras gerências, se existirem
+  return out;
+}
 
-  const linhas = await Promise.all(areas.map(async a => {
+async function blocoProdutividadeGerencia() {
+  const quadros = quadrosDoPainelKanban();
+  if (!quadros.length) return '';
+
+  const linhas = await Promise.all(quadros.map(async q => {
     const [todos, concluidos] = await Promise.all([
-      sb.from('kanban_cartoes').select('id', { count: 'exact', head: true }).eq('area', a.area).eq('tipo', 'tarefas'),
-      sb.from('kanban_cartoes').select('id', { count: 'exact', head: true }).eq('area', a.area).eq('tipo', 'tarefas').eq('status', 'concluida')
+      sb.from('kanban_cartoes').select('id', { count: 'exact', head: true }).eq('area', q.area).eq('tipo', 'tarefas'),
+      sb.from('kanban_cartoes').select('id', { count: 'exact', head: true }).eq('area', q.area).eq('tipo', 'tarefas').eq('status', 'concluida')
     ]);
     if (todos.error || concluidos.error) throw (todos.error || concluidos.error);
     const total = todos.count || 0;
     const feitas = concluidos.count || 0;
-    return { area: a.area, gerencia: a.gerencia || 'Outras áreas', total, feitas,
-      abertas: Math.max(0, total - feitas), pct: total ? Math.round(feitas * 100 / total) : 0 };
+    return Object.assign({}, q, { total, feitas, abertas: Math.max(0, total - feitas), pct: total ? Math.round(feitas * 100 / total) : 0 });
   }));
 
   const total = linhas.reduce((n, x) => n + x.total, 0);
   const feitas = linhas.reduce((n, x) => n + x.feitas, 0);
   const abertas = Math.max(0, total - feitas);
   const pct = total ? Math.round(feitas * 100 / total) : 0;
-  const titulo = CG.alcance === 'Todos' ? 'Visão geral dos quadros'
-    : EU.cargo === 'Gerente' && EU.gerencia ? 'Acompanhamento da gerência ' + EU.gerencia
+  const todas = CG.alcance === 'Todos', gerente = EU.cargo === 'Gerente' && EU.gerencia;
+  const titulo = todas ? 'Visão geral dos quadros'
+    : gerente ? 'Acompanhamento da gerência ' + EU.gerencia
     : 'Visão geral da área ' + (EU.area || '');
-  const subtitulo = CG.alcance === 'Todos'
-    ? 'Quantidade de cartões e conclusões aprovadas em cada área.'
-    : EU.cargo === 'Gerente' && EU.gerencia
-      ? 'Quantidade de trabalhos registrados nos quadros das áreas da sua gerência.'
+  const subtitulo = todas
+    ? 'Quantidade de cartões e conclusões aprovadas em cada quadro: a Capitania, depois cada gerência com as suas áreas em ordem alfabética.'
+    : gerente
+      ? 'Quantidade de trabalhos registrados no quadro da gerência e nos quadros das áreas da sua gerência.'
       : 'Quantidade de trabalhos registrados no quadro da sua área.';
+  const classe = { cap: 'kov-cap', ger: 'kov-ger', sub: 'kov-sub', area: '' };
+  const abrir = x => x.k === 'cap' || x.k === 'ger' ? `abrirQuadroPorCodigo('${x.area}')` : `abrirQuadroDaAreaCod('${encodeURIComponent(x.area)}')`;
 
-  return `<section class="khome-card khome-overview-card"><div class="top"><div><h3 style="margin:0">${esc(titulo)}</h3><p class="meta" style="margin:4px 0 0">${esc(subtitulo)}</p></div><span class="tag x">${linhas.length} ${linhas.length === 1 ? 'área' : 'áreas'}</span></div>
-    <div class="koverview-wrap"><table class="koverview"><thead><tr><th>Área</th><th>Trabalhos</th><th>Concluídos</th><th>Em aberto</th><th>Progresso</th></tr></thead><tbody>
-      ${linhas.map(x => `<tr><td><button class="kovarea" onclick="abrirQuadroDaAreaCod('${encodeURIComponent(x.area)}')">${esc(x.area)}</button></td><td class="kovnum">${x.total}</td><td class="kovnum">${x.feitas}</td><td class="kovnum">${x.abertas}</td><td><div class="kovprog"><span class="kprog"><i style="width:${x.pct}%"></i></span><b class="kovpct">${x.pct}%</b></div></td></tr>`).join('')}
+  return `<section class="khome-card khome-overview-card"><div class="top"><div><h3 style="margin:0">${esc(titulo)}</h3><p class="meta" style="margin:4px 0 0">${esc(subtitulo)}</p></div><span class="tag x">${linhas.length} ${linhas.length === 1 ? 'quadro' : 'quadros'}</span></div>
+    <div class="koverview-wrap"><table class="koverview"><thead><tr><th>Quadro</th><th>Trabalhos</th><th>Concluídos</th><th>Em aberto</th><th>Progresso</th></tr></thead><tbody>
+      ${linhas.map(x => `<tr class="${classe[x.k]}"><td><button class="kovarea" onclick="${abrir(x)}">${esc(x.nome)}</button></td><td class="kovnum">${x.total}</td><td class="kovnum">${x.feitas}</td><td class="kovnum">${x.abertas}</td><td><div class="kovprog"><span class="kprog"><i style="width:${x.pct}%"></i></span><b class="kovpct">${x.pct}%</b></div></td></tr>`).join('')}
     </tbody><tfoot><tr><td><b>Total</b></td><td class="kovnum"><b>${total}</b></td><td class="kovnum"><b>${feitas}</b></td><td class="kovnum"><b>${abertas}</b></td><td><div class="kovprog"><span class="kprog"><i style="width:${pct}%"></i></span><b class="kovpct">${pct}%</b></div></td></tr></tfoot></table></div>
     <p class="meta" style="margin:10px 0 0">As tarefas só entram como concluídas depois da aprovação.</p></section>`;
 }
