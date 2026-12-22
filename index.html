@@ -661,6 +661,7 @@ let QRP = (() => { const p = new URLSearchParams(location.search), r = p.get('r'
 let ULT = null;
 let CONV = [];
 let EU = null, CG = null, ABA = 'ini', AREAS = [], CARGOS = [], MEMBROS = [], FOTOS = {};
+let ANALISTAS = new Set();   // membros de TH liberados para analisar justificativas
 
 
 /* ---------- Encerramento por inatividade ---------- */
@@ -769,6 +770,8 @@ async function iniciar() {
   const { data: m, error } = await sb.from('membros').select('*').eq('id', s.session.user.id).maybeSingle();
   if (error || !m || !m.ativo) { await sb.auth.signOut(); return telaLogin('Seu acesso não está ativo. Fale com a capitania.'); }
   EU = m;
+  const an = await sb.from('justificativa_analistas').select('membro_id');
+  ANALISTAS = new Set((an.data || []).map(x => x.membro_id));
   const [c, a, cs, , fo, rr] = await Promise.all([
     sb.from('cargos').select('*').eq('nome', m.cargo).single(),
     sb.from('areas').select('*').order('area'),
@@ -1055,6 +1058,14 @@ async function editaArea(id, v) {
   nota('gerr', v ? 'Edição na área liberada para ' + m.nome + '.' : 'Edição na área retirada de ' + (m ? m.nome : '') + '.', true);
 }
 
+async function definirAnalista(id, v) {
+  const { error } = await sb.rpc('definir_analista', { p_membro: id, p_pode: v });
+  if (error) { nota('gerr', error.message); return telaMem(); }
+  v ? ANALISTAS.add(id) : ANALISTAS.delete(id);
+  const m = MEMBROS.find(x => x.id === id);
+  nota('gerr', (v ? 'Análise de justificativas liberada para ' : 'Análise de justificativas retirada de ') + m.nome + '.', true);
+}
+
 // Mesmo critério do servidor: capitão e vice mexem em todos; gerente só na própria gerência.
 const CARGOS_GER = ['Coordenador', 'Membro', 'Conselheiro'];
 const podeMexer = m => !!CG.cadastrar && m.id !== EU.id && (CG.alcance === 'Todos' || (!!EU.gerencia && m.gerencia === EU.gerencia && CARGOS_GER.includes(m.cargo)));
@@ -1159,6 +1170,7 @@ async function abrirMem(id) {
     ${contato}
     ${!p.telefone && !p.email_inst && !ok ? '<p class="meta" style="margin:10px 0 0">Esta pessoa não informou contato, ou preferiu não mostrá-lo aos colegas.</p>' : ''}
     ${podeEditaCons(m) ? `<label class="chk" style="padding:10px 0 0;font-size:.88rem"><input type="checkbox" ${m.edita_area ? 'checked' : ''} onchange="editaArea('${m.id}', this.checked)">Permitir edição na área</label>` : ''}
+    ${gereAnalistas() && m.ativo && ehMembroTH(m) ? `<label class="chk" style="padding:10px 0 0;font-size:.88rem"><input type="checkbox" ${ANALISTAS.has(m.id) ? 'checked' : ''} onchange="definirAnalista('${m.id}', this.checked)">Pode analisar justificativas</label>` : ''}
     <h3 style="margin:16px 0 6px">Trajetória na UTFalcon</h3>
     ${(tr.data || []).length ? tr.data.map(x => `<div class="meta">${esc(x.cargo)} · ${esc(x.local)} · ${mesAno(x.inicio)} – ${x.fim ? mesAno(x.fim) : 'atual'}</div>`).join('') : '<p class="meta" style="margin:0">Nada registrado ainda.</p>'}
     ${hon.length ? `<h3 style="margin:16px 0 8px">Honrarias</h3>${hon.map(x => `<div class="mhon" style="padding:4px 0">${medalha(x.tipo, 30)}<span><b style="font-size:.9rem">${esc(x.titulo)}</b> <span class="meta">· ${dataHon(x)}</span></span>${remBtn(x)}</div>`).join('')}` : ''}
@@ -1279,7 +1291,9 @@ const hojeIso = () => new Date(Date.now() - 3 * 3600000).toISOString().slice(0, 
 const isoMenos = d => new Date(Date.now() - 3 * 3600000 - d * 86400000).toISOString().slice(0, 10);
 const dataBr = d => String(d).split('-').reverse().join('/');
 const hr = h => h ? String(h).slice(0, 5) : '';
-const PJ = () => ehCapitania(EU) || (EU.cargo === 'Gerente' && EU.gerencia === 'Administrativo') || (EU.cargo === 'Coordenador' && EU.area === 'Talentos Humanos');
+const gereAnalistas = () => ehCapitania(EU) || (EU.cargo === 'Gerente' && EU.gerencia === 'Administrativo') || (EU.cargo === 'Coordenador' && EU.area === 'Talentos Humanos');
+const ehMembroTH = m => m.cargo === 'Membro' && m.area === 'Talentos Humanos';
+const PJ = () => gereAnalistas() || (ehMembroTH(EU) && ANALISTAS.has(EU.id));
 const temReun = () => !!(CG.criar || CG.presentes || CG.status || CG.registro || CG.qr);
 
 const caixaRes = r => r.ok
