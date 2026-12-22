@@ -801,6 +801,18 @@ div.cd.sel{border-color:var(--or);box-shadow:0 0 0 2px var(--or)}
 #cal{overflow:hidden}
 .cd.fds:not(.hj){background:#eceef1}.cd.fer:not(.hj){background:#dfe2e7}
 .cpe{flex-wrap:wrap}
+/* passarinho gigante, meio escondido na faixa */
+.hero{min-height:156px}.hero>svg.hp{height:360px;top:-92px;right:-46px}.hs{margin-right:250px}
+.ht{width:370px;height:auto;min-height:92px}
+.ht-s{display:flex;gap:6px}.st{flex:1;display:flex;align-items:center;gap:5px;padding:3px 7px;border-radius:7px;background:#f3f4f6;color:var(--mut);white-space:nowrap}.st b{font-size:.95rem}
+.st.ok{background:#ecfdf5;color:var(--ok)}.st.ruim{background:#fef2f2;color:var(--err)}.st.logo{background:#fff4e8;color:var(--ord)}
+.ht-p{display:flex;align-items:center;gap:8px;color:var(--mut)}.ht .ht-p .kprog{flex:1}
+@media(max-width:1600px){.hs{margin-right:0}.hero>svg.hp{opacity:.55}}
+@media(max-width:620px){.hero{min-height:0}.hero>svg.hp{height:290px;top:-60px;right:-110px;opacity:.3}.ht{width:100%;min-height:0}.st.zero,.st.ok{display:none}.ht-s:not(:has(.ruim,.logo)){display:none}.st{flex:0 1 auto}#cal .cn{display:none}#cal .cd u{display:inline-block}}
+/* login */
+.lg.noite{position:relative;overflow:hidden;background:var(--graf)}.lg.noite>*{position:relative;z-index:1}.lg.noite .lgf{color:#c9ccd1}
+.lg.noite>svg.lgp{position:absolute;z-index:0;height:110vh;width:auto;right:-22vh;bottom:-24vh;opacity:.85;pointer-events:none}
+@media(max-width:620px){.lg.noite>svg.lgp{height:60vh;right:-30vw;bottom:-12vh;opacity:.35}}
 .pmes{margin-top:10px;padding-top:8px;border-top:1px solid var(--line);font-size:.8rem;font-weight:700;color:var(--mut)}.pmes::first-letter{text-transform:uppercase}.pmes+.pa{border-top:0}
 </style>
 </head>
@@ -973,7 +985,7 @@ async function servidor(corpo) {
 /* ---------- Login ---------- */
 function telaLogin(aviso) {
   document.title = 'Entrar · UTFalcon';
-  app.innerHTML = `<div class="lg"><div class="lgc">
+  app.innerHTML = `<div class="lg noite">${passaro('lgp')}<div class="lgc">
     <img class="lgl" src="${LOGO}" alt="UTFalcon">
     <h1>Acesse sua conta</h1><p class="meta sub">Entre com o seu RA e sua senha. No primeiro acesso, use o e-mail que você recebeu e a senha temporária.</p>
     <form id="f"><label for="u">RA</label><input id="u" type="text" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required>
@@ -1726,9 +1738,12 @@ async function iniTarefas() {
   if (tr.error) throw tr.error;
   const t = tr.data || [], total = t.length, feitas = t.filter(x => x.status === 'concluida').length, pct = total ? Math.round(feitas * 100 / total) : 0;
   const vencidas = t.filter(x => !['concluida', 'aguardando_aprovacao'].includes(x.status) && x.prazo_em && kanbanPrazoVencido(x.prazo_em)).length;
+  const em24 = t.filter(x => { if (['concluida', 'aguardando_aprovacao'].includes(x.status) || !x.prazo_em || kanbanPrazoVencido(x.prazo_em)) return false;
+    return new Date(x.prazo_em) - Date.now() <= 864e5; }).length;
+  const st = (n, nome, cls) => `<span class="st ${n ? cls : 'zero'}"><b>${n}</b>${nome}</span>`;
   return `<button class="ht" onclick="irPara('tar')"><span class="ht-l"><b>Minhas tarefas</b><em>${total - feitas} em aberto</em></span>
-    <span class="ht-l"><span>${pct}% concluído</span><span>${vencidas ? `<i>${vencidas} vencida${vencidas > 1 ? 's' : ''}</i> · ` : ''}${feitas}/${total}</span></span>
-    <span class="kprog"><i style="width:${pct}%"></i></span></button>`;
+    <span class="ht-s">${st(feitas, 'concluídas', 'ok')}${st(vencidas, 'atrasadas', 'ruim')}${st(em24, 'vencem em 24h', 'logo')}</span>
+    <span class="ht-p"><span class="kprog"><i style="width:${pct}%"></i></span>${pct}%</span></button>`;
 }
 
 async function iniPendencias() {
