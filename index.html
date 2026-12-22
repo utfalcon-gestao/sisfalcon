@@ -778,6 +778,9 @@ button.grp:hover{background:#f3f4f6}button.grp::after{content:"+"}button.grp[ari
 #cal .cn{white-space:nowrap;text-overflow:ellipsis}
 #cal .lgd{flex:none;height:22px;overflow:hidden;margin-top:8px}
 #cal #dia:not(:empty){position:absolute;left:0;right:0;bottom:0;max-height:60%;overflow-y:auto;background:#fff;border-top:2px solid var(--line);padding:0 16px 12px;cursor:pointer}
+.grid-stack .wb{overflow:hidden}.grid-stack [data-id="prox"] .wb{overflow:hidden auto}
+#cal{overflow:hidden}
+.pmes{margin-top:10px;padding-top:8px;border-top:1px solid var(--line);font-size:.8rem;font-weight:700;color:var(--mut)}.pmes::first-letter{text-transform:uppercase}.pmes+.pa{border-top:0}
 </style>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/gridstack@12.1.2/dist/gridstack.min.css">
 <script src="https://cdn.jsdelivr.net/npm/gridstack@12.1.2/dist/gridstack-all.js"></script>
@@ -1236,6 +1239,10 @@ function igualarTarefas() {
   const f = pecaEl('freq')?.gridstackNode, t = pecaEl('b_tar');
   if (f && t?.gridstackNode && t.gridstackNode.h !== f.h) GRADE.update(t, { h: f.h });
 }
+function ajustarPendencias() {
+  const el = pecaEl('b_pend'), w = el?.querySelector('.wb'), n = el?.gridstackNode;
+  if (n && w.scrollHeight > w.clientHeight + 1) GRADE.update(el, { h: Math.ceil((w.scrollHeight + 14) / 72) });
+}
 function ajustarTarefas() {
   const sec = document.querySelector('#b_tar > section'); if (!sec) return;
   const extras = [...sec.querySelectorAll(':scope > .acts, :scope > details, .kmy-list:not(details .kmy-list) > .kmy-task, :scope > .kmy-list, :scope > .meta, :scope > .kprog')];
@@ -1337,7 +1344,7 @@ async function telaIni() {
 
   const por = (id, fn) => fn().then(html => { if (alvo.isConnected) $(id).innerHTML = html; })
     .catch(e => { if (alvo.isConnected) $(id).innerHTML = `<section><p class="err">Não consegui carregar este bloco: ${esc(msg(e))}</p></section>`; });
-  await Promise.all([agenda, por('b_reun', iniReunioes), por('b_freq', iniFrequencia).then(() => { if (alvo.isConnected) espalharIndicadores(); }), por('b_tar', iniTarefas).then(() => { if (alvo.isConnected) ajustarTarefas(); }), por('b_pend', iniPendencias)]);
+  await Promise.all([agenda, por('b_reun', iniReunioes), por('b_freq', iniFrequencia).then(() => { if (alvo.isConnected) espalharIndicadores(); }), por('b_tar', iniTarefas).then(() => { if (alvo.isConnected) ajustarTarefas(); }), por('b_pend', iniPendencias).then(() => { if (alvo.isConnected && GRADE) ajustarPendencias(); })]);
 }
 
 function desenharCal() {
@@ -1364,12 +1371,16 @@ function desenharCal() {
     <div class="lgd"><label class="chk" style="padding:0;font-size:.8rem;gap:6px"><input type="checkbox" ${PRZ_VER ? 'checked' : ''} onchange="PRZ_VER=this.checked;desenharCal()">Prazos de tarefas</label>${PRZ_VER ? areasMes.map(a => `<span><i style="border-radius:1px;background:${corArea(a)}"></i>${esc(nomeOrigemKanban(a))}</span>`).join('') : ''}</div><div id="dia"></div>`;
   if (DIA) verDia(DIA);
   const hojeIso = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
-  const meu = x => x.responsavel === EU.id || (x.participantes || []).includes(EU.id) || x.area === EU.area;
-  const prazos = PRZ_VER ? PRZ.filter(meu).map(x => ({ data: isoDe(x.prazo_em), titulo: x.titulo, escopo: 'Prazo · ' + nomeOrigemKanban(x.area), cor: corArea(x.area) })) : [];
-  const prox = [...EVT, ...prazos].filter(e => String(e.data) >= hojeIso).sort((a, b) => String(a.data).localeCompare(String(b.data))).slice(0, 6);
-  $('prox').innerHTML = '<h3>Próximas atividades</h3>' + (prox.map(e => {
+  const mesIso = `${y}-${String(m + 1).padStart(2, '0')}`;
+  const desde = mesIso === hojeIso.slice(0, 7) ? hojeIso : mesIso + '-01';
+  const prazos = PRZ_VER ? PRZ.map(x => ({ data: isoDe(x.prazo_em), titulo: x.titulo, escopo: 'Prazo · ' + nomeOrigemKanban(x.area), cor: corArea(x.area) })) : [];
+  const prox = [...EVT, ...prazos].filter(e => String(e.data) >= desde).sort((a, b) => String(a.data).localeCompare(String(b.data))).slice(0, 40);
+  const rolar = $('prox').closest('.wb');
+  if (rolar && rolar.dataset.mes !== mesIso) { rolar.dataset.mes = mesIso; rolar.scrollTop = 0; }
+  $('prox').innerHTML = '<h3>Próximas atividades</h3>' + (prox.map((e, i) => {
     const p = String(e.data).split('-');
-    return `<div class="pa"><div class="pdt" style="border-color:${e.cor || corDe(e)}"><b>${+p[2]}</b><span>${MESES[+p[1] - 1]}</span></div>
+    const novoMes = String(e.data).slice(0, 7) !== (i ? String(prox[i - 1].data).slice(0, 7) : mesIso);
+    return (novoMes ? `<div class="pmes">${new Date(p[0], p[1] - 1, 1).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })}</div>` : '') + `<div class="pa"><div class="pdt" style="border-color:${e.cor || corDe(e)}"><b>${+p[2]}</b><span>${MESES[+p[1] - 1]}</span></div>
       <div><b>${esc(nomeAtv(e))}</b><div class="meta">${hh(e) ? esc(hh(e)) + ' · ' : ''}${esc(e.escopo || 'Geral')}</div>
       ${e.descricao ? `<div class="meta pd">${esc(e.descricao)}</div>` : ''}${btnMeet(e) ? `<div style="margin-top:6px">${btnMeet(e)}</div>` : ''}</div></div>`;
   }).join('') || '<p class="meta">Nenhuma atividade marcada.</p>');
