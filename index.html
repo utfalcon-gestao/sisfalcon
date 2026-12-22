@@ -739,6 +739,14 @@ button,.btnl{transition:background-color .15s,border-color .15s}
 .kcal-h{text-transform:none;letter-spacing:0;font-size:.78rem}
 .kcal-d,.kcal-e{border-radius:4px}
 @media(prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition:none!important}}
+.side{overflow:hidden}.side nav{overflow-y:auto;min-height:0}.side>.logo,.usr{flex:none}
+button.grp{display:flex;justify-content:space-between;width:100%;background:none;border:0;text-align:left}
+button.grp:hover{background:#f3f4f6}button.grp::after{content:"+"}button.grp[aria-expanded="true"]::after{content:"−"}
+.cg{grid-template-columns:repeat(7,minmax(0,1fr))}.cd{min-width:0}
+.cn{display:block;font-style:normal;font-size:.68rem;line-height:1.3;margin-top:3px;padding-left:4px;border-left:3px solid;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.cd u.ev{display:none}
+@media(max-width:620px){.cn{display:none}.cd u.ev{display:inline-block}}
+.kstrip[data-grupo]>small{min-width:24px;height:24px;border-radius:99px;background:#fff;border:1px solid #c7ccd4;display:flex;align-items:center;justify-content:center}
 </style>
 </head>
 <body>
@@ -1083,11 +1091,9 @@ const abas = () => {
     .map(([a, i]) => ['ar:' + i, a.area, true, gerencia]);
 
   // Ordem: Meu espaço → Biblioteca → Administrativo → Gestão → Projetos.
-  const principais = [...meuEspaco, ...secretaria,
-    ...porGerencia('Administrativo'),
-    ...gestaoInterna, ...gestaoFuncional,
-    ...porGerencia('Gestão'),
-    ...porGerencia('Projetos')];
+  const blocos = { Administrativo: porGerencia('Administrativo'), 'Gestão': [...gestaoInterna, ...gestaoFuncional, ...porGerencia('Gestão')], Projetos: porGerencia('Projetos') };
+  const ordem = { 'Gestão': ['Gestão', 'Administrativo', 'Projetos'], Administrativo: ['Administrativo', 'Gestão', 'Projetos'], Projetos: ['Projetos', 'Administrativo', 'Gestão'] }[meuGrupo()] || ['Administrativo', 'Gestão', 'Projetos'];
+  const principais = [...meuEspaco, ...secretaria, ...ordem.flatMap(g => blocos[g])];
   const outrasGerencias = [...new Set(areasVisiveis.map(([a]) => a.gerencia || 'Outras áreas'))]
     .filter(g => !['Administrativo', 'Gestão', 'Projetos'].includes(g))
     .sort((a, b) => a.localeCompare(b, 'pt-BR'));
@@ -1106,24 +1112,91 @@ function irPara(a) {
   casca(); window.scrollTo(0, 0);
 }
 
+const meuGrupo = () => ['Capitão', 'Vice-capitão', 'Gerente'].includes(EU.cargo) ? 'Gestão' : (EU.gerencia || (AREAS.find(a => a.area === EU.area) || {}).gerencia);
+const lerLocal = k => { try { return JSON.parse(localStorage.getItem(k + ':' + EU.id)) || {}; } catch (e) { return {}; } };
+const gravarLocal = (k, v) => { try { localStorage.setItem(k + ':' + EU.id, JSON.stringify(v)); } catch (e) {} };
+let GRUPOS = {}, GRUPOS_DE = null;
 function htmlMenu() {
+  if (GRUPOS_DE !== EU.id) { GRUPOS_DE = EU.id; GRUPOS = lerLocal('grupos'); }
+  const lista = abas(), atual = (lista.find(a => a[0] === ABA) || [])[3];
+  const aberto = g => GRUPOS[g] ?? ['Meu espaço', 'Biblioteca', meuGrupo(), atual].includes(g);
   let g = '';
-  return abas().map(a => (a[3] !== g ? (g = a[3], `<div class="grp">${a[3]}</div>`) : '')
-    + `<button class="nv ${a[0] === ABA ? 'on' : ''}" ${a[0] === ABA ? 'aria-current="page"' : ''} onclick="irPara('${a[0]}');gaveta(false)">${ic(a[0])}<span>${esc(a[1])}</span></button>`).join('');
+  return lista.map(a => (a[3] !== g ? (g = a[3], `<button class="grp" aria-expanded="${aberto(g)}" data-g="${esc(g)}" onclick="alternarGrupo(this)">${esc(g)}</button>`) : '')
+    + (aberto(a[3]) ? `<button class="nv ${a[0] === ABA ? 'on' : ''}" ${a[0] === ABA ? 'aria-current="page"' : ''} onclick="irPara('${a[0]}');gaveta(false)">${ic(a[0])}<span>${esc(a[1])}</span></button>` : '')).join('');
 }
-function desenharMenu() { const n = document.querySelector('#sd nav'); if (n) n.innerHTML = htmlMenu(); }
+function alternarGrupo(b) { GRUPOS[b.dataset.g] = b.getAttribute('aria-expanded') !== 'true'; gravarLocal('grupos', GRUPOS); desenharMenu(); }
+function desenharMenu() { const n = document.querySelector('#sd nav'); if (n) { const t = n.scrollTop; n.innerHTML = htmlMenu(); n.scrollTop = t; } }
 
 function casca() {
-  const nav = htmlMenu();
+  const nav = htmlMenu(), rolagem = document.querySelector('#sd nav')?.scrollTop || 0;
   app.innerHTML = `<div class="mbar"><button class="ham" aria-label="Abrir menu" onclick="gaveta(true)">${ic('menu')}</button><img class="logo" src="${LOGO}" alt="UTFalcon">${avatar(EU.nome, 34, FOTOS[EU.id])}</div>
     <div class="scrim" id="sc" onclick="gaveta(false)"></div>
     <div class="app"><aside class="side" id="sd"><img class="logo" src="${LOGO}" alt="UTFalcon"><nav>${nav}</nav>
       <div class="usr"><button class="me" onclick="irPara('conta')">${avatar(EU.nome, 38, FOTOS[EU.id])}<span><b>${esc(EU.nome)}</b><small>${esc(nomeCargo(EU))}</small></span></button>
       <button class="sec sm" onclick="sair()">Sair</button></div></aside>
     <main class="main" id="conteudo"><div class="phd"><h1>${tituloAba()}</h1></div><p class="err" id="gerr" role="alert"></p><div id="ct"><span class="sk"></span><span class="sk alto"></span></div></main></div>`;
+  document.querySelector('#sd nav').scrollTop = rolagem;
   document.title = (ESPACOS_GESTAO[ABA]?.nome || (ABA.startsWith('ar:') ? (AREAS[+ABA.slice(3)] || {}).area : TIT[ABA]) || 'Gestão') + ' · UTFalcon';
   if (ABA.startsWith('ar:') || ESPACOS_GESTAO[ABA]) return telaArea();
   ({ tar: telaMinhas, ini: telaIni, quad: telaQuadros, com: telaCom, falt: telaFalt, mem: telaMem, conta: telaConta, traj: telaTraj, docs: telaDocs, cod: telaCod, aprov: telaAprov, reun: telaReun, nova: telaNova, freq: telaFreq, just: telaJust, tick: telaTick, pass: telaPass })[ABA]();
+}
+
+/* ---------- Início personalizável (salvo no navegador e no Supabase) ---------- */
+const CARTOES = [['k1', 'Frequência, 12 meses'], ['k2', 'Frequência, 6 meses'], ['k3', 'Situação'], ['k4', 'Faltas sem justificar']];
+const SECOES = [['b_tar', 'Minhas tarefas'], ['cal', 'Calendário'], ['b_pend', 'Pendências'], ['prox', 'Próximas atividades']];
+function itensInicio(base, salvo) {
+  const l = base.map(([id, nome], i) => Object.assign({ id, nome, pos: i, g: false, ver: true }, salvo[id]));
+  return l.sort((a, b) => a.pos - b.pos);
+}
+function aplicarInicio() {
+  let st = document.getElementById('st-inicio');
+  if (!st) { st = document.createElement('style'); st.id = 'st-inicio'; document.head.appendChild(st); }
+  const c = lerLocal('inicio'); let css = '';
+  itensInicio(CARTOES, c).forEach((x, i) => { const n = CARTOES.findIndex(y => y[0] === x.id) + 1;
+    if (c[x.id]) css += `#b_freq .kpis>:nth-child(${n}){order:${i};${x.g ? 'grid-column:span 2;' : ''}${x.ver ? '' : 'display:none'}}`; });
+  if (SECOES.some(([id]) => c[id])) {
+    css += '.gini>.col{display:contents}.gini>.col>*{min-width:0;margin:0}.gini>.col>:empty{display:none}.gini{align-items:start;gap:16px}';
+    itensInicio(SECOES, c).forEach((x, i) => { css += `.gini #${x.id}{order:${i};${x.g ? 'grid-column:1/-1;' : ''}${x.ver ? '' : 'display:none'}}`; });
+  }
+  st.textContent = css;
+}
+function painelInicio(manter) {
+  const p = $('pers'); if (p.innerHTML && !manter) { p.innerHTML = ''; return; }
+  const c = lerLocal('inicio');
+  const linhas = base => itensInicio(base, c).map((x, i, l) => `<div class="item top"><label class="chk" style="margin:0"><input type="checkbox" ${x.ver ? 'checked' : ''} onchange="mudarInicio('${x.id}','ver')">${x.nome}</label>
+    <span class="acts" style="margin:0"><button class="sec sm" onclick="mudarInicio('${x.id}','g')">${x.g ? 'Grande' : 'Normal'}</button><button class="sec sm" aria-label="Subir" ${i ? '' : 'disabled'} onclick="mudarInicio('${x.id}',-1)">↑</button><button class="sec sm" aria-label="Descer" ${i < l.length - 1 ? '' : 'disabled'} onclick="mudarInicio('${x.id}',1)">↓</button></span></div>`).join('');
+  p.innerHTML = `<section><h3>Indicadores</h3>${linhas(CARTOES)}<h3 style="margin-top:18px">Blocos</h3>${linhas(SECOES)}<div class="acts"><button class="sm" onclick="painelInicio()">Concluir</button><button class="sec sm" onclick="salvarInicio({});aplicarInicio();painelInicio(true)">Restaurar padrão</button></div></section>`;
+}
+function mudarInicio(id, acao) {
+  const base = CARTOES.some(x => x[0] === id) ? CARTOES : SECOES, c = lerLocal('inicio'), l = itensInicio(base, c);
+  const i = l.findIndex(x => x.id === id);
+  if (typeof acao === 'number') [l[i], l[i + acao]] = [l[i + acao], l[i]]; else l[i][acao] = !l[i][acao];
+  l.forEach((x, pos) => c[x.id] = { pos, g: x.g, ver: x.ver });
+  salvarInicio(c); aplicarInicio(); painelInicio(true);
+}
+
+// Sincronização: o navegador guarda uma cópia; o Supabase leva a escolha para os outros aparelhos.
+let FILA = Promise.resolve();
+function salvarInicio(v) { gravarLocal('inicio', v); gravarLocal('pendente', { sim: true }); enviarInicio(); }
+function enviarInicio() {
+  const id = EU.id;
+  FILA = FILA.then(async () => {
+    if (!EU || EU.id !== id) return;
+    const inicio = lerLocal('inicio');
+    const { data } = await sb.auth.getSession();
+    const r = await sb.from('preferencias').upsert({ user_id: data.session.user.id, inicio }, { onConflict: 'user_id' });
+    if (r.error) throw r.error;
+    if (EU && EU.id === id && JSON.stringify(inicio) === JSON.stringify(lerLocal('inicio'))) gravarLocal('pendente', {});
+  }).catch(e => { console.error('Preferências:', e); if (EU) aviso('A personalização ficou salva só neste aparelho por enquanto.', true); });
+}
+async function sincronizarInicio() {
+  await FILA;
+  if (lerLocal('pendente').sim) return enviarInicio();   // mudança que ainda não subiu
+  const id = EU.id, r = await sb.from('preferencias').select('inicio').maybeSingle();
+  if (r.error) return console.error('Preferências:', r.error);
+  if (!EU || EU.id !== id || lerLocal('pendente').sim) return;
+  if (r.data) { gravarLocal('inicio', r.data.inicio); aplicarInicio(); if ($('pers') && $('pers').innerHTML) painelInicio(true); }
+  else if (Object.keys(lerLocal('inicio')).length) salvarInicio(lerLocal('inicio'));
 }
 
 /* ---------- Início ---------- */
@@ -1169,11 +1242,13 @@ async function telaIni() {
   const h = new Date(), dt = h.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
   const qr = ULT ? caixaRes(ULT) : ''; ULT = null;
   alvo.innerHTML = `<div class="hero">${avatar(EU.nome, 56, FOTOS[EU.id])}<div><b class="hi">Olá, ${esc(EU.nome.split(' ')[0])}. Vamos trabalhar?</b>
-    <span class="meta">${esc(dt.charAt(0).toUpperCase() + dt.slice(1))} · ${esc(nomeCargo(EU))}${lugar(EU) ? ' · ' + esc(lugar(EU)) : ''}</span></div></div>
+    <span class="meta">${esc(dt.charAt(0).toUpperCase() + dt.slice(1))} · ${esc(nomeCargo(EU))}${lugar(EU) ? ' · ' + esc(lugar(EU)) : ''}</span></div><button class="sec sm" style="margin-left:auto" onclick="painelInicio()">Personalizar</button></div><div id="pers"></div>
     ${qr}<div class="bloco" id="b_reun"></div><div class="bloco" id="b_freq"><span class="sk"></span></div>
     <div class="gini"><div class="col"><div class="bloco" id="b_tar"><span class="sk alto"></span></div><section id="cal"></section></div>
     <div class="col"><div class="bloco" id="b_pend"></div><section id="prox"></section></div></div><div id="kextra" class="jan"></div><div id="kform" class="jan"></div>`;
 
+  aplicarInicio();
+  sincronizarInicio();
   const chave = 'agenda:' + EU.id;
   let salvo = null;
   try { salvo = JSON.parse(localStorage.getItem(chave)); } catch (e) {}
@@ -1203,7 +1278,7 @@ function desenharCal() {
   for (let d = 1; d <= dias; d++) {
     const ev = doMes.filter(e => String(e.data) === iso(d)), cl = `cd ${d === hoje ? 'hj' : ''} ${iso(d) === DIA ? 'sel' : ''}`;
     const pz = PRZ_VER ? PRZ.filter(x => isoDe(x.prazo_em) === iso(d)) : [];
-    const pts = `<b>${d}</b><span>${ev.map(e => `<u style="background:${corDe(e)}"></u>`).join('')}${[...new Set(pz.map(x => x.area))].map(a => `<u class="t" style="background:${corArea(a)}"></u>`).join('')}</span>`;
+    const pts = `<b>${d}</b>${ev.map(e => `<em class="cn" style="border-color:${corDe(e)}">${esc(nomeAtv(e))}</em>`).join('')}<span>${ev.map(e => `<u class="ev" style="background:${corDe(e)}"></u>`).join('')}${[...new Set(pz.map(x => x.area))].map(a => `<u class="t" style="background:${corArea(a)}"></u>`).join('')}</span>`;
     c += ev.length || pz.length ? `<button class="${cl}" aria-label="Dia ${d}: ${ev.length} atividade(s), ${pz.length} prazo(s)" onclick="verDia('${iso(d)}')">${pts}</button>` : `<div class="${cl}">${pts}</div>`;
   }
   const grupos = {};
