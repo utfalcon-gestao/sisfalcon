@@ -4853,46 +4853,64 @@ desenharQuadro = function () {
   b.insertAdjacentHTML('afterend', '<button class="sm sec" onclick="concAbrir()">Concluídos</button><button class="sm sec" onclick="repAbrir()">Reprovados</button>');
 };
 
-/* arraste: colunas fora da tela descem, as recolhidas abrem e um balão mostra o destino */
+/* arraste: recolhidas abrem só quando o cartão chega nelas; coluna com o nome fora da tela vira um botão flutuante */
 (() => {
-  let origem = null, abertos = [], balao = null;
-  const descer = () => {
-    const kb = $('kb'); if (!origem || !kb) return;
-    const alvo = Math.max(0, 90 - kb.getBoundingClientRect().top);
-    const mover = el => {
-      if (el.contains(origem)) return el.querySelectorAll(':scope .kcol, :scope > .kstrip').forEach(mover);
-      if (el.hidden) return;
-      const atual = +el.dataset.dy || 0, fim = el.getBoundingClientRect().bottom - atual;
-      const dy = fim < innerHeight * .6 ? alvo : 0;
-      el.dataset.dy = dy; el.style.transform = dy ? `translateY(${dy}px)` : '';
-    };
-    [...kb.children].forEach(mover);
+  let card = null, abertos = [], chips = new Map(), sobre = null, timer = null;
+  const esperar = (chave, fn) => {
+    if (chave === sobre) return;
+    clearTimeout(timer); sobre = chave;
+    if (fn) timer = setTimeout(() => { fn(); botoes(); }, 450);
+  };
+  const abrir = strip => {
+    const g = strip.dataset.grupo;
+    const els = g ? [...$('kb').querySelectorAll('.kcol[data-col]')].filter(el => QCOL.find(c => c.id === el.dataset.col)?.grupo === g) : [strip.nextElementSibling];
+    abertos.push([strip, false]); strip.hidden = true;
+    els.forEach(el => { abertos.push([el, el.hidden]); el.hidden = false; });
+  };
+  const botoes = () => {
+    const kb = $('kb'); if (!card || !kb) return;
+    const area = kb.getBoundingClientRect();
+    kb.querySelectorAll('.kcol[data-col], .kstrip').forEach(el => {
+      const strip = el.classList.contains('kstrip'), r = el.getBoundingClientRect(), meio = r.left + r.width / 2;
+      const mostrar = !el.hidden && !el.contains(card) && r.top < 0 && meio > area.left && meio < area.right;
+      let b = chips.get(el);
+      if (!mostrar) { b?.remove(); chips.delete(el); return; }
+      const col = !strip && QCOL.find(c => c.id === el.dataset.col);
+      if (!b) {
+        b = document.createElement('div'); chips.set(el, b);
+        b.textContent = col ? col.nome : el.dataset.grupo || QCOL.find(c => c.id === el.dataset.alvo)?.nome || el.querySelector('span')?.textContent || '';
+        b.style.cssText = 'position:fixed;top:calc(12px + env(safe-area-inset-top,0px));transform:translateX(-50%);z-index:9999;background:#111827;color:#fff;padding:12px 14px;border-radius:99px;box-shadow:0 4px 14px #0005;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center';
+        b.ondragover = e => { e.preventDefault(); esperar(el, strip ? () => abrir(el) : null); };
+        b.ondrop = e => {
+          e.preventDefault();
+          if (!strip) kb.ondrop({ target: el, clientY: 1e9, preventDefault() {} });   // vai para o fim da coluna
+        };
+        document.body.append(b);
+      }
+      b.style.left = meio + 'px'; b.style.maxWidth = Math.max(60, r.width - 8) + 'px';
+    });
   };
   const limpar = () => {
-    if (!origem) return;
-    origem = null; balao?.remove();
-    abertos.forEach(([el, h]) => el.hidden = h); abertos = [];
-    document.querySelectorAll('[data-dy]').forEach(el => { el.style.transform = ''; delete el.dataset.dy; });
+    if (!card) return;
+    card = null; clearTimeout(timer); sobre = null;
+    chips.forEach(b => b.remove()); chips.clear();
+    abertos.reverse().forEach(([el, h]) => el.hidden = h); abertos = [];
   };
   document.addEventListener('dragstart', e => {
     const c = e.target.closest?.('#kb .kc'); if (!c) return;
-    setTimeout(() => {   // mexer na tela dentro do dragstart cancela o arraste
-      origem = c;
-      $('kb').querySelectorAll('.kstrip, .kcol[hidden]').forEach(el => { abertos.push([el, el.hidden]); el.hidden = el.classList.contains('kstrip'); });
-      balao = document.createElement('div'); balao.hidden = true;
-      balao.style.cssText = 'position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:9999;background:#111827;color:#fff;padding:8px 16px;border-radius:99px;pointer-events:none';
-      document.body.append(balao); descer();
-    });
+    setTimeout(() => { card = c; botoes(); });   // mexer na tela dentro do dragstart cancela o arraste
   }, true);
   document.addEventListener('dragover', e => {
-    if (!origem) return;
-    descer();
-    const col = e.target.closest?.('.kcol[data-col]'), x = col && QCOL.find(q => q.id === col.dataset.col);
-    balao.hidden = !x; if (x) balao.textContent = (x.grupo ? x.grupo + ' › ' : '') + x.nome;
+    if (!card) return;
     const kb = $('kb'), r = kb.getBoundingClientRect();
     if (e.clientX > r.right - 60) kb.scrollLeft += 14; else if (e.clientX < r.left + 60) kb.scrollLeft -= 14;
+    botoes();
+    if ([...chips.values()].includes(e.target)) return;
+    const strip = e.target.closest?.('.kstrip');
+    if (strip) e.preventDefault();
+    esperar(strip, strip ? () => abrir(strip) : null);
   }, true);
-  addEventListener('scroll', descer, true);
+  addEventListener('scroll', botoes, true);
   ['drop', 'dragend'].forEach(t => document.addEventListener(t, () => setTimeout(limpar), true));
 })();
 async function reabrirFechado(id) {
