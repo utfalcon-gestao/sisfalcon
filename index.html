@@ -929,8 +929,6 @@ if (typeof SUPABASE_URL === 'undefined' || !/^https:\/\/.+\.supabase\.co$/.test(
 const ABA_ID = sessionStorage.getItem('utf_aba') || String(Date.now()) + Math.random().toString(36).slice(2);
 sessionStorage.setItem('utf_aba', ABA_ID);
 try { Object.keys(localStorage).filter(k => /^sb-.*-auth-token/.test(k)).forEach(k => localStorage.removeItem(k)); } catch (e) {}   // apaga logins antigos salvos
-// Lidos antes do cliente, que limpa o endereço: link de nova senha ou link vencido.
-const RECUPERANDO = /type=recovery/.test(location.hash), LINK_RUIM = /error_code=/.test(location.hash);
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { storage: sessionStorage, storageKey: 'utf-auth-' + ABA_ID } });
 
 let QRP = (() => { const p = new URLSearchParams(location.search), r = p.get('r'), t = p.get('t'); if (r && t) history.replaceState(null, '', location.pathname); return r && t ? { r, t } : null; })();
@@ -1034,33 +1032,18 @@ function telaLogin(aviso) {
 
 const moldura = html => { app.innerHTML = `<div class="lg noite">${passaro('lgp')}<div class="lgc"><img class="lgl" src="${LOGO}" alt="UTFalcon">${html}</div></div>`; };
 function telaEsqueci(aviso) {
-  moldura(`<h1>Recuperar senha</h1><p class="meta sub">Informe o seu RA ou o e-mail do cadastro. Vamos enviar um link para criar uma senha nova.</p>
-    <form id="f"><label for="em">RA ou e-mail</label><input id="em" autocomplete="username" autocapitalize="none" required>
-    <p class="err" id="e" role="alert">${esc(aviso || '')}</p><button class="full">Enviar link</button></form>
+  moldura(`<h1>Recuperar senha</h1><p class="meta sub">Confirme o e-mail do seu cadastro. Vamos enviar uma senha temporária para ele.</p>
+    <form id="f"><label for="em">E-mail</label><input id="em" type="email" autocomplete="email" required>
+    <p class="err" id="e" role="alert">${esc(aviso || '')}</p><button class="full">Enviar nova senha</button></form>
     <p style="text-align:center;margin:14px 0 0"><button type="button" class="sec sm" onclick="telaLogin()">Voltar</button></p>`);
   $('f').onsubmit = async ev => {
     ev.preventDefault();
     const b = ev.target.querySelector('button'); b.disabled = true;
     const { error } = await sb.functions.invoke('esqueci-senha', { body: { quem: $('em').value.trim() } });
     if (error) { b.disabled = false; return nota('e', 'Não consegui enviar agora. Tente de novo em alguns minutos.'); }
-    ev.target.innerHTML = '<p>Se o cadastro existir, o link chega no e-mail em instantes. Confira também o spam.</p>';
+    ev.target.innerHTML = '<p>Se o e-mail estiver cadastrado, a senha chega em instantes. Confira também o spam.</p>';
   };
 }
-function telaNovaSenha() {
-  moldura(`<h1>Criar nova senha</h1><form id="f"><label for="s1">Nova senha (mínimo 8 caracteres)</label><input id="s1" type="password" autocomplete="new-password" required minlength="8">
-    <label for="s2">Repita a nova senha</label><input id="s2" type="password" autocomplete="new-password" required>
-    <p class="err" id="e" role="alert"></p><button class="full">Salvar e entrar</button></form>`);
-  $('f').onsubmit = async ev => {
-    ev.preventDefault();
-    if ($('s1').value !== $('s2').value) return nota('e', 'As senhas não são iguais.');
-    const b = ev.target.querySelector('button'); b.disabled = true;
-    const { error } = await sb.auth.updateUser({ password: $('s1').value });
-    if (error) { b.disabled = false; return nota('e', 'Não consegui salvar: ' + error.message); }
-    await sb.rpc('senha_trocada');
-    sinal(); iniciar();
-  };
-}
-
 async function iniciar() {
   const { data: s } = await sb.auth.getSession();
   if (!s.session) return telaLogin();
@@ -4134,9 +4117,7 @@ document.addEventListener('keydown', e => {
 });
 
 sb.auth.getSession().then(({ data }) => {
-  if (RECUPERANDO || LINK_RUIM) history.replaceState(null, '', location.pathname + location.search);
-  if (LINK_RUIM) return telaEsqueci('Esse link venceu ou já foi usado. Peça um novo.');
-  return data.session ? (RECUPERANDO ? telaNovaSenha() : iniciar()) : telaLogin();
+  return data.session ? iniciar() : telaLogin();
 }).catch(() => telaFalha());
 /* ---------- Quadros: extras ---------- */
 let QARQ = [], QDIR = [], QMES = null, qFiltrado = null;
