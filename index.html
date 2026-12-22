@@ -340,7 +340,19 @@ section>.pr.top:first-of-type{border-top:0}
 .abl.grande{background:color-mix(in srgb,var(--c) 10%,white)}
 .abl-a,.abl-a:hover{display:flex;flex:1;gap:12px;align-items:flex-start;width:100%;background:transparent;color:var(--ink);border:0;padding:14px;text-align:left;text-decoration:none;font-weight:400}
 .abl-i{color:var(--c);flex:none;display:flex}
-.acs{margin:4px 0 8px;font-size:.78rem;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)}
+.acs{display:flex;align-items:center;gap:10px;min-height:28px;margin:0 0 8px;font-size:.78rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)}
+.acs-b{display:flex;align-items:center;gap:2px;text-transform:none;letter-spacing:0}
+.acs-b .lnk{font-size:.78rem;margin-right:6px}
+@media(hover:hover){.acs-b{opacity:0}.acsec:hover .acs-b,.acs-b:focus-within{opacity:1}}
+.acsec{border:2px dashed transparent;border-radius:14px;padding:2px 6px;margin:0 -8px 8px}
+.acsec .ablg{margin-bottom:8px}
+.acl{display:flex;flex-direction:column}.acsec.vazio{display:none;order:1}
+.arrastando .acsec{border-color:var(--line)}.arrastando .acsec.vazio{display:block}.arrastando .acsec.alvo{border-color:var(--or);background:#fff4e8}
+.acrow{display:flex;flex-direction:column;gap:8px}.acrow>*{min-width:0}
+.acvazio{border:1px dashed #d1d5db;border-radius:12px;padding:16px;text-align:center;color:var(--mut);font-size:.84rem;margin-bottom:8px}
+.acm.acn{position:static;max-height:none;margin-bottom:8px;background:#fffbeb;border-color:#fde68a}
+.acn [data-nota]{cursor:grab}
+@media(min-width:900px){.acrow.com-nota{flex-direction:row;align-items:flex-start;gap:12px}.com-nota>.ablg{display:flex;flex-wrap:wrap;flex:0 1 auto}.com-nota>.ablg>.abl{width:240px}.com-nota>.acvazio{flex:0 0 240px}.com-nota>.acn{flex:0 0 280px}}
 .acx{display:flex;flex-direction:column;gap:16px}
 .acx>div{min-width:0}
 .acm{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-bottom:16px}
@@ -2472,12 +2484,99 @@ async function salvarMemoria(b) {
   if (r.error || !r.data.length) { b.disabled = false; return nota('af_e', r.error ? 'Não consegui salvar: ' + msg(r.error) : 'Sem permissão para editar este texto.'); }
   AFORM = null; await telaArea();
 }
-// Seções dos Acessos, definidas pelo tipo do link.
-const SECOES = ['Pastas', 'Do dia a dia', 'Referências', 'Código'];
-function secaoDe(x) {
-  if (x.tipo === 'pasta') return 'Pastas';
-  const k = estiloDe(x);
-  return k === 'codigo' ? 'Código' : k === 'pdf' || k === 'youtube' ? 'Referências' : 'Do dia a dia';
+// Tópicos dos Acessos: o tipo do link escolhe sozinho; arrastar um card fixa ele em outro tópico.
+// Fica tudo em area_memoria.layout: { topicos: [{id, nome, nota: {titulo, texto}}], onde: {idDoItem: idDoTopico} }
+const TOPICOS_PADRAO = [['pastas', 'Pastas'], ['dia', 'Do dia a dia'], ['ref', 'Referências'], ['cod', 'Código']];
+let LAYOUT = null, LAYOUT_OK = true;
+function arrumarLayout(l) {
+  const idOk = i => typeof i === 'string' && /^[a-z0-9]+$/.test(i);
+  let topicos = Array.isArray(l?.topicos) ? l.topicos.filter(t => t && idOk(t.id)) : [];
+  if (!topicos.length) topicos = TOPICOS_PADRAO.map(([id, nome]) => ({ id, nome }));
+  return { topicos, onde: { ...(l?.onde || {}) } };
+}
+function topicoDe(x) {
+  const tem = id => LAYOUT.topicos.some(t => t.id === id);
+  if (tem(LAYOUT.onde[x.id])) return LAYOUT.onde[x.id];
+  const k = x.tipo === 'pasta' ? '' : estiloDe(x);
+  const auto = x.tipo === 'pasta' ? 'pastas' : k === 'codigo' ? 'cod' : k === 'pdf' || k === 'youtube' ? 'ref' : 'dia';
+  return tem(auto) ? auto : LAYOUT.topicos[0].id;
+}
+// Relê do banco antes de gravar, para não apagar o que outra pessoa acabou de mudar.
+async function salvarLayout(mudar) {
+  const tabela = tabelaMemoria(), area = ARA;
+  const atual = await sb.from(tabela).select('layout').eq('area', area);
+  if (atual.error) { nota('gerr', 'Não consegui salvar: ' + msg(atual.error)); return false; }
+  const l = arrumarLayout((atual.data || [])[0]?.layout);
+  mudar(l);
+  const r = await sb.from(tabela).upsert({ area, layout: l }).select('area');
+  if (r.error || !r.data.length) { nota('gerr', r.error ? 'Não consegui salvar: ' + msg(r.error) : 'Sem permissão para organizar estes acessos.'); return false; }
+  AFORM = null; await telaArea(); return true;
+}
+const porNoTopico = (item, top) => salvarLayout(l => { l.onde[item] = top; });
+function moverNota(de, para) {
+  if (de === para) return;
+  return salvarLayout(l => {
+    const x = l.topicos.find(t => t.id === de), y = l.topicos.find(t => t.id === para);
+    if (x && y) [x.nota, y.nota] = [y.nota, x.nota];
+  });
+}
+function moverTopico(id, d) {
+  return salvarLayout(l => {
+    const i = l.topicos.findIndex(t => t.id === id);
+    if (i >= 0 && l.topicos[i + d]) [l.topicos[i], l.topicos[i + d]] = [l.topicos[i + d], l.topicos[i]];
+  });
+}
+function janelaAcesso(kind, id, html, salvar) {
+  AFORM = { kind, id };
+  $('aform').innerHTML = `<div class="dp" style="margin:12px 0 0">${html}<p class="err" id="af_e"></p><div class="acts" style="margin-top:6px"><button class="sm" onclick="${salvar}">Salvar</button><button class="sm sec" onclick="AFORM=null;$('aform').innerHTML=''">Cancelar</button></div></div>`;
+  $('aform').querySelector('input,textarea').focus();
+}
+function formTopico(id) {
+  const t = LAYOUT.topicos.find(t => t.id === id);
+  janelaAcesso('topico', id || null, `<label for="at_n" style="margin-top:0">Nome do tópico</label><input id="at_n" maxlength="40" value="${esc(t?.nome || '')}">
+    ${t && LAYOUT.topicos.length > 1 ? `<p style="margin:10px 0 0"><button class="sm bad" onclick="excluirTopico('${id}')">Excluir tópico</button></p>` : ''}`, `salvarTopico('${id || ''}')`);
+}
+function salvarTopico(id) {
+  const nome = $('at_n').value.trim();
+  if (!nome) return nota('af_e', 'Informe o nome.');
+  return salvarLayout(l => {
+    const t = l.topicos.find(t => t.id === id);
+    if (t) t.nome = nome; else l.topicos.push({ id: 't' + Date.now().toString(36), nome });
+  });
+}
+async function excluirTopico(id) {
+  if (!await confirmar('Excluir este tópico e a nota dele? Os links continuam e voltam para os outros tópicos.')) return;
+  return salvarLayout(l => {
+    l.topicos = l.topicos.filter(t => t.id !== id);
+    Object.keys(l.onde).forEach(k => { if (l.onde[k] === id) delete l.onde[k]; });
+  });
+}
+function formNota(id) {
+  const n = LAYOUT.topicos.find(t => t.id === id)?.nota;
+  janelaAcesso('nota', id, `<label for="an_t" style="margin-top:0">Título da nota</label><input id="an_t" maxlength="60" value="${esc(n?.titulo || '')}" placeholder="Ex.: Antes de pedir arte">
+    <label for="an_x">Texto</label><textarea id="an_x" rows="8" maxlength="1500">${esc(n?.texto || '')}</textarea><p class="meta">Para apagar a nota, deixe o texto vazio.</p>`, `salvarNota('${id}')`);
+}
+function salvarNota(id) {
+  const titulo = $('an_t').value.trim(), texto = $('an_x').value.trim();
+  return salvarLayout(l => { const t = l.topicos.find(t => t.id === id); if (t) t.nota = texto ? { titulo, texto } : undefined; });
+}
+function htmlTopicos(lista, grade, ed) {
+  // os tópicos vazios aparecem no fim (order), para a tela não pular debaixo do mouse no meio do arraste
+  const org = ed && LAYOUT_OK;
+  return '<div class="acl">' + LAYOUT.topicos.map((t, i) => {
+    const l = lista.filter(x => topicoDe(x) === t.id), n = t.nota;
+    const padrao = TOPICOS_PADRAO.some(([id]) => id === t.id);
+    if (!l.length && !n && (!org || PASTA)) return '';
+    const nb = n ? `<aside class="acm acn">
+      <div class="top" ${org ? `draggable="true" data-nota="${t.id}" title="Arraste para outro tópico"` : ''}><h3>${esc(n.titulo || 'Nota')}</h3>${org ? `<button class="ib" aria-label="Editar nota" onclick="formNota('${t.id}')">${icS('edit')}</button>` : ''}</div>
+      <div class="acm-t">${comLinks(n.texto)}</div></aside>` : '';
+    // tópico padrão vazio só aparece enquanto se arrasta um card
+    return `<div class="acsec ${!l.length && !n && padrao ? 'vazio' : ''}" data-top="${t.id}"><div class="acs"><span>${esc(t.nome)}</span>${org ? `<span class="acs-b">
+      ${n ? '' : `<button class="lnk" onclick="formNota('${t.id}')">+ nota</button>`}
+      ${i ? `<button class="ib" aria-label="Subir tópico" onclick="moverTopico('${t.id}',-1)">↑</button>` : ''}${i < LAYOUT.topicos.length - 1 ? `<button class="ib" aria-label="Descer tópico" onclick="moverTopico('${t.id}',1)">↓</button>` : ''}
+      <button class="ib" aria-label="Editar tópico" onclick="formTopico('${t.id}')">${icS('edit')}</button></span>` : ''}</div>
+      <div class="acrow ${nb ? 'com-nota' : ''}">${l.length ? grade(l) : '<div class="acvazio">Arraste um card para cá</div>'}${nb}</div></div>`;
+  }).join('') + '</div>';
 }
 
 async function telaArea() {
@@ -2491,6 +2590,8 @@ async function telaArea() {
   if (AVISTA === 'quadro') return telaQuadro(chave, a);
   const [r, tl, mem] = await Promise.all([sb.from(tabelaArquivosAtual()).select('*').eq('area', a.area), sb.from('tipos_link').select('nome'), sb.from(tabelaMemoria()).select('texto').eq('area', a.area)]);
   MEMORIA = mem.error ? null : ((mem.data || [])[0]?.texto || '');
+  const lay = await sb.from(tabelaMemoria()).select('layout').eq('area', a.area);
+  LAYOUT_OK = !lay.error; LAYOUT = arrumarLayout((lay.data || [])[0]?.layout);
   TIPOS_NOVOS = (tl.data || []).map(t => t.nome);
   if (ABA !== chave) return;                       // a pessoa já foi para outra tela
   if (r.error) return nota('gerr', r.error.message);
@@ -2547,7 +2648,7 @@ function desenharArea() {
       ${ed ? `<span class="acts" id="abt" style="margin:0"><button class="sm sec" onclick="formArea('pasta')">+ Pasta</button><button class="sm" onclick="formArea('link')">+ Link</button></span>` : ''}
     </div><div id="aform" class="jan"></div></section><div id="alst"></div>`;
   listaArea();
-  if (AFORM) { if (AFORM.kind === 'mover') formMover(AFORM.id); else if (AFORM.kind === 'memoria') formMemoria(); else formArea(AFORM.kind, AFORM.id); }
+  if (AFORM) { if (AFORM.kind === 'mover') formMover(AFORM.id); else if (AFORM.kind === 'memoria') formMemoria(); else if (AFORM.kind === 'topico') formTopico(AFORM.id); else if (AFORM.kind === 'nota') formNota(AFORM.id); else formArea(AFORM.kind, AFORM.id); }
 }
 
 function listaArea() {
@@ -2572,7 +2673,7 @@ function listaArea() {
   // Na raiz não repete o nome da área (já está no título): a trilha só aparece dentro de pasta ou na busca.
   const grade = l => `<div class="ablg">${l.map(x => cartao(x)).join('')}</div>`;
   const corpo = busca ? (lista.length ? grade(lista) : '<p class="meta">Nada encontrado.</p>')
-    : SECOES.map(sec => { const l = lista.filter(x => secaoDe(x) === sec); return l.length ? `<h4 class="acs">${sec}</h4>${grade(l)}` : ''; }).join('');
+    : htmlTopicos(lista, grade, ed) + (!ed || PASTA ? '' : LAYOUT_OK ? '<button class="sm sec" onclick="formTopico()">+ Tópico</button>' : '<p class="meta">Para organizar em tópicos, rode o arquivo acessos_topicos.sql no Supabase.</p>');
   const principal = (atalhos.length ? `<div class="ablg grande">${atalhos.map(x => cartao(x, true)).join('')}</div>` : '')
     + (busca || PASTA ? `<div class="top" style="margin:6px 0 10px">${trilha}</div>` : '') + corpo;
   const lado = busca || PASTA ? '' : cartaoMemoria(ed);
@@ -2580,7 +2681,7 @@ function listaArea() {
   if (ed) ligaArrastoArq();
 }
 function ligaArrastoArq() {
-  const el = $('alst'); let id = null;
+  const el = $('alst'); let id = null, notaDe = null;
   const destinoDe = e => {
     const d = e.target.closest('.abl[data-pasta], [data-destino]'); if (!d || !id) return undefined;
     const alvo = d.dataset.pasta ? d.dataset.id : d.dataset.destino || null;
@@ -2588,13 +2689,33 @@ function ligaArrastoArq() {
     while (x) { if (x.id === id) return undefined; x = x.pai_id && itemPor(x.pai_id); }
     return alvo === (itemPor(id).pai_id || null) ? undefined : alvo;
   };
-  el.ondragstart = e => { const c = e.target.closest?.('.abl'); id = c ? c.dataset.id : null; if (id) e.dataTransfer.setData('text/plain', id); };
-  el.ondragend = () => { id = null; };
-  el.ondragover = e => { if (destinoDe(e) !== undefined) e.preventDefault(); };
+  const topicoAlvo = e => {
+    const sec = LAYOUT_OK && e.target.closest('.acsec'); if (!sec) return null;
+    const t = sec.dataset.top;
+    return notaDe ? (t !== notaDe ? sec : null) : id && itemPor(id) && topicoDe(itemPor(id)) !== t ? sec : null;
+  };
+  const limpar = () => { id = null; notaDe = null; el.classList.remove('arrastando'); el.querySelectorAll('.alvo').forEach(x => x.classList.remove('alvo')); };
+  el.ondragstart = e => {
+    limpar();
+    const n = e.target.closest?.('[data-nota]'), c = e.target.closest?.('.abl');
+    notaDe = n ? n.dataset.nota : null; id = c ? c.dataset.id : null;
+    if (!id && !notaDe) return;
+    e.dataTransfer.setData('text/plain', id || notaDe);
+    // um instante depois, senão o navegador cancela o arraste quando a tela muda
+    setTimeout(() => { if (id || notaDe) el.classList.add('arrastando'); }, 0);
+  };
+  el.ondragend = limpar;
+  el.ondragover = e => {
+    el.querySelectorAll('.alvo').forEach(x => x.classList.remove('alvo'));
+    if (destinoDe(e) !== undefined) return e.preventDefault();
+    const sec = topicoAlvo(e); if (sec) { e.preventDefault(); sec.classList.add('alvo'); }
+  };
   el.ondrop = async e => {
-    const alvo = destinoDe(e); if (alvo === undefined) return;
+    const alvo = destinoDe(e), sec = topicoAlvo(e);
+    if (alvo === undefined && !sec) return;
     e.preventDefault();
-    const movido = id; id = null;
+    const movido = id, daNota = notaDe; limpar();
+    if (alvo === undefined) return daNota ? moverNota(daNota, sec.dataset.top) : porNoTopico(movido, sec.dataset.top);
     const res = await sb.from(tabelaArquivosAtual()).update({ pai_id: alvo }).eq('id', movido);
     if (res.error) return nota('gerr', 'Não consegui mover: ' + msg(res.error));
     await telaArea();
