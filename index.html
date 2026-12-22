@@ -1339,7 +1339,8 @@ function feriados(y) {
 }
 let ANIV = [], FER_VER = true, ANIV_VER = true;
 const aniversarios = y => ANIV.map(p => ({ data: new Date(y, p.mes - 1, p.dia).toLocaleDateString('en-CA'), titulo: '🎂 ' + p.nome, escopo: 'Aniversário', cor: '#db2777' }));
-const datasExtras = y => [y, y + 1].flatMap(a => [...(FER_VER ? feriados(a) : []), ...(ANIV_VER ? aniversarios(a) : [])]);
+let MARCOS_CAL = [];
+const datasExtras = y => [y, y + 1].flatMap(a => [...(FER_VER ? feriados(a) : []), ...(ANIV_VER ? aniversarios(a) : []), ...MARCOS_CAL.filter(x => x.data.startsWith(a + '-'))]);
 
 function desenharCal() {
   const y = CAL.getFullYear(), m = CAL.getMonth(), ini = new Date(y, m, 1).getDay(), dias = new Date(y, m + 1, 0).getDate();
@@ -5106,18 +5107,36 @@ telaIni = async function () {
   const alvo = $('ct');
   const feito = iniSemCron();
   const r = await lerMarcos();
-  const hs = alvo.querySelector('.hs'), lista = (r.data || []).filter(x => x.publicado), prox = lista.find(x => x.data >= hojeLocal());
+  const hs = alvo.querySelector('.hs'), lista = (r.data || []).filter(x => x.publicado), proximos = lista.filter(x => x.data >= hojeLocal()), prox = proximos[0];
+  MARCOS_CAL = lista.map(x => ({ data: x.data, titulo: '🏁 ' + x.titulo, escopo: 'Cronograma da competição', cor: '#c2570c' }));
+  if (alvo.isConnected && $('cal') && !$('cal').querySelector('.sk')) desenharCal();
   if (hs && prox) {
     MARCOS = lista;
-    const n = Math.round((new Date(prox.data) - new Date(hojeLocal())) / 864e5);
     hs.classList.add('com-cron');
-    hs.insertAdjacentHTML('beforeend', `<button class="hcron" onclick="verCron()"><em>Competição</em><b>${n ? n + (n === 1 ? ' dia' : ' dias') : 'Hoje'}</b><span>${esc(prox.titulo)}</span></button>`);
+    hs.insertAdjacentHTML('beforeend', '<button class="hcron" onclick="verCron()"></button>');
+    const card = hs.lastElementChild;
+    let k = 0;
+    const mostrar = () => {
+      const x = proximos[k], n = Math.round((new Date(x.data) - new Date(hojeLocal())) / 864e5);
+      card.innerHTML = `<div class="hc-in"><em>Competição${proximos.length > 1 ? ` · ${k + 1}/${proximos.length}` : ''}</em><b>${n ? (n === 1 ? 'Falta 1 dia' : `Faltam ${n} dias`) : 'É hoje'}</b><span>${esc(x.titulo)}</span></div>`;
+    };
+    mostrar();
+    if (proximos.length > 1) {
+      const giro = setInterval(() => {
+        if (!card.isConnected) return clearInterval(giro);   // saiu do Início: o relógio para
+        if (document.hidden || card.matches(':hover')) return;
+        k = (k + 1) % proximos.length; mostrar();
+      }, 4000);
+    }
   }
   await feito;
 };
 document.head.insertAdjacentHTML('beforeend', `<style>
 .hcron{display:flex;flex-direction:column;justify-content:center;width:160px;height:72px;padding:6px 12px;border:0;border-radius:10px;background:#fff;color:var(--ink);text-align:left}
 .hcron:hover{background:#fff}
+.hcron{overflow:hidden}.hc-in{display:flex;flex-direction:column;min-width:0;animation:hcsobe .45s ease-out}
+@keyframes hcsobe{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.hc-in{animation:none}}
 .hcron em{font-style:normal;font-size:.68rem;color:var(--mut)}.hcron b{font-size:1.2rem;color:var(--or)}
 .hcron span{font-size:.7rem;font-weight:400;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media(min-width:1750px){.hero .hs.com-cron{margin-right:40px}}
