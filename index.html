@@ -3432,6 +3432,87 @@ document.addEventListener('keydown', e => {
 });
 
 sb.auth.getSession().then(({ data }) => data.session ? iniciar() : telaLogin());
+/* ---------- Quadros: extras ---------- */
+let QARQ = [], QDIR = [], QMES = null, qFiltrado = null;
+const desenharBase = desenharQuadro, cartaoBase = abrirCartao;
+desenharQuadro = function () {
+  if (QCAR !== qFiltrado) { QARQ = QCAR.filter(x => x.arquivado_em); QCAR = qFiltrado = QCAR.filter(x => !x.arquivado_em); }
+  desenharBase();
+  const ed = podeEditArea(areaAtual());
+  if (ed) QCOL.forEach((c, i) => {
+    const h = document.querySelector(`.kcol[data-col="${c.id}"] .kh`);
+    if (h) h.insertAdjacentHTML('beforeend', [[-1, '‹', 'esquerda'], [1, '›', 'direita']].filter(([d]) => QCOL[i + d])
+      .map(([d, s, n]) => `<button class="ib" aria-label="Mover coluna para a ${n}" onclick="colMover('${c.id}',${d})">${s}</button>`).join(''));
+  });
+  $('kb').insertAdjacentHTML('beforebegin', `<div class="acts"><button class="sm sec" onclick="QMES=new Date();calAbrir()">Calendário</button><button class="sm sec" onclick="arqAbrir()">Arquivados (${QARQ.length})</button></div><div id="kextra" class="jan"></div>`);
+};
+async function colMover(id, d) {
+  const i = QCOL.findIndex(c => c.id === id), l = [...QCOL]; if (!l[i + d]) return;
+  [l[i], l[i + d]] = [l[i + d], l[i]];
+  const r = await Promise.all(l.map((c, n) => sb.from('kanban_colunas').update({ pos: n + 1 }).eq('id', c.id)));
+  const f = r.find(x => x.error); if (f) nota('gerr', msg(f.error));
+  await telaArea();
+}
+abrirCartao = function (id, col) {
+  cartaoBase(id, col);
+  const x = id && QCAR.concat(QARQ).find(c => c.id === id), pe = document.querySelector('#kform .kdetail-footer');
+  if (!x || !pe) return;
+  if (podeEditArea(areaAtual())) pe.insertAdjacentHTML('afterbegin', `<button class="sm sec" onclick="duplicar('${id}')">Duplicar</button>${x.tipo === 'anotacoes' || x.status === 'concluida' ? `<button class="sm sec" onclick="arquivar('${id}',true)">Arquivar</button>` : ''}`);
+  pe.insertAdjacentHTML('beforebegin', `<h3>Comentários</h3><div id="kcom" class="meta">Carregando…</div><label for="kcom_t">Novo comentário (use @nome para citar alguém)</label><textarea id="kcom_t" rows="2" maxlength="1000"></textarea><button class="sm" onclick="comentar('${id}')">Comentar</button>`);
+  comsCarregar(id);
+};
+async function comsCarregar(id) {
+  const [r, d] = await Promise.all([sb.from('kanban_comentarios').select('*').eq('cartao_id', id).order('criado_em'), QDIR.length ? { data: QDIR } : sb.rpc('diretorio')]);
+  QDIR = d.data || [];
+  const el = $('kcom'); if (!el || QF?.id !== id) return;
+  if (r.error) return el.textContent = 'Não consegui carregar: ' + r.error.message;
+  el.innerHTML = r.data.map(c => `<div style="margin:0 0 10px"><b>${esc((QDIR.find(m => m.id === c.autor) || {}).nome || 'Membro')}</b> · ${esc(kanbanPrazoBr(c.criado_em))}
+    <div style="white-space:pre-wrap">${esc(c.texto).replace(/(^|\s)(@[\p{L}\d._-]+)/gu, '$1<b>$2</b>')}</div>${c.autor === EU.id ? `<button class="sm sec" onclick="comApagar('${c.id}','${id}')">Apagar</button>` : ''}</div>`).join('') || 'Nenhum comentário ainda.';
+}
+async function comentar(id) {
+  const t = $('kcom_t').value.trim(); if (!t) return;
+  const r = await sb.from('kanban_comentarios').insert({ cartao_id: id, texto: t });
+  if (r.error) return nota('gerr', msg(r.error));
+  $('kcom_t').value = ''; comsCarregar(id);
+}
+async function comApagar(c, id) { const r = await sb.from('kanban_comentarios').delete().eq('id', c); if (r.error) return nota('gerr', msg(r.error)); comsCarregar(id); }
+async function arquivar(id, sim) {
+  const r = await sb.from('kanban_cartoes').update({ arquivado_em: sim ? new Date().toISOString() : null }).eq('id', id);
+  if (r.error) return nota('gerr', msg(r.error));
+  QF = null; await telaArea();
+}
+async function duplicar(id) {
+  const x = QCAR.find(c => c.id === id);
+  const r = await sb.from('kanban_cartoes').insert({ area: x.area, coluna_id: x.coluna_id, tipo: x.tipo, titulo: (x.titulo + ' (cópia)').slice(0, 120), descricao: x.descricao, link: x.link, prioridade: x.prioridade, pos: proxPos(x.coluna_id) }).select('id').single();
+  if (r.error) return nota('gerr', msg(r.error));
+  const itens = chkDe(id).map(i => ({ cartao_id: r.data.id, texto: i.texto, pos: i.pos }));
+  if (itens.length) { const c = await sb.from('kanban_checklist_itens').insert(itens); if (c.error) nota('gerr', 'Cartão copiado sem o checklist: ' + msg(c.error)); }
+  QF = null; await telaArea();
+}
+function arqAbrir() {
+  const ed = podeEditArea(areaAtual());
+  $('kextra').innerHTML = `<section><h3>Arquivados</h3>${QARQ.map(x => `<div class="pr top"><span>${esc(x.titulo)}</span>${ed ? `<button class="sm sec" onclick="arquivar('${x.id}',false)">Restaurar</button>` : ''}</div>`).join('') || '<p class="meta">Nada arquivado.</p>'}<button class="sm sec" onclick="$('kextra').innerHTML=''">Fechar</button></section>`;
+}
+function calAbrir(d = 0) {
+  QMES = new Date(QMES.getFullYear(), QMES.getMonth() + d, 1);
+  const a = QMES.getFullYear(), m = QMES.getMonth(), dias = new Date(a, m + 1, 0).getDate();
+  let g = '<span></span>'.repeat(QMES.getDay());
+  for (let n = 1; n <= dias; n++) {
+    const dia = new Date(a, m, n).toDateString();
+    g += `<div style="min-width:0;min-height:56px;border:1px solid #ddd;padding:2px;font-size:.7rem"><b>${n}</b>${QCAR.filter(x => x.prazo_em && new Date(x.prazo_em).toDateString() === dia)
+      .map(x => `<button class="sec" style="display:block;width:100%;padding:1px;font-size:.65rem;overflow:hidden;white-space:nowrap;text-overflow:ellipsis" title="${esc(x.titulo)}" onclick="$('kextra').innerHTML='';abrirCartao('${x.id}')">${esc(x.titulo)}</button>`).join('')}</div>`;
+  }
+  $('kextra').innerHTML = `<section><h3>Prazos de ${QMES.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })}</h3><div style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px">${['D', 'S', 'T', 'Q', 'Q', 'S', 'S'].map(s => `<b>${s}</b>`).join('')}${g}</div>
+    <div class="acts"><button class="sm sec" onclick="calAbrir(-1)">Mês anterior</button><button class="sm sec" onclick="calAbrir(1)">Próximo mês</button><button class="sm sec" onclick="$('kextra').innerHTML=''">Fechar</button></div></section>`;
+}
+let qEspera;
+sb.channel('quadros')
+  .on('postgres_changes', { event: '*', schema: 'public', table: 'kanban_cartoes' }, () => {
+    clearTimeout(qEspera);
+    qEspera = setTimeout(() => { if ($('kb') && !document.querySelector('.jan:not(:empty)')) telaArea(); }, 800);
+  })
+  .on('postgres_changes', { event: '*', schema: 'public', table: 'kanban_comentarios' }, () => { if ($('kcom') && QF?.id) comsCarregar(QF.id); })
+  .subscribe();
 </script>
 </body>
 </html>
