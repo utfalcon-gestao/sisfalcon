@@ -4794,7 +4794,7 @@ kanbanReprovar = async function (id) {
   if (c.error) return nota('gerr', msg(c.error));
   const d = document.createElement('div'); d.className = 'jan';
   d.innerHTML = `<section><h3>Reprovar tarefa</h3><label for="rp_q">Depois de reprovar</label><select id="rp_q"><option value="">Encerrar a atividade</option>${QMEM.filter(m => m.id !== c.data.responsavel).map(m => `<option value="${m.id}">Delegar para ${esc(m.nome)}</option>`).join('')}</select>
-    <label for="rp_m">Motivo</label><textarea id="rp_m" rows="3"></textarea><p class="err" id="rp_e" role="alert"></p><div class="acts"><button class="bad" id="rp_ok">Reprovar</button><button class="sec" id="rp_x">Cancelar</button></div></section>`;
+    <label for="rp_m">Motivo</label><textarea id="rp_m" rows="3" maxlength="489"></textarea><p class="err" id="rp_e" role="alert"></p><div class="acts"><button class="bad" id="rp_ok">Reprovar</button><button class="sec" id="rp_x">Cancelar</button></div></section>`;
   document.body.append(d);
   $('rp_x').onclick = () => d.remove();
   $('rp_ok').onclick = async () => {
