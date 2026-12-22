@@ -4142,6 +4142,8 @@ document.addEventListener('keydown', e => {
 });
 
 sb.auth.getSession().then(({ data }) => {
+  const cad = new URLSearchParams(location.search).get('cadastro');
+  if (cad) return telaSolicitar(cad);
   return data.session ? iniciar() : telaLogin();
 }).catch(() => telaFalha());
 /* ---------- Quadros: extras ---------- */
@@ -4875,11 +4877,13 @@ desenharQuadro = function () {
       const mostrar = !el.hidden && !el.contains(card) && r.top < 0 && meio > area.left && meio < area.right;
       let b = chips.get(el);
       if (!mostrar) { b?.remove(); chips.delete(el); return; }
-      const col = !strip && QCOL.find(c => c.id === el.dataset.col);
+      const col = QCOL.find(c => c.id === (strip ? el.dataset.alvo : el.dataset.col));
+      const g = strip ? el.dataset.grupo : col?.grupo;
       if (!b) {
-        b = document.createElement('div'); chips.set(el, b);
-        b.textContent = col ? col.nome : el.dataset.grupo || QCOL.find(c => c.id === el.dataset.alvo)?.nome || el.querySelector('span')?.textContent || '';
-        b.style.cssText = 'position:fixed;top:calc(12px + env(safe-area-inset-top,0px));transform:translateX(-50%);z-index:9999;background:#111827;color:#fff;padding:12px 14px;border-radius:99px;box-shadow:0 4px 14px #0005;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center';
+        b = document.createElement('div'); b.className = 'mv-painel'; chips.set(el, b);
+        const fechado = strip && el.dataset.grupo;
+        const corpo = `<div ${attrCor('kcol', fechado ? '' : col?.cor)}>${fechado ? '' : `<div class="kh"><b class="kn">${esc(col?.nome || '')}</b></div>`}<button type="button" class="sm sec">${strip ? 'Segure aqui para abrir' : '+ Mover para cá'}</button></div>`;
+        b.innerHTML = g ? `<div ${attrCor('kbox', corGrupo(g))}><div class="kbox-t"><b>▾ ${esc(g)}</b></div>${corpo}</div>` : corpo;
         b.ondragover = e => { e.preventDefault(); esperar(el, strip ? () => abrir(el) : null); };
         b.ondrop = e => {
           e.preventDefault();
@@ -4887,7 +4891,7 @@ desenharQuadro = function () {
         };
         document.body.append(b);
       }
-      b.style.left = meio + 'px'; b.style.maxWidth = Math.max(60, r.width - 8) + 'px';
+      b.style.left = meio + 'px'; b.style.width = Math.max(200, r.width) + 'px';
     });
   };
   const limpar = () => {
@@ -4905,7 +4909,7 @@ desenharQuadro = function () {
     const kb = $('kb'), r = kb.getBoundingClientRect();
     if (e.clientX > r.right - 60) kb.scrollLeft += 14; else if (e.clientX < r.left + 60) kb.scrollLeft -= 14;
     botoes();
-    if ([...chips.values()].includes(e.target)) return;
+    if (e.target.closest?.('.mv-painel')) return;
     const strip = e.target.closest?.('.kstrip');
     if (strip) e.preventDefault();
     esperar(strip, strip ? () => abrir(strip) : null);
@@ -4919,6 +4923,94 @@ async function reabrirFechado(id) {
     if (r.error) return nota('gerr', msg(r.error));
   }
   await reabrir(id);
+}
+
+document.head.insertAdjacentHTML('beforeend', `<style>
+.mv-painel{position:fixed;top:calc(8px + env(safe-area-inset-top,0px));transform:translateX(-50%);z-index:9999;filter:drop-shadow(0 6px 14px #0004);animation:mvabre .22s ease-out}
+.mv-painel .kbox,.mv-painel .kcol{width:100%;min-width:0;box-sizing:border-box}
+.mv-painel .kbox-t{padding:8px 4px}
+.mv-painel .kcol button{width:100%;margin-top:8px;padding:12px}
+@keyframes mvabre{from{clip-path:inset(0 0 100% 0);opacity:0}to{clip-path:inset(0 0 -20px 0);opacity:1}}
+.ferr-grade{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:12px;align-items:start}
+.ferr-grade>section{margin:0;min-width:0}
+</style>`);
+
+/* aviso sem repetição chega também a quem já está com o site aberto, sem interromper quem está digitando */
+REPETE.nunca = 'Não repetir (envia na hora)';
+const olharAvisos = () => {
+  if (!EU || TRAVADO || document.hidden || /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName) || document.querySelector('.jan section')) return;
+  conferirAvisos();
+};
+setInterval(olharAvisos, 60000);
+document.addEventListener('visibilitychange', olharAvisos);
+
+/* ferramentas em colunas, com link de cadastro e solicitações */
+let SOLIC = [], LINKCAD = '';
+const ferrBase = telaFerramentas;
+telaFerramentas = async function () {
+  const alvo = $('ct');
+  await ferrBase();
+  const avisos = alvo.querySelector('section'); if (!alvo.isConnected || !avisos || !$('fj')) return;
+  const [l, s] = await Promise.all([sb.from('convites_acesso').select('codigo').eq('ativo', true).limit(1),
+    sb.from('solicitacoes_acesso').select('*').eq('status', 'pendente').order('criado_em')]);
+  if (!avisos.isConnected) return;
+  const grade = document.createElement('div'); grade.className = 'ferr-grade';
+  avisos.before(grade); grade.append(avisos);
+  grade.insertAdjacentHTML('beforeend', '<section><h3>Atualização de dados</h3></section><section id="cad"></section>');
+  const dados = grade.children[1];
+  avisos.querySelectorAll('.item').forEach(i => { if (i.querySelector('.tag')?.textContent === 'Atualizar dados') dados.append(i); });
+  if (!dados.querySelector('.item')) dados.insertAdjacentHTML('beforeend', '<p class="meta">Nenhuma cobrança ativa.</p>');
+  if (l.error || s.error) { $('cad').innerHTML = '<h3>Cadastros</h3><p class="err">Rode o acesso.sql no Supabase.</p>'; return; }
+  SOLIC = s.data; LINKCAD = l.data[0] ? location.origin + location.pathname + '?cadastro=' + l.data[0].codigo : '';
+  $('cad').innerHTML = `<h3>Link de acesso</h3>${LINKCAD ? `<p class="meta" style="word-break:break-all">${esc(LINKCAD)}</p><div class="acts"><button class="sm" onclick="navigator.clipboard.writeText(LINKCAD).then(()=>this.textContent='Copiado')">Copiar</button><button class="sm sec" onclick="trocarLink(false)">Desativar</button></div>` : '<button class="sm" onclick="trocarLink(true)">Gerar link</button>'}
+    <h3>Solicitações (${SOLIC.length})</h3>${SOLIC.map((x, i) => `<div class="item"><b>${esc(x.nome)}</b><p class="meta">${esc(x.email)} · RA ${esc(x.ra)}</p><div class="acts"><button class="sm" onclick="aprovarSolic(${i})">Aprovar</button><button class="sm bad" onclick="decidirSolic('${x.id}','recusada')">Recusar</button></div></div>`).join('') || '<p class="meta">Nenhuma solicitação.</p>'}`;
+};
+async function trocarLink(gerar) {
+  let r = await sb.from('convites_acesso').update({ ativo: false }).eq('ativo', true);
+  if (!r.error && gerar) r = await sb.from('convites_acesso').insert({});
+  if (r.error) return nota('gerr', msg(r.error));
+  telaFerramentas();
+}
+async function decidirSolic(id, status) {
+  if (status === 'recusada' && !await confirmar('Recusar esta solicitação?')) return;
+  const r = await sb.from('solicitacoes_acesso').update({ status }).eq('id', id);
+  if (r.error) return nota('gerr', msg(r.error));
+  telaFerramentas();
+}
+function aprovarSolic(i) {
+  const x = SOLIC[i], op = l => l.map(v => `<option value="${esc(v)}">${esc(v || '—')}</option>`).join('');
+  $('fj').innerHTML = `<section><h3>Aprovar ${esc(x.nome)}</h3><p class="meta">${esc(x.email)} · RA ${esc(x.ra)}</p>
+    <label for="ap_c">Cargo</label><select id="ap_c">${op(CARGOS)}</select><label for="ap_a">Área</label><select id="ap_a">${op(['', ...unicos(AREAS.map(a => a.area).filter(a => !a.startsWith('__')))])}</select>
+    <label for="ap_g">Gerência (só se não tiver área)</label><select id="ap_g">${op(['', ...unicos(AREAS.map(a => a.gerencia))])}</select>
+    <p class="err" id="ap_e" role="alert"></p><div class="acts"><button id="ap_ok">Cadastrar e enviar senha</button><button class="sec" onclick="$('fj').innerHTML=''">Cancelar</button></div></section>`;
+  if (CARGOS.includes('Membro')) $('ap_c').value = 'Membro';
+  $('ap_ok').onclick = async () => {
+    const b = $('ap_ok'); b.disabled = true;
+    try {
+      const r = await servidor({ acao: 'criar', nome: x.nome, email: x.email, cargo: $('ap_c').value, area: $('ap_a').value, gerencia: $('ap_a').value ? '' : $('ap_g').value });
+      await decidirSolic(x.id, 'aprovada');
+      nota('gerr', r.emailEnviado ? 'Cadastrado. A senha foi enviada por e-mail.' : 'Cadastrado, mas o e-mail falhou. Use "Nova senha" em Membros.', r.emailEnviado);
+    } catch (e) { b.disabled = false; nota('ap_e', msg(e)); }
+  };
+}
+
+/* página pública de solicitação (?cadastro=código) */
+const nomeProprio = n => n.trim().replace(/\s+/g, ' ').toLocaleLowerCase('pt-BR').split(' ')
+  .map((p, i) => i && /^(de|da|do|das|dos|e)$/.test(p) ? p : p.replace(/(^|[-'’])\p{L}/gu, m => m.toLocaleUpperCase('pt-BR'))).join(' ');
+function telaSolicitar(codigo) {
+  moldura(`<h1>Solicitar cadastro</h1><form id="f"><label for="sn">Nome completo</label><input id="sn" autocomplete="name" required maxlength="120">
+    <label for="se">E-mail</label><input id="se" type="email" autocomplete="email" required><label for="sr">RA</label><input id="sr" required maxlength="20">
+    <p class="err" id="e" role="alert"></p><button class="full">Enviar solicitação</button></form>`);
+  $('sn').onblur = () => $('sn').value = nomeProprio($('sn').value);
+  $('f').onsubmit = async ev => {
+    ev.preventDefault();
+    const nome = nomeProprio($('sn').value);
+    if (!nome.includes(' ')) return nota('e', 'Escreva o nome completo.');
+    const b = ev.target.querySelector('button'); b.disabled = true;
+    const r = await sb.rpc('solicitar_acesso', { p_codigo: codigo, p_nome: nome, p_email: $('se').value, p_ra: $('sr').value });
+    if (r.error) { b.disabled = false; return nota('e', r.error.message); }
+    ev.target.innerHTML = '<p>Solicitação enviada. Se for aprovada, a senha chega no seu e-mail.</p>';
+  };
 }
 </script>
 </body>
