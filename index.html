@@ -3513,6 +3513,65 @@ sb.channel('quadros')
   })
   .on('postgres_changes', { event: '*', schema: 'public', table: 'kanban_comentarios' }, () => { if ($('kcom') && QF?.id) comsCarregar(QF.id); })
   .subscribe();
+/* ---------- Quadros: participantes, links e menções ---------- */
+const cartaoExtras = abrirCartao, desenharExtras = desenharQuadro, iniBase = telaIni;
+const nomeDir = id => (QDIR.concat(QMEM).find(m => m.id === id) || {}).nome || 'Membro';
+desenharQuadro = function () {
+  desenharExtras();
+  QCAR.forEach(x => {
+    const el = (x.participantes || []).length && document.querySelector(`.kc[data-id="${x.id}"] .kf`);
+    if (el) el.insertAdjacentHTML('beforeend', x.participantes.map(p => `<span title="${esc(nomeDir(p))}">${avatar(nomeDir(p), 20, FOTOS[p])}</span>`).join(''));
+  });
+};
+abrirCartao = function (id, col) {
+  cartaoExtras(id, col);
+  const x = id && QCAR.find(c => c.id === id), meta = document.querySelector('#kform .kdetail-meta');
+  if (!x || !meta) return;
+  const atual = x.participantes || [], ed = podeEditArea(areaAtual()) && x.tipo !== 'anotacoes';
+  meta.insertAdjacentHTML('afterend', `${atual.length ? `<p><b>Participantes:</b> ${atual.map(p => esc(nomeDir(p))).join(', ')}</p>` : ''}
+    ${ed ? `<details><summary>Escolher participantes</summary><div id="kpart">${QMEM.filter(m => m.id !== x.responsavel).map(m => `<label class="chk"><input type="checkbox" value="${m.id}" ${atual.includes(m.id) ? 'checked' : ''}>${esc(m.nome)}</label>`).join('')}</div><button class="sm" onclick="partSalvar('${id}')">Salvar participantes</button></details>` : ''}
+    <h3>Links</h3>${(x.links || []).filter(linkOk).map((u, i) => `<div class="pr top"><a href="${esc(u)}" target="_blank" rel="noopener noreferrer" style="overflow-wrap:anywhere">${esc(u)}</a>${podeEditArea(areaAtual()) ? `<button class="sm sec" onclick="linkRemover('${id}',${i})">Remover</button>` : ''}</div>`).join('') || '<p class="meta">Nenhum link.</p>'}
+    ${podeEditArea(areaAtual()) ? `<label for="klk">Novo link (https://…)</label><input id="klk" type="url" maxlength="600"><button class="sm" onclick="linkAdicionar('${id}')">Adicionar link</button>` : ''}`);
+};
+async function partSalvar(id) {
+  const p = [...document.querySelectorAll('#kpart input:checked')].map(i => i.value);
+  const r = await sb.from('kanban_cartoes').update({ participantes: p }).eq('id', id).select('id');
+  if (r.error || !r.data.length) return nota('gerr', r.error ? msg(r.error) : 'Sem permissão para alterar este cartão.');
+  QF = null; await telaArea();
+}
+async function linksSalvar(id, links) {
+  const r = await sb.from('kanban_cartoes').update({ links }).eq('id', id).select('id');
+  if (r.error || !r.data.length) return nota('gerr', r.error ? msg(r.error) : 'Sem permissão para alterar este cartão.');
+  QCAR.find(c => c.id === id).links = links; abrirCartao(id);
+}
+function linkAdicionar(id) {
+  const u = $('klk').value.trim(), l = (QCAR.find(c => c.id === id).links || []).filter(linkOk);
+  if (!/^https:\/\/\S+$/i.test(u) || u.length > 600) return nota('gerr', 'O link precisa começar com https://');
+  if (l.length >= 20) return nota('gerr', 'Limite de 20 links por cartão.');
+  linksSalvar(id, [...l, u]);
+}
+function linkRemover(id, i) {
+  linksSalvar(id, (QCAR.find(c => c.id === id).links || []).filter(linkOk).filter((_, n) => n !== i));
+}
+comentar = async function (id) {
+  const t = $('kcom_t').value.trim(); if (!t) return;
+  const citados = QDIR.filter(m => t.includes('@' + m.nome)).map(m => m.id).slice(0, 10);
+  const r = await sb.from('kanban_comentarios').insert({ cartao_id: id, texto: t, mencionados: citados });
+  if (r.error) return nota('gerr', msg(r.error));
+  $('kcom_t').value = ''; comsCarregar(id);
+};
+const comsBase = comsCarregar;
+comsCarregar = async function (id) {
+  await comsBase(id);
+  const t = $('kcom_t'); if (!t || $('kcit')) return;
+  t.insertAdjacentHTML('beforebegin', `<select id="kcit" aria-label="Citar alguém" onchange="if(this.value){$('kcom_t').value+='@'+this.value+' ';this.value=''}"><option value="">Citar alguém…</option>${QDIR.map(m => `<option>${esc(m.nome)}</option>`).join('')}</select>`);
+};
+telaIni = async function () {
+  await iniBase();
+  const r = await sb.from('kanban_comentarios').select('texto,criado_em,kanban_cartoes(titulo)').contains('mencionados', [EU.id]).gte('criado_em', new Date(Date.now() - 14 * 864e5).toISOString()).order('criado_em', { ascending: false }).limit(5);
+  if (ABA !== 'ini' || !r.data?.length || $('kmenc')) return;
+  $('ct').insertAdjacentHTML('afterbegin', `<section id="kmenc"><h3>Citaram você</h3>${r.data.map(c => `<p><b>${esc(c.kanban_cartoes?.titulo || 'Cartão')}</b> · ${esc(kanbanPrazoBr(c.criado_em))}<br>${esc(c.texto)}</p>`).join('')}</section>`);
+};
 </script>
 </body>
 </html>
