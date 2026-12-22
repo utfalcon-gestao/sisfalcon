@@ -318,7 +318,7 @@ section>.pr.top:first-of-type{border-top:0}
 .kstrip[data-grupo].cor{background:color-mix(in srgb,var(--c) 30%,white);border-color:var(--c);border-top-width:8px;box-shadow:4px 4px 0 -1px color-mix(in srgb,var(--c) 18%,white),4px 4px 0 0 var(--c),8px 8px 0 -1px color-mix(in srgb,var(--c) 10%,white),8px 8px 0 0 var(--c)}
 .kstrip[data-grupo] span{text-transform:uppercase;letter-spacing:.06em}
 .kstrip[data-grupo]>small{font-size:.72rem;font-weight:700;color:var(--ink2)}
-.kstrip[data-grupo]>small::after{content:" col."}
+
 .kcol .kh .ib[title="Recolher coluna"]{opacity:1!important}
 .kbox{flex:none;border:1px solid #d9dce1;border-radius:14px;padding:0 8px 8px;background:#eceef1}
 .kbox-h{display:flex;align-items:center;gap:8px;width:100%;background:transparent;color:var(--ink2);border:0;border-radius:8px;padding:9px 4px;font-size:.85rem;font-weight:700;text-align:left}
@@ -3908,6 +3908,7 @@ abrirCartao = function (id, col) {
   cartaoBase(id, col);
   const x = id && QCAR.concat(QARQ).find(c => c.id === id), pe = document.querySelector('#kform .kdetail-footer');
   if (!x || !pe) return;
+  if (podeEditArea(areaAtual()) && x.tipo !== 'anotacoes' && x.status === 'concluida') pe.insertAdjacentHTML('afterbegin', `<button class="sm" onclick="reabrir('${id}')">Reabrir tarefa</button>`);
   if (podeEditArea(areaAtual())) pe.insertAdjacentHTML('afterbegin', `<button class="sm sec" onclick="duplicar('${id}')">Duplicar</button>${x.tipo === 'anotacoes' || x.status === 'concluida' ? `<button class="sm sec" onclick="arquivar('${id}',true)">Arquivar</button>` : ''}`);
   pe.insertAdjacentHTML('beforebegin', `<h3>Comentários</h3><div id="kcom" class="meta">Carregando…</div><label for="kcom_t">Novo comentário (use @nome para citar alguém)</label><textarea id="kcom_t" rows="2" maxlength="1000"></textarea><button class="sm" onclick="comentar('${id}')">Comentar</button>`);
   comsCarregar(id);
@@ -3927,6 +3928,16 @@ async function comentar(id) {
   $('kcom_t').value = ''; comsCarregar(id);
 }
 async function comApagar(c, id) { const r = await sb.from('kanban_comentarios').delete().eq('id', c); if (r.error) return nota('gerr', msg(r.error)); comsCarregar(id); }
+// Volta uma tarefa concluída (arquivada ou não) para Em andamento, com o motivo registrado.
+async function reabrir(id) {
+  let motivo = await perguntar('Por que esta tarefa está sendo reaberta?');
+  if (motivo === null) return;
+  motivo = motivo.trim();
+  if (!motivo) return nota('gerr', 'Informe o motivo para reabrir.');
+  const r = await sb.rpc('kanban_reabrir_tarefa', { p_cartao: id, p_motivo: motivo });
+  if (r.error) return nota('gerr', 'Não consegui reabrir: ' + msg(r.error));
+  QF = null; await telaArea(); nota('gerr', 'Tarefa reaberta. Está em andamento de novo.', true);
+}
 async function arquivar(id, sim) {
   const r = await sb.from('kanban_cartoes').update({ arquivado_em: sim ? new Date().toISOString() : null }).eq('id', id);
   if (r.error) return nota('gerr', msg(r.error));
@@ -3942,7 +3953,7 @@ async function duplicar(id) {
 }
 function arqAbrir() {
   const ed = podeEditArea(areaAtual());
-  $('kextra').innerHTML = `<section><h3>Arquivados</h3>${QARQ.map(x => `<div class="pr top"><span>${esc(x.titulo)}</span>${ed ? `<button class="sm sec" onclick="arquivar('${x.id}',false)">Restaurar</button>` : ''}</div>`).join('') || '<p class="meta">Nada arquivado.</p>'}<button class="sm sec" onclick="$('kextra').innerHTML=''">Fechar</button></section>`;
+  $('kextra').innerHTML = `<section><h3>Arquivados</h3>${QARQ.map(x => `<div class="pr top"><span>${esc(x.titulo)}</span>${ed ? `<span class="acts" style="margin:0">${x.tipo !== 'anotacoes' && x.status === 'concluida' ? `<button class="sm" onclick="reabrir('${x.id}')">Reabrir</button>` : ''}<button class="sm sec" onclick="arquivar('${x.id}',false)">Restaurar</button></span>` : ''}</div>`).join('') || '<p class="meta">Nada arquivado.</p>'}<button class="sm sec" onclick="$('kextra').innerHTML=''">Fechar</button></section>`;
 }
 function calAbrir(d = 0) {
   QMES = new Date(QMES.getFullYear(), QMES.getMonth() + d, 1);
