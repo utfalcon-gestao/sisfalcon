@@ -314,6 +314,13 @@ section>.pr.top:first-of-type{border-top:0}
 .kbox-h{display:flex;align-items:center;gap:8px;width:100%;background:transparent;color:var(--ink2);border:0;border-radius:8px;padding:9px 4px;font-size:.85rem;font-weight:700;text-align:left}
 .kbox-h:hover{background:transparent;color:var(--ord)}
 .kbox-h small{font-weight:500;color:var(--mut)}
+.kbox.cor{background:color-mix(in srgb,var(--c) 18%,white);border-color:var(--c);border-top-width:4px}
+.kbox-t{display:flex;align-items:center;gap:4px}
+.kbox-t .kbox-h{flex:1;width:auto}
+.kstrip{position:relative}
+.kprev{display:none;position:absolute;left:100%;top:8px;z-index:6;min-width:190px;max-width:260px;background:#fff;color:var(--ink);border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 30px rgba(16,24,40,.16);padding:10px 12px;text-align:left;font-style:normal;font-size:.83rem;font-weight:500}
+.kprev i{display:block;font-style:normal;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:2px 0}
+.kstrip:hover>.kprev,.kstrip:focus-visible>.kprev{display:block}
 .kbox-b{display:flex;gap:8px;align-items:flex-start}
 .kbox-b>.kstrip{align-self:stretch}
 @media(hover:hover){.kcol .kh .ib{opacity:0}.kcol:hover .kh .ib,.kcol:focus-within .kh .ib{opacity:1}}
@@ -2823,10 +2830,10 @@ async function salvarColuna(id, b) {
     }
     r = mudouTipo
       ? await sb.rpc('kanban_definir_tipo_coluna', { p_coluna: id, p_nome: nome.slice(0, 60), p_tipo: tipo })
-      : await sb.from('kanban_colunas').update({ nome: nome.slice(0, 60), cor, grupo }).eq('id', id);
-    if (mudouTipo && !r.error) r = await sb.from('kanban_colunas').update({ cor, grupo }).eq('id', id);
+      : await sb.from('kanban_colunas').update({ nome: nome.slice(0, 60), cor, grupo, grupo_cor: corGrupo(grupo) }).eq('id', id);
+    if (mudouTipo && !r.error) r = await sb.from('kanban_colunas').update({ cor, grupo, grupo_cor: corGrupo(grupo) }).eq('id', id);
   } else {
-    r = await sb.from('kanban_colunas').insert({ area: ARA, nome: nome.slice(0, 60), tipo, cor, grupo, pos: QCOL.reduce((m, c) => Math.max(m, c.pos), 0) + 1 });
+    r = await sb.from('kanban_colunas').insert({ area: ARA, nome: nome.slice(0, 60), tipo, cor, grupo, grupo_cor: corGrupo(grupo), pos: QCOL.reduce((m, c) => Math.max(m, c.pos), 0) + 1 });
   }
   if (r.error) { b.disabled = false; return nota('kcf_e', msg(r.error)); }
   $('kcolform').innerHTML = ''; await telaArea();
@@ -3835,10 +3842,10 @@ desenharQuadro = function () {
   QCOL.forEach(c => {
     const el = document.querySelector(`#kb .kcol[data-col="${c.id}"]`); if (!el) return;
     const g = c.grupo || '', gk = 'g:' + g, ck = 'c:' + c.id;
-    const faixa = (chave, nome, info, cor, alvo) => el.insertAdjacentHTML('beforebegin', `<button ${attrCor('kstrip', cor)} data-alvo="${alvo}" title="Expandir ${esc(nome)}" aria-label="Expandir ${esc(nome)}" onclick="recAlternar('${recCod(chave)}')">›<span><b>${esc(nome)}</b></span><small>${info}</small></button>`);
+    const faixa = (chave, nome, info, cor, alvo) => el.insertAdjacentHTML('beforebegin', `<button ${attrCor('kstrip', cor)} data-alvo="${alvo}" title="Expandir ${esc(nome)}" aria-label="Expandir ${esc(nome)}" onclick="recAlternar('${recCod(chave)}')">›<span><b>${esc(nome)}</b></span><small>${info}</small>${chave.startsWith('g:') ? previaGrupo(nome) : ''}</button>`);
     if (g && rec.includes(gk)) {
       el.hidden = true;
-      if (!feitos.has(g)) { feitos.add(g); faixa(gk, g, QCOL.filter(x => x.grupo === g).length, c.cor, QCOL.filter(x => x.grupo === g).pop().id); }
+      if (!feitos.has(g)) { feitos.add(g); faixa(gk, g, QCOL.filter(x => x.grupo === g).length, corGrupo(g), QCOL.filter(x => x.grupo === g).pop().id); }
       return;
     }
     if (rec.includes(ck)) {
@@ -3860,7 +3867,7 @@ desenharQuadro = function () {
     if (g !== atual) {
       atual = g;
       const n = QCOL.filter(c => c.grupo === g).length;
-      el.insertAdjacentHTML('beforebegin', `<div class="kbox"><button class="kbox-h" title="Recolher grupo" onclick="recAlternar('${recCod('g:' + g)}')">▾ ${esc(g)} <small>${n} ${n === 1 ? 'coluna' : 'colunas'}</small></button><div class="kbox-b"></div></div>`);
+      el.insertAdjacentHTML('beforebegin', `<div ${attrCor('kbox', corGrupo(g))}><div class="kbox-t"><button class="kbox-h" title="Recolher grupo" onclick="recAlternar('${recCod('g:' + g)}')">▾ ${esc(g)} <small>${n} ${n === 1 ? 'coluna' : 'colunas'}</small></button>${podeEditArea(areaAtual()) ? `<button class="ib" title="Editar grupo" aria-label="Editar grupo" onclick="formGrupo('${recCod(g)}')">${icS('edit')}</button>` : ''}</div><div class="kbox-b"></div></div>`);
       caixa = el.previousElementSibling.lastElementChild;
     }
     caixa.appendChild(el);
@@ -3885,11 +3892,32 @@ function ligaArrastoGrupo() {
     const l = QCOL.map(c => c.id), i = l.indexOf(alvo);
     l.splice(l.indexOf(id), 1); l.splice(i, 0, id);
     if ((origem.grupo || null) !== (destino.grupo || null)) {
-      const r = await sb.from('kanban_colunas').update({ grupo: destino.grupo || null }).eq('id', id).select('id');
+      const r = await sb.from('kanban_colunas').update({ grupo: destino.grupo || null, grupo_cor: corGrupo(destino.grupo) }).eq('id', id).select('id');
       if (r.error || !r.data.length) return nota('gerr', r.error ? 'Não consegui mudar o grupo: ' + msg(r.error) : 'O banco não permitiu mudar o grupo.');
     }
     await colOrdenar(l);
   };
+}
+const corGrupo = g => (g && QCOL.find(c => c.grupo === g && c.grupo_cor)?.grupo_cor) || null;
+function previaGrupo(g) {
+  const l = QCOL.filter(c => c.grupo === g);
+  return `<em class="kprev">${l.slice(0, 3).map(c => `<i>${esc(c.nome)} (${QCAR.filter(x => x.coluna_id === c.id).length})</i>`).join('')}${l.length > 3 ? `<i>+ ${l.length - 3}</i>` : ''}</em>`;
+}
+function formGrupo(codigo) {
+  const g = decodeURIComponent(codigo);
+  $('kcolform').innerHTML = `<div class="kcol-form"><b>Editar grupo</b>
+    <label for="kg_n">Nome</label><input id="kg_n" maxlength="30" value="${esc(g)}">
+    ${seletorCor('kgcor', corGrupo(g))}
+    <p class="err" id="kg_e"></p><div class="acts"><button class="sm" onclick="salvarGrupo('${recCod(g)}',this)">Salvar grupo</button><button class="sm sec" onclick="$('kcolform').innerHTML=''">Cancelar</button></div></div>`;
+  $('kg_n').focus();
+}
+async function salvarGrupo(codigo, b) {
+  const antigo = decodeURIComponent(codigo), nome = $('kg_n').value.trim();
+  if (!nome) return nota('kg_e', 'Informe o nome do grupo.');
+  b.disabled = true;
+  const r = await sb.from('kanban_colunas').update({ grupo: nome, grupo_cor: corEscolhida('kgcor') }).eq('area', ARA).eq('grupo', antigo).select('id');
+  if (r.error || !r.data.length) { b.disabled = false; return nota('kg_e', r.error ? msg(r.error) : 'Sem permissão para alterar este grupo.'); }
+  $('kcolform').innerHTML = ''; await telaArea();
 }
 </script>
 </body>
