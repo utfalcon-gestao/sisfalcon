@@ -662,15 +662,22 @@ a{color:var(--ord)}
 .hero>*{position:relative;z-index:1}
 .hero .hi{font-size:1.7rem;line-height:1.15}.hero .meta{color:#c9ccd1}
 .hero{padding-top:16px;padding-bottom:16px}
-.hs{display:flex;gap:8px;margin-left:auto}.hs span{display:contents}
-.hn{display:flex;flex-direction:column;align-items:center;justify-content:center;width:104px;height:60px;padding:4px;border:0;border-radius:10px;line-height:1.15}
-.hn b{font:700 1.5rem var(--disp)}.hn small{font-size:.68rem;font-weight:600}
-.hn.f,.hn.f:hover{background:#fff4e8;color:var(--ord)}.hn.j,.hn.j:hover{background:#fef3c7;color:#92400e}
+.hs{display:flex;flex-wrap:wrap;gap:8px;margin-left:auto;margin-right:230px}.hs span#h_freq,.hs span#h_tar{display:contents}
+.hn{display:flex;flex-direction:column;align-items:center;justify-content:center;width:106px;height:72px;padding:4px;border:0;border-radius:10px;line-height:1.15}
+.hn b{font:700 1.5rem var(--disp)}.hn small{font-size:.66rem;font-weight:600}
+.hn.sit{width:118px}.hn.sit b{font-family:inherit;font-size:.8rem;margin-bottom:3px;text-align:center}
+.hn,.hn:hover{background:#eef0f3;color:var(--ink)}.hn.f,.hn.f:hover{background:#fff4e8;color:var(--ord)}.hn.j,.hn.j:hover{background:#fef3c7;color:#92400e}
 .hn.a,.hn.a:hover{background:#ecfdf5;color:var(--ok)}.hn.v,.hn.v:hover{background:#fef2f2;color:var(--err)}
-.hn:hover{box-shadow:0 0 0 2px var(--or)}
-.hp{height:72px;width:auto;flex:none;margin-left:12px}
-@media(max-width:1100px){.hero{flex-wrap:wrap}.hs{order:3;width:100%}.hn{flex:1;width:auto;min-width:0}.hp{margin-left:auto}}
-@media(max-width:620px){.hero{padding:16px}.hero .hi{font-size:1.4rem}.hero>div:not(.hs){flex:1;min-width:0}.hp{display:none}.hs{gap:6px}.hn small{font-size:.62rem}}
+.ht{display:flex;flex-direction:column;justify-content:center;gap:5px;width:250px;height:72px;padding:8px 14px;border:0;border-radius:10px;font-weight:400;font-size:.74rem;text-align:left}
+.ht,.ht:hover{background:#fff;color:var(--ink)}
+.ht-l{display:flex;justify-content:space-between;align-items:center;gap:8px;color:var(--mut)}.ht-l b{font-size:.9rem;color:var(--ink)}
+.ht-l em{font-style:normal;font-weight:700;background:#ecfdf5;color:var(--ok);border-radius:99px;padding:1px 8px}.ht-l i{font-style:normal;font-weight:700;color:var(--err)}
+.ht .kprog{display:block;height:6px;margin:0;flex:none;width:100%}.ht .kprog i{display:block}
+.hn:hover,.ht:hover{box-shadow:0 0 0 2px var(--or)}
+/* passarinho grande, cortado pela própria faixa */
+.hero>svg.hp{position:absolute;z-index:0;right:-8px;top:-62px;height:184px;width:auto;pointer-events:none}
+@media(max-width:1600px){.hero{flex-wrap:wrap}.hs{order:3;width:100%;margin-right:0}.hero>svg.hp{opacity:.45}}
+@media(max-width:620px){.hero{padding:16px}.hero .hi{font-size:1.4rem}.hero>div:not(.hs){flex:1;min-width:0}.hero>svg.hp{height:170px;top:-30px;right:-60px;opacity:.3}.hs{gap:6px}.hn,.hn.sit{flex:1 1 28%;width:auto;min-width:0}.ht{width:100%}.hn small{font-size:.62rem}}
 .sk{display:block;border-radius:var(--r);background:#e7e9ed;animation:sk 1.2s ease-in-out infinite alternate;margin-bottom:16px;height:96px}
 .sk.alto{height:260px}
 @keyframes sk{to{opacity:.45}}
@@ -1685,16 +1692,22 @@ async function iniFrequencia() {
   if (fl.error || fa.error) throw (fl.error || fa.error);
   const eu = (fl.data || []).find(x => x.membro_id === EU.id);
   if (!eu) return '';
-  const w = statFreq(eu).janelas[12], semJus = (fa.data || []).filter(f => !f.status).length;
-  return numero(w.pct == null ? '—' : w.pct + '%', 'frequência', 'f', 'falt') + numero(semJus, semJus === 1 ? 'falta sem just.' : 'faltas sem just.', 'j', 'falt');
+  const st = statFreq(eu), semJus = (fa.data || []).filter(f => !f.status).length;
+  const pc = m => st.janelas[m].pct == null ? '—' : st.janelas[m].pct + '%';
+  const seis = st.janelas[6].pct == null ? 'f' : st.janelas[6].pct >= 50 ? 'a' : 'v';   // 50% em 6 meses é o mínimo para votar
+  return numero(pc(12), 'últimos 12 meses', 'f', 'falt') + numero(pc(6), 'últimos 6 meses', seis, 'falt')
+    + numero(esc(st.faixa), 'situação', 'sit ' + (st.nivel == null ? '' : st.nivel >= 2 ? 'a' : st.nivel === 1 ? 'j' : 'v'), 'falt')
+    + numero(semJus, semJus === 1 ? 'falta sem just.' : 'faltas sem just.', 'j', 'falt');
 }
 async function iniTarefas() {
   const tr = await sb.from('kanban_cartoes').select('status,prazo_em')
     .eq('tipo', 'tarefas').or(`responsavel.eq.${EU.id},participantes.cs.{${EU.id}}`).is('arquivado_em', null).eq('modelo', false);
   if (tr.error) throw tr.error;
-  const abertas = (tr.data || []).filter(x => x.status !== 'concluida');
-  const vencidas = abertas.filter(x => x.status !== 'aguardando_aprovacao' && x.prazo_em && kanbanPrazoVencido(x.prazo_em)).length;
-  return numero(abertas.length, 'em aberto', 'a', 'tar') + numero(vencidas, vencidas === 1 ? 'vencida' : 'vencidas', 'v', 'tar');
+  const t = tr.data || [], total = t.length, feitas = t.filter(x => x.status === 'concluida').length, pct = total ? Math.round(feitas * 100 / total) : 0;
+  const vencidas = t.filter(x => !['concluida', 'aguardando_aprovacao'].includes(x.status) && x.prazo_em && kanbanPrazoVencido(x.prazo_em)).length;
+  return `<button class="ht" onclick="irPara('tar')"><span class="ht-l"><b>Minhas tarefas</b><em>${total - feitas} em aberto</em></span>
+    <span class="ht-l"><span>${pct}% concluído</span><span>${vencidas ? `<i>${vencidas} vencida${vencidas > 1 ? 's' : ''}</i> · ` : ''}${feitas}/${total}</span></span>
+    <span class="kprog"><i style="width:${pct}%"></i></span></button>`;
 }
 
 async function iniPendencias() {
