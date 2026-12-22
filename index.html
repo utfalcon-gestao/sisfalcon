@@ -5056,6 +5056,109 @@ function telaSolicitar(codigo) {
     ev.target.innerHTML = '<p>Solicitação enviada. Se for aprovada, a senha chega no seu e-mail.</p>';
   };
 }
+
+/* ===== Cronograma da competição (Ferramentas e Início) ===== */
+let MARCOS = [];
+const lerMarcos = () => sb.from('cronograma').select('*').order('data');
+const diaBr = d => d.split('-').reverse().join('/');
+const ferrSemCron = telaFerramentas;
+telaFerramentas = async function () {
+  await ferrSemCron();
+  const kb = document.querySelector('.ferr-kb'); if (!kb) return;
+  const r = await lerMarcos(); if (!kb.isConnected) return;
+  MARCOS = r.data || [];
+  const lancado = MARCOS.some(x => x.publicado);
+  kb.insertAdjacentHTML('beforeend', colFerr('Cronograma', MARCOS.length,
+    r.error ? '<p class="err">Rode o extras.sql no Supabase.</p>' : `<button class="sm" onclick="editarMarco()">+ Novo marco</button>${MARCOS.length ? `<button class="sm sec" onclick="lancarCron(${!lancado})">${lancado ? 'Tirar do Início' : 'Lançar no Início'}</button>` : ''}`,
+    MARCOS.map((x, i) => fechavel(x.id, esc(x.titulo), `<div class="meta">${diaBr(x.data)} · ${x.publicado ? 'No Início' : 'Rascunho'}</div><div class="acts"><button class="sm sec" onclick="editarMarco(${i})">Editar</button><button class="sm bad" onclick="excluirMarco('${x.id}')">Excluir</button></div>`)).join('')));
+};
+function editarMarco(i) {
+  const x = MARCOS[i];
+  $('fj').innerHTML = `<section><h3>${x ? 'Editar marco' : 'Novo marco'}</h3><label for="mc_t">Título</label><input id="mc_t" maxlength="60" placeholder="Ex.: Entrega do relatório"><label for="mc_d">Data</label><input id="mc_d" type="date"><p class="err" id="mc_e" role="alert"></p><div class="acts"><button id="mc_ok">Salvar</button><button class="sec" onclick="$('fj').innerHTML=''">Cancelar</button></div></section>`;
+  if (x) { $('mc_t').value = x.titulo; $('mc_d').value = x.data; }
+  $('mc_ok').onclick = async () => {
+    const dados = { titulo: $('mc_t').value.trim(), data: $('mc_d').value };
+    if (!dados.titulo || !dados.data) return nota('mc_e', 'Informe título e data.');
+    const r = x ? await sb.from('cronograma').update(dados).eq('id', x.id) : await sb.from('cronograma').insert({ ...dados, publicado: MARCOS.some(m => m.publicado) });
+    if (r.error) return nota('mc_e', msg(r.error));
+    telaFerramentas();
+  };
+}
+async function lancarCron(publicado) {
+  const r = await sb.from('cronograma').update({ publicado }).in('id', MARCOS.map(x => x.id));
+  if (r.error) return nota('gerr', msg(r.error));
+  telaFerramentas();
+}
+async function excluirMarco(id) {
+  if (!await confirmar('Excluir este marco?')) return;
+  const r = await sb.from('cronograma').delete().eq('id', id);
+  if (r.error) return nota('gerr', msg(r.error));
+  telaFerramentas();
+}
+function verCron() {
+  const d = document.createElement('div'); d.className = 'jan';
+  d.innerHTML = `<section><h3>Cronograma da competição</h3>${MARCOS.map(x => `<div class="item"><b>${esc(x.titulo)}</b><div class="meta">${diaBr(x.data)}${x.data < hojeLocal() ? ' · já passou' : ''}</div></div>`).join('')}<button class="sm sec">Fechar</button></section>`;
+  d.querySelector('button').onclick = () => d.remove();
+  document.body.append(d);
+}
+const iniSemCron = telaIni;
+telaIni = async function () {
+  const alvo = $('ct');
+  const feito = iniSemCron();
+  const r = await lerMarcos();
+  const hs = alvo.querySelector('.hs'), lista = (r.data || []).filter(x => x.publicado), prox = lista.find(x => x.data >= hojeLocal());
+  if (hs && prox) {
+    MARCOS = lista;
+    const n = Math.round((new Date(prox.data) - new Date(hojeLocal())) / 864e5);
+    hs.classList.add('com-cron');
+    hs.insertAdjacentHTML('beforeend', `<button class="hcron" onclick="verCron()"><em>Competição</em><b>${n ? n + (n === 1 ? ' dia' : ' dias') : 'Hoje'}</b><span>${esc(prox.titulo)}</span></button>`);
+  }
+  await feito;
+};
+document.head.insertAdjacentHTML('beforeend', `<style>
+.hcron{display:flex;flex-direction:column;justify-content:center;width:160px;height:72px;padding:6px 12px;border:0;border-radius:10px;background:#fff;color:var(--ink);text-align:left}
+.hcron:hover{background:#fff}
+.hcron em{font-style:normal;font-size:.68rem;color:var(--mut)}.hcron b{font-size:1.2rem;color:var(--or)}
+.hcron span{font-size:.7rem;font-weight:400;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(min-width:1750px){.hero .hs.com-cron{margin-right:40px}}
+</style>`);
+
+/* ===== Categorias de evento criadas pela equipe ===== */
+const CAT_FIXAS = [...CATEGORIAS];
+const novaSemCat = telaNova;
+telaNova = async function (escolhida) {
+  novaSemCat();
+  const sel = $('nc'), r = await sb.from('evento_categorias').select('nome').order('nome');
+  if (!sel.isConnected || r.error) return;
+  const extras = r.data.map(x => x.nome).filter(n => !CAT_FIXAS.includes(n));
+  extras.forEach(n => sel.add(new Option(n, n)));
+  sel.add(new Option('+ Nova categoria…', '__nova'));
+  const caixa = document.createElement('div'); sel.after(caixa);
+  if (['Capitão', 'Vice-capitão', 'Gerente'].includes(EU.cargo)) extras.forEach(n => {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'sm sec'; b.textContent = n + ' ×'; b.style.margin = '6px 6px 0 0';
+    b.onclick = async () => {
+      if (!await confirmar('Excluir a categoria "' + n + '" das opções?')) return;
+      const d = await sb.from('evento_categorias').delete().eq('nome', n);
+      if (d.error) return nota('nm', msg(d.error));
+      [...sel.options].find(o => o.value === n)?.remove(); b.remove();
+    };
+    caixa.append(b);
+  });
+  const nova = document.createElement('div'); nova.className = 'lin'; nova.hidden = true;
+  nova.innerHTML = '<input maxlength="40" placeholder="Nome da nova categoria" aria-label="Nome da nova categoria"><button type="button" class="sm">Criar</button>';
+  caixa.after(nova);
+  sel.onchange = () => { nova.hidden = sel.value !== '__nova'; $('nb').disabled = !nova.hidden; ajustaCat(); };
+  nova.lastElementChild.onclick = async () => {
+    const nome = nova.firstElementChild.value.trim();
+    if (nome.length < 2) return nota('nm', 'Dê um nome à categoria.');
+    if (![...sel.options].some(o => o.value === nome)) {
+      const i = await sb.from('evento_categorias').insert({ nome });
+      if (i.error) return nota('nm', msg(i.error));
+      sel.add(new Option(nome, nome), sel.options.length - 1);
+    }
+    sel.value = nome; sel.onchange(); nota('nm', '');
+  };
+};
 </script>
 </body>
 </html>
