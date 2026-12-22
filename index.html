@@ -4931,6 +4931,12 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 .mv-painel .kbox-t{padding:8px 4px}
 .mv-painel .kcol button{width:100%;margin-top:8px;padding:12px}
 @keyframes mvabre{from{clip-path:inset(0 0 100% 0);opacity:0}to{clip-path:inset(0 0 -20px 0);opacity:1}}
+.ferr-kb>.kcol>button{margin-bottom:12px}
+.ferr-kb details.fz>summary{display:flex;justify-content:space-between;gap:8px;cursor:pointer;list-style:none}
+.ferr-kb details.fz>summary::-webkit-details-marker{display:none}
+.ferr-kb details.fz>summary::after{content:"+";font-weight:700;font-size:1.2rem;line-height:1;color:var(--or)}
+.ferr-kb details.fz[open]>summary::after{content:"−"}
+.ferr-kb details.fz[open]>summary{margin-bottom:8px}
 </style>`);
 
 /* aviso sem repetição chega também a quem já está com o site aberto, sem interromper quem está digitando */
@@ -4944,6 +4950,8 @@ document.addEventListener('visibilitychange', olharAvisos);
 
 /* ferramentas em colunas, com link de cadastro e solicitações */
 let SOLIC = [], LINKS = [];
+const ABERTAS = new Set();
+const fechavel = (k, titulo, corpo) => `<details class="kc fz" ${ABERTAS.has(k) ? 'open' : ''} ontoggle="this.open ? ABERTAS.add('${k}') : ABERTAS.delete('${k}')"><summary><b>${titulo}</b></summary>${corpo}</details>`;
 const colFerr = (titulo, n, topo, corpo) => `<div class="kcol"><div class="kh"><b class="kn">${titulo}</b><span class="meta">${n}</span></div>${topo}<div class="kl">${corpo || '<p class="meta">Nada aqui.</p>'}</div></div>`;
 const linkUrl = x => location.origin + location.pathname + '?cadastro=' + x.codigo;
 telaFerramentas = async function () {
@@ -4957,19 +4965,19 @@ telaFerramentas = async function () {
   const aviso = c => {
     const ciclo = cicloDe(c), quem = FMEM.filter(x => paraMim(c, x));
     const falta = quem.filter(x => !(o.data || []).some(y => y.comunicado_id === c.id && y.membro_id === x.id && y.ciclo === ciclo));
-    return `<div class="kc"><div class="meta">${c.ativo ? 'Ativa' : 'Desativada'} · ${c.tipo === 'dados' ? 'Atualizar dados' : 'Aviso'}</div><b>${esc(c.titulo)}</b>
+    return fechavel(c.id, esc(c.titulo), `<div class="meta">${c.ativo ? 'Ativa' : 'Desativada'} · ${c.tipo === 'dados' ? 'Atualizar dados' : 'Aviso'}</div>
       <p class="meta">${c.datas?.length ? (c.datas[0].length > 5 ? 'Periódico: ' : 'Todo ano em ') + c.datas.map(d => d.split('-').reverse().join('/')).join(', ') : REPETE[c.repetir] || REPETE.nunca}${c.ativo ? ' · ' + (ciclo ? `${quem.length - falta.length} de ${quem.length} confirmaram` : 'aguardando a primeira data') : ''}</p>
       ${c.ativo && ciclo && falta.length ? `<details><summary>Quem falta</summary><p class="meta">${falta.map(x => esc(x.nome)).join(', ')}</p></details>` : ''}
-      <div class="acts"><button class="sm sec" onclick="ligarAviso('${c.id}',${!c.ativo})">${c.ativo ? 'Desativar' : 'Ativar'}</button><button class="sm sec" onclick="novoAviso('${c.id}')">Editar</button><button class="sm bad" onclick="excluirAviso('${c.id}')">Excluir</button></div></div>`;
+      <div class="acts"><button class="sm sec" onclick="ligarAviso('${c.id}',${!c.ativo})">${c.ativo ? 'Desativar' : 'Ativar'}</button><button class="sm sec" onclick="novoAviso('${c.id}')">Editar</button><button class="sm bad" onclick="excluirAviso('${c.id}')">Excluir</button></div>`);
   };
   const link = (x, i) => {
     const estado = !x.ativo ? 'Desativado' : x.expira_em && new Date(x.expira_em) < new Date() ? 'Prazo encerrado' : x.limite && x.usos >= x.limite ? 'Limite atingido' : 'Ativo';
-    return `<div class="kc"><b>Link ${i + 1}</b><div class="meta">${estado} · ${x.usos}${x.limite ? ' de ' + x.limite : ''} solicitação(ões)</div>
+    return fechavel(x.codigo, esc(x.titulo || 'Link ' + (i + 1)), `<div class="meta">${estado} · ${x.usos}${x.limite ? ' de ' + x.limite : ''} solicitação(ões)</div>
       <div class="meta">${x.expira_em ? 'Até ' + new Date(x.expira_em).toLocaleString('pt-BR') : 'Sem prazo'}</div>
-      <div class="acts"><button class="sm" onclick="navigator.clipboard.writeText(linkUrl(LINKS[${i}])).then(()=>this.textContent='Copiado')">Copiar link</button><button class="sm sec" onclick="mexerLink('${x.codigo}',{ativo:${!x.ativo}})">${x.ativo ? 'Desativar' : 'Ativar'}</button><button class="sm bad" onclick="mexerLink('${x.codigo}')">Excluir</button></div></div>`;
+      <div class="acts"><button class="sm" onclick="navigator.clipboard.writeText(linkUrl(LINKS[${i}])).then(()=>this.textContent='Copiado')">Copiar link</button><button class="sm sec" onclick="mexerLink('${x.codigo}',{ativo:${!x.ativo}})">${x.ativo ? 'Desativar' : 'Ativar'}</button><button class="sm bad" onclick="mexerLink('${x.codigo}')">Excluir</button></div>`);
   };
   const semSql = l.error || s.error ? '<p class="err">Rode o acesso.sql no Supabase.</p>' : '';
-  alvo.innerHTML = abasArea() + `<div class="kb">
+  alvo.innerHTML = abasArea() + `<div class="kb ferr-kb">
     ${colFerr('Notificações', FAVS.length, '<button class="sm" onclick="novoAviso()">+ Nova notificação</button>', FAVS.map(aviso).join(''))}
     ${colFerr('Links de acesso', LINKS.length, semSql || '<button class="sm" onclick="novoLink()">+ Novo link</button>', LINKS.map(link).join(''))}
     ${colFerr('Solicitações', SOLIC.length, '', SOLIC.map((x, i) => `<div class="kc"><b>${esc(x.nome)}</b><div class="meta">${esc(x.email)} · RA ${esc(x.ra)}</div><div class="acts"><button class="sm" onclick="aprovarSolic(${i})">Aprovar</button><button class="sm bad" onclick="decidirSolic('${x.id}','recusada')">Recusar</button></div></div>`).join(''))}
@@ -4987,14 +4995,16 @@ async function excluirAviso(id) {
   telaFerramentas();
 }
 function novoLink() {
-  $('fj').innerHTML = `<section><h3>Novo link de acesso</h3><label for="lk_n">Ativo por (vazio = até desativar)</label><div class="lin"><input id="lk_n" type="number" min="1"><select id="lk_u" aria-label="Unidade"><option value="h">horas</option><option value="d" selected>dias</option><option value="m">meses</option></select></div>
+  $('fj').innerHTML = `<section><h3>Novo link de acesso</h3><label for="lk_t">Título</label><input id="lk_t" maxlength="80"><label for="lk_n">Ativo por (vazio = até desativar)</label><div class="lin"><input id="lk_n" type="number" min="1"><select id="lk_u" aria-label="Unidade"><option value="min">minutos</option><option value="h">horas</option><option value="d" selected>dias</option><option value="m">meses</option><option value="a">anos</option></select></div>
     <label for="lk_q">Quantas pessoas (vazio = sem limite)</label><input id="lk_q" type="number" min="1"><p class="err" id="lk_e" role="alert"></p>
     <div class="acts"><button onclick="criarLink()">Gerar link</button><button class="sec" onclick="$('fj').innerHTML=''">Cancelar</button></div></section>`;
 }
 async function criarLink() {
   const n = +$('lk_n').value, u = $('lk_u').value, fim = new Date();
-  if (u === 'm') fim.setMonth(fim.getMonth() + n); else fim.setTime(fim.getTime() + n * (u === 'h' ? 36e5 : 864e5));
-  const r = await sb.from('convites_acesso').insert({ limite: +$('lk_q').value || null, expira_em: n > 0 ? fim.toISOString() : null });
+  if (u === 'm') fim.setMonth(fim.getMonth() + n); else if (u === 'a') fim.setFullYear(fim.getFullYear() + n); else fim.setTime(fim.getTime() + n * { min: 6e4, h: 36e5, d: 864e5 }[u]);
+  const titulo = $('lk_t').value.trim();
+  if (!titulo) return nota('lk_e', 'Dê um título ao link.');
+  const r = await sb.from('convites_acesso').insert({ titulo, limite: +$('lk_q').value || null, expira_em: n > 0 ? fim.toISOString() : null });
   if (r.error) return nota('lk_e', msg(r.error));
   telaFerramentas();
 }
