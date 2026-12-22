@@ -595,6 +595,10 @@ section>input+button,section>textarea+button,section>select+button,.kdetail inpu
 section>select+textarea,section>button+label,section>button+div{margin-top:10px}
 .kdetail details,.kdetail-meta+p{margin-top:12px}
 .kdetail-footer{margin-top:20px}
+.klinha{display:flex;gap:8px;margin-bottom:8px;align-items:center}
+.klinha>input,.klinha>select{flex:1;min-width:0;margin:0}
+.klinha>button{flex:none}
+.kmais>label{margin-top:16px}
 </style>
 </head>
 <body>
@@ -2937,9 +2941,10 @@ async function salvarCartao(b) {
   if (!destino) return nota('kq_e', 'Escolha uma coluna válida.');
   if (!t) return nota('kq_e', 'Informe o título.');
   if (link && !/^https:\/\/\S+$/i.test(link)) return nota('kq_e', 'O link precisa começar com https://');
-  const linhas = id => ($(id)?.value || '').split('\n').map(v => v.trim()).filter(Boolean);
-  const links = linhas('kq_ls'), itens = destino.tipo === 'anotacoes' ? [] : linhas('kq_itens');
-  if (links.length > 20 || links.some(u => !/^https:\/\/\S+$/i.test(u) || u.length > 600)) return nota('kq_e', 'Use até 20 links, um por linha, começando com https://');
+  const links = camposDe('kq_ls'), itens = destino.tipo === 'anotacoes' ? [] : camposDe('kq_itens');
+  const parts = destino.tipo === 'anotacoes' ? [] : camposDe('kq_part'), citados = camposDe('kq_cit');
+  if (citados.length > 10) return nota('kq_e', 'Cite até 10 pessoas.');
+  if (links.length > 20 || links.some(u => !/^https:\/\/\S+$/i.test(u) || u.length > 600)) return nota('kq_e', 'Use até 20 links, todos começando com https://');
   if (itens.length > 30) return nota('kq_e', 'O checklist aceita até 30 itens.');
   kanbanAtualizarEtiquetasSelecionadas();
   const anotacao = destino.tipo === 'anotacoes';
@@ -2988,6 +2993,16 @@ async function salvarCartao(b) {
       const r = await sb.from('kanban_cartoes').insert(Object.assign({ area: ARA, pos: proxPos(col), links }, dados)).select('id').single();
       if (r.error) { b.disabled = false; return nota('kq_e', 'Não consegui salvar: ' + msg(r.error)); }
       cartaoId = r.data.id;
+      const extras = parts.filter(p => p !== dados.responsavel);
+      if (extras.length) {
+        const rp = await sb.from('kanban_cartoes').update({ participantes: extras }).eq('id', cartaoId);
+        if (rp.error) nota('gerr', 'O cartão foi criado, mas sem os outros responsáveis: ' + msg(rp.error));
+      }
+      if (citados.length) {
+        const nomes = citados.map(id => '@' + nomeDir(id)).join(' ');
+        const rc = await sb.from('kanban_comentarios').insert({ cartao_id: cartaoId, texto: (nomes + ' veja este cartão.').slice(0, 1000), mencionados: citados });
+        if (rc.error) nota('gerr', 'O cartão foi criado, mas as citações falharam: ' + msg(rc.error));
+      }
       if (itens.length) {
         const ci = await sb.from('kanban_checklist_itens').insert(itens.map((texto, n) => ({ cartao_id: cartaoId, texto: texto.slice(0, 200), pos: n + 1 })));
         if (ci.error) nota('gerr', 'O cartão foi criado, mas sem o checklist: ' + msg(ci.error));
@@ -3676,9 +3691,24 @@ editarFormularioCartao = function (id, col) {
   const um = $('kq_l'); if (id || !um) return;
   um.style.display = document.querySelector('label[for="kq_l"]').style.display = 'none';
   const anotacao = (QCOL.find(c => c.id === col) || {}).tipo === 'anotacoes';
-  $('kq_e').insertAdjacentHTML('beforebegin', `<label for="kq_ls">Links (um por linha, começando com https://)</label><textarea id="kq_ls" rows="3"></textarea>
-    ${anotacao ? '' : '<label for="kq_itens">Itens do checklist (um por linha)</label><textarea id="kq_itens" rows="4"></textarea>'}`);
+  const grupo = (g, titulo, botao) => `<label>${titulo}</label><div id="${g}"></div><button type="button" class="sm sec" onclick="campoMais('${g}')">${botao}</button>`;
+  $('kq_e').insertAdjacentHTML('beforebegin', `<div class="kmais">${anotacao ? '' : grupo('kq_part', 'Mais responsáveis', '+ Adicionar responsável') + grupo('kq_itens', 'Checklist', '+ Adicionar item')}
+    ${grupo('kq_ls', 'Links', '+ Adicionar link')}${grupo('kq_cit', 'Citar pessoas', '+ Citar pessoa')}</div>`);
+  campoMais('kq_ls', false); campoMais('kq_itens', false);
+  if (!QDIR.length) sb.rpc('diretorio').then(r => { QDIR = r.data || []; });
 };
+function campoMais(g, focar = true) {
+  const el = $(g); if (!el) return;
+  const pessoas = g === 'kq_part' ? QMEM : (QDIR.length ? QDIR : QMEM);
+  el.insertAdjacentHTML('beforeend', `<div class="klinha">${g === 'kq_part' || g === 'kq_cit'
+    ? `<select aria-label="Pessoa"><option value="">Escolha a pessoa…</option>${pessoas.map(m => `<option value="${m.id}">${esc(m.nome)}</option>`).join('')}</select>`
+    : g === 'kq_ls' ? '<input type="url" maxlength="600" placeholder="https://…" aria-label="Link">' : '<input type="text" maxlength="200" placeholder="Item do checklist" aria-label="Item do checklist">'}
+    <button type="button" class="sm sec" aria-label="Remover" onclick="this.parentNode.remove()">×</button></div>`);
+  // Enter abre a próxima caixinha, sem salvar o cartão antes da hora
+  el.lastElementChild.firstElementChild.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); campoMais(g); } };
+  if (focar) el.lastElementChild.firstElementChild.focus();
+}
+const camposDe = g => [...new Set([...document.querySelectorAll(`#${g} input, #${g} select`)].map(i => i.value.trim()).filter(Boolean))];
 desenharQuadro = function () {
   desenhar3();
   QCAR.filter(x => !x.link && (x.links || []).length).forEach(x => document.querySelector(`.kc[data-id="${x.id}"] .kf`)?.insertAdjacentHTML('beforeend', '<span class="tag x">Link</span>'));
