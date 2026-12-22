@@ -1711,22 +1711,19 @@ async function telaConta() {
     <p class="meta" style="margin:2px 0 8px">${esc(nomeCargo(EU))}${lugar(EU) ? ' · ' + esc(lugar(EU)) : ''}<br>ID UTFalcon <span class="num">${EU.numero}</span><br>${esc(EU.email)}</p>
     <div class="acts" style="margin:0"><button class="sm sec" onclick="$('pf').click()">${FOTOS[EU.id] ? 'Trocar foto' : 'Adicionar foto'}</button>${FOTOS[EU.id] ? '<button class="sm bad" onclick="tirarFoto()">Remover foto</button>' : ''}</div>
     <input id="pf" type="file" accept="image/*" hidden onchange="enviarFoto(this)"></div></div><p id="fe" class="err"></p></section>
-    <div class="acts" style="margin:0 0 16px"><button onclick="abrirConta('cd')">Editar dados</button><button class="sec" onclick="abrirConta('cs')">Alterar senha</button></div>
-    <div id="cd" hidden><section><h3>Dados pessoais</h3><p class="meta">Visíveis para você e para a gestão (capitão, vice-capitão e gerentes), para uso em cadastros e envios à UTFPR.</p>
+    <section><h3>Dados pessoais</h3><p class="meta">Visíveis para você e para a gestão (capitão, vice-capitão e gerentes), para uso em cadastros e envios à UTFPR.</p>
     <div class="grid2">${campo('nas', 'Data de nascimento', v.nascimento, 'date')}${campo('rg', 'RG', v.rg, 'text', 30)}
     ${campo('cpf', 'CPF', v.cpf, 'text', 14)}${campo('ra', 'RA (Registro Acadêmico) · é o seu login', v.ra, 'text', 20)}
     ${campo('tel', 'Telefone (WhatsApp)', v.telefone, 'tel', 17, 'tel')}${campo('en', 'Entrada no projeto (mês e ano)', EU.entrada ? String(EU.entrada).slice(0, 7) : '', 'month')}
     ${campo('ei', 'E-mail institucional', v.email_inst, 'email', 120)}</div>
     <h3 style="margin:18px 0 0">Endereço</h3>${camposEnd('ec', '', v)}
     <label class="chk" style="margin-top:10px"><input type="checkbox" id="cv" ${v.contato_visivel === false ? '' : 'checked'}>Mostrar meu telefone, RA e e-mail institucional aos colegas na aba Membros</label>
-    <p id="ce" class="err"></p><button class="full" onclick="salvarConta()">Salvar dados</button><button class="sec full" onclick="telaConta()">Fechar</button></section></div>
-    <div id="cs" hidden><section><h3>Alterar senha</h3><div class="grid2"><div><label for="s1">Nova senha (mínimo 8 caracteres)</label><input id="s1" type="password" autocomplete="new-password"></div>
+    <p id="ce" class="err"></p><button class="full" onclick="salvarConta()">Salvar dados</button></section>
+    <section><h3>Alterar senha</h3><div class="grid2"><div><label for="s1">Nova senha (mínimo 8 caracteres)</label><input id="s1" type="password" autocomplete="new-password"></div>
     <div><label for="s2">Repita a nova senha</label><input id="s2" type="password" autocomplete="new-password"></div></div>
-    <p id="se" class="err"></p><button class="full" onclick="trocar()">Alterar senha</button><button class="sec full" onclick="telaConta()">Fechar</button></section></div>`;
+    <p id="se" class="err"></p><button class="full" onclick="trocar()">Alterar senha</button></section>`;
   $('tel').oninput = e => { e.target.value = foneFmt(e.target.value); };
 }
-
-function abrirConta(id) { const d = $(id); d.hidden = false; d.className = 'jan'; }
 
 async function enviarFoto(el) {
   const f = el.files[0]; if (!f) return;
