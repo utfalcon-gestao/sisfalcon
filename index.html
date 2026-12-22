@@ -305,6 +305,12 @@ section>.pr.top:first-of-type{border-top:0}
 .kcol .kh .ktype{flex:none}
 .kc.cor{background:color-mix(in srgb,var(--c) 14%,white);border-left:4px solid var(--c)}
 .kcol.cor{background:color-mix(in srgb,var(--c) 14%,white);border-top:4px solid var(--c)}
+.kstrip{flex:0 0 44px;align-self:stretch;min-height:240px;display:flex;flex-direction:column;align-items:center;gap:10px;padding:12px 0;background:#f3f4f6;color:var(--ink);border:1px solid var(--line);border-radius:12px}
+.kstrip:hover{background:#fff4e8;border-color:var(--or)}
+.kstrip.cor{background:color-mix(in srgb,var(--c) 14%,white);border-top:4px solid var(--c)}
+.kstrip span{writing-mode:vertical-rl;transform:rotate(180deg);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-height:320px}
+.kstrip small{color:var(--mut)}
+.kgrupo{flex:1 0 100%;display:flex;justify-content:space-between;align-items:center;font-size:.72rem;font-weight:700;color:var(--mut)}
 .kcores{display:flex;gap:8px;flex-wrap:wrap}
 .kcores label{margin:0;cursor:pointer}
 .kcores input{position:absolute;opacity:0;width:1px;height:1px}
@@ -944,6 +950,7 @@ const TIT = { tar: 'Minhas tarefas', quad: 'Visão dos quadros', com: 'Comunidad
 
 function gaveta(a) { $('sd').classList.toggle('open', a); $('sc').classList.toggle('on', a); }
 function irPara(a) {
+  if (a.startsWith('ar:') || ESPACOS_GESTAO[a]) { AVISTA = 'quadro'; PASTA = null; }
   if (a !== ABA) history.pushState(null, '', location.pathname + '#' + a);
   ABA = a;
   if (a === 'ini' && EU) carregarConvidado().then(m => { if (m) desenharMenu(); });
@@ -2355,7 +2362,7 @@ async function telaArea() {
   const chave = ABA;
   const a = ABA.startsWith('ar:') ? AREAS[+ABA.slice(3)] : ESPACOS_GESTAO[ABA];
   if (!a || !(podeVerArea(a) || ehConv(a))) { nota('gerr', 'Você não tem acesso a este espaço.'); return irPara('ini'); }
-  if (ARA !== a.area) { ARA = a.area; PASTA = null; AQ = ''; AT = ''; AFORM = null; AVISTA = 'pasta'; QF = null; }
+  if (ARA !== a.area) { ARA = a.area; PASTA = null; AQ = ''; AT = ''; AFORM = null; AVISTA = 'quadro'; QF = null; }
   if (ehConv(a)) AVISTA = 'quadro';
   if (AVISTA === 'quadro') return telaQuadro(chave, a);
   const r = await sb.from(tabelaArquivosAtual()).select('*').eq('area', a.area);
@@ -2533,8 +2540,8 @@ async function abrirMinha(id, codigo) {
 }
 
 /* ---------- Quadro da área (estilo Trello) ---------- */
-let AVISTA = 'pasta', QCOL = [], QCAR = [], QMEM = [], QETQ = [], QCAR_ETQ = [], QF = null;
-const abasAreaBase = () => `<div class="acts" style="margin:0 0 14px"><button class="sm ${AVISTA === 'pasta' ? '' : 'sec'}" onclick="setVista('pasta')">Pasta</button><button class="sm ${AVISTA === 'quadro' ? '' : 'sec'}" onclick="setVista('quadro')">Quadro</button></div>`;
+let AVISTA = 'quadro', QCOL = [], QCAR = [], QMEM = [], QETQ = [], QCAR_ETQ = [], QF = null;
+const abasAreaBase = () => `<div class="acts" style="margin:0 0 14px"><button class="sm ${AVISTA === 'quadro' ? '' : 'sec'}" onclick="setVista('quadro')">Quadro</button><button class="sm ${AVISTA === 'pasta' ? '' : 'sec'}" onclick="setVista('pasta')">Pasta</button></div>`;
 const abasArea = () => ehConv(areaAtual()) ? '<p class="meta" style="margin:0 0 14px">Você vê neste quadro apenas as tarefas atribuídas a você. Abra o cartão para iniciar a tarefa e pedir a conclusão.</p>' : abasAreaBase();
 function setVista(v) { AVISTA = v; telaArea(); }
 const nomeResp = id => (QMEM.find(m => m.id === id) || {}).nome || '';
@@ -2787,13 +2794,14 @@ function formColuna(id) {
   $('kcolform').innerHTML = `<div class="kcol-form"><div class="top"><b>${id ? 'Editar coluna' : 'Nova coluna'}</b><span class="meta">${id ? `${qtd} cartão(ões) nesta coluna` : 'Escolha o tipo de conteúdo.'}</span></div>
     <div class="grid2"><div><label for="kcn">Nome da coluna</label><input id="kcn" maxlength="60" value="${esc(x.nome)}" placeholder="Ex.: A fazer, Referências, Ideias"></div>
     <div><label for="kct">Tipo de coluna</label><select id="kct"><option value="tarefas" ${x.tipo !== 'anotacoes' ? 'selected' : ''}>Tarefas</option><option value="anotacoes" ${x.tipo === 'anotacoes' ? 'selected' : ''}>Anotações</option></select></div></div>
+    <label for="kcg">Grupo (opcional)</label><input id="kcg" maxlength="30" list="kcgl" autocomplete="off" value="${esc(x.grupo || '')}" placeholder="Ex.: 2026"><datalist id="kcgl">${[...new Set(QCOL.map(c => c.grupo).filter(Boolean))].map(g => `<option value="${esc(g)}">`).join('')}</datalist>
     ${seletorCor('kccor', x.cor)}
     <p class="meta">Ao trocar o tipo, todos os cartões desta coluna também mudam. Ao converter para Anotações, responsáveis e dados de aprovação serão removidos. Ao converter para Tarefas, os cartões voltam como A fazer e sem responsável.</p>
     <p class="err" id="kcf_e"></p><div class="acts"><button class="sm" onclick="salvarColuna('${id || ''}',this)">Salvar coluna</button><button class="sm sec" onclick="$('kcolform').innerHTML=''">Cancelar</button></div></div>`;
   $('kcn').focus();
 }
 async function salvarColuna(id, b) {
-  const nome = $('kcn').value.trim(), tipo = $('kct').value, cor = corEscolhida('kccor');
+  const nome = $('kcn').value.trim(), tipo = $('kct').value, cor = corEscolhida('kccor'), grupo = $('kcg').value.trim() || null;
   if (!nome) return nota('kcf_e', 'Informe o nome da coluna.');
   if (QCOL.some(c => c.id !== id && sa(c.nome) === sa(nome))) return nota('kcf_e', 'Já existe uma coluna com esse nome.');
   b.disabled = true;
@@ -2809,10 +2817,10 @@ async function salvarColuna(id, b) {
     }
     r = mudouTipo
       ? await sb.rpc('kanban_definir_tipo_coluna', { p_coluna: id, p_nome: nome.slice(0, 60), p_tipo: tipo })
-      : await sb.from('kanban_colunas').update({ nome: nome.slice(0, 60), cor }).eq('id', id);
-    if (mudouTipo && !r.error) r = await sb.from('kanban_colunas').update({ cor }).eq('id', id);
+      : await sb.from('kanban_colunas').update({ nome: nome.slice(0, 60), cor, grupo }).eq('id', id);
+    if (mudouTipo && !r.error) r = await sb.from('kanban_colunas').update({ cor, grupo }).eq('id', id);
   } else {
-    r = await sb.from('kanban_colunas').insert({ area: ARA, nome: nome.slice(0, 60), tipo, cor, pos: QCOL.reduce((m, c) => Math.max(m, c.pos), 0) + 1 });
+    r = await sb.from('kanban_colunas').insert({ area: ARA, nome: nome.slice(0, 60), tipo, cor, grupo, pos: QCOL.reduce((m, c) => Math.max(m, c.pos), 0) + 1 });
   }
   if (r.error) { b.disabled = false; return nota('kcf_e', msg(r.error)); }
   $('kcolform').innerHTML = ''; await telaArea();
@@ -3797,6 +3805,45 @@ const camposDe = g => [...new Set([...document.querySelectorAll(`#${g} input, #$
 desenharQuadro = function () {
   desenhar3();
   QCAR.filter(x => !x.link && (x.links || []).length).forEach(x => document.querySelector(`.kc[data-id="${x.id}"] .kf`)?.insertAdjacentHTML('beforeend', '<span class="tag x">Link</span>'));
+};
+/* ---------- Quadros: recolher colunas e grupos (preferência de cada pessoa) ---------- */
+const desenhar4 = desenharQuadro;
+let REC_MEM = {};
+const recChave = () => 'kbrec:' + EU.id + ':' + ARA;
+function recLer() {
+  try { const v = JSON.parse(localStorage.getItem(recChave())); if (Array.isArray(v)) return v; } catch (e) {}
+  return REC_MEM[recChave()] || [];
+}
+function recAlternar(codigo) {
+  const k = decodeURIComponent(codigo), l = recLer(), n = l.includes(k) ? l.filter(x => x !== k) : [...l, k];
+  REC_MEM[recChave()] = n;
+  try { localStorage.setItem(recChave(), JSON.stringify(n)); } catch (e) {}
+  const rolagem = $('kb')?.scrollLeft || 0;
+  desenharQuadro();
+  $('kb').scrollLeft = rolagem;
+}
+const recCod = k => encodeURIComponent(k).replace(/'/g, '%27');
+desenharQuadro = function () {
+  desenhar4();
+  const rec = recLer(), feitos = new Set();
+  QCOL.forEach(c => {
+    const el = document.querySelector(`#kb .kcol[data-col="${c.id}"]`); if (!el) return;
+    const g = c.grupo || '', gk = 'g:' + g, ck = 'c:' + c.id;
+    const faixa = (chave, nome, info, cor) => el.insertAdjacentHTML('beforebegin', `<button ${attrCor('kstrip', cor)} title="Expandir ${esc(nome)}" aria-label="Expandir ${esc(nome)}" onclick="recAlternar('${recCod(chave)}')">›<span><b>${esc(nome)}</b></span><small>${info}</small></button>`);
+    if (g && rec.includes(gk)) {
+      el.hidden = true;
+      if (!feitos.has(g)) { feitos.add(g); faixa(gk, g, QCOL.filter(x => x.grupo === g).length, c.cor); }
+      return;
+    }
+    if (rec.includes(ck)) {
+      el.hidden = true;
+      faixa(ck, (g ? g + ' · ' : '') + c.nome, QCAR.filter(x => x.coluna_id === c.id).length, c.cor);
+      return;
+    }
+    const h = el.querySelector('.kh');
+    h.insertAdjacentHTML('beforeend', `<button class="ib" title="Recolher coluna" aria-label="Recolher coluna" onclick="recAlternar('${recCod(ck)}')">«</button>`);
+    if (g) h.insertAdjacentHTML('afterbegin', `<div class="kgrupo"><span>${esc(g)}</span><button class="ib" onclick="recAlternar('${recCod(gk)}')">Recolher grupo</button></div>`);
+  });
 };
 </script>
 </body>
