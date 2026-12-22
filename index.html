@@ -310,6 +310,17 @@ section>.pr.top:first-of-type{border-top:0}
 .kstrip.cor{background:color-mix(in srgb,var(--c) 14%,white);border-top:4px solid var(--c)}
 .kstrip span{writing-mode:vertical-rl;transform:rotate(180deg);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-height:320px}
 .kstrip small{color:var(--mut)}
+/* coluna recolhida: fina, com a contagem de cartões numa bolinha */
+.kstrip{flex-basis:40px}
+.kstrip:not([data-grupo])>small{min-width:24px;height:24px;border-radius:99px;background:#fff;border:1px solid var(--line);display:flex;align-items:center;justify-content:center}
+/* grupo recolhido: mais largo, em pilha, com ícone de colunas e a quantidade delas */
+.kstrip[data-grupo]{flex-basis:56px;margin-right:8px;background:#e5e7eb;border:1px solid #c7ccd4;box-shadow:4px 4px 0 -1px #f3f4f6,4px 4px 0 0 #c7ccd4,8px 8px 0 -1px #f3f4f6,8px 8px 0 0 #c7ccd4}
+.kstrip[data-grupo].cor{background:color-mix(in srgb,var(--c) 30%,white);border-color:var(--c);border-top-width:8px;box-shadow:4px 4px 0 -1px color-mix(in srgb,var(--c) 18%,white),4px 4px 0 0 var(--c),8px 8px 0 -1px color-mix(in srgb,var(--c) 10%,white),8px 8px 0 0 var(--c)}
+.kstrip[data-grupo]::before{content:"";width:22px;height:16px;flex:none;border-radius:2px;background:linear-gradient(90deg,#374151 0 6px,transparent 6px 8px,#374151 8px 14px,transparent 14px 16px,#374151 16px)}
+.kstrip[data-grupo] span{text-transform:uppercase;letter-spacing:.06em}
+.kstrip[data-grupo]>small{font-size:.72rem;font-weight:700;color:var(--ink2)}
+.kstrip[data-grupo]>small::after{content:" col."}
+.kcol .kh .ib[title="Recolher coluna"]{opacity:1!important}
 .kbox{flex:none;border:1px solid #d9dce1;border-radius:14px;padding:0 8px 8px;background:#eceef1}
 .kbox-h{display:flex;align-items:center;gap:8px;width:100%;background:transparent;color:var(--ink2);border:0;border-radius:8px;padding:9px 4px;font-size:.85rem;font-weight:700;text-align:left}
 .kbox-h:hover{background:transparent;color:var(--ord)}
@@ -329,6 +340,7 @@ section>.pr.top:first-of-type{border-top:0}
 .abl.grande{background:color-mix(in srgb,var(--c) 10%,white)}
 .abl-a,.abl-a:hover{display:flex;flex:1;gap:12px;align-items:flex-start;width:100%;background:transparent;color:var(--ink);border:0;padding:14px;text-align:left;text-decoration:none;font-weight:400}
 .abl-i{color:var(--c);flex:none;display:flex}
+.abl-i img{object-fit:contain}.abl-i img+svg{display:none}
 .abl-t{display:flex;flex-direction:column;gap:3px;min-width:0;overflow-wrap:anywhere}
 .abl-d{color:var(--ink2);font-size:.84rem}
 .abl-t small{color:var(--mut);font-size:.76rem}
@@ -340,6 +352,25 @@ section>.pr.top:first-of-type{border-top:0}
 .k2>div{min-width:0;padding-bottom:14px}
 .kpe{position:sticky;bottom:0;z-index:3;background:#fff;border-top:1px solid var(--line);padding:6px 0 14px;margin:0}
 .kpe .acts{margin:6px 0 0}
+}
+@media(min-width:900px){
+.jan:not(:empty):has(.kform-tela){padding:10px 16px}
+.jan:not(:empty)>section.klargo.kform-tela{max-width:min(1440px,100%);max-height:calc(100vh - 20px);display:flex;flex-direction:column;overflow:hidden;padding:12px 22px 0;margin:auto!important}
+.kform-tela>.top h3{margin:0}
+.kform-tela .kdetail-type{margin:2px 0 4px}
+.kform-tela>.k2{flex:1;min-height:0;grid-template-rows:minmax(0,1fr);align-items:stretch;gap:0 28px}
+.kform-tela>.k2.k3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.kform-tela>.k2>div{overflow:auto;padding:0 4px 8px}
+.kform-tela label{margin:8px 0 3px}
+.kform-tela input:not([type=checkbox]):not([type=radio]),.kform-tela select{padding:6px 10px}
+.kform-tela textarea{padding:6px 10px}
+.kform-tela .kmais>label{margin-top:8px}
+.kform-tela .kmais>label:first-child{margin-top:8px}
+.kform-tela .klinha{margin-bottom:5px}
+.kform-tela p.meta{font-size:.74rem;line-height:1.35;margin:3px 0 0}
+.kform-tela .kcores{gap:7px}.kform-tela .kcores label{margin:0}.kform-tela .kcores span{width:22px;height:22px}
+.kform-tela>.kpe{position:static;flex:none;padding:4px 0 10px}
+.kform-tela>.kpe .err:empty{display:none}
 }
 .kadd.flut{position:relative;z-index:2;background:#fff;border-color:var(--or);box-shadow:0 6px 18px rgba(16,24,40,.22)}
 .kbox-b{display:flex;gap:8px;align-items:flex-start}
@@ -2420,7 +2451,8 @@ async function telaArea() {
   if (ARA !== a.area) { ARA = a.area; PASTA = null; AQ = ''; AT = ''; AFORM = null; AVISTA = 'quadro'; QF = null; }
   if (ehConv(a)) AVISTA = 'quadro';
   if (AVISTA === 'quadro') return telaQuadro(chave, a);
-  const r = await sb.from(tabelaArquivosAtual()).select('*').eq('area', a.area);
+  const [r, tl] = await Promise.all([sb.from(tabelaArquivosAtual()).select('*').eq('area', a.area), sb.from('tipos_link').select('nome')]);
+  TIPOS_NOVOS = (tl.data || []).map(t => t.nome);
   if (ABA !== chave) return;                       // a pessoa já foi para outra tela
   if (r.error) return nota('gerr', r.error.message);
   ITENS = r.data || [];
@@ -2439,10 +2471,32 @@ function estiloDe(x) {
   return /youtube\.com|youtu\.be/i.test(u) ? 'youtube' : /github\.com|gitlab\.com/i.test(u) ? 'codigo'
     : x.tipo === 'pdf' || /\.pdf(\?|$)/i.test(u) ? 'pdf' : /drive\.google|docs\.google/i.test(u) ? 'drive' : '';
 }
+// Tipos criados pela equipe (tabela tipos_link). Os quatro de cima são fixos.
+let TIPOS_NOVOS = [];
+const ehFixo = k => Object.prototype.hasOwnProperty.call(ESTILOS_ARQ, k);
+const CORES_TIPO = ['#7c3aed', '#0891b2', '#c2410c', '#4d7c0f', '#be185d', '#1d4ed8', '#a16207'];
+const corTipo = n => CORES_TIPO[[...n].reduce((h, c) => h + c.codePointAt(0), 0) % CORES_TIPO.length];
+const tiposCriados = () => [...new Set([...TIPOS_NOVOS, ...ITENS.map(x => x.estilo).filter(k => k && !ehFixo(k))])].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+const todosTipos = () => [...Object.entries(ESTILOS_ARQ).map(([k, v]) => [k, v[0]]), ...tiposCriados().map(n => [n, n])];
 function visualDe(x) {
   if (x.tipo === 'pasta') return ['Pasta', '#E8710A', ICA.pasta];
+  const k = estiloDe(x);
+  if (ehFixo(k)) return ESTILOS_ARQ[k];
+  if (k) return [k, corTipo(k), ICA.outro];
   const t = TIPOS_ARQ[x.tipo] || TIPOS_ARQ.outro;
-  return ESTILOS_ARQ[estiloDe(x)] || [t[0] === 'Outro' ? 'Link' : t[0], t[1], ICA[x.tipo] || ICA.outro];
+  return [t[0] === 'Outro' ? 'Link' : t[0], t[1], ICA[x.tipo] || ICA.outro];
+}
+// Logo oficial: é o ícone que o próprio site publica. Se não carregar, fica o desenho de linha.
+function siteDaLogo(x) {
+  const k = estiloDe(x);
+  if (x.tipo === 'pasta' || k === 'pdf') return '';
+  if (k === 'drive') return 'drive.google.com';
+  if (k === 'youtube') return 'youtube.com';
+  try { return new URL(x.url).hostname; } catch (e) { return ''; }
+}
+function logoDe(x, px) {
+  const site = siteDaLogo(x);
+  return (site ? `<img src="https://www.google.com/s2/favicons?sz=64&domain=${encodeURIComponent(site)}" width="${px}" height="${px}" alt="" referrerpolicy="no-referrer" draggable="false" onerror="this.remove()">` : '') + iconeArq(visualDe(x)[2], px);
 }
 const iconeArq = (d, px) => `<svg viewBox="0 0 24 24" width="${px}" height="${px}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 
@@ -2450,8 +2504,8 @@ function desenharArea() {
   const a = areaAtual(), ed = podeEditArea(a);
   $('ct').innerHTML = abasArea() + `<section class="cp"><div class="tb">
       <input id="aq" type="search" placeholder="Buscar nos arquivos" aria-label="Buscar nos arquivos" value="${esc(AQ)}" oninput="AQ=this.value;listaArea()">
-      <select id="at" aria-label="Filtrar por tipo" onchange="AT=this.value;listaArea()"><option value="">Todos os tipos</option>${Object.entries(ESTILOS_ARQ).map(([k, v]) => `<option value="${k}" ${k === AT ? 'selected' : ''}>${v[0]}</option>`).join('')}</select>
-      ${ed ? `<span class="acts" id="abt" style="margin:0"><button class="sm sec" onclick="formArea('pasta')">+ Pasta</button><button class="sm" onclick="formArea('link')">+ Bloco</button></span>` : ''}
+      <select id="at" aria-label="Filtrar por tipo" onchange="AT=this.value;listaArea()"><option value="">Todos os tipos</option>${todosTipos().map(([k, v]) => `<option value="${esc(k)}" ${k === AT ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select>
+      ${ed ? `<span class="acts" id="abt" style="margin:0"><button class="sm sec" onclick="formArea('pasta')">+ Pasta</button><button class="sm" onclick="formArea('link')">+ Link</button></span>` : ''}
     </div><div id="aform" class="jan"></div></section><div id="alst"></div>`;
   listaArea();
   if (AFORM) { if (AFORM.kind === 'mover') formMover(AFORM.id); else formArea(AFORM.kind, AFORM.id); }
@@ -2469,16 +2523,17 @@ function listaArea() {
   const cartao = (x, grande) => {
     const pasta = x.tipo === 'pasta', v = visualDe(x), n = ITENS.filter(c => c.pai_id === x.id).length;
     const info = busca ? caminho(x.pai_id).map(p => p.nome).join(' / ') || rotuloAreaAtual(a) : pasta ? n + (n === 1 ? ' item' : ' itens') : v[0];
-    const corpo = `<span class="abl-i">${iconeArq(v[2], grande ? 30 : 24)}</span><span class="abl-t"><b>${esc(x.nome)}</b>${x.descricao ? `<span class="abl-d">${esc(x.descricao)}</span>` : ''}<small>${esc(info)}</small></span>`;
+    const corpo = `<span class="abl-i">${logoDe(x, grande ? 30 : 24)}</span><span class="abl-t"><b>${esc(x.nome)}</b>${x.descricao ? `<span class="abl-d">${esc(x.descricao)}</span>` : ''}<small>${esc(info)}</small></span>`;
     return `<div class="abl ${grande ? 'grande' : ''}" style="--c:${v[1]}" data-id="${x.id}" ${pasta ? 'data-pasta="1"' : ''} ${ed ? 'draggable="true"' : ''}>
       ${pasta ? `<button class="abl-a" draggable="false" onclick="abrirPasta('${x.id}')">${corpo}</button>` : `<a class="abl-a" draggable="false" href="${hrefSeguro(x.url)}" target="_blank" rel="noopener noreferrer">${corpo}</a>`}
       ${ed ? `<span class="ara"><button class="ib" aria-label="Mover" onclick="formMover('${x.id}')">${icS('move')}</button><button class="ib" aria-label="Editar" onclick="formArea('${pasta ? 'pasta' : 'link'}','${x.id}')">${icS('edit')}</button><button class="ib del" aria-label="Excluir" onclick="excluirItem('${x.id}')">${icS('del')}</button></span>` : ''}</div>`;
   };
   const trilha = busca ? '<span class="meta">Resultados em todos os arquivos</span>'
     : `<span class="abc"><button class="lnk" data-destino="" onclick="abrirPasta(null)">${esc(rotuloAreaAtual(a))}</button>${caminho(PASTA).map((p, i, v) => `<span class="sep">›</span>${i === v.length - 1 ? `<span class="at">${esc(p.nome)}</span>` : `<button class="lnk" data-destino="${p.id}" onclick="abrirPasta('${p.id}')">${esc(p.nome)}</button>`}`).join('')}</span>`;
+  // Na raiz não repete o nome da área (já está no título): a trilha só aparece dentro de pasta ou na busca.
   $('alst').innerHTML = (atalhos.length ? `<div class="ablg grande">${atalhos.map(x => cartao(x, true)).join('')}</div>` : '')
-    + `<div class="top" style="margin:6px 0 10px">${trilha}<span class="meta">${ed ? 'Arraste um bloco para uma pasta' : 'Somente leitura'}</span></div>`
-    + (lista.length ? `<div class="ablg">${lista.map(x => cartao(x)).join('')}</div>` : `<p class="meta">${busca ? 'Nada encontrado.' : atalhos.length ? '' : 'Nada por aqui ainda.' + (ed ? ' Use + Bloco para guardar o Drive da área, um código, um PDF ou um vídeo.' : '')}</p>`);
+    + (busca || PASTA ? `<div class="top" style="margin:6px 0 10px">${trilha}</div>` : '')
+    + (lista.length ? `<div class="ablg">${lista.map(x => cartao(x)).join('')}</div>` : busca ? '<p class="meta">Nada encontrado.</p>' : '');
   if (ed) ligaArrastoArq();
 }
 function ligaArrastoArq() {
@@ -2516,13 +2571,18 @@ function formArea(kind, id) {
   $('aform').innerHTML = `<div class="dp" style="margin:12px 0 0">
     <label for="af_n">${pasta ? 'Nome da pasta' : 'Nome'}</label><input id="af_n" maxlength="120" value="${esc(x.nome || '')}">
     ${pasta ? '' : `<label for="af_u">Link (https://…)</label><input id="af_u" type="url" maxlength="600" value="${esc(x.url || '')}" oninput="autoTipo(this.value)">
-      <label for="af_t">Tipo</label><select id="af_t"><option value="">Outro link</option>${Object.entries(ESTILOS_ARQ).map(([k, v]) => `<option value="${k}" ${id && estiloDe(x) === k ? 'selected' : ''}>${v[0]}</option>`).join('')}</select>`}
+      <label for="af_t">Tipo</label><select id="af_t" onchange="tipoNovoCampo()"><option value="">Outro link</option>${todosTipos().map(([k, v]) => `<option value="${esc(k)}" ${id && estiloDe(x) === k ? 'selected' : ''}>${esc(v)}</option>`).join('')}<option value="+">+ Criar novo tipo…</option></select>
+      <input id="af_tn" maxlength="30" placeholder="Nome do novo tipo (ex.: Canva, Planilha)" aria-label="Nome do novo tipo" style="margin-top:8px" hidden>`}
     <label for="af_d">Descrição (opcional)</label><input id="af_d" maxlength="200" value="${esc(x.descricao || '')}">
     ${pasta ? '' : `<label class="chk"><input type="checkbox" id="af_x" ${x.destaque ? 'checked' : ''}>Mostrar como atalho no topo (ex.: Drive da área)</label>`}
     <p class="err" id="af_e"></p><div class="acts" style="margin-top:6px"><button class="sm" onclick="salvarItem(this)">Salvar</button><button class="sm sec" onclick="AFORM=null;$('aform').innerHTML=''">Cancelar</button></div></div>`;
   $('af_n').focus();
 }
 
+function tipoNovoCampo() {
+  const novo = $('af_t').value === '+';
+  $('af_tn').hidden = !novo; if (novo) $('af_tn').focus();
+}
 async function salvarItem(b) {
   const f = AFORM, pasta = f.kind === 'pasta', nome = $('af_n').value.trim();
   if (!nome) return nota('af_e', 'Informe o nome.');
@@ -2530,8 +2590,16 @@ async function salvarItem(b) {
   if (ITENS.some(x => x.id !== f.id && (x.pai_id || null) === pai && (x.tipo === 'pasta') === pasta && sa(x.nome) === sa(nome))) return nota('af_e', 'Já existe um item com esse nome nesta pasta.');
   const dados = { nome, descricao: $('af_d').value.trim() || null };
   if (!pasta) {
-    const url = $('af_u').value.trim(), estilo = $('af_t').value || null;
+    const url = $('af_u').value.trim();
+    let estilo = $('af_t').value || null;
     if (!/^https:\/\/\S+$/i.test(url)) return nota('af_e', 'O link precisa começar com https://');
+    if (estilo === '+') {
+      const novo = $('af_tn').value.trim();
+      if (!novo || novo === '+') return nota('af_e', 'Dê um nome ao novo tipo.');
+      const igual = todosTipos().find(([, rot]) => sa(rot) === sa(novo));
+      estilo = igual ? igual[0] : novo;
+      if (!igual) await sb.from('tipos_link').insert({ nome: novo });
+    }
     Object.assign(dados, { url, estilo, tipo: estilo === 'pdf' ? 'pdf' : 'outro', destaque: $('af_x').checked });
   }
   b.disabled = true;
@@ -4055,6 +4123,14 @@ editarFormularioCartao = function (id, col) {
   const todos = [...sec.children], ini = todos.indexOf(rotuloCor), fim = todos.indexOf($('kq_e'));
   const direita = new Set(todos.slice(ini, fim).filter(el => !el.classList.contains('kmais')));
   duasColunas(sec, el => el.matches('.top, .kdetail-type'), el => !direita.has(el), el => el.id === 'kq_e' || el.matches('.acts'));
+  sec.classList.add('kform-tela');
+  // Telas a partir de 1100 px: cartão novo ganha uma coluna do meio só para as listas.
+  const extras = sec.querySelector('.kmais');
+  if (extras && matchMedia('(min-width:1100px)').matches) {
+    const grade = sec.querySelector('.k2'), meio = document.createElement('div');
+    meio.appendChild(extras); grade.insertBefore(meio, grade.lastElementChild); grade.classList.add('k3');
+  }
+  sec.parentElement.scrollTop = 0;
 };
 const verLargo = abrirCartao;
 abrirCartao = function (id, col) {
