@@ -358,28 +358,98 @@ section>.pr.top:first-of-type{border-top:0}
 .kativ-item{padding:8px 0;border-top:1px solid var(--line);font-size:.88rem;overflow-wrap:anywhere}
 .kativ-item:first-child{border-top:0}
 
-/* ---- Comunidade ---- */
-.cmp textarea{min-height:76px}
-.cprev{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+/* ---- Comunidade (visual do antigo Twitter) ----
+   Para trocar o azul pela cor da equipe, mude só --tw e --twd na linha abaixo (laranja: #E8710A e #B85408). */
+.twt{--tw:#1da1f2;--twd:#1a91da;--twl:rgba(29,161,242,.1);--tl:#e6ecf0;--tg:#657786;--tk:#14171a;--tp:#e0245e;--tpl:rgba(224,36,94,.1);
+  max-width:600px;margin:0 auto;background:#fff;border:1px solid var(--tl);color:var(--tk);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Helvetica,Arial,sans-serif;font-size:15px;line-height:20px}
+.main:has(.twt) .phd{display:none}
+.twh{position:sticky;top:0;z-index:5;background:rgba(255,255,255,.92);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border-bottom:1px solid var(--tl);padding:14px 16px;font-size:20px;line-height:24px;font-weight:800}
+.twt .err{min-height:0;margin:4px 0 0;font-size:13px}
+.twt .bdg.fb{border:0;box-shadow:none}
+/* caixa de publicar */
+.tcomp{display:flex;gap:12px;padding:12px 16px 10px;border-bottom:10px solid var(--tl)}
+.tcb{flex:1;min-width:0}
+.twt .tcomp textarea{display:block;width:100%;border:0;border-radius:0;padding:12px 0 8px;font:inherit;font-size:20px;line-height:26px;min-height:52px;max-height:300px;resize:none;overflow-y:auto;background:transparent;color:var(--tk)}
+.twt .tcomp textarea::placeholder{color:var(--tg)}
+.twt .tcomp textarea:focus{outline:0;border:0;box-shadow:none}
+.tcbar{display:flex;align-items:center;justify-content:space-between;margin-top:6px}
+.twt button.tib{background:transparent;color:var(--tw);border:0;padding:8px;border-radius:50%;display:flex;align-items:center;justify-content:center;margin-left:-8px}
+.twt button.tib:hover{background:var(--twl)}
+.twt button.tpost{background:var(--tw);color:#fff;border:0;border-radius:999px;padding:9px 18px;font-size:15px;line-height:20px;font-weight:700}
+.twt button.tpost:hover{background:var(--twd)}
+.twt button.tpost:disabled{opacity:.5;cursor:default;background:var(--tw)}
+.cprev{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 4px}
 .cpv{position:relative}
-.cpv img{width:84px;height:84px;object-fit:cover;border-radius:10px;border:1px solid var(--line);display:block}
-.cpv button{position:absolute;top:-6px;right:-6px;padding:0;width:22px;height:22px;border-radius:50%;line-height:1;font-size:.9rem;background:#fff;color:var(--err);border:1px solid #fecaca}
-.cpv button:hover{background:#fee2e2}
-.cpost .chd{display:flex;gap:12px;align-items:center;margin-bottom:10px}
-.cpost .cwho{flex:1;min-width:0}
-.cimgs{display:grid;gap:6px;margin-top:10px;grid-template-columns:1fr 1fr}
-.cimgs.n1{grid-template-columns:1fr}
-.cimg{padding:0;border:0;background:#f3f4f6;border-radius:10px;overflow:hidden;aspect-ratio:4/3;display:block;width:100%}
-.cimgs.n1 .cimg{aspect-ratio:16/10}
-.cimg:hover{background:#f3f4f6}
+.cpv img{width:96px;height:96px;object-fit:cover;border-radius:14px;border:1px solid var(--tl);display:block}
+.twt .cpv button{position:absolute;top:4px;right:4px;padding:0;width:24px;height:24px;border-radius:50%;line-height:1;font-size:1rem;background:rgba(15,20,25,.75);color:#fff;border:0}
+.twt .cpv button:hover{background:rgba(39,44,48,.85)}
+/* publicações */
+.tw{display:flex;gap:12px;padding:12px 16px 8px;border-bottom:1px solid var(--tl);background:#fff}
+.tw:hover{background:#f5f8fa}
+.tw-av{flex:none}
+.tw-b{flex:1;min-width:0}
+.tw-h{display:flex;align-items:center;gap:4px;min-height:20px}
+.tw-n{font-weight:700;color:var(--tk);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.tw-t{color:var(--tg);white-space:nowrap;flex:none}
+.tw-sp{flex:1}
+.tw-mw{position:relative;flex:none;margin:-6px -8px 0 0}
+.twt button.tw-mo{background:transparent;color:var(--tg);border:0;padding:6px 8px;border-radius:50%;display:flex}
+.twt button.tw-mo:hover{background:var(--twl);color:var(--tw)}
+.twm{position:absolute;right:0;top:100%;background:#fff;border-radius:12px;box-shadow:0 0 8px rgba(101,119,134,.2),0 1px 3px rgba(101,119,134,.25);z-index:20;min-width:210px;overflow:hidden}
+.twt .twm button{display:flex;align-items:center;gap:10px;width:100%;background:#fff;color:var(--tp);font-weight:700;font-size:15px;padding:12px 16px;border:0;border-radius:0;text-align:left}
+.twt .twm button:hover{background:#f5f8fa}
+.tw-x{margin-top:2px;white-space:pre-wrap;word-break:break-word;overflow-wrap:anywhere;color:var(--tk)}
+.tw-x a{color:var(--tw);text-decoration:none}
+.tw-x a:hover{text-decoration:underline}
+.tw-x .hs{color:var(--tw)}
+/* fotos */
+.cimgs{display:grid;gap:2px;margin-top:10px;border-radius:16px;overflow:hidden;border:1px solid var(--tl);aspect-ratio:16/9;grid-template-columns:1fr}
+.cimgs.n2,.cimgs.n3,.cimgs.n4{grid-template-columns:1fr 1fr}
+.cimgs.n3{grid-template-rows:1fr 1fr}
+.cimgs.n3 .cimg:first-child{grid-row:1/3}
+.cimgs.n4{grid-template-rows:1fr 1fr}
+.cimg{padding:0;border:0;background:#e6ecf0;border-radius:0;overflow:hidden;display:block;width:100%;height:100%;min-height:0;aspect-ratio:auto}
+.cimgs.n1 .cimg{aspect-ratio:auto}
+.cimg:hover{background:#e6ecf0}
 .cimg img{width:100%;height:100%;object-fit:cover;display:block}
-.cact{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
-.cact .on{color:var(--or);border-color:var(--or)}
-.ccs{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}
-.cc{display:flex;gap:10px;padding:6px 0}
+/* ações */
+.cact{display:flex;gap:clamp(36px,14vw,100px);margin:4px 0 0 -8px}
+.twt button.ta{background:transparent;color:var(--tg);border:0;padding:0;font-size:13px;font-weight:400;display:flex;align-items:center;gap:2px;border-radius:999px}
+.ta .ti{display:flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:50%}
+.ta span.n{min-width:8px}
+.twt button.ta:hover{background:transparent}
+.ta-r:hover{color:var(--tw)}
+.ta-r:hover .ti{background:var(--twl)}
+.ta-l:hover{color:var(--tp)}
+.ta-l:hover .ti{background:var(--tpl)}
+.twt button.ta.on{color:var(--tp)}
+/* respostas */
+.ccs{border-top:1px solid var(--tl);margin-top:4px}
+.cc{display:flex;gap:10px;padding:10px 0;border-top:1px solid var(--tl)}
+.cc:first-child{border-top:0}
 .ccb{min-width:0;flex:1}
+.twt button.tdel{margin-left:auto;background:none;border:0;padding:0;color:var(--tg);font-size:13px;font-weight:400}
+.twt button.tdel:hover{background:none;color:var(--tp);text-decoration:underline}
+.tw-nc{margin:0;padding:10px 0;color:var(--tg)}
+.trc{display:flex;gap:10px;align-items:center;padding:10px 0 6px;border-top:1px solid var(--tl)}
+.twt .trc input{border:1px solid var(--tl);border-radius:999px;padding:8px 14px;background:#f5f8fa;font:inherit}
+.twt .trc input:focus{border-color:var(--tw);box-shadow:0 0 0 1px var(--tw);background:#fff;outline:0}
+.twt button.trb{flex:none;background:var(--tw);color:#fff;border:0;border-radius:999px;padding:7px 14px;font-weight:700;font-size:14px}
+.twt button.trb:hover{background:var(--twd)}
+.twt button.trb:disabled{opacity:.5}
+/* vazio e carregar mais */
+.tw-empty{padding:40px 24px;text-align:center;color:var(--tg)}
+.tw-empty b{display:block;font-size:20px;color:var(--tk);margin-bottom:4px}
+.tw-empty p{margin:0}
+.twt button.tmore{display:block;width:100%;background:#fff;color:var(--tw);border:0;border-radius:0;padding:16px;font-size:15px;font-weight:400}
+.twt button.tmore:hover{background:#f5f8fa}
 .cview{position:fixed;inset:0;background:rgba(17,24,39,.88);z-index:100;display:flex;align-items:center;justify-content:center;padding:16px;cursor:zoom-out}
 .cview img{max-width:100%;max-height:100%;border-radius:8px}
+@media(max-width:860px){
+  .twt{margin:-18px -16px 0;max-width:none;border-left:0;border-right:0}
+  .twh{top:51px}
+}
 </style>
 </head>
 <body>
@@ -2660,11 +2730,13 @@ let COM = { posts: [], proximo: '', anexos: [], carregando: false, abertos: {} }
 const IMGS = new Map();   // id da imagem -> endereço local já carregado
 
 const comTempo = iso => {
-  const s = (Date.now() - new Date(iso).getTime()) / 1000;
+  const s = (Date.now() - new Date(iso).getTime()) / 1000, d = new Date(iso);
   if (s < 60) return 'agora';
   if (s < 3600) return Math.floor(s / 60) + ' min';
   if (s < 86400) return Math.floor(s / 3600) + ' h';
-  return new Date(iso).toLocaleDateString('pt-BR');
+  const o = { day: 'numeric', month: 'short' };
+  if (d.getFullYear() !== new Date().getFullYear()) o.year = 'numeric';
+  return d.toLocaleDateString('pt-BR', o);
 };
 async function comApi(acao, dados) {
   const { data, error } = await sb.functions.invoke('comunidade', { body: { acao, dados: dados || {} } });
@@ -2707,17 +2779,26 @@ async function comprimir(file) {
 }
 
 function telaCom() {
-  COM = { posts: [], proximo: '', anexos: [], carregando: false, abertos: {} };
-  $('ct').innerHTML = `<section class="cmp"><textarea id="cm_txt" rows="3" maxlength="2000" placeholder="Compartilhe algo com a equipe…"></textarea>
-    <div id="cm_prev" class="cprev"></div><p class="err" id="cm_err"></p>
-    <div class="acts" style="margin-top:10px"><button class="sm sec" onclick="$('cm_f').click()">+ Foto</button>
-    <input id="cm_f" type="file" accept="image/*" multiple hidden onchange="comEscolher(this)"><button class="sm" id="cm_pb" onclick="comPublicar()">Publicar</button></div></section>
-    <div id="cm_feed"></div><div id="cm_mais" style="text-align:center;margin:12px 0"></div>`;
+  COM = { posts: [], proximo: '', anexos: [], carregando: false, abertos: {}, enviando: false };
+  $('ct').innerHTML = `<div class="twt"><div class="twh">Comunidade</div>
+    <div class="tcomp">${avatar(EU.nome, 48, FOTOS[EU.id])}<div class="tcb">
+      <textarea id="cm_txt" rows="1" maxlength="2000" placeholder="O que está acontecendo?" oninput="comAuto(this);comBtn()"></textarea>
+      <div id="cm_prev" class="cprev"></div><p class="err" id="cm_err"></p>
+      <div class="tcbar"><button class="tib" aria-label="Adicionar foto" title="Adicionar foto" onclick="$('cm_f').click()">${twi('img', 22)}</button>
+      <input id="cm_f" type="file" accept="image/*" multiple hidden onchange="comEscolher(this)">
+      <button class="tpost" id="cm_pb" onclick="comPublicar()" disabled>Publicar</button></div></div></div>
+    <div id="cm_feed"></div><div id="cm_mais"></div></div>`;
   comCarregar(true);
+}
+function comAuto(el) { el.style.height = 'auto'; el.style.height = Math.min(el.scrollHeight, 300) + 'px'; }
+function comBtn() {
+  const b = $('cm_pb'), t = $('cm_txt'); if (!b || !t) return;
+  b.disabled = COM.enviando || (!t.value.trim() && !COM.anexos.length);
 }
 function comPrev() {
   const el = $('cm_prev'); if (!el) return;
   el.innerHTML = COM.anexos.map((a, i) => `<div class="cpv"><img src="${a.prev}" alt=""><button aria-label="Tirar foto" onclick="comTirar(${i})">×</button></div>`).join('');
+  comBtn();
 }
 function comTirar(i) { const a = COM.anexos.splice(i, 1)[0]; if (a) URL.revokeObjectURL(a.prev); comPrev(); }
 async function comEscolher(el) {
@@ -2735,7 +2816,7 @@ async function comEscolher(el) {
 async function comPublicar() {
   const txt = $('cm_txt').value.trim();
   if (!txt && !COM.anexos.length) return nota('cm_err', 'Escreva algo ou anexe uma foto.');
-  const b = $('cm_pb'); b.disabled = true; nota('cm_err', COM.anexos.length ? 'Enviando fotos…' : '', true);
+  const b = $('cm_pb'); COM.enviando = true; b.disabled = true; nota('cm_err', COM.anexos.length ? 'Enviando fotos…' : '', true);
   try {
     for (const a of COM.anexos) {
       if (a.id) continue;   // já enviada numa tentativa anterior
@@ -2744,10 +2825,10 @@ async function comPublicar() {
     }
     await comApi('publicar', { texto: txt, midias: COM.anexos.map(a => a.id) });
     COM.anexos.forEach(a => URL.revokeObjectURL(a.prev)); COM.anexos = [];
-    $('cm_txt').value = ''; comPrev(); nota('cm_err', '');
+    $('cm_txt').value = ''; comAuto($('cm_txt')); comPrev(); nota('cm_err', '');
     await comCarregar(true);
   } catch (e) { nota('cm_err', msg(e)); }
-  b.disabled = false;
+  COM.enviando = false; comBtn();
 }
 
 async function comCarregar(reset) {
@@ -2760,19 +2841,49 @@ async function comCarregar(reset) {
   } catch (e) { nota('gerr', msg(e)); }
   COM.carregando = false;
 }
-const comAcoes = p => `<button class="sm sec ${p.curti ? 'on' : ''}" onclick="comCurtir('${p.id}')">${p.curti ? '♥' : '♡'} ${p.curtidas}</button><button class="sm sec" onclick="comComents('${p.id}')">Comentários ${p.comentarios}</button>`;
-const comCard = p => `<section class="cpost" id="cp_${p.id}">
-  <div class="chd">${avatar(p.autor_nome, 40, FOTOS[p.autor_id])}<div class="cwho"><b>${esc(p.autor_nome)}</b><div class="meta">${comTempo(p.criado_em)}</div></div>${p.pode_apagar ? `<button class="sm bad" onclick="comApagar('${p.id}')">Apagar</button>` : ''}</div>
-  ${p.texto ? `<div class="txt">${esc(p.texto)}</div>` : ''}
+const TWI = {
+  resp: '<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/>',
+  cur: '<path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21.2l7.8-7.7 1-1.1a5.5 5.5 0 0 0 0-7.8z"/>',
+  img: '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/>',
+  lixo: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>'
+};
+const twi = (k, px, cheio) => `<svg viewBox="0 0 24 24" width="${px || 19}" height="${px || 19}" fill="${cheio ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${TWI[k]}</svg>`;
+const TWI_MAIS = '<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>';
+
+// Texto da publicação: links em azul e #hashtags destacadas (tudo já escapado antes).
+const twTexto = t => esc(t).replace(/(https?:\/\/(?:(?!&quot;|&#39;|&lt;|&gt;)\S)+)|(^|[\s(])(#[\p{L}\p{N}_]+)/gu, (m, url, pre, tag) => {
+  if (url) {
+    const f = url.match(/[.,:!?)]+$/), fim = f ? f[0] : '', u = fim ? url.slice(0, -fim.length) : url;
+    return `<a href="${u}" target="_blank" rel="noopener noreferrer nofollow">${u}</a>${fim}`;
+  }
+  return pre + `<span class="hs">${tag}</span>`;
+});
+
+const comAcoes = p => `<button class="ta ta-r" aria-label="Comentários" onclick="comComents('${p.id}')"><span class="ti">${twi('resp', 18)}</span><span class="n">${p.comentarios || ''}</span></button><button class="ta ta-l ${p.curti ? 'on' : ''}" aria-label="${p.curti ? 'Descurtir' : 'Curtir'}" onclick="comCurtir('${p.id}')"><span class="ti">${twi('cur', 18, p.curti)}</span><span class="n">${p.curtidas || ''}</span></button>`;
+const comCard = p => `<article class="tw" id="cp_${p.id}">
+  <div class="tw-av">${avatar(p.autor_nome, 48, FOTOS[p.autor_id])}</div>
+  <div class="tw-b"><div class="tw-h"><b class="tw-n">${esc(p.autor_nome)}</b><span class="tw-t">· ${comTempo(p.criado_em)}</span><span class="tw-sp"></span>${p.pode_apagar ? `<span class="tw-mw"><button class="tw-mo" aria-label="Mais opções" onclick="comMenu(event,'${p.id}')">${TWI_MAIS}</button></span>` : ''}</div>
+  ${p.texto ? `<div class="tw-x">${twTexto(p.texto)}</div>` : ''}
   ${p.midias.length ? `<div class="cimgs n${p.midias.length}">${p.midias.map(m => `<button class="cimg" aria-label="Abrir foto" onclick="comAbrirImg('${esc(m.id)}')"><img alt="" data-img="${esc(m.mini || m.id)}"></button>`).join('')}</div>` : ''}
-  <div class="cact">${comAcoes(p)}</div><div id="cc_${p.id}"></div></section>`;
+  <div class="cact">${comAcoes(p)}</div><div id="cc_${p.id}"></div></div></article>`;
 function comDesenhar() {
   const f = $('cm_feed'); if (!f) return;
   COM.abertos = {};
-  f.innerHTML = COM.posts.map(comCard).join('') || '<section><p class="meta">Ainda não há publicações. Seja o primeiro!</p></section>';
-  $('cm_mais').innerHTML = COM.proximo ? '<button class="sec" onclick="comCarregar(false)">Carregar mais</button>' : '';
+  f.innerHTML = COM.posts.map(comCard).join('') || '<div class="tw-empty"><b>Ainda não há publicações</b><p>Seja o primeiro a compartilhar algo com a equipe.</p></div>';
+  $('cm_mais').innerHTML = COM.proximo ? '<button class="tmore" onclick="comCarregar(false)">Mostrar mais publicações</button>' : '';
   comImagens();
 }
+function comMenu(ev, id) {
+  ev.stopPropagation();
+  const w = ev.currentTarget.parentNode, aberto = w.querySelector('.twm');
+  document.querySelectorAll('.twm').forEach(m => m.remove());
+  if (aberto) return;
+  const m = document.createElement('div'); m.className = 'twm';
+  m.innerHTML = `<button onclick="comApagar('${id}')">${twi('lixo', 18)}Apagar publicação</button>`;
+  w.appendChild(m);
+}
+document.addEventListener('click', () => document.querySelectorAll('.twm').forEach(m => m.remove()));
+
 function comAtualiza(id) {
   const p = COM.posts.find(x => x.id === id), el = document.querySelector('#cp_' + id + ' .cact');
   if (p && el) el.innerHTML = comAcoes(p);
@@ -2820,8 +2931,8 @@ async function comComents(id) {
 }
 function comDesenhaComents(id, lista) {
   const box = $('cc_' + id); if (!box) return;
-  box.innerHTML = `<div class="ccs">${lista.map(c => `<div class="cc">${avatar(c.autor_nome, 28, FOTOS[c.autor_id])}<div class="ccb"><b>${esc(c.autor_nome)}</b> <span class="meta">${comTempo(c.criado_em)}</span>${c.pode_apagar ? ` <button class="lnk meta" onclick="comApagarCom('${id}','${c.id}')">apagar</button>` : ''}<div class="txt">${esc(c.texto)}</div></div></div>`).join('') || '<p class="meta">Nenhum comentário ainda.</p>'}
-    <div class="tb" style="margin-top:8px"><input id="cn_${id}" maxlength="500" placeholder="Escreva um comentário…" onkeydown="if(event.key==='Enter')comComentar('${id}')"><button class="sm" onclick="comComentar('${id}')">Enviar</button></div><p class="err" id="ce_${id}"></p></div>`;
+  box.innerHTML = `<div class="ccs">${lista.map(c => `<div class="cc">${avatar(c.autor_nome, 32, FOTOS[c.autor_id])}<div class="ccb"><div class="tw-h"><b class="tw-n">${esc(c.autor_nome)}</b><span class="tw-t">· ${comTempo(c.criado_em)}</span>${c.pode_apagar ? `<button class="tdel" onclick="comApagarCom('${id}','${c.id}')">Apagar</button>` : ''}</div><div class="tw-x">${twTexto(c.texto)}</div></div></div>`).join('') || '<p class="tw-nc">Nenhuma resposta ainda.</p>'}
+    <div class="trc">${avatar(EU.nome, 32, FOTOS[EU.id])}<input id="cn_${id}" maxlength="500" placeholder="Publique sua resposta" onkeydown="if(event.key==='Enter')comComentar('${id}')"><button class="trb" onclick="comComentar('${id}')">Responder</button></div><p class="err" id="ce_${id}"></p></div>`;
 }
 async function comComentar(id) {
   const i = $('cn_' + id), t = i.value.trim(); if (!t) return;
