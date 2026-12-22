@@ -313,10 +313,9 @@ section>.pr.top:first-of-type{border-top:0}
 /* coluna recolhida: fina, com a contagem de cartões numa bolinha */
 .kstrip{flex-basis:40px}
 .kstrip:not([data-grupo])>small{min-width:24px;height:24px;border-radius:99px;background:#fff;border:1px solid var(--line);display:flex;align-items:center;justify-content:center}
-/* grupo recolhido: mais largo, em pilha, com ícone de colunas e a quantidade delas */
+/* grupo recolhido: mais largo, em pilha, com a quantidade de colunas */
 .kstrip[data-grupo]{flex-basis:56px;margin-right:8px;background:#e5e7eb;border:1px solid #c7ccd4;box-shadow:4px 4px 0 -1px #f3f4f6,4px 4px 0 0 #c7ccd4,8px 8px 0 -1px #f3f4f6,8px 8px 0 0 #c7ccd4}
 .kstrip[data-grupo].cor{background:color-mix(in srgb,var(--c) 30%,white);border-color:var(--c);border-top-width:8px;box-shadow:4px 4px 0 -1px color-mix(in srgb,var(--c) 18%,white),4px 4px 0 0 var(--c),8px 8px 0 -1px color-mix(in srgb,var(--c) 10%,white),8px 8px 0 0 var(--c)}
-.kstrip[data-grupo]::before{content:"";width:22px;height:16px;flex:none;border-radius:2px;background:linear-gradient(90deg,#374151 0 6px,transparent 6px 8px,#374151 8px 14px,transparent 14px 16px,#374151 16px)}
 .kstrip[data-grupo] span{text-transform:uppercase;letter-spacing:.06em}
 .kstrip[data-grupo]>small{font-size:.72rem;font-weight:700;color:var(--ink2)}
 .kstrip[data-grupo]>small::after{content:" col."}
