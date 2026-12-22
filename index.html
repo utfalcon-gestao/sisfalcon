@@ -5118,7 +5118,7 @@ telaIni = async function () {
     let k = 0;
     const mostrar = () => {
       const x = proximos[k], n = Math.round((new Date(x.data) - new Date(hojeLocal())) / 864e5);
-      card.innerHTML = `<div class="hc-in"><em>Competição${proximos.length > 1 ? ` · ${k + 1}/${proximos.length}` : ''}</em><b>${n ? (n === 1 ? 'Falta 1 dia' : `Faltam ${n} dias`) : 'É hoje'}</b><span>${esc(x.titulo)}</span></div>`;
+      card.innerHTML = `<div class="hc-in"><span class="hc-t">${esc(x.titulo)}</span><b>${n ? `${n} <small>${n === 1 ? 'dia' : 'dias'}</small>` : 'É hoje'}</b><em>${diaBr(x.data)}</em></div>${proximos.length > 1 ? `<i class="hc-p">${proximos.map((_, q) => `<u class="${q === k ? 'on' : ''}"></u>`).join('')}</i>` : ''}`;
     };
     mostrar();
     if (proximos.length > 1) {
@@ -5132,13 +5132,17 @@ telaIni = async function () {
   await feito;
 };
 document.head.insertAdjacentHTML('beforeend', `<style>
-.hcron{display:flex;flex-direction:column;justify-content:center;width:160px;height:72px;padding:6px 12px;border:0;border-radius:10px;background:#fff;color:var(--ink);text-align:left}
+.hcron{flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;box-sizing:border-box;width:190px;min-height:96px;padding:8px 12px;border:0;border-radius:12px;background:#fff;color:var(--ink);text-align:center;overflow:hidden}
 .hcron:hover{background:#fff}
-.hcron{overflow:hidden}.hc-in{display:flex;flex-direction:column;min-width:0;animation:hcsobe .45s ease-out}
+.hc-in{display:flex;flex-direction:column;align-items:center;gap:2px;width:100%;min-width:0;line-height:1.15;animation:hcsobe .45s ease-out}
+.hc-t{font-size:.78rem;font-weight:700;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hcron b{font-size:1.8rem;color:var(--or);white-space:nowrap}.hcron b small{font-size:.85rem}
+.hcron em{font-style:normal;font-size:.68rem;font-weight:400;color:var(--mut)}
+.hc-p{display:flex;gap:4px}.hc-p u{width:5px;height:5px;border-radius:99px;background:#d1d5db}.hc-p u.on{width:14px;background:var(--or)}
 @keyframes hcsobe{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
 @media(prefers-reduced-motion:reduce){.hc-in{animation:none}}
-.hcron em{font-style:normal;font-size:.68rem;color:var(--mut)}.hcron b{font-size:1.2rem;color:var(--or)}
-.hcron span{font-size:.7rem;font-weight:400;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ferr-kb>.kcol>button+button{margin-left:8px}
+@media(max-width:620px){.hcron{width:100%}}
 @media(min-width:1750px){.hero .hs.com-cron{margin-right:40px}}
 </style>`);
 
