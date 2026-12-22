@@ -363,7 +363,7 @@ section>.pr.top:first-of-type{border-top:0}
   max-width:600px;margin:0 auto;background:#fff;border:1px solid var(--tl);color:var(--tk);
   font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Helvetica,Arial,sans-serif;font-size:15px;line-height:20px}
 .main:has(.twt) .phd{display:none}
-.twh{position:sticky;top:0;z-index:5;background:rgba(255,255,255,.92);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border-bottom:1px solid var(--tl);padding:14px 16px;font-size:20px;line-height:24px;font-weight:800}
+.twh{display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:5;background:rgba(255,255,255,.92);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border-bottom:1px solid var(--tl);padding:14px 16px;font-size:20px;line-height:24px;font-weight:800}
 .twt .err{min-height:0;margin:4px 0 0;font-size:13px}
 .twt .bdg.fb{border:0;box-shadow:none}
 /* caixa de publicar */
@@ -391,6 +391,15 @@ section>.pr.top:first-of-type{border-top:0}
 .tw-h{display:flex;align-items:center;gap:4px;min-height:20px}
 .tw-n{font-weight:700;color:var(--tk);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 .tw-t{color:var(--tg);white-space:nowrap;flex:none}
+.tw-nm,.tw-cg{color:var(--tg);font-weight:400;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.twt button.tapb{background:none;border:0;color:var(--twd);font-size:14px;line-height:20px;font-weight:600;padding:6px 12px;display:flex;align-items:center;gap:6px;border-radius:999px}
+.twt button.tapb:hover{background:var(--twl)}
+.tap{padding:20px 16px 24px}
+.tap h2{display:block;margin:0 0 6px;font-size:20px;line-height:24px;font-weight:800}
+.tap p{margin:0 0 12px;color:var(--tg)}
+.tap p.err{color:var(--err);margin:8px 0 0}
+.tap label{margin-top:4px}
+.tap-prev{display:flex;gap:12px;margin:16px 0 4px;padding:12px;border:1px solid var(--tl);border-radius:12px;background:#f5f8fa}
 .tw-sp{flex:1}
 .tw-mw{position:relative;flex:none;margin:-6px -8px 0 0}
 .twt button.tw-mo{background:transparent;color:var(--tg);border:0;padding:6px 8px;border-radius:50%;display:flex}
@@ -2815,9 +2824,50 @@ async function comprimir(file) {
   } finally { URL.revokeObjectURL(url); }
 }
 
-async function telaCom() {
+// Apelidos (tabela comunidade_apelidos no Supabase) e dados dos membros (nome completo e cargo).
+let APEL = {}, CDIR = {};
+async function comPerfil() {
+  const [a, d] = await Promise.all([sb.from('comunidade_apelidos').select('membro_id,apelido'), sb.rpc('diretorio')]);
+  if (a.error) throw a.error;
+  APEL = {}; (a.data || []).forEach(x => { APEL[x.membro_id] = x.apelido; });
+  CDIR = {}; (d.data || []).forEach(m => { CDIR[m.id] = m; });
+  if (!CDIR[EU.id]) CDIR[EU.id] = EU;
+}
+// Apelido em negrito, depois o nome completo e o cargo em cinza.
+const comQuem = (id, nome) => {
+  const ap = APEL[id], m = CDIR[id], full = (m && m.nome) || nome, cg = m ? nomeCargo(m) : '';
+  return `<b class="tw-n">${esc(ap || full)}</b>${ap && ap !== full ? `<span class="tw-nm">${esc(full)}</span>` : ''}${cg ? `<span class="tw-cg">· ${esc(cg)}</span>` : ''}`;
+};
+
+function comApelidoTela(editando) {
+  $('ct').innerHTML = `<div class="twt"><div class="twh"><span>${editando ? 'Alterar apelido' : 'Antes de entrar'}</span></div>
+    <div class="tap"><h2>${editando ? 'Seu apelido na Comunidade' : 'Escolha seu apelido'}</h2>
+    <p>Ele aparece em destaque nas suas publicações. Seu nome completo e seu cargo aparecem ao lado, em cinza, para todo mundo saber quem é.</p>
+    <label for="ap_i">Apelido (de 2 a 30 caracteres)</label>
+    <input id="ap_i" maxlength="30" autocomplete="off" value="${esc(APEL[EU.id] || '')}" oninput="comApelidoPrev()" onkeydown="if(event.key==='Enter')comApelidoSalvar($('ap_b'))">
+    <div class="tap-prev">${avatar(EU.nome, 48, FOTOS[EU.id])}<div style="min-width:0;flex:1"><div class="tw-h"><b class="tw-n" id="ap_pn"></b><span class="tw-nm">${esc(EU.nome)}</span><span class="tw-cg">· ${esc(nomeCargo(EU))}</span></div>
+      <div class="tw-x">É assim que suas publicações vão aparecer.</div></div></div>
+    <p class="err" id="ap_e"></p>
+    <div class="rtf">${editando ? '<button class="tcan" onclick="telaCom()">Cancelar</button>' : ''}<button class="tpost" id="ap_b" onclick="comApelidoSalvar(this)">${editando ? 'Salvar' : 'Salvar e entrar'}</button></div></div></div>`;
+  comApelidoPrev(); $('ap_i').focus();
+}
+function comApelidoPrev() { const v = $('ap_i').value.replace(/\s+/g, ' ').trim(); $('ap_pn').textContent = v || EU.nome; }
+async function comApelidoSalvar(b) {
+  const v = $('ap_i').value.replace(/\s+/g, ' ').trim();
+  if (v.length < 2) return nota('ap_e', 'Use pelo menos 2 caracteres.');
+  b.disabled = true;
+  const r = await sb.from('comunidade_apelidos').upsert({ membro_id: EU.id, apelido: v }, { onConflict: 'membro_id' });
+  if (r.error) { b.disabled = false; return nota('ap_e', r.error.code === '23505' ? 'Esse apelido já está em uso. Escolha outro.' : 'Não consegui salvar: ' + msg(r.error)); }
+  APEL[EU.id] = v; telaCom();
+}
+
+async function telaCom(editar) {
   COM = { posts: [], proximo: '', anexos: [], carregando: false, abertos: {}, enviando: false };
-  $('ct').innerHTML = `<div class="twt"><div class="twh">Comunidade</div>
+  $('ct').innerHTML = '<div class="twt"><div class="twh"><span>Comunidade</span></div></div>';
+  try { await comPerfil(); } catch (e) { return nota('gerr', 'Não consegui abrir a Comunidade: ' + msg(e)); }
+  if (ABA !== 'com') return;
+  if (editar === true || !APEL[EU.id]) return comApelidoTela(editar === true);
+  $('ct').innerHTML = `<div class="twt"><div class="twh"><span>Comunidade</span><button class="tapb" onclick="telaCom(true)" title="Alterar meu apelido">${twi('ed', 15)}Apelido</button></div>
     <div class="tcomp">${avatar(EU.nome, 48, FOTOS[EU.id])}<div class="tcb">
       <textarea id="cm_txt" rows="1" maxlength="2000" placeholder="O que está acontecendo?" oninput="comAuto(this);comBtn()"></textarea>
       <div id="cm_prev" class="cprev"></div><p class="err" id="cm_err"></p>
@@ -2884,6 +2934,7 @@ const TWI = {
   resp: '<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/>',
   cur: '<path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21.2l7.8-7.7 1-1.1a5.5 5.5 0 0 0 0-7.8z"/>',
   rt: '<path d="M17 1l4 4-4 4"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><path d="M7 23l-4-4 4-4"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/>',
+  ed: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>',
   img: '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/>',
   lixo: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>'
 };
@@ -2902,10 +2953,10 @@ const twTexto = t => esc(t).replace(/(https?:\/\/(?:(?!&quot;|&#39;|&lt;|&gt;)\S
 const comAcoes = p => `<button class="ta ta-r" aria-label="Comentários" onclick="comComents('${p.id}')"><span class="ti">${twi('resp', 18)}</span><span class="n">${p.comentarios || ''}</span></button><button class="ta ta-t" aria-label="Retweetar com comentário" title="Retweetar com comentário" onclick="comRT('${p.id}')"><span class="ti">${twi('rt', 18)}</span><span class="n">${p.retweets || ''}</span></button><button class="ta ta-l ${p.curti ? 'on' : ''}" aria-label="${p.curti ? 'Descurtir' : 'Curtir'}" onclick="comCurtir('${p.id}')"><span class="ti">${twi('cur', 18, p.curti)}</span><span class="n">${p.curtidas || ''}</span></button>`;
 // Publicação citada dentro de outra (retweet com comentário). x pode ser uma publicação ou o objeto "cita".
 const comEmbed = x => x.apagada ? '<div class="twe twe-x">Esta publicação não está mais disponível.</div>'
-  : `<div class="twe"><div class="tw-h">${avatar(x.autor_nome, 20, FOTOS[x.autor_id])}<b class="tw-n">${esc(x.autor_nome)}</b><span class="tw-t">· ${comTempo(x.criado_em)}</span></div>${x.texto ? `<div class="tw-x">${twTexto(x.texto)}</div>` : ''}${x.midias && x.midias.length ? `<img class="twe-i" alt="" data-img="${esc(x.midias[0].mini || x.midias[0].id)}">` : ''}</div>`;
+  : `<div class="twe"><div class="tw-h">${avatar(x.autor_nome, 20, FOTOS[x.autor_id])}${comQuem(x.autor_id, x.autor_nome)}<span class="tw-t">· ${comTempo(x.criado_em)}</span></div>${x.texto ? `<div class="tw-x">${twTexto(x.texto)}</div>` : ''}${x.midias && x.midias.length ? `<img class="twe-i" alt="" data-img="${esc(x.midias[0].mini || x.midias[0].id)}">` : ''}</div>`;
 const comCard = p => `<article class="tw" id="cp_${p.id}">
   <div class="tw-av">${avatar(p.autor_nome, 48, FOTOS[p.autor_id])}</div>
-  <div class="tw-b"><div class="tw-h"><b class="tw-n">${esc(p.autor_nome)}</b><span class="tw-t">· ${comTempo(p.criado_em)}</span><span class="tw-sp"></span>${p.pode_apagar ? `<span class="tw-mw"><button class="tw-mo" aria-label="Mais opções" onclick="comMenu(event,'${p.id}')">${TWI_MAIS}</button></span>` : ''}</div>
+  <div class="tw-b"><div class="tw-h">${comQuem(p.autor_id, p.autor_nome)}<span class="tw-t">· ${comTempo(p.criado_em)}</span><span class="tw-sp"></span>${p.pode_apagar ? `<span class="tw-mw"><button class="tw-mo" aria-label="Mais opções" onclick="comMenu(event,'${p.id}')">${TWI_MAIS}</button></span>` : ''}</div>
   ${p.texto ? `<div class="tw-x">${twTexto(p.texto)}</div>` : ''}
   ${p.midias.length ? `<div class="cimgs n${p.midias.length}">${p.midias.map(m => `<button class="cimg" aria-label="Abrir foto" onclick="comAbrirImg('${esc(m.id)}')"><img alt="" data-img="${esc(m.mini || m.id)}"></button>`).join('')}</div>` : ''}
   ${p.cita ? comEmbed(p.cita) : ''}
@@ -2993,7 +3044,7 @@ async function comComents(id) {
 }
 function comDesenhaComents(id, lista) {
   const box = $('cc_' + id); if (!box) return;
-  box.innerHTML = `<div class="ccs">${lista.map(c => `<div class="cc">${avatar(c.autor_nome, 32, FOTOS[c.autor_id])}<div class="ccb"><div class="tw-h"><b class="tw-n">${esc(c.autor_nome)}</b><span class="tw-t">· ${comTempo(c.criado_em)}</span>${c.pode_apagar ? `<button class="tdel" onclick="comApagarCom('${id}','${c.id}')">Apagar</button>` : ''}</div><div class="tw-x">${twTexto(c.texto)}</div></div></div>`).join('') || '<p class="tw-nc">Nenhuma resposta ainda.</p>'}
+  box.innerHTML = `<div class="ccs">${lista.map(c => `<div class="cc">${avatar(c.autor_nome, 32, FOTOS[c.autor_id])}<div class="ccb"><div class="tw-h">${comQuem(c.autor_id, c.autor_nome)}<span class="tw-t">· ${comTempo(c.criado_em)}</span>${c.pode_apagar ? `<button class="tdel" onclick="comApagarCom('${id}','${c.id}')">Apagar</button>` : ''}</div><div class="tw-x">${twTexto(c.texto)}</div></div></div>`).join('') || '<p class="tw-nc">Nenhuma resposta ainda.</p>'}
     <div class="trc">${avatar(EU.nome, 32, FOTOS[EU.id])}<input id="cn_${id}" maxlength="500" placeholder="Publique sua resposta" onkeydown="if(event.key==='Enter')comComentar('${id}')"><button class="trb" onclick="comComentar('${id}')">Responder</button></div><p class="err" id="ce_${id}"></p></div>`;
 }
 async function comComentar(id) {
