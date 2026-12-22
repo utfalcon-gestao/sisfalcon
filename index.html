@@ -826,7 +826,7 @@ div.cd.sel{border-color:var(--or);box-shadow:0 0 0 2px var(--or)}
 /* cartão de tarefas: duas colunas centralizadas */
 .hero .ht{display:flex;flex-direction:row;align-items:center;gap:12px;padding:8px 10px}.ht-e{flex:0 0 132px;display:flex;flex-direction:column;gap:6px}.ht-e .ht-l{flex-direction:column;align-items:flex-start;gap:3px;white-space:nowrap}
 .ht .ht-s{flex:1;display:flex;gap:5px}.ht .st{flex:1 1 0;min-width:0;height:56px;padding:0;align-items:center;font-size:.66rem}
-@media(min-width:1750px){.hero .ht{width:470px}}
+@media(min-width:1750px){.hero .ht{width:530px}}
 @media(max-width:620px){.hero .ht{flex-direction:column;align-items:stretch;height:auto}.ht-e{flex:none}.ht-e .ht-l{flex-direction:row;justify-content:space-between}.ht .st{height:auto;padding:4px}.ht .st.zero,.ht .st.ok{display:none}}
 .lin{display:flex;gap:6px;margin-bottom:6px}.lin input{flex:1;margin:0}.marcas{display:flex;flex-wrap:wrap;gap:6px;max-height:170px;overflow:auto;margin-top:8px}.marcas label{display:flex;gap:6px;align-items:center;margin:0;padding:4px 10px;border:1px solid var(--line);border-radius:99px;font-weight:500}.marcas input{width:auto;margin:0}
 /* login */
@@ -1775,10 +1775,11 @@ async function iniTarefas() {
   const hist = abertas.length ? await sb.from('kanban_atividades').select('cartao_id,acao,criado_em').in('cartao_id', abertas).order('criado_em', { ascending: false }) : {};
   const vistos = new Set();   // vale o último passo da conclusão de cada tarefa
   const devolvidas = (hist.data || []).filter(h => /conclu/.test(h.acao) && !vistos.has(h.cartao_id) && vistos.add(h.cartao_id) && h.acao === 'conclusao_devolvida').length;
+  const reprovadas = (await sb.from('kanban_reprovacoes').select('id').eq('membro_id', EU.id)).data?.length || 0;
   const st = (n, nome, cls) => `<span class="st ${n ? cls : 'zero'}"><b>${n}</b>${nome}</span>`;
   return `<button class="ht" onclick="irPara('tar')"><span class="ht-e"><span class="ht-l"><b>Minhas tarefas</b><em>${total - feitas} em aberto</em></span>
     <span class="ht-p"><span class="kprog"><i style="width:${pct}%"></i></span>${pct}%</span></span>
-    <span class="ht-s">${st(feitas, 'concluídas', 'ok')}${st(vencidas, 'atrasadas', 'ruim')}${st(em24, 'vencem 24h', 'logo')}${st(devolvidas, 'devolvidas', 'ruim')}</span></button>`;
+    <span class="ht-s">${st(feitas, 'concluídas', 'ok')}${st(vencidas, 'atrasadas', 'ruim')}${st(em24, 'vencem 24h', 'logo')}${st(devolvidas, 'devolvidas', 'ruim')}${st(reprovadas, 'reprovadas', 'ruim')}</span></button>`;
 }
 
 async function iniPendencias() {
@@ -3091,7 +3092,7 @@ async function abrirMinha(id, codigo) {
   if (!['tar', 'ini'].includes(ABA) || ARA !== area) return;
   const erro = c.error || k.error || d.error || e.error || ce.error;
   if (erro) return nota('gerr', msg(erro));
-  QCOL = c.data || []; QCAR = (k.data || []).filter(x => !x.arquivado_em && !x.modelo);
+  QCOL = c.data || []; QCAR = k.data || [];
   if (ehConv(a)) QCAR = QCAR.filter(x => MEUS.has(x.id) || x.responsavel === EU.id || (x.participantes || []).includes(EU.id));
   QDIR = d.data || [];
   QMEM = QDIR.filter(m => kanbanResponsavelElegivel(m, a)).sort((x, y) => x.nome.localeCompare(y.nome, 'pt-BR'));
@@ -3433,7 +3434,7 @@ function abrirCartao(id, col) {
     ${!anotacao && x.conclusao_observacao ? `<div class="kdetail-note"><b>Orientação ${areaAtual()?.interno ? 'da gestão' : 'do coordenador'}:</b><div>${esc(x.conclusao_observacao)}</div></div>` : ''}
     ${anotacao ? '' : `<div id="kchk">${htmlChecklist(x)}</div>`}
     ${linkOk(x.link) ? `<div class="kdetail-link"><b>Link relacionado</b><a class="btnl sm sec" href="${esc(x.link)}" target="_blank" rel="noopener noreferrer">Abrir link em nova aba</a><div class="meta kdetail-url">${esc(x.link)}</div></div>` : ''}
-    ${(podeIniciar || podeSolicitar || podeDecidir || podeReclassificar) ? `<div class="kactions">${podeIniciar ? `<button class="sm sec" onclick="kanbanIniciarTarefa('${id}')">Iniciar tarefa</button>` : ''}${podeSolicitar ? `<button class="sm" onclick="kanbanSolicitarConclusao('${id}')">${conclusaoDireta ? 'Concluir tarefa' : 'Solicitar conclusão'}</button>` : ''}${podeDecidir ? `<button class="sm" onclick="kanbanDecidirConclusao('${id}',true)">Aprovar conclusão</button><button class="sm bad" onclick="kanbanDecidirConclusao('${id}',false)">Devolver para ajustes</button>` : ''}</div>` : ''}
+    ${(podeIniciar || podeSolicitar || podeDecidir || podeReclassificar) ? `<div class="kactions">${podeIniciar ? `<button class="sm sec" onclick="kanbanIniciarTarefa('${id}')">Iniciar tarefa</button>` : ''}${podeSolicitar ? `<button class="sm" onclick="kanbanSolicitarConclusao('${id}')">${conclusaoDireta ? 'Concluir tarefa' : 'Solicitar conclusão'}</button>` : ''}${podeDecidir ? `<button class="sm" onclick="kanbanDecidirConclusao('${id}',true)">Aprovar conclusão</button><button class="sm bad" onclick="kanbanDecidirConclusao('${id}',false)">Devolver para ajustes</button><button class="sm sec" onclick="kanbanReprovar('${id}')">Reprovar e delegar</button>` : ''}</div>` : ''}
     ${podeReclassificar ? `<div class="kstatus-actions"><span class="meta" style="width:100%">Atualizar status da equipe:</span>${x.status !== 'pendente' ? `<button class="sm sec" onclick="kanbanGerenciarStatus('${id}','pendente')">Marcar A fazer</button>` : ''}${x.status !== 'em_andamento' ? `<button class="sm sec" onclick="kanbanGerenciarStatus('${id}','em_andamento')">Marcar Em andamento</button>` : ''}</div>` : ''}
     ${ed && QCOL.length > 1 ? `<label for="kq_mover">Mover para</label><select id="kq_mover" onchange="moverPara('${id}', this)">${QCOL.map(c => `<option value="${c.id}" ${c.id === x.coluna_id ? 'selected' : ''}>${esc(c.nome)}</option>`).join('')}</select>` : ''}
     <details class="kativ" ontoggle="if(this.open)atvCarregar('${id}')"><summary>Atividades</summary><div id="kativ"></div></details>
@@ -3567,6 +3568,30 @@ async function kanbanSolicitarConclusao(id) {
   QF = null; await telaArea();
   nota('gerr', conclusaoDireta ? 'Tarefa concluída e aprovada automaticamente.' : 'Conclusão enviada para aprovação.', true);
 }
+async function kanbanReprovar(id) {
+  const c = await sb.from('kanban_cartoes').select('responsavel,participantes,reprovados').eq('id', id).single();
+  if (c.error) return nota('gerr', 'Não consegui abrir a reprovação (o reprovar.sql já foi rodado?): ' + msg(c.error));
+  const d = document.createElement('div'); d.className = 'jan';
+  d.innerHTML = `<section><h3>Reprovar e delegar</h3><label for="rp_q">Novo responsável</label><select id="rp_q"><option value="">Escolha…</option>${QMEM.filter(m => m.id !== c.data.responsavel).map(m => `<option value="${m.id}">${esc(m.nome)}</option>`).join('')}</select>
+    <label for="rp_m">Motivo</label><textarea id="rp_m" rows="3"></textarea><p class="err" id="rp_e" role="alert"></p><div class="acts"><button class="bad" id="rp_ok">Reprovar</button><button class="sec" id="rp_x">Cancelar</button></div></section>`;
+  document.body.append(d);
+  $('rp_x').onclick = () => d.remove();
+  $('rp_ok').onclick = async () => {
+    const novo = $('rp_q').value, motivo = $('rp_m').value.trim();
+    if (!novo || !motivo) return nota('rp_e', 'Escolha o novo responsável e escreva o motivo.');
+    $('rp_ok').disabled = true;
+    // a devolução confere a permissão e grava o motivo no histórico; depois a tarefa troca de dono
+    const dv = await sb.rpc('kanban_decidir_conclusao', { p_cartao: id, p_aprovar: false, p_observacao: 'Reprovada: ' + motivo });
+    if (dv.error) { $('rp_ok').disabled = false; return nota('rp_e', msg(dv.error)); }
+    const antigo = c.data.responsavel;
+    const up = await sb.from('kanban_cartoes').update({ responsavel: novo, participantes: (c.data.participantes || []).filter(x => x !== antigo && x !== novo),
+      reprovados: [...new Set([...(c.data.reprovados || []), antigo].filter(Boolean))] }).eq('id', id).select('id');
+    d.remove(); QF = null; await telaArea();
+    const falhou = up.error || !up.data?.length;
+    nota('gerr', falhou ? 'A tarefa foi devolvida, mas não consegui trocar o responsável. Troque pelo cartão.' : 'Tarefa reprovada e delegada.', !falhou);
+  };
+}
+
 async function kanbanDecidirConclusao(id, aprovar) {
   let observacao = '';
   if (aprovar) {
@@ -4613,7 +4638,7 @@ const hojeLocal = () => new Date().toLocaleDateString('en-CA');
 // Data da cobrança em vigor, conforme a repetição escolhida.
 function cicloDe(c) {
   const ini = new Date(c.criado_em), criado = ini.toLocaleDateString('en-CA'), hoje = hojeLocal(), y = +hoje.slice(0, 4);
-  if (c.datas?.length) return [y - 1, y].flatMap(a => c.datas.map(d => a + '-' + d)).filter(d => d <= hoje && d >= criado).sort().pop() || null;
+  if (c.datas?.length) return [y - 1, y].flatMap(a => c.datas.map(d => d.length > 5 ? d : a + '-' + d)).filter(d => d <= hoje && d >= criado).sort().pop() || null;
   const dia = new Date(hoje + 'T12:00'), base = new Date(criado + 'T12:00'), passo = { semanal: 7, quinzenal: 14 }[c.repetir];
   if (passo) { base.setDate(base.getDate() + Math.floor(Math.round((dia - base) / 864e5) / passo) * passo); return base.toLocaleDateString('en-CA'); }
   if (c.repetir !== 'mensal') return criado;
@@ -4672,23 +4697,32 @@ async function verAvisos() {
   document.body.append(d);
 }
 
-const REPETE = { nunca: 'Não repetir', semanal: 'Toda semana', quinzenal: 'A cada 2 semanas', mensal: 'Todo mês', datas: 'Em datas escolhidas (todo ano)' };
+const REPETE = { nunca: 'Não repetir', semanal: 'Toda semana', quinzenal: 'A cada 2 semanas', mensal: 'Todo mês', datas: 'Todo ano (dia e mês)', periodico: 'Periódico (datas com ano)' };
 const unicos = l => [...new Set(l.filter(Boolean))].sort();
-let FMEM = [];
+let FMEM = [], FAVS = [], FEDIT = null;
+const MESES_F = ['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+function maisData(md = '01-01') {
+  const p = md.split('-').map(Number), [m, d] = p.slice(-2), ano = p.length > 2 ? p[0] : new Date().getFullYear(), x = document.createElement('div'); x.className = 'lin';
+  x.innerHTML = `<select aria-label="Dia">${Array.from({ length: 31 }, (_, i) => `<option ${i + 1 === d ? 'selected' : ''}>${String(i + 1).padStart(2, '0')}</option>`).join('')}</select>
+    <select aria-label="Mês">${MESES_F.map((n, i) => `<option value="${String(i + 1).padStart(2, '0')}" ${i + 1 === m ? 'selected' : ''}>${n}</option>`).join('')}</select><button type="button" class="sm sec" aria-label="Remover">×</button>`;
+  x.lastElementChild.onclick = () => x.remove();
+  if ($('fr').value === 'periodico') x.lastElementChild.insertAdjacentHTML('beforebegin', `<input type="number" aria-label="Ano" min="2026" max="2100" value="${ano}">`);
+  $('fd').append(x);
+}
 async function telaFerramentas() {
   const alvo = $('ct');
   const [a, m, o] = await Promise.all([sb.from('comunicados').select('*').eq('ativo', true).order('criado_em', { ascending: false }),
     sb.from('membros').select('id,nome,gerencia,area').eq('ativo', true).order('nome'), sb.from('comunicado_oks').select('comunicado_id,membro_id,ciclo')]);
   if (!alvo.isConnected) return;
   if (a.error) { alvo.innerHTML = abasArea() + '<section><p class="err">Falta rodar o SQL das ferramentas no Supabase.</p></section>'; return; }
-  FMEM = m.data || [];
+  FMEM = m.data || []; FAVS = a.data || [];
   const item = c => {
     const ciclo = cicloDe(c), quem = FMEM.filter(x => paraMim(c, x));
     const falta = quem.filter(x => !(o.data || []).some(y => y.comunicado_id === c.id && y.membro_id === x.id && y.ciclo === ciclo));
     return `<div class="item"><div class="top"><b>${esc(c.titulo)}</b><span class="tag">${c.tipo === 'dados' ? 'Atualizar dados' : 'Aviso'}</span></div>
-      <p class="meta">${c.datas?.length ? 'Todo ano em ' + c.datas.map(d => d.split('-').reverse().join('/')).join(', ') : REPETE[c.repetir] || REPETE.nunca} · ${ciclo ? `${quem.length - falta.length} de ${quem.length} confirmaram` : 'aguardando a primeira data'}</p>
+      <p class="meta">${c.datas?.length ? (c.datas[0].length > 5 ? 'Periódico: ' : 'Todo ano em ') + c.datas.map(d => d.split('-').reverse().join('/')).join(', ') : REPETE[c.repetir] || REPETE.nunca} · ${ciclo ? `${quem.length - falta.length} de ${quem.length} confirmaram` : 'aguardando a primeira data'}</p>
       ${ciclo && falta.length ? `<details><summary>Quem falta</summary><p class="meta">${falta.map(x => esc(x.nome)).join(', ')}</p></details>` : ''}
-      <div class="acts"><button class="sm sec" onclick="encerrarAviso('${c.id}')">Encerrar</button></div></div>`;
+      <div class="acts"><button class="sm sec" onclick="novoAviso('${c.id}')">Editar aviso</button><button class="sm sec" onclick="encerrarAviso('${c.id}')">Encerrar</button></div></div>`;
   };
   alvo.innerHTML = abasArea() + `<section><div class="top"><h3>Avisos e cobranças</h3><button class="sm" onclick="novoAviso()">+ Novo aviso</button></div>${(a.data || []).map(item).join('') || '<p class="meta">Nenhum aviso ativo.</p>'}</section><div id="fj" class="jan"></div>`;
 }
@@ -4703,32 +4737,44 @@ function marcarPublico() {
     : p === 'area' ? unicos(AREAS.map(x => x.area).filter(x => !x.startsWith('__'))).map(x => [x, x]) : p === 'pessoas' ? FMEM.map(x => [x.id, x.nome]) : [];
   $('fm').innerHTML = l.map(([v, n]) => `<label><input type="checkbox" value="${esc(v)}">${esc(n)}</label>`).join('');
 }
-function novoAviso() {
+function novoAviso(id) {
+  const c = FEDIT = FAVS.find(x => x.id === id) || null;
   const lista = (id, rotulo, tipo, dica, botao) => `<label>${rotulo}</label><div id="${id}"></div><button type="button" class="sm sec" onclick="maisLinha('${id}','${tipo}','${dica}')">+ ${botao}</button>`;
-  $('fj').innerHTML = `<section><h3>Novo aviso</h3><form id="fa">
+  $('fj').innerHTML = `<section><h3>${c ? 'Editar aviso' : 'Novo aviso'}</h3><form id="fa">
     <label for="ft">Tipo</label><select id="ft" onchange="$('fbt').hidden = this.value === 'dados'"><option value="aviso">Aviso</option><option value="dados">Atualização obrigatória de dados</option></select>
     <label for="f1">Título</label><input id="f1" required maxlength="120">
     <label for="f2">Descrição</label><textarea id="f2" rows="3"></textarea>
     ${lista('fl', 'Links', 'url', 'https://…', 'Link')}${lista('fc', 'Checklist', 'text', 'Item', 'Item')}
-    <label for="fr">Repetição</label><select id="fr" onchange="$('fdt').hidden = this.value !== 'datas'">${Object.entries(REPETE).map(([v, n]) => `<option value="${v}">${n}</option>`).join('')}</select>
-    <div id="fdt" hidden>${lista('fd', 'Datas (o ano é ignorado)', 'date', 'Data', 'Data')}</div>
+    <label for="fr">Repetição</label><select id="fr" onchange="$('fdt').hidden = !['datas','periodico'].includes(this.value); $('fd').innerHTML = ''">${Object.entries(REPETE).map(([v, n]) => `<option value="${v}">${n}</option>`).join('')}</select>
+    <div id="fdt" hidden><label>Datas</label><div id="fd"></div><button type="button" class="sm sec" onclick="maisData()">+ Data</button></div>
     <label for="fp">Para quem</label><select id="fp" onchange="marcarPublico()"><option value="todos">Todos</option><option value="gerencia">Por gerência</option><option value="area">Por área</option><option value="pessoas">Pessoas específicas</option></select><div id="fm" class="marcas"></div>
     <div id="fbt"><label class="chk"><input type="checkbox" id="fo" checked> Confirmação obrigatória (bloqueia o sistema até confirmar)</label>
       <label for="fb">Texto do botão</label><input id="fb" list="fbs" maxlength="24" value="OK"><datalist id="fbs"><option value="OK"><option value="Beleza"><option value="Feito"><option value="Li e concordo"><option value="Já enviei"></datalist></div>
-    <p class="err" id="fe" role="alert"></p><div class="acts"><button>Publicar</button><button type="button" class="sec" onclick="$('fj').innerHTML=''">Cancelar</button></div></form></section>`;
+    <p class="err" id="fe" role="alert"></p><div class="acts"><button>${c ? 'Salvar' : 'Publicar'}</button><button type="button" class="sec" onclick="$('fj').innerHTML=''">Cancelar</button></div></form></section>`;
   $('fa').onsubmit = publicarAviso;
+  if (!c) return;
+  const por = (lst, tipo, itens) => (itens || []).forEach(v => { maisLinha(lst, tipo, tipo === 'url' ? 'https://…' : 'Item'); $(lst).lastElementChild.firstElementChild.value = v; });
+  $('ft').value = c.tipo; $('fbt').hidden = c.tipo === 'dados'; $('f1').value = c.titulo; $('f2').value = c.descricao || '';
+  por('fl', 'url', c.links); por('fc', 'text', c.checklist);
+  $('fr').value = c.datas?.length ? (c.datas[0].length > 5 ? 'periodico' : 'datas') : c.repetir || 'nunca'; $('fdt').hidden = !c.datas?.length; (c.datas || []).forEach(maisData);
+  $('fp').value = c.publico === 'gerencia' || c.publico === 'area' ? c.publico : c.destinatarios ? 'pessoas' : 'todos'; marcarPublico();
+  const sel = c.destinatarios || c.alvos || [];
+  $('fm').querySelectorAll('input').forEach(x => x.checked = sel.includes(x.value));
+  $('fo').checked = c.obrigatorio !== false; $('fb').value = c.botao || 'OK';
 }
 async function publicarAviso(ev) {
   ev.preventDefault();
   const vals = id => [...$(id).querySelectorAll('input')].map(x => x.value.trim()).filter(Boolean);
   const tipo = $('ft').value, rep = $('fr').value, pub = $('fp').value, marcados = [...$('fm').querySelectorAll('input:checked')].map(x => x.value);
-  const datas = rep === 'datas' ? unicos(vals('fd').map(d => d.slice(5))) : [];
-  if (rep === 'datas' && !datas.length) return nota('fe', 'Adicione pelo menos uma data.');
+  const per = rep === 'periodico', datas = per || rep === 'datas' ? unicos([...$('fd').children].map(l => (per ? l.children[2].value + '-' : '') + l.children[1].value + '-' + l.children[0].value)) : [];
+  if (datas.some(d => +d.slice(-2) > new Date(per ? +d.slice(0, 4) : 2025, +d.slice(-5, -3), 0).getDate())) return nota('fe', 'Uma das datas não existe nesse mês.');
+  if ((per || rep === 'datas') && !datas.length) return nota('fe', 'Adicione pelo menos uma data.');
   if (pub !== 'todos' && !marcados.length) return nota('fe', 'Marque para quem vai o aviso.');
   const b = ev.submitter; b.disabled = true;
-  const { error } = await sb.from('comunicados').insert({ tipo, titulo: $('f1').value.trim(), descricao: $('f2').value.trim(), links: vals('fl'), checklist: vals('fc'),
-    repetir: rep, datas, publico: pub, alvos: pub === 'gerencia' || pub === 'area' ? marcados : [], destinatarios: pub === 'pessoas' ? marcados : null,
-    obrigatorio: tipo === 'dados' || $('fo').checked, botao: $('fb').value.trim() || 'OK' });
+  const dados = { tipo, titulo: $('f1').value.trim(), descricao: $('f2').value.trim(), links: vals('fl'), checklist: vals('fc'),
+    repetir: per ? 'datas' : rep, datas, publico: pub, alvos: pub === 'gerencia' || pub === 'area' ? marcados : [], destinatarios: pub === 'pessoas' ? marcados : null,
+    obrigatorio: tipo === 'dados' || $('fo').checked, botao: $('fb').value.trim() || 'OK' };
+  const { error } = FEDIT ? await sb.from('comunicados').update(dados).eq('id', FEDIT.id) : await sb.from('comunicados').insert(dados);
   if (error) { b.disabled = false; return nota('fe', 'Não consegui publicar: ' + error.message); }
   telaFerramentas();
 }
@@ -4737,6 +4783,124 @@ async function encerrarAviso(id) {
   const { error } = await sb.from('comunicados').update({ ativo: false }).eq('id', id);
   if (error) return nota('gerr', error.message);
   telaFerramentas();
+}
+
+/* ===== Reprovações, Concluídos e arraste com a página rolada ===== */
+kanbanReprovar = async function (id) {
+  const c = await sb.from('kanban_cartoes').select('responsavel').eq('id', id).single();
+  if (c.error) return nota('gerr', msg(c.error));
+  const d = document.createElement('div'); d.className = 'jan';
+  d.innerHTML = `<section><h3>Reprovar tarefa</h3><label for="rp_q">Depois de reprovar</label><select id="rp_q"><option value="">Encerrar a atividade</option>${QMEM.filter(m => m.id !== c.data.responsavel).map(m => `<option value="${m.id}">Delegar para ${esc(m.nome)}</option>`).join('')}</select>
+    <label for="rp_m">Motivo</label><textarea id="rp_m" rows="3"></textarea><p class="err" id="rp_e" role="alert"></p><div class="acts"><button class="bad" id="rp_ok">Reprovar</button><button class="sec" id="rp_x">Cancelar</button></div></section>`;
+  document.body.append(d);
+  $('rp_x').onclick = () => d.remove();
+  $('rp_ok').onclick = async () => {
+    const motivo = $('rp_m').value.trim();
+    if (!motivo) return nota('rp_e', 'Escreva o motivo.');
+    $('rp_ok').disabled = true;
+    const r = await sb.rpc('kanban_reprovar', { p_cartao: id, p_motivo: motivo, p_novo: $('rp_q').value || null });
+    if (r.error) { $('rp_ok').disabled = false; return nota('rp_e', msg(r.error)); }
+    d.remove(); QF = null; await telaArea(); nota('gerr', 'Tarefa reprovada.', true);
+  };
+};
+let REPROV = [];
+const repData = v => new Date(v).toLocaleDateString('pt-BR');
+function verReprovacao(i) {
+  const x = REPROV[i], d = document.createElement('div'); d.className = 'jan';
+  d.innerHTML = `<section><h3>${esc(x.titulo)}</h3><p class="meta">Reprovada em ${repData(x.criado_em)} · ${esc(nomeOrigemKanban(x.area))} · ${x.encerrada ? 'Atividade encerrada' : 'Delegada a outra pessoa'}</p>
+    ${x.objetivo ? `<p><b>Objetivo</b></p><p class="av">${esc(x.objetivo)}</p>` : ''}<p><b>Descrição</b></p><p class="av">${esc(x.descricao || 'Sem descrição.')}</p><p><b>Motivo</b></p><p class="av">${esc(x.motivo)}</p><button class="sm sec">Fechar</button></section>`;
+  d.querySelector('button').onclick = () => d.remove();
+  document.body.append(d);
+}
+const cartaoRep = (x, i, extra = '') => `<div class="kc" tabindex="0" onclick="verReprovacao(${i})"><b>${esc(x.titulo)}</b><div class="meta">${repData(x.criado_em)}${extra}</div></div>`;
+const minhasBase = telaMinhas;
+telaMinhas = async function () {
+  await minhasBase();
+  const r = await sb.from('kanban_reprovacoes').select('*').eq('membro_id', EU.id).order('criado_em', { ascending: false });
+  const kb = $('kbm'); if (!kb) return;
+  if (r.error) return nota('gerr', 'Reprovações indisponíveis (rode o reprovar.sql): ' + msg(r.error));
+  REPROV = r.data;
+  kb.insertAdjacentHTML('beforeend', `<div class="kcol"><div class="kh"><b class="kn">Reprovadas</b><span class="meta">${REPROV.length}</span></div><div class="kl">${REPROV.map((x, i) => cartaoRep(x, i)).join('') || '<p class="meta">Nada aqui.</p>'}</div></div>`);
+};
+
+const arquivadosManuais = () => QARQ.filter(x => !x.encerrado_reprovado && x.status !== 'concluida');
+const fecharExtra = `<div class="acts"><button class="sm sec" onclick="$('kextra').innerHTML=''">Fechar</button></div>`;
+const linhaArq = (x, botoes) => `<div class="pr top"><span>${esc(x.titulo)}</span>${podeEditArea(areaAtual()) ? `<span class="acts" style="margin:0">${botoes}</span>` : ''}</div>`;
+arqAbrir = () => {
+  $('kextra').innerHTML = `<section><h3>Arquivados</h3>${arquivadosManuais().map(x => linhaArq(x, `<button class="sm sec" onclick="arquivar('${x.id}',false)">Restaurar</button>`)).join('') || '<p class="meta">Nada arquivado.</p>'}${fecharExtra}</section>`;
+};
+function concAbrir() {
+  const l = QCAR.concat(QARQ).filter(x => x.status === 'concluida' && x.tipo !== 'anotacoes');
+  $('kextra').innerHTML = `<section><h3>Concluídos</h3>${l.map(x => linhaArq(x, `<button class="sm" onclick="reabrirFechado('${x.id}')">Reabrir</button>`)).join('') || '<p class="meta">Nada concluído.</p>'}${fecharExtra}</section>`;
+}
+async function repAbrir() {
+  const r = await sb.from('kanban_reprovacoes').select('*').eq('area', areaAtual().area).order('criado_em', { ascending: false });
+  if (r.error) return nota('gerr', msg(r.error));
+  REPROV = r.data;
+  $('kextra').innerHTML = `<section><h3>Reprovados</h3>${REPROV.map((x, i) => cartaoRep(x, i, ' · ' + esc(QMEM.find(m => m.id === x.membro_id)?.nome || '') + (x.encerrada && podeAprovarTarefaKanban(areaAtual()) && QARQ.some(c => c.id === x.cartao_id && c.encerrado_reprovado) ? ` <button class="sm sec" onclick="event.stopPropagation();repReabrir('${x.cartao_id}')">Reabrir atividade</button>` : ''))).join('') || '<p class="meta">Nenhuma reprovação.</p>'}${fecharExtra}</section>`;
+}
+async function repReabrir(id) {
+  const r = await sb.from('kanban_cartoes').update({ arquivado_em: null, encerrado_reprovado: false }).eq('id', id).select('id');
+  if (r.error || !r.data.length) return nota('gerr', r.error ? msg(r.error) : 'Sem permissão para reabrir.');
+  await telaArea();
+}
+const desenharAntesRep = desenharQuadro;
+desenharQuadro = function () {
+  desenharAntesRep();
+  const b = [...document.querySelectorAll('button')].find(x => x.getAttribute('onclick') === 'arqAbrir()');
+  if (!b) return;
+  b.textContent = `Arquivados (${arquivadosManuais().length})`;
+  b.insertAdjacentHTML('afterend', '<button class="sm sec" onclick="concAbrir()">Concluídos</button><button class="sm sec" onclick="repAbrir()">Reprovados</button>');
+};
+
+/* arraste: colunas fora da tela descem, as recolhidas abrem e um balão mostra o destino */
+(() => {
+  let origem = null, abertos = [], balao = null;
+  const descer = () => {
+    const kb = $('kb'); if (!origem || !kb) return;
+    const alvo = Math.max(0, 90 - kb.getBoundingClientRect().top);
+    const mover = el => {
+      if (el.contains(origem)) return el.querySelectorAll(':scope .kcol, :scope > .kstrip').forEach(mover);
+      if (el.hidden) return;
+      const atual = +el.dataset.dy || 0, fim = el.getBoundingClientRect().bottom - atual;
+      const dy = fim < innerHeight * .6 ? alvo : 0;
+      el.dataset.dy = dy; el.style.transform = dy ? `translateY(${dy}px)` : '';
+    };
+    [...kb.children].forEach(mover);
+  };
+  const limpar = () => {
+    if (!origem) return;
+    origem = null; balao?.remove();
+    abertos.forEach(([el, h]) => el.hidden = h); abertos = [];
+    document.querySelectorAll('[data-dy]').forEach(el => { el.style.transform = ''; delete el.dataset.dy; });
+  };
+  document.addEventListener('dragstart', e => {
+    const c = e.target.closest?.('#kb .kc'); if (!c) return;
+    setTimeout(() => {   // mexer na tela dentro do dragstart cancela o arraste
+      origem = c;
+      $('kb').querySelectorAll('.kstrip, .kcol[hidden]').forEach(el => { abertos.push([el, el.hidden]); el.hidden = el.classList.contains('kstrip'); });
+      balao = document.createElement('div'); balao.hidden = true;
+      balao.style.cssText = 'position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:9999;background:#111827;color:#fff;padding:8px 16px;border-radius:99px;pointer-events:none';
+      document.body.append(balao); descer();
+    });
+  }, true);
+  document.addEventListener('dragover', e => {
+    if (!origem) return;
+    descer();
+    const col = e.target.closest?.('.kcol[data-col]'), x = col && QCOL.find(q => q.id === col.dataset.col);
+    balao.hidden = !x; if (x) balao.textContent = (x.grupo ? x.grupo + ' › ' : '') + x.nome;
+    const kb = $('kb'), r = kb.getBoundingClientRect();
+    if (e.clientX > r.right - 60) kb.scrollLeft += 14; else if (e.clientX < r.left + 60) kb.scrollLeft -= 14;
+  }, true);
+  addEventListener('scroll', descer, true);
+  ['drop', 'dragend'].forEach(t => document.addEventListener(t, () => setTimeout(limpar), true));
+})();
+async function reabrirFechado(id) {
+  if (QARQ.some(x => x.id === id)) {
+    const r = await sb.from('kanban_cartoes').update({ arquivado_em: null }).eq('id', id);
+    if (r.error) return nota('gerr', msg(r.error));
+  }
+  await reabrir(id);
 }
 </script>
 </body>
