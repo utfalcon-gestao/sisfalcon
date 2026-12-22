@@ -3572,6 +3572,88 @@ telaIni = async function () {
   if (ABA !== 'ini' || !r.data?.length || $('kmenc')) return;
   $('ct').insertAdjacentHTML('afterbegin', `<section id="kmenc"><h3>Citaram você</h3>${r.data.map(c => `<p><b>${esc(c.kanban_cartoes?.titulo || 'Cartão')}</b> · ${esc(kanbanPrazoBr(c.criado_em))}<br>${esc(c.texto)}</p>`).join('')}</section>`);
 };
+/* ---------- Quadros: arrastar colunas, modelos, repetição e linha do tempo ---------- */
+let QMOD = [], qSemMod = null;
+const desenhar2 = desenharQuadro, cartao2 = abrirCartao;
+async function colOrdenar(ids) {
+  const r = await Promise.all(ids.map((id, n) => sb.from('kanban_colunas').update({ pos: n + 1 }).eq('id', id).select('id')));
+  const f = r.find(x => x.error || !x.data.length);
+  if (f) nota('gerr', f.error ? 'Não consegui mover a coluna: ' + msg(f.error) : 'O banco não permitiu mover a coluna.');
+  await telaArea();
+}
+colMover = (id, d) => {
+  const l = QCOL.map(c => c.id), i = l.indexOf(id); if (!l[i + d]) return;
+  [l[i], l[i + d]] = [l[i + d], l[i]]; return colOrdenar(l);
+};
+desenharQuadro = function () {
+  if (QCAR !== qSemMod) { QMOD = QCAR.filter(x => x.modelo); QCAR = qSemMod = QCAR.filter(x => !x.modelo); }
+  const rolagem = $('kb')?.scrollLeft || 0;
+  desenhar2();
+  const b = $('kb'), ed = podeEditArea(areaAtual());
+  b.previousElementSibling.previousElementSibling.insertAdjacentHTML('beforeend', `<button class="sm sec" onclick="modAbrir()">Modelos (${QMOD.length})</button><button class="sm sec" onclick="tempoAbrir()">Linha do tempo</button>`);
+  b.scrollLeft = rolagem;
+  if (!ed) return;
+  b.querySelectorAll('.kcol[data-col] .kh').forEach(h => { h.draggable = true; h.style.cursor = 'grab'; h.title = 'Arraste para mover a coluna'; });
+  let col = null;
+  const { ondragstart, ondragover, ondrop, ondragend } = b;
+  b.ondragstart = e => {
+    const h = e.target.closest?.('.kh'); if (!h) return ondragstart(e);
+    col = h.closest('.kcol').dataset.col; e.dataTransfer.setData('text/plain', col);
+  };
+  b.ondragover = e => col ? e.preventDefault() : ondragover(e);
+  b.ondragend = e => { col = null; ondragend(e); };
+  b.ondrop = e => {
+    if (!col) return ondrop(e);
+    e.preventDefault();
+    const alvo = e.target.closest('.kcol[data-col]'), id = col; col = null;
+    if (!alvo || alvo.dataset.col === id) return;
+    const l = QCOL.map(c => c.id), destino = l.indexOf(alvo.dataset.col);
+    l.splice(l.indexOf(id), 1); l.splice(destino, 0, id); colOrdenar(l);
+  };
+};
+async function copiar(x, extra) {
+  const r = await sb.from('kanban_cartoes').insert({ area: x.area, coluna_id: x.coluna_id, tipo: x.tipo, titulo: x.titulo, descricao: x.descricao, link: x.link, links: x.links || [], prioridade: x.prioridade, pos: proxPos(x.coluna_id), ...extra }).select('id').single();
+  if (r.error) return nota('gerr', msg(r.error));
+  const itens = chkDe(x.id).map(i => ({ cartao_id: r.data.id, texto: i.texto, pos: i.pos }));
+  if (itens.length) { const c = await sb.from('kanban_checklist_itens').insert(itens); if (c.error) nota('gerr', 'Copiado sem o checklist: ' + msg(c.error)); }
+  QF = null; await telaArea();
+}
+duplicar = id => { const x = QCAR.find(c => c.id === id); return copiar(x, { titulo: (x.titulo + ' (cópia)').slice(0, 120) }); };
+async function cartaoMudar(id, dados) {
+  const r = await sb.from('kanban_cartoes').update(dados).eq('id', id).select('id');
+  if (r.error || !r.data.length) return nota('gerr', r.error ? msg(r.error) : 'Sem permissão para alterar este cartão.');
+  QF = null; await telaArea();
+}
+abrirCartao = function (id, col) {
+  cartao2(id, col);
+  const x = id && QCAR.find(c => c.id === id), pe = document.querySelector('#kform .kdetail-footer');
+  if (!x || !pe || !podeEditArea(areaAtual())) return;
+  pe.insertAdjacentHTML('afterbegin', `<button class="sm sec" onclick="copiar(QCAR.find(c => c.id === '${id}'), { modelo: true })">Salvar como modelo</button>`);
+  if (x.tipo !== 'anotacoes') document.querySelector('#kform .kdetail-meta').insertAdjacentHTML('afterend', `<label for="kini">Data de início</label><input id="kini" type="date" value="${esc(x.inicio || '')}" onchange="cartaoMudar('${id}', { inicio: this.value || null })">`);
+};
+function modAbrir() {
+  const ed = podeEditArea(areaAtual());
+  $('kextra').innerHTML = `<section><h3>Modelos</h3><p class="meta">Para criar um, abra um cartão e use “Salvar como modelo”. A repetição cria um cartão novo, sem responsável nem prazo.</p>${QMOD.map(x => `<div class="pr top"><b>${esc(x.titulo)}</b>${ed ? `<span><button class="sm" onclick="copiar(QMOD.find(c => c.id === '${x.id}'), {})">Usar</button>
+    <select aria-label="Repetição" onchange="modRepetir('${x.id}', this.value)">${[['', 'Não repetir'], ['semanal', 'Toda semana'], ['mensal', 'Todo mês']].map(([v, t]) => `<option value="${v}" ${(x.repetir || '') === v ? 'selected' : ''}>${t}</option>`).join('')}</select>
+    <button class="sm bad" onclick="modApagar('${x.id}')">Excluir</button></span>` : ''}</div>`).join('') || '<p class="meta">Nenhum modelo.</p>'}<button class="sm sec" onclick="$('kextra').innerHTML=''">Fechar</button></section>`;
+}
+function proximaData(tipo) { const d = new Date(); tipo === 'mensal' ? d.setMonth(d.getMonth() + 1) : d.setDate(d.getDate() + 7); return d.toISOString(); }
+const modRepetir = (id, v) => cartaoMudar(id, { repetir: v || null, proxima: v ? proximaData(v) : null });
+async function modApagar(id) {
+  if (!await confirmar('Excluir este modelo?')) return;
+  const r = await sb.from('kanban_cartoes').delete().eq('id', id);
+  if (r.error) return nota('gerr', msg(r.error));
+  await telaArea();
+}
+function tempoAbrir() {
+  const l = QCAR.filter(x => x.prazo_em && x.tipo !== 'anotacoes').map(x => {
+    const f = +new Date(x.prazo_em);
+    return { x, f, i: Math.min(+new Date(x.inicio ? x.inicio + 'T00:00' : x.criado_em), f) };
+  }).sort((a, b) => a.i - b.i);
+  const de = Math.min(...l.map(t => t.i)), total = Math.max(...l.map(t => t.f)) - de || 1, dia = t => new Date(t).toLocaleDateString('pt-BR');
+  $('kextra').innerHTML = `<section><h3>Linha do tempo</h3>${l.map(t => `<div style="margin:0 0 10px;cursor:pointer" onclick="$('kextra').innerHTML='';abrirCartao('${t.x.id}')"><b>${esc(t.x.titulo)}</b> <span class="meta">${dia(t.i)} a ${dia(t.f)}</span>
+    <div style="background:#eee;height:8px;border-radius:4px"><div style="margin-left:${(t.i - de) / total * 98}%;width:${Math.max(2, (t.f - t.i) / total * 98)}%;height:8px;border-radius:4px;background:#E8710A"></div></div></div>`).join('') || '<p class="meta">Nenhuma tarefa com prazo.</p>'}<button class="sm sec" onclick="$('kextra').innerHTML=''">Fechar</button></section>`;
+}
 </script>
 </body>
 </html>
