@@ -1028,16 +1028,16 @@ function telaLogin(aviso) {
 
 const moldura = html => { app.innerHTML = `<div class="lg noite">${passaro('lgp')}<div class="lgc"><img class="lgl" src="${LOGO}" alt="UTFalcon">${html}</div></div>`; };
 function telaEsqueci(aviso) {
-  moldura(`<h1>Recuperar senha</h1><p class="meta sub">Informe o e-mail do seu cadastro. Vamos enviar um link para criar uma senha nova.</p>
-    <form id="f"><label for="em">E-mail</label><input id="em" type="email" autocomplete="email" required>
+  moldura(`<h1>Recuperar senha</h1><p class="meta sub">Informe o seu RA ou o e-mail do cadastro. Vamos enviar um link para criar uma senha nova.</p>
+    <form id="f"><label for="em">RA ou e-mail</label><input id="em" autocomplete="username" autocapitalize="none" required>
     <p class="err" id="e" role="alert">${esc(aviso || '')}</p><button class="full">Enviar link</button></form>
     <p style="text-align:center;margin:14px 0 0"><button type="button" class="sec sm" onclick="telaLogin()">Voltar</button></p>`);
   $('f').onsubmit = async ev => {
     ev.preventDefault();
     const b = ev.target.querySelector('button'); b.disabled = true;
-    const { error } = await sb.auth.resetPasswordForEmail($('em').value.trim(), { redirectTo: location.origin + location.pathname });
+    const { error } = await sb.functions.invoke('esqueci-senha', { body: { quem: $('em').value.trim() } });
     if (error) { b.disabled = false; return nota('e', 'Não consegui enviar agora. Tente de novo em alguns minutos.'); }
-    ev.target.innerHTML = '<p>Se esse e-mail estiver cadastrado, o link chega em instantes. Confira também o spam.</p>';
+    ev.target.innerHTML = '<p>Se o cadastro existir, o link chega no e-mail em instantes. Confira também o spam.</p>';
   };
 }
 function telaNovaSenha() {
