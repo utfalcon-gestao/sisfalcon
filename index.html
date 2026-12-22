@@ -815,6 +815,12 @@ div.cd.sel{border-color:var(--or);box-shadow:0 0 0 2px var(--or)}
 .st{flex-direction:column;justify-content:center;gap:0;height:56px;line-height:1.2}.st b{font-size:1.25rem}
 @media(max-width:1900px){.hero{flex-wrap:wrap}.hs{order:3;width:100%;margin-right:0}.hero>svg.hp{opacity:.55}}
 @media(max-width:620px){.ht{grid-template-columns:1fr;grid-template-areas:"t" "p" "s";flex-basis:100%;height:auto;row-gap:5px}.st{flex-direction:row;gap:4px;height:auto}.st b{font-size:.9rem}}
+.lado{display:flex;flex-direction:column;gap:10px;min-width:0;min-height:0}.lado>[data-id="prox"]{flex:1;min-height:0}
+.lado>#b_pend{margin:0;max-height:40%;overflow-y:auto}.lado>#b_pend:empty{display:none}
+/* computador: o Início cabe na tela, sem rolar a página */
+@media(min-width:861px){.main:has(.hero){padding-top:16px;padding-bottom:16px}#ct:has(>.hero){display:flex;flex-direction:column;height:calc(100vh - 60px)}#ct>.hero{flex:none;margin-bottom:12px}#ct>.fixo{flex:1;min-height:430px;grid-template-rows:minmax(0,1fr)}}
+/* tela larga: saudação, frequência e tarefas na mesma linha */
+@media(min-width:1750px){.hero{flex-wrap:nowrap;min-height:0;padding:14px 20px}.hero>div:not(.hs){flex:1;min-width:230px}.hero .hi{font-size:1.25rem}.hs{order:0;width:auto;flex:none;flex-wrap:nowrap;gap:6px;margin:0 230px 0 0}.hn{width:78px}.hn.sit{width:90px}.hn small{text-align:center}.ht{flex:none;width:390px;grid-template-columns:118px 1fr;column-gap:8px;padding:8px 10px}.ht>.ht-l{flex-direction:column;align-items:flex-start;gap:2px;white-space:nowrap}.ht .st{font-size:.66rem;padding:3px;white-space:normal;text-align:center}.hero>svg.hp{height:270px;top:-70px;right:14px;opacity:1}}
 /* login */
 .lg.noite{position:relative;overflow:hidden;background:var(--graf)}.lg.noite>*{position:relative;z-index:1}.lg.noite .lgf{color:#c9ccd1}
 .lg.noite>svg.lgp{position:absolute;z-index:0;height:110vh;width:auto;right:-22vh;bottom:-24vh;opacity:.85;pointer-events:none}
@@ -915,6 +921,8 @@ if (typeof SUPABASE_URL === 'undefined' || !/^https:\/\/.+\.supabase\.co$/.test(
 const ABA_ID = sessionStorage.getItem('utf_aba') || String(Date.now()) + Math.random().toString(36).slice(2);
 sessionStorage.setItem('utf_aba', ABA_ID);
 try { Object.keys(localStorage).filter(k => /^sb-.*-auth-token/.test(k)).forEach(k => localStorage.removeItem(k)); } catch (e) {}   // apaga logins antigos salvos
+// Lidos antes do cliente, que limpa o endereço: link de nova senha ou link vencido.
+const RECUPERANDO = /type=recovery/.test(location.hash), LINK_RUIM = /error_code=/.test(location.hash);
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { storage: sessionStorage, storageKey: 'utf-auth-' + ABA_ID } });
 
 let QRP = (() => { const p = new URLSearchParams(location.search), r = p.get('r'), t = p.get('t'); if (r && t) history.replaceState(null, '', location.pathname); return r && t ? { r, t } : null; })();
@@ -992,7 +1000,7 @@ function telaLogin(aviso) {
     <label for="p">Senha</label><input id="p" type="password" autocomplete="current-password" required>
     <label class="ver"><input type="checkbox" onchange="$('p').type = this.checked ? 'text' : 'password'">Mostrar senha</label>
     <p class="err" id="e" role="alert">${esc(aviso || '')}</p><button class="full">Entrar</button></form>
-    <p class="meta" style="text-align:center;margin:14px 0 0">Esqueceu a senha? Fale com a capitania.</p></div>
+    <p style="text-align:center;margin:14px 0 0"><button type="button" class="sec sm" onclick="telaEsqueci()">Esqueci minha senha</button></p></div>
     <p class="lgf">UTFalcon · Gestão</p><p class="lgf" style="margin-top:-12px">Desenvolvido por Fernando Arthur Klosovski</p></div>`;
   $('f').onsubmit = async ev => {
     ev.preventDefault();
@@ -1013,6 +1021,35 @@ function telaLogin(aviso) {
     if (falhou) { b.disabled = false; b.textContent = 'Entrar'; return nota('e', rede ? 'Não consegui conectar ao servidor. Confira a internet e tente de novo.' : 'RA ou senha incorretos.'); }
     sinal();
     iniciar();
+  };
+}
+
+const moldura = html => { app.innerHTML = `<div class="lg noite">${passaro('lgp')}<div class="lgc"><img class="lgl" src="${LOGO}" alt="UTFalcon">${html}</div></div>`; };
+function telaEsqueci(aviso) {
+  moldura(`<h1>Recuperar senha</h1><p class="meta sub">Informe o e-mail do seu cadastro. Vamos enviar um link para criar uma senha nova.</p>
+    <form id="f"><label for="em">E-mail</label><input id="em" type="email" autocomplete="email" required>
+    <p class="err" id="e" role="alert">${esc(aviso || '')}</p><button class="full">Enviar link</button></form>
+    <p style="text-align:center;margin:14px 0 0"><button type="button" class="sec sm" onclick="telaLogin()">Voltar</button></p>`);
+  $('f').onsubmit = async ev => {
+    ev.preventDefault();
+    const b = ev.target.querySelector('button'); b.disabled = true;
+    const { error } = await sb.auth.resetPasswordForEmail($('em').value.trim(), { redirectTo: location.origin + location.pathname });
+    if (error) { b.disabled = false; return nota('e', 'Não consegui enviar agora. Tente de novo em alguns minutos.'); }
+    ev.target.innerHTML = '<p>Se esse e-mail estiver cadastrado, o link chega em instantes. Confira também o spam.</p>';
+  };
+}
+function telaNovaSenha() {
+  moldura(`<h1>Criar nova senha</h1><form id="f"><label for="s1">Nova senha (mínimo 8 caracteres)</label><input id="s1" type="password" autocomplete="new-password" required minlength="8">
+    <label for="s2">Repita a nova senha</label><input id="s2" type="password" autocomplete="new-password" required>
+    <p class="err" id="e" role="alert"></p><button class="full">Salvar e entrar</button></form>`);
+  $('f').onsubmit = async ev => {
+    ev.preventDefault();
+    if ($('s1').value !== $('s2').value) return nota('e', 'As senhas não são iguais.');
+    const b = ev.target.querySelector('button'); b.disabled = true;
+    const { error } = await sb.auth.updateUser({ password: $('s1').value });
+    if (error) { b.disabled = false; return nota('e', 'Não consegui salvar: ' + error.message); }
+    await sb.rpc('senha_trocada');
+    sinal(); iniciar();
   };
 }
 
@@ -1214,7 +1251,7 @@ function casca() {
 /* ---------- Início: blocos em posições fixas ---------- */
 const htmlFixo = () => `<div class="fixo">
   <div data-id="cal"><div class="wb"><section id="cal"></section></div></div>
-  <div data-id="prox"><div class="wb"><section id="prox"></section></div></div></div><div class="bloco" id="b_pend"></div>`;
+  <div class="lado"><div data-id="prox"><div class="wb"><section id="prox"></section></div></div><div class="bloco" id="b_pend"></div></div></div>`;
 
 /* ---------- Início ---------- */
 let CAL = new Date(), EVT = [], COR = {}, ALVO = '', AGERR = '', PRZ = [], PRZ_VER = true;
@@ -4082,7 +4119,11 @@ document.addEventListener('keydown', e => {
   }
 });
 
-sb.auth.getSession().then(({ data }) => data.session ? iniciar() : telaLogin()).catch(() => telaFalha());
+sb.auth.getSession().then(({ data }) => {
+  if (RECUPERANDO || LINK_RUIM) history.replaceState(null, '', location.pathname + location.search);
+  if (LINK_RUIM) return telaEsqueci('Esse link venceu ou já foi usado. Peça um novo.');
+  return data.session ? (RECUPERANDO ? telaNovaSenha() : iniciar()) : telaLogin();
+}).catch(() => telaFalha());
 /* ---------- Quadros: extras ---------- */
 let QARQ = [], QDIR = [], QMES = null, qFiltrado = null;
 const desenharBase = desenharQuadro, cartaoBase = abrirCartao;
