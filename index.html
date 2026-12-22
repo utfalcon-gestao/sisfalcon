@@ -4742,7 +4742,7 @@ function marcarPublico() {
 function novoAviso(id) {
   const c = FEDIT = FAVS.find(x => x.id === id) || null;
   const lista = (id, rotulo, tipo, dica, botao) => `<label>${rotulo}</label><div id="${id}"></div><button type="button" class="sm sec" onclick="maisLinha('${id}','${tipo}','${dica}')">+ ${botao}</button>`;
-  $('fj').innerHTML = `<section><h3>${c ? 'Editar aviso' : 'Novo aviso'}</h3><form id="fa">
+  $('fj').innerHTML = `<section><h3>${c ? 'Editar notificação' : 'Nova notificação'}</h3><form id="fa">
     <label for="ft">Tipo</label><select id="ft" onchange="$('fbt').hidden = this.value === 'dados'"><option value="aviso">Aviso</option><option value="dados">Atualização obrigatória de dados</option></select>
     <label for="f1">Título</label><input id="f1" required maxlength="120">
     <label for="f2">Descrição</label><textarea id="f2" rows="3"></textarea>
@@ -4931,13 +4931,6 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 .mv-painel .kbox-t{padding:8px 4px}
 .mv-painel .kcol button{width:100%;margin-top:8px;padding:12px}
 @keyframes mvabre{from{clip-path:inset(0 0 100% 0);opacity:0}to{clip-path:inset(0 0 -20px 0);opacity:1}}
-.ferr-lista{display:flex;flex-direction:column;gap:10px}
-details.ferr{background:#fff;border:1px solid var(--line);border-radius:12px;padding:0 14px;margin-bottom:10px}
-details.ferr>summary{display:flex;justify-content:space-between;align-items:center;padding:14px 0;font-weight:700;cursor:pointer;list-style:none}
-details.ferr>summary::-webkit-details-marker{display:none}
-details.ferr>summary::after{content:"+";font-size:1.4rem;color:var(--or)}
-details.ferr[open]{padding-bottom:14px}
-details.ferr[open]>summary::after{content:"−"}
 </style>`);
 
 /* aviso sem repetição chega também a quem já está com o site aberto, sem interromper quem está digitando */
@@ -4950,39 +4943,65 @@ setInterval(olharAvisos, 60000);
 document.addEventListener('visibilitychange', olharAvisos);
 
 /* ferramentas em colunas, com link de cadastro e solicitações */
-let SOLIC = [], LINKCAD = '';
-const ABERTAS = new Set();
-const ferrBase = telaFerramentas;
-const sanfona = (chave, titulo, corpo) => `<details class="ferr" data-k="${chave}" ${ABERTAS.has(chave) ? 'open' : ''} ontoggle="this.open ? ABERTAS.add('${chave}') : ABERTAS.delete('${chave}')"><summary>${titulo}</summary>${corpo}</details>`;
+let SOLIC = [], LINKS = [];
+const colFerr = (titulo, n, topo, corpo) => `<div class="kcol"><div class="kh"><b class="kn">${titulo}</b><span class="meta">${n}</span></div>${topo}<div class="kl">${corpo || '<p class="meta">Nada aqui.</p>'}</div></div>`;
+const linkUrl = x => location.origin + location.pathname + '?cadastro=' + x.codigo;
 telaFerramentas = async function () {
   const alvo = $('ct');
-  await ferrBase();
-  const avisos = alvo.querySelector('section'); if (!alvo.isConnected || !avisos || !$('fj')) return;
-  const [l, s] = await Promise.all([sb.from('convites_acesso').select('*').eq('ativo', true).limit(1),
-    sb.from('solicitacoes_acesso').select('*').eq('status', 'pendente').order('criado_em')]);
-  if (!avisos.isConnected) return;
-  const lista = document.createElement('div'); lista.className = 'ferr-lista';
-  avisos.before(lista);
-  avisos.querySelector('h3').remove();
-  lista.innerHTML = sanfona('avisos', 'Avisos e cobranças', '') + '<div id="cad"></div>';
-  lista.firstElementChild.append(...avisos.childNodes); avisos.remove();
-  if (l.error || s.error) { $('cad').innerHTML = sanfona('link', 'Link de acesso', '<p class="err">Rode o acesso.sql no Supabase.</p>'); return; }
-  SOLIC = s.data;
-  const c = l.data[0];
-  const fim = c && (c.expira_em && new Date(c.expira_em) < new Date() ? 'Prazo encerrado' : c.limite && c.usos >= c.limite ? 'Limite de pessoas atingido' : '');
-  LINKCAD = c ? location.origin + location.pathname + '?cadastro=' + c.codigo : '';
-  const link = c ? `<p><b>${fim || 'Link de acesso ativo'}</b></p><p class="meta" style="word-break:break-all">${esc(LINKCAD)}</p>
-      <p class="meta">${c.usos}${c.limite ? ' de ' + c.limite : ''} solicitação(ões) · ${c.expira_em ? 'vale até ' + new Date(c.expira_em).toLocaleString('pt-BR') : 'sem prazo'}</p>
-      <div class="acts"><button class="sm" onclick="navigator.clipboard.writeText(LINKCAD).then(()=>this.textContent='Copiado')">Copiar</button><button class="sm sec" onclick="trocarLink(false)">Desativar</button></div>`
-    : `<label for="lk_q">Quantas pessoas podem usar (vazio = sem limite)</label><input id="lk_q" type="number" min="1">
-      <label for="lk_h">Ativo por</label><select id="lk_h"><option value="">Até eu desativar</option><option value="24">1 dia</option><option value="72">3 dias</option><option value="168">7 dias</option><option value="720">30 dias</option></select>
-      <div class="acts"><button class="sm" onclick="trocarLink(true)">Gerar link</button></div>`;
-  $('cad').innerHTML = sanfona('link', 'Link de acesso', link) + sanfona('solic', `Solicitações (${SOLIC.length})`, SOLIC.map((x, i) => `<div class="item"><b>${esc(x.nome)}</b><p class="meta">${esc(x.email)} · RA ${esc(x.ra)}</p><div class="acts"><button class="sm" onclick="aprovarSolic(${i})">Aprovar</button><button class="sm bad" onclick="decidirSolic('${x.id}','recusada')">Recusar</button></div></div>`).join('') || '<p class="meta">Nenhuma solicitação.</p>');
+  const [a, m, o, l, s] = await Promise.all([sb.from('comunicados').select('*').order('criado_em', { ascending: false }),
+    sb.from('membros').select('id,nome,gerencia,area').eq('ativo', true).order('nome'), sb.from('comunicado_oks').select('comunicado_id,membro_id,ciclo'),
+    sb.from('convites_acesso').select('*').order('criado_em'), sb.from('solicitacoes_acesso').select('*').eq('status', 'pendente').order('criado_em')]);
+  if (!alvo.isConnected) return;
+  if (a.error) { alvo.innerHTML = abasArea() + '<section><p class="err">Não consegui carregar as notificações.</p></section>'; return; }
+  FMEM = m.data || []; FAVS = a.data || []; LINKS = l.data || []; SOLIC = s.data || [];
+  const aviso = c => {
+    const ciclo = cicloDe(c), quem = FMEM.filter(x => paraMim(c, x));
+    const falta = quem.filter(x => !(o.data || []).some(y => y.comunicado_id === c.id && y.membro_id === x.id && y.ciclo === ciclo));
+    return `<div class="kc"><div class="meta">${c.ativo ? 'Ativa' : 'Desativada'} · ${c.tipo === 'dados' ? 'Atualizar dados' : 'Aviso'}</div><b>${esc(c.titulo)}</b>
+      <p class="meta">${c.datas?.length ? (c.datas[0].length > 5 ? 'Periódico: ' : 'Todo ano em ') + c.datas.map(d => d.split('-').reverse().join('/')).join(', ') : REPETE[c.repetir] || REPETE.nunca}${c.ativo ? ' · ' + (ciclo ? `${quem.length - falta.length} de ${quem.length} confirmaram` : 'aguardando a primeira data') : ''}</p>
+      ${c.ativo && ciclo && falta.length ? `<details><summary>Quem falta</summary><p class="meta">${falta.map(x => esc(x.nome)).join(', ')}</p></details>` : ''}
+      <div class="acts"><button class="sm sec" onclick="ligarAviso('${c.id}',${!c.ativo})">${c.ativo ? 'Desativar' : 'Ativar'}</button><button class="sm sec" onclick="novoAviso('${c.id}')">Editar</button><button class="sm bad" onclick="excluirAviso('${c.id}')">Excluir</button></div></div>`;
+  };
+  const link = (x, i) => {
+    const estado = !x.ativo ? 'Desativado' : x.expira_em && new Date(x.expira_em) < new Date() ? 'Prazo encerrado' : x.limite && x.usos >= x.limite ? 'Limite atingido' : 'Ativo';
+    return `<div class="kc"><b>Link ${i + 1}</b><div class="meta">${estado} · ${x.usos}${x.limite ? ' de ' + x.limite : ''} solicitação(ões)</div>
+      <div class="meta">${x.expira_em ? 'Até ' + new Date(x.expira_em).toLocaleString('pt-BR') : 'Sem prazo'}</div>
+      <div class="acts"><button class="sm" onclick="navigator.clipboard.writeText(linkUrl(LINKS[${i}])).then(()=>this.textContent='Copiado')">Copiar link</button><button class="sm sec" onclick="mexerLink('${x.codigo}',{ativo:${!x.ativo}})">${x.ativo ? 'Desativar' : 'Ativar'}</button><button class="sm bad" onclick="mexerLink('${x.codigo}')">Excluir</button></div></div>`;
+  };
+  const semSql = l.error || s.error ? '<p class="err">Rode o acesso.sql no Supabase.</p>' : '';
+  alvo.innerHTML = abasArea() + `<div class="kb">
+    ${colFerr('Notificações', FAVS.length, '<button class="sm" onclick="novoAviso()">+ Nova notificação</button>', FAVS.map(aviso).join(''))}
+    ${colFerr('Links de acesso', LINKS.length, semSql || '<button class="sm" onclick="novoLink()">+ Novo link</button>', LINKS.map(link).join(''))}
+    ${colFerr('Solicitações', SOLIC.length, '', SOLIC.map((x, i) => `<div class="kc"><b>${esc(x.nome)}</b><div class="meta">${esc(x.email)} · RA ${esc(x.ra)}</div><div class="acts"><button class="sm" onclick="aprovarSolic(${i})">Aprovar</button><button class="sm bad" onclick="decidirSolic('${x.id}','recusada')">Recusar</button></div></div>`).join(''))}
+    </div><div id="fj" class="jan"></div>`;
 };
-async function trocarLink(gerar) {
-  const limite = gerar && +$('lk_q').value || null, horas = gerar && +$('lk_h').value;
-  let r = await sb.from('convites_acesso').update({ ativo: false }).eq('ativo', true);
-  if (!r.error && gerar) r = await sb.from('convites_acesso').insert({ limite, expira_em: horas ? new Date(Date.now() + horas * 36e5).toISOString() : null });
+async function ligarAviso(id, ativo) {
+  const r = await sb.from('comunicados').update({ ativo }).eq('id', id);
+  if (r.error) return nota('gerr', msg(r.error));
+  telaFerramentas();
+}
+async function excluirAviso(id) {
+  if (!await confirmar('Excluir esta notificação de vez?')) return;
+  const r = await sb.rpc('excluir_comunicado', { p_id: String(id) });
+  if (r.error) return nota('gerr', msg(r.error));
+  telaFerramentas();
+}
+function novoLink() {
+  $('fj').innerHTML = `<section><h3>Novo link de acesso</h3><label for="lk_n">Ativo por (vazio = até desativar)</label><div class="lin"><input id="lk_n" type="number" min="1"><select id="lk_u" aria-label="Unidade"><option value="h">horas</option><option value="d" selected>dias</option><option value="m">meses</option></select></div>
+    <label for="lk_q">Quantas pessoas (vazio = sem limite)</label><input id="lk_q" type="number" min="1"><p class="err" id="lk_e" role="alert"></p>
+    <div class="acts"><button onclick="criarLink()">Gerar link</button><button class="sec" onclick="$('fj').innerHTML=''">Cancelar</button></div></section>`;
+}
+async function criarLink() {
+  const n = +$('lk_n').value, u = $('lk_u').value, fim = new Date();
+  if (u === 'm') fim.setMonth(fim.getMonth() + n); else fim.setTime(fim.getTime() + n * (u === 'h' ? 36e5 : 864e5));
+  const r = await sb.from('convites_acesso').insert({ limite: +$('lk_q').value || null, expira_em: n > 0 ? fim.toISOString() : null });
+  if (r.error) return nota('lk_e', msg(r.error));
+  telaFerramentas();
+}
+async function mexerLink(codigo, mudanca) {
+  if (!mudanca && !await confirmar('Excluir este link? Quem o tiver não consegue mais usar.')) return;
+  const q = sb.from('convites_acesso');
+  const r = await (mudanca ? q.update(mudanca) : q.delete()).eq('codigo', codigo);
   if (r.error) return nota('gerr', msg(r.error));
   telaFerramentas();
 }
