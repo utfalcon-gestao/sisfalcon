@@ -567,6 +567,7 @@ const ICO = {
   mem: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.5 3-5.5 6.5-5.5s6.5 2 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.8c2 .7 3.5 2.3 3.5 5.2"/>',
   conta: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>',
   traj: '<circle cx="6" cy="18" r="2"/><circle cx="18" cy="6" r="2"/><path d="M6 16V9a3 3 0 0 1 3-3h7"/>',
+  cod: '<path d="M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/>',
   docs: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
   aprov: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8.5 12.5l2.5 2.5 4.5-5"/>',
   falt: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3v4M16 3v4M4 10h16M9 15l2 2 4-4"/>',
@@ -787,7 +788,8 @@ const abas = () => {
     ['traj', 'Minha trajetória', true, 'Meu espaço'],
     ['conta', 'Minha conta', true, 'Meu espaço'],
     ['tick', 'Tickets', true, 'Meu espaço'],
-    ['docs', 'Documentos', true, 'Secretaria'],
+    ['docs', 'Documentos', true, 'Biblioteca'],
+    ['cod', 'Códigos', true, 'Biblioteca'],
     ['nova', 'Novo evento', CG.criar, 'Gestão'],
     ['freq', 'Frequência da equipe', CG.frequencia, 'Gestão'],
     ['just', 'Justificativas', PJ(), 'Gestão'],
@@ -796,7 +798,7 @@ const abas = () => {
   ].filter(a => a[2]);
 
   const meuEspaco = base.filter(a => a[3] === 'Meu espaço');
-  const secretaria = base.filter(a => a[3] === 'Secretaria');
+  const secretaria = base.filter(a => a[3] === 'Biblioteca');
   const gestaoFuncional = base.filter(a => a[3] === 'Gestão');
   const gestaoInterna = [
     ['gcap', 'Capitania', podeVerEspacoInterno(ESPACOS_GESTAO.gcap), 'Gestão'],
@@ -809,7 +811,7 @@ const abas = () => {
     .sort(([a], [b]) => a.area.localeCompare(b.area, 'pt-BR'))
     .map(([a, i]) => ['ar:' + i, a.area, true, gerencia]);
 
-  // Ordem: Meu espaço → Secretaria → Administrativo → Gestão → Projetos.
+  // Ordem: Meu espaço → Biblioteca → Administrativo → Gestão → Projetos.
   const principais = [...meuEspaco, ...secretaria,
     ...porGerencia('Administrativo'),
     ...gestaoInterna, ...gestaoFuncional,
@@ -823,7 +825,7 @@ const abas = () => {
   return principais;
 };
 const tituloAba = () => ABA.startsWith('ar:') ? esc((AREAS[+ABA.slice(3)] || {}).area || 'Área') : (ESPACOS_GESTAO[ABA]?.nome || TIT[ABA]);
-const TIT = { com: 'Comunidade', ini: 'Início', falt: 'Minha frequência', traj: 'Minha trajetória', conta: 'Minha conta', docs: 'Documentos', reun: 'Reuniões', nova: 'Novo evento', freq: 'Frequência', just: 'Justificativas', mem: 'Membros', aprov: 'Aprovações', tick: 'Tickets', pass: 'Pacotes', gcap: 'Capitania', gadm: 'Gerência do Administrativo', gproj: 'Gerência de Projetos' };
+const TIT = { com: 'Comunidade', ini: 'Início', falt: 'Minha frequência', traj: 'Minha trajetória', conta: 'Minha conta', docs: 'Documentos', cod: 'Códigos', reun: 'Reuniões', nova: 'Novo evento', freq: 'Frequência', just: 'Justificativas', mem: 'Membros', aprov: 'Aprovações', tick: 'Tickets', pass: 'Pacotes', gcap: 'Capitania', gadm: 'Gerência do Administrativo', gproj: 'Gerência de Projetos' };
 
 function gaveta(a) { $('sd').classList.toggle('open', a); $('sc').classList.toggle('on', a); }
 function irPara(a) { ABA = a; if (a === 'ini' && EU) carregarConvidado().then(m => { if (m && ABA === 'ini') casca(); }); casca(); window.scrollTo(0, 0); }
@@ -839,7 +841,7 @@ function casca() {
       <button class="sec sm" onclick="sair()">Sair</button></div></aside>
     <main class="main"><div class="phd"><h1>${tituloAba()}</h1></div><p class="err" id="gerr" role="alert"></p><div id="ct"></div></main></div>`;
   if (ABA.startsWith('ar:') || ESPACOS_GESTAO[ABA]) return telaArea();
-  ({ ini: telaIni, com: telaCom, falt: telaFalt, mem: telaMem, conta: telaConta, traj: telaTraj, docs: telaDocs, aprov: telaAprov, reun: telaReun, nova: telaNova, freq: telaFreq, just: telaJust, tick: telaTick, pass: telaPass })[ABA]();
+  ({ ini: telaIni, com: telaCom, falt: telaFalt, mem: telaMem, conta: telaConta, traj: telaTraj, docs: telaDocs, cod: telaCod, aprov: telaAprov, reun: telaReun, nova: telaNova, freq: telaFreq, just: telaJust, tick: telaTick, pass: telaPass })[ABA]();
 }
 
 /* ---------- Início ---------- */
@@ -2054,31 +2056,43 @@ async function cancelarPass() {
   telaPass();
 }
 
-/* ---------- Documentos (links do Drive) ---------- */
-const CATS = ['Estatuto social', 'Regulamento geral', 'Atas', 'Outros'];
+/* ---------- Documentos (links do Drive ou GitHub) ---------- */
+let CATS = ['Estatuto social', 'Regulamento geral', 'Atas', 'Outros'];
 const podeDocs = () => !!(CG.documentos || (EU.cargo === 'Gerente' && EU.gerencia === 'Administrativo'));
 let DOCS = [], DOCNOVO = false;
 async function telaDocs() {
-  const { data, error } = await sb.from('documentos').select('*').order('criado_em', { ascending: false });
-  if (error) return nota('gerr', error.message);
-  DOCS = data || []; desenharDocs();
+  const [d, c] = await Promise.all([sb.from('documentos').select('*').order('criado_em', { ascending: false }), sb.from('documento_categorias').select('nome').order('criado_em')]);
+  if (d.error) return nota('gerr', d.error.message);
+  if (!c.error && c.data && c.data.length) CATS = c.data.map(x => x.nome);
+  DOCS = d.data || []; desenharDocs();
 }
+function catNova() { const n = $('dc').value === '__nova', b = $('dcn'); b.style.display = n ? '' : 'none'; if (n) b.focus(); }
 function desenharDocs() {
   const topo = podeDocs() ? `<div class="acts" style="margin:0 0 14px"><button class="sm" onclick="DOCNOVO=!DOCNOVO;desenharDocs()">${DOCNOVO ? 'Fechar' : '+ Adicionar documento'}</button></div>` : '';
-  const form = podeDocs() && DOCNOVO ? `<section><h3>Adicionar documento</h3><p class="meta">Cole o link de compartilhamento do Google Drive (a pasta ou o arquivo precisa estar com acesso para quem tem o link).</p>
-    <div class="grid2"><div><label for="dc">Categoria</label><select id="dc">${CATS.map(c => `<option>${c}</option>`).join('')}</select></div>
+  const form = podeDocs() && DOCNOVO ? `<section><h3>Adicionar documento</h3><p class="meta">Cole o link de compartilhamento do Google Drive ou de um repositório do GitHub (o arquivo ou a pasta precisa estar com acesso para quem tem o link).</p>
+    <div class="grid2"><div><label for="dc">Categoria</label><select id="dc" onchange="catNova()">${CATS.map(c => `<option>${esc(c)}</option>`).join('')}<option value="__nova">+ Nova categoria…</option></select>
+      <input id="dcn" maxlength="40" placeholder="Nome da nova categoria" style="display:none;margin-top:8px"></div>
     <div><label for="dt">Título</label><input id="dt" maxlength="120" placeholder="Ex.: Ata da reunião geral de 12/03"></div></div>
-    <label for="du">Link (começa com https://)</label><input id="du" type="url" maxlength="600" placeholder="https://drive.google.com/...">
+    <label for="du">Link (começa com https://)</label><input id="du" type="url" maxlength="600" placeholder="https://drive.google.com/... ou https://github.com/...">
     <p id="de" class="err"></p><div class="acts"><button onclick="addDoc()">Adicionar</button><button class="sec" onclick="DOCNOVO=false;desenharDocs()">Cancelar</button></div></section>` : '';
-  const grupo = c => { const l = DOCS.filter(d => d.categoria === c); return l.length ? `<section class="cp"><h3 style="margin-bottom:4px">${c}</h3>${l.map(d => `<div class="pr top"><span><b>${esc(d.titulo)}</b> <span class="meta">${new Date(d.criado_em).toLocaleDateString('pt-BR')}</span></span>
+  const cats = [...CATS, ...new Set(DOCS.map(d => d.categoria).filter(c => !CATS.includes(c)))];
+  const grupo = c => { const l = DOCS.filter(d => d.categoria === c); return l.length ? `<section class="cp"><h3 style="margin-bottom:4px">${esc(c)}</h3>${l.map(d => `<div class="pr top"><span><b>${esc(d.titulo)}</b> <span class="meta">${new Date(d.criado_em).toLocaleDateString('pt-BR')}</span></span>
     <span class="acts" style="margin:0"><a class="btnl sm" href="${esc(d.url)}" target="_blank" rel="noopener noreferrer">Abrir</a>${podeDocs() ? `<button class="sm bad" onclick="rmDoc('${d.id}')">Remover</button>` : ''}</span></div>`).join('')}</section>` : ''; };
-  $('ct').innerHTML = topo + form + (CATS.map(grupo).join('') || '<section><p class="meta">Nenhum documento disponível ainda.</p></section>');
+  $('ct').innerHTML = topo + form + (cats.map(grupo).join('') || '<section><p class="meta">Nenhum documento disponível ainda.</p></section>');
 }
 async function addDoc() {
   const url = $('du').value.trim(), t = $('dt').value.trim();
+  let cat = $('dc').value;
   if (t.length < 2) return nota('de', 'Informe o título.');
   if (!/^https:\/\/\S+$/i.test(url)) return nota('de', 'O link precisa começar com https://');
-  const { error } = await sb.from('documentos').insert({ categoria: $('dc').value, titulo: t, url, criado_por: EU.id });
+  if (cat === '__nova') {
+    cat = $('dcn').value.trim().replace(/\s+/g, ' ');
+    if (cat.length < 2) return nota('de', 'Dê um nome para a nova categoria.');
+    const ja = CATS.find(c => c.toLowerCase() === cat.toLowerCase());
+    if (ja) cat = ja;
+    else { const r = await sb.from('documento_categorias').insert({ nome: cat }); if (r.error) return nota('de', 'Não consegui criar a categoria: ' + r.error.message); }
+  }
+  const { error } = await sb.from('documentos').insert({ categoria: cat, titulo: t, url, criado_por: EU.id });
   if (error) return nota('de', 'Não consegui adicionar: ' + error.message);
   DOCNOVO = false; await telaDocs();
 }
@@ -2088,6 +2102,42 @@ async function rmDoc(id) {
   const { error } = await sb.from('documentos').delete().eq('id', id);
   if (error) return nota('gerr', error.message);
   telaDocs();
+}
+
+/* ---------- Códigos (repositórios GitHub, pastas de código): todos veem, só a gestão mexe ---------- */
+const podeCod = () => ['Capitão', 'Vice-capitão', 'Gerente'].includes(EU.cargo);
+let CODS = [], CODNOVO = false;
+const origemLink = u => /github\.com|gitlab\.com/i.test(u) ? 'GitHub' : /drive\.google|docs\.google/i.test(u) ? 'Drive' : 'Link';
+async function telaCod() {
+  const { data, error } = await sb.from('codigos').select('*').order('criado_em', { ascending: false });
+  if (error) return nota('gerr', error.message);
+  CODS = data || []; desenharCod();
+}
+function desenharCod() {
+  const topo = podeCod() ? `<div class="acts" style="margin:0 0 14px"><button class="sm" onclick="CODNOVO=!CODNOVO;desenharCod()">${CODNOVO ? 'Fechar' : '+ Adicionar código'}</button></div>` : '';
+  const form = podeCod() && CODNOVO ? `<section><h3>Adicionar código</h3><p class="meta">Link de um repositório do GitHub ou de uma pasta do Drive com o código da equipe. Todos os membros conseguem ver; só a gestão adiciona.</p>
+    <label for="kt">Título</label><input id="kt" maxlength="120" placeholder="Ex.: Código do controle de voo">
+    <label for="kd">Descrição (opcional)</label><input id="kd" maxlength="240" placeholder="Para que serve, linguagem, quem mantém…">
+    <label for="ku">Link (começa com https://)</label><input id="ku" type="url" maxlength="600" placeholder="https://github.com/...">
+    <p id="ke" class="err"></p><div class="acts"><button onclick="addCod()">Adicionar</button><button class="sec" onclick="CODNOVO=false;desenharCod()">Cancelar</button></div></section>` : '';
+  const lista = CODS.length ? `<section class="cp">${CODS.map(d => `<div class="pr top"><span><b>${esc(d.titulo)}</b> <span class="tag">${origemLink(d.url)}</span>${d.descricao ? `<br><span class="meta">${esc(d.descricao)}</span>` : ''}</span>
+    <span class="acts" style="margin:0"><a class="btnl sm" href="${esc(d.url)}" target="_blank" rel="noopener noreferrer">Abrir</a>${podeCod() ? `<button class="sm bad" onclick="rmCod('${d.id}')">Remover</button>` : ''}</span></div>`).join('')}</section>` : '<section><p class="meta">Nenhum código cadastrado ainda.</p></section>';
+  $('ct').innerHTML = topo + form + lista;
+}
+async function addCod() {
+  const t = $('kt').value.trim(), u = $('ku').value.trim(), d = $('kd').value.trim();
+  if (t.length < 2) return nota('ke', 'Informe o título.');
+  if (!/^https:\/\/\S+$/i.test(u)) return nota('ke', 'O link precisa começar com https://');
+  const { error } = await sb.from('codigos').insert({ titulo: t, descricao: d, url: u, criado_por: EU.id });
+  if (error) return nota('ke', 'Não consegui adicionar: ' + error.message);
+  CODNOVO = false; await telaCod();
+}
+async function rmCod(id) {
+  const d = CODS.find(x => x.id === id);
+  if (!confirm('Remover "' + d.titulo + '" da lista? (O código em si não é apagado.)')) return;
+  const { error } = await sb.from('codigos').delete().eq('id', id);
+  if (error) return nota('gerr', error.message);
+  telaCod();
 }
 
 /* ---------- Áreas: pastas e arquivos (só links do Drive) ---------- */
