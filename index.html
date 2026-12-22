@@ -1205,7 +1205,7 @@ function editarInicio(ligar) {
   EDITANDO = ligar;
   const b = $('b_ed'); if (!b || !GRADE) return;
   $('ct').classList.toggle('editando', ligar);
-  b.textContent = ligar ? '✓ Concluir' : '✎ Personalizar';
+  b.textContent = ligar ? '✓' : '✎'; b.title = ligar ? 'Concluir' : 'Personalizar o início'; b.setAttribute('aria-label', b.title);
   b.onclick = () => editarInicio(!ligar);
   GRADE.setStatic(!ligar); listarEscondidas();
 }
@@ -1219,7 +1219,7 @@ function montarGrade() {
     const peca = e.target.closest('.grid-stack-item'); if (!peca) return;
     const id = peca.dataset.id;
     if (e.target.closest('.tira')) { guardarGrade([...escondidas(), id]); aplicarInicio(); }
-    else if (!EDITANDO && id === 'b_tar' && !e.target.closest('a,button,input,label,[onclick]')) irPara('tar');
+    else if (!EDITANDO && id === 'b_tar' && !e.target.closest('a,button,input,label,summary,[onclick]')) irPara('tar');
   };
   aplicarInicio();
 }
@@ -1294,7 +1294,7 @@ async function telaIni() {
   const h = new Date(), dt = h.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
   const qr = ULT ? caixaRes(ULT) : ''; ULT = null;
   alvo.innerHTML = `<div class="hero">${avatar(EU.nome, 56, FOTOS[EU.id])}<div><b class="hi">Olá, ${esc(EU.nome.split(' ')[0])}. Vamos trabalhar?</b>
-    <span class="meta">${esc(dt.charAt(0).toUpperCase() + dt.slice(1))} · ${esc(nomeCargo(EU))}${lugar(EU) ? ' · ' + esc(lugar(EU)) : ''}</span></div><button class="sec sm" style="margin-left:auto" id="b_ed" onclick="editarInicio(true)">✎ Personalizar</button></div><div id="pers"></div>
+    <span class="meta">${esc(dt.charAt(0).toUpperCase() + dt.slice(1))} · ${esc(nomeCargo(EU))}${lugar(EU) ? ' · ' + esc(lugar(EU)) : ''}</span></div><button class="sec sm" style="margin-left:auto" id="b_ed" title="Personalizar o início" aria-label="Personalizar o início" onclick="editarInicio(true)">✎</button></div><div id="pers"></div>
     ${qr}<div class="bloco" id="b_reun"></div><div id="b_freq" hidden></div>${htmlGrade()}<div id="kextra" class="jan"></div><div id="kform" class="jan"></div>`;
 
   montarGrade();
@@ -1758,13 +1758,13 @@ async function iniTarefas() {
   const prazo = x => x.prazo_em ? new Date(x.prazo_em).getTime() : Infinity;
   const emAberto = tarefas.filter(x => x.status !== 'concluida').sort((a, b) => prazo(a) - prazo(b));   // prazo mais próximo primeiro
   const feitas = tarefas.filter(x => x.status === 'concluida');
-  return `<section class="khome-card khome-personal-card"><div class="top"><div><h3 style="margin:0">Minhas tarefas</h3><p class="meta" style="margin:3px 0 0">Atribuídas a você, inclusive por outras áreas</p></div><span class="kst ${abertas ? 'em_andamento' : 'concluida'}">${abertas} em aberto</span></div>
+  return `<section class="khome-card khome-personal-card"><div class="top"><div><h3 style="margin:0" tabindex="0" role="link" onkeydown="if(event.key==='Enter')irPara('tar')">Minhas tarefas</h3><p class="meta" style="margin:3px 0 0">Atribuídas a você, inclusive por outras áreas</p></div><span class="kst ${abertas ? 'em_andamento' : 'concluida'}">${abertas} em aberto</span></div>
     <div class="top" style="margin-top:7px"><b>${pct}% concluído</b><span class="meta">${concluidas}/${total} tarefas</span></div>
     <div class="kprog" role="progressbar" aria-label="Progresso das tarefas" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${pct}%"></i></div>
     <div class="meta">${total ? `${abertas} em aberto${aguardando ? ' · ' + aguardando + ' aguardando aprovação' : ''}` : 'Você ainda não tem tarefas atribuídas.'}</div>
     ${emAberto.length ? `<div class="kmy-list">${emAberto.map(item).join('')}</div>` : ''}
     ${feitas.length ? `<details class="fim"><summary>Concluídas (${feitas.length})</summary><div class="kmy-list">${feitas.map(item).join('')}</div></details>` : ''}
-    <div class="acts"><button class="sm sec" onclick="irPara('tar')">Ver em quadro</button></div>
+    
     ${temQuadro ? '<div class="acts"><button class="sm" onclick="abrirQuadroDaMinhaArea()">Abrir meu quadro</button></div>' : ''}</section>`;
 }
 
