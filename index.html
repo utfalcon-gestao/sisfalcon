@@ -340,6 +340,13 @@ section>.pr.top:first-of-type{border-top:0}
 .abl.grande{background:color-mix(in srgb,var(--c) 10%,white)}
 .abl-a,.abl-a:hover{display:flex;flex:1;gap:12px;align-items:flex-start;width:100%;background:transparent;color:var(--ink);border:0;padding:14px;text-align:left;text-decoration:none;font-weight:400}
 .abl-i{color:var(--c);flex:none;display:flex}
+.acs{margin:4px 0 8px;font-size:.78rem;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)}
+.acx{display:flex;flex-direction:column;gap:16px}
+.acx>div{min-width:0}
+.acm{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-bottom:16px}
+.acm h3{margin:0 0 8px}.acm .top h3{margin:0}
+.acm-t{white-space:pre-wrap;overflow-wrap:anywhere;font-size:.9rem;margin-top:8px}
+@media(min-width:1000px){.acx{display:grid;grid-template-columns:minmax(0,1fr) 340px;align-items:start}.acm{position:sticky;top:16px;max-height:calc(100vh - 32px);overflow:auto}}
 .abl-i img{object-fit:contain}.abl-i img+svg{display:none}
 .abl-t{display:flex;flex-direction:column;gap:3px;min-width:0;overflow-wrap:anywhere}
 .abl-d{color:var(--ink2);font-size:.84rem}
@@ -2442,6 +2449,37 @@ const itemPor = id => ITENS.find(x => x.id === id);
 const caminho = id => { const c = []; let x = itemPor(id); while (x) { c.unshift(x); x = x.pai_id ? itemPor(x.pai_id) : null; } return c; };
 const descend = id => ITENS.filter(x => x.pai_id === id).reduce((n, x) => n + 1 + descend(x.id), 0);
 
+// Memória da área: texto curto de "como a gente faz". null = tabela ainda não criada no banco.
+let MEMORIA = '';
+const tabelaMemoria = () => areaAtual()?.interno ? 'area_memoria_interna' : 'area_memoria';
+const comLinks = t => esc(t).replace(/https:\/\/[^\s<]+/g, u => `<a href="${u}" target="_blank" rel="noopener noreferrer">${u}</a>`);
+function cartaoMemoria(ed) {
+  if (MEMORIA === null) return ed ? '<aside class="acm"><h3>Como a gente faz</h3><p class="meta">Para ativar, rode o arquivo area_memoria.sql no Supabase.</p></aside>' : '';
+  if (!MEMORIA && !ed) return '';
+  return `<aside class="acm"><div class="top"><h3>Como a gente faz</h3>${ed ? `<button class="ib" aria-label="Editar texto" title="Editar" onclick="formMemoria()">${icS('edit')}</button>` : ''}</div>
+    ${MEMORIA ? `<div class="acm-t">${comLinks(MEMORIA)}</div>` : '<p class="meta">Para quem está entrando: onde salvar, como pedir material, com quem falar.</p><button class="sm sec" onclick="formMemoria()">Escrever</button>'}</aside>`;
+}
+function formMemoria() {
+  AFORM = { kind: 'memoria' };
+  $('aform').innerHTML = `<div class="dp" style="margin:12px 0 0"><label for="am_t" style="margin-top:0">Como a gente faz</label>
+    <textarea id="am_t" rows="12" maxlength="3000">${esc(MEMORIA || '')}</textarea>
+    <p class="err" id="af_e"></p><div class="acts" style="margin-top:6px"><button class="sm" onclick="salvarMemoria(this)">Salvar</button><button class="sm sec" onclick="AFORM=null;$('aform').innerHTML=''">Cancelar</button></div></div>`;
+  $('am_t').focus();
+}
+async function salvarMemoria(b) {
+  b.disabled = true;
+  const r = await sb.from(tabelaMemoria()).upsert({ area: ARA, texto: $('am_t').value.trim() }).select('area');
+  if (r.error || !r.data.length) { b.disabled = false; return nota('af_e', r.error ? 'Não consegui salvar: ' + msg(r.error) : 'Sem permissão para editar este texto.'); }
+  AFORM = null; await telaArea();
+}
+// Seções dos Acessos, definidas pelo tipo do link.
+const SECOES = ['Pastas', 'Do dia a dia', 'Referências', 'Código'];
+function secaoDe(x) {
+  if (x.tipo === 'pasta') return 'Pastas';
+  const k = estiloDe(x);
+  return k === 'codigo' ? 'Código' : k === 'pdf' || k === 'youtube' ? 'Referências' : 'Do dia a dia';
+}
+
 async function telaArea() {
   if (ABA === 'tar') return telaMinhas();
   if (ABA === 'ini') return telaIni();
@@ -2451,7 +2489,8 @@ async function telaArea() {
   if (ARA !== a.area) { ARA = a.area; PASTA = null; AQ = ''; AT = ''; AFORM = null; AVISTA = 'quadro'; QF = null; }
   if (ehConv(a)) AVISTA = 'quadro';
   if (AVISTA === 'quadro') return telaQuadro(chave, a);
-  const [r, tl] = await Promise.all([sb.from(tabelaArquivosAtual()).select('*').eq('area', a.area), sb.from('tipos_link').select('nome')]);
+  const [r, tl, mem] = await Promise.all([sb.from(tabelaArquivosAtual()).select('*').eq('area', a.area), sb.from('tipos_link').select('nome'), sb.from(tabelaMemoria()).select('texto').eq('area', a.area)]);
+  MEMORIA = mem.error ? null : ((mem.data || [])[0]?.texto || '');
   TIPOS_NOVOS = (tl.data || []).map(t => t.nome);
   if (ABA !== chave) return;                       // a pessoa já foi para outra tela
   if (r.error) return nota('gerr', r.error.message);
@@ -2503,12 +2542,12 @@ const iconeArq = (d, px) => `<svg viewBox="0 0 24 24" width="${px}" height="${px
 function desenharArea() {
   const a = areaAtual(), ed = podeEditArea(a);
   $('ct').innerHTML = abasArea() + `<section class="cp"><div class="tb">
-      <input id="aq" type="search" placeholder="Buscar nos arquivos" aria-label="Buscar nos arquivos" value="${esc(AQ)}" oninput="AQ=this.value;listaArea()">
+      <input id="aq" type="search" placeholder="Buscar nos acessos" aria-label="Buscar nos acessos" value="${esc(AQ)}" oninput="AQ=this.value;listaArea()">
       <select id="at" aria-label="Filtrar por tipo" onchange="AT=this.value;listaArea()"><option value="">Todos os tipos</option>${todosTipos().map(([k, v]) => `<option value="${esc(k)}" ${k === AT ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select>
       ${ed ? `<span class="acts" id="abt" style="margin:0"><button class="sm sec" onclick="formArea('pasta')">+ Pasta</button><button class="sm" onclick="formArea('link')">+ Link</button></span>` : ''}
     </div><div id="aform" class="jan"></div></section><div id="alst"></div>`;
   listaArea();
-  if (AFORM) { if (AFORM.kind === 'mover') formMover(AFORM.id); else formArea(AFORM.kind, AFORM.id); }
+  if (AFORM) { if (AFORM.kind === 'mover') formMover(AFORM.id); else if (AFORM.kind === 'memoria') formMemoria(); else formArea(AFORM.kind, AFORM.id); }
 }
 
 function listaArea() {
@@ -2528,12 +2567,16 @@ function listaArea() {
       ${pasta ? `<button class="abl-a" draggable="false" onclick="abrirPasta('${x.id}')">${corpo}</button>` : `<a class="abl-a" draggable="false" href="${hrefSeguro(x.url)}" target="_blank" rel="noopener noreferrer">${corpo}</a>`}
       ${ed ? `<span class="ara"><button class="ib" aria-label="Mover" onclick="formMover('${x.id}')">${icS('move')}</button><button class="ib" aria-label="Editar" onclick="formArea('${pasta ? 'pasta' : 'link'}','${x.id}')">${icS('edit')}</button><button class="ib del" aria-label="Excluir" onclick="excluirItem('${x.id}')">${icS('del')}</button></span>` : ''}</div>`;
   };
-  const trilha = busca ? '<span class="meta">Resultados em todos os arquivos</span>'
+  const trilha = busca ? '<span class="meta">Resultados em todos os acessos</span>'
     : `<span class="abc"><button class="lnk" data-destino="" onclick="abrirPasta(null)">${esc(rotuloAreaAtual(a))}</button>${caminho(PASTA).map((p, i, v) => `<span class="sep">›</span>${i === v.length - 1 ? `<span class="at">${esc(p.nome)}</span>` : `<button class="lnk" data-destino="${p.id}" onclick="abrirPasta('${p.id}')">${esc(p.nome)}</button>`}`).join('')}</span>`;
   // Na raiz não repete o nome da área (já está no título): a trilha só aparece dentro de pasta ou na busca.
-  $('alst').innerHTML = (atalhos.length ? `<div class="ablg grande">${atalhos.map(x => cartao(x, true)).join('')}</div>` : '')
-    + (busca || PASTA ? `<div class="top" style="margin:6px 0 10px">${trilha}</div>` : '')
-    + (lista.length ? `<div class="ablg">${lista.map(x => cartao(x)).join('')}</div>` : busca ? '<p class="meta">Nada encontrado.</p>' : '');
+  const grade = l => `<div class="ablg">${l.map(x => cartao(x)).join('')}</div>`;
+  const corpo = busca ? (lista.length ? grade(lista) : '<p class="meta">Nada encontrado.</p>')
+    : SECOES.map(sec => { const l = lista.filter(x => secaoDe(x) === sec); return l.length ? `<h4 class="acs">${sec}</h4>${grade(l)}` : ''; }).join('');
+  const principal = (atalhos.length ? `<div class="ablg grande">${atalhos.map(x => cartao(x, true)).join('')}</div>` : '')
+    + (busca || PASTA ? `<div class="top" style="margin:6px 0 10px">${trilha}</div>` : '') + corpo;
+  const lado = busca || PASTA ? '' : cartaoMemoria(ed);
+  $('alst').innerHTML = lado ? `<div class="acx"><div>${principal}</div>${lado}</div>` : principal;
   if (ed) ligaArrastoArq();
 }
 function ligaArrastoArq() {
@@ -2706,7 +2749,7 @@ async function abrirMinha(id, codigo) {
 
 /* ---------- Quadro da área (estilo Trello) ---------- */
 let AVISTA = 'quadro', QCOL = [], QCAR = [], QMEM = [], QETQ = [], QCAR_ETQ = [], QF = null;
-const abasAreaBase = () => `<div class="acts" style="margin:0 0 14px"><button class="sm ${AVISTA === 'quadro' ? '' : 'sec'}" onclick="setVista('quadro')">Quadro</button><button class="sm ${AVISTA === 'pasta' ? '' : 'sec'}" onclick="setVista('pasta')">Arquivos</button></div>`;
+const abasAreaBase = () => `<div class="acts" style="margin:0 0 14px"><button class="sm ${AVISTA === 'quadro' ? '' : 'sec'}" onclick="setVista('quadro')">Quadro</button><button class="sm ${AVISTA === 'pasta' ? '' : 'sec'}" onclick="setVista('pasta')">Acessos</button></div>`;
 const abasArea = () => ehConv(areaAtual()) ? '<p class="meta" style="margin:0 0 14px">Você vê neste quadro apenas as tarefas atribuídas a você. Abra o cartão para iniciar a tarefa e pedir a conclusão.</p>' : abasAreaBase();
 function setVista(v) { AVISTA = v; telaArea(); }
 const nomeResp = id => (QMEM.find(m => m.id === id) || {}).nome || '';
