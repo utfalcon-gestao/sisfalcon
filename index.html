@@ -4931,8 +4931,13 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 .mv-painel .kbox-t{padding:8px 4px}
 .mv-painel .kcol button{width:100%;margin-top:8px;padding:12px}
 @keyframes mvabre{from{clip-path:inset(0 0 100% 0);opacity:0}to{clip-path:inset(0 0 -20px 0);opacity:1}}
-.ferr-grade{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:12px;align-items:start}
-.ferr-grade>section{margin:0;min-width:0}
+.ferr-lista{display:flex;flex-direction:column;gap:10px}
+details.ferr{background:#fff;border:1px solid var(--line);border-radius:12px;padding:0 14px;margin-bottom:10px}
+details.ferr>summary{display:flex;justify-content:space-between;align-items:center;padding:14px 0;font-weight:700;cursor:pointer;list-style:none}
+details.ferr>summary::-webkit-details-marker{display:none}
+details.ferr>summary::after{content:"+";font-size:1.4rem;color:var(--or)}
+details.ferr[open]{padding-bottom:14px}
+details.ferr[open]>summary::after{content:"−"}
 </style>`);
 
 /* aviso sem repetição chega também a quem já está com o site aberto, sem interromper quem está digitando */
@@ -4946,28 +4951,38 @@ document.addEventListener('visibilitychange', olharAvisos);
 
 /* ferramentas em colunas, com link de cadastro e solicitações */
 let SOLIC = [], LINKCAD = '';
+const ABERTAS = new Set();
 const ferrBase = telaFerramentas;
+const sanfona = (chave, titulo, corpo) => `<details class="ferr" data-k="${chave}" ${ABERTAS.has(chave) ? 'open' : ''} ontoggle="this.open ? ABERTAS.add('${chave}') : ABERTAS.delete('${chave}')"><summary>${titulo}</summary>${corpo}</details>`;
 telaFerramentas = async function () {
   const alvo = $('ct');
   await ferrBase();
   const avisos = alvo.querySelector('section'); if (!alvo.isConnected || !avisos || !$('fj')) return;
-  const [l, s] = await Promise.all([sb.from('convites_acesso').select('codigo').eq('ativo', true).limit(1),
+  const [l, s] = await Promise.all([sb.from('convites_acesso').select('*').eq('ativo', true).limit(1),
     sb.from('solicitacoes_acesso').select('*').eq('status', 'pendente').order('criado_em')]);
   if (!avisos.isConnected) return;
-  const grade = document.createElement('div'); grade.className = 'ferr-grade';
-  avisos.before(grade); grade.append(avisos);
-  grade.insertAdjacentHTML('beforeend', '<section><h3>Atualização de dados</h3></section><section id="cad"></section>');
-  const dados = grade.children[1];
-  avisos.querySelectorAll('.item').forEach(i => { if (i.querySelector('.tag')?.textContent === 'Atualizar dados') dados.append(i); });
-  if (!dados.querySelector('.item')) dados.insertAdjacentHTML('beforeend', '<p class="meta">Nenhuma cobrança ativa.</p>');
-  if (l.error || s.error) { $('cad').innerHTML = '<h3>Cadastros</h3><p class="err">Rode o acesso.sql no Supabase.</p>'; return; }
-  SOLIC = s.data; LINKCAD = l.data[0] ? location.origin + location.pathname + '?cadastro=' + l.data[0].codigo : '';
-  $('cad').innerHTML = `<h3>Link de acesso</h3>${LINKCAD ? `<p class="meta" style="word-break:break-all">${esc(LINKCAD)}</p><div class="acts"><button class="sm" onclick="navigator.clipboard.writeText(LINKCAD).then(()=>this.textContent='Copiado')">Copiar</button><button class="sm sec" onclick="trocarLink(false)">Desativar</button></div>` : '<button class="sm" onclick="trocarLink(true)">Gerar link</button>'}
-    <h3>Solicitações (${SOLIC.length})</h3>${SOLIC.map((x, i) => `<div class="item"><b>${esc(x.nome)}</b><p class="meta">${esc(x.email)} · RA ${esc(x.ra)}</p><div class="acts"><button class="sm" onclick="aprovarSolic(${i})">Aprovar</button><button class="sm bad" onclick="decidirSolic('${x.id}','recusada')">Recusar</button></div></div>`).join('') || '<p class="meta">Nenhuma solicitação.</p>'}`;
+  const lista = document.createElement('div'); lista.className = 'ferr-lista';
+  avisos.before(lista);
+  avisos.querySelector('h3').remove();
+  lista.innerHTML = sanfona('avisos', 'Avisos e cobranças', '') + '<div id="cad"></div>';
+  lista.firstElementChild.append(...avisos.childNodes); avisos.remove();
+  if (l.error || s.error) { $('cad').innerHTML = sanfona('link', 'Link de acesso', '<p class="err">Rode o acesso.sql no Supabase.</p>'); return; }
+  SOLIC = s.data;
+  const c = l.data[0];
+  const fim = c && (c.expira_em && new Date(c.expira_em) < new Date() ? 'Prazo encerrado' : c.limite && c.usos >= c.limite ? 'Limite de pessoas atingido' : '');
+  LINKCAD = c ? location.origin + location.pathname + '?cadastro=' + c.codigo : '';
+  const link = c ? `<p><b>${fim || 'Link de acesso ativo'}</b></p><p class="meta" style="word-break:break-all">${esc(LINKCAD)}</p>
+      <p class="meta">${c.usos}${c.limite ? ' de ' + c.limite : ''} solicitação(ões) · ${c.expira_em ? 'vale até ' + new Date(c.expira_em).toLocaleString('pt-BR') : 'sem prazo'}</p>
+      <div class="acts"><button class="sm" onclick="navigator.clipboard.writeText(LINKCAD).then(()=>this.textContent='Copiado')">Copiar</button><button class="sm sec" onclick="trocarLink(false)">Desativar</button></div>`
+    : `<label for="lk_q">Quantas pessoas podem usar (vazio = sem limite)</label><input id="lk_q" type="number" min="1">
+      <label for="lk_h">Ativo por</label><select id="lk_h"><option value="">Até eu desativar</option><option value="24">1 dia</option><option value="72">3 dias</option><option value="168">7 dias</option><option value="720">30 dias</option></select>
+      <div class="acts"><button class="sm" onclick="trocarLink(true)">Gerar link</button></div>`;
+  $('cad').innerHTML = sanfona('link', 'Link de acesso', link) + sanfona('solic', `Solicitações (${SOLIC.length})`, SOLIC.map((x, i) => `<div class="item"><b>${esc(x.nome)}</b><p class="meta">${esc(x.email)} · RA ${esc(x.ra)}</p><div class="acts"><button class="sm" onclick="aprovarSolic(${i})">Aprovar</button><button class="sm bad" onclick="decidirSolic('${x.id}','recusada')">Recusar</button></div></div>`).join('') || '<p class="meta">Nenhuma solicitação.</p>');
 };
 async function trocarLink(gerar) {
+  const limite = gerar && +$('lk_q').value || null, horas = gerar && +$('lk_h').value;
   let r = await sb.from('convites_acesso').update({ ativo: false }).eq('ativo', true);
-  if (!r.error && gerar) r = await sb.from('convites_acesso').insert({});
+  if (!r.error && gerar) r = await sb.from('convites_acesso').insert({ limite, expira_em: horas ? new Date(Date.now() + horas * 36e5).toISOString() : null });
   if (r.error) return nota('gerr', msg(r.error));
   telaFerramentas();
 }
