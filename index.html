@@ -1330,6 +1330,8 @@ function irPara(a) {
 }
 
 const semAprovacao = () => ['Coordenador', 'Capitão', 'Vice-capitão', 'Gerente'].includes(EU.cargo);
+// Mesma regra da função kanban_solicitar_conclusao no banco, para a própria tarefa.
+const concluiDireto = area => ['Capitão', 'Vice-capitão', 'Gerente'].includes(EU.cargo) || (EU.cargo === 'Coordenador' && EU.area === area);
 const meuGrupo = () => ['Capitão', 'Vice-capitão', 'Gerente'].includes(EU.cargo) ? 'Gestão' : (EU.gerencia || (AREAS.find(a => a.area === EU.area) || {}).gerencia);
 const lerLocal = k => { try { return JSON.parse(localStorage.getItem(k + ':' + EU.id)) || {}; } catch (e) { return {}; } };
 const gravarLocal = (k, v) => { try { localStorage.setItem(k + ':' + EU.id, JSON.stringify(v)); } catch (e) {} };
@@ -2029,7 +2031,7 @@ async function kanbanAcaoMinhaTarefa(id, acao) {
     ? await sb.from('kanban_cartoes').select('area').eq('id', id).maybeSingle()
     : null;
   if (card && card.error) return nota('gerr', 'Não consegui consultar a tarefa: ' + msg(card.error));
-  const conclusaoDireta = !!(card && card.data && EU.cargo === 'Coordenador' && EU.area === card.data.area);
+  const conclusaoDireta = !!(card && card.data && concluiDireto(card.data.area));
   if (acao === 'iniciar' && !await confirmar('Iniciar esta tarefa?')) return;
   if (acao === 'concluir' && !await confirmar(conclusaoDireta
     ? 'Concluir esta tarefa? Por você ser o coordenador da área de origem, ela será aprovada automaticamente.'
@@ -3329,7 +3331,7 @@ async function telaMinhas() {
   const nomeCol = Object.fromEntries((c.data || []).map(x => [x.id, x.nome]));
   const prazo = x => x.prazo_em ? new Date(x.prazo_em).getTime() : Infinity;
   const cartao = x => {
-    const direta = EU.cargo === 'Coordenador' && EU.area === x.area, meu = x.responsavel === EU.id && x.tipo !== 'anotacoes';
+    const direta = concluiDireto(x.area), meu = x.responsavel === EU.id && x.tipo !== 'anotacoes';
     const botoes = !meu ? '' : `${x.status === 'pendente' ? `<button class="sm sec" onclick="event.stopPropagation();kanbanAcaoMinhaTarefa('${x.id}','iniciar')">Iniciar</button>` : ''}${['pendente', 'em_andamento'].includes(x.status) ? `<button class="sm" onclick="event.stopPropagation();kanbanAcaoMinhaTarefa('${x.id}','concluir')">${direta ? 'Concluir' : 'Pedir conclusão'}</button>` : ''}`;
     return `<div ${attrCor('kc', x.cor)} tabindex="0" onclick="abrirMinha('${x.id}','${esc(encodeURIComponent(x.area).replace(/'/g, '%27'))}')" onkeydown="if(event.key==='Enter'&&event.target===this)this.click()">
       <div class="meta">${esc(nomeOrigemKanban(x.area))} · ${esc(nomeCol[x.coluna_id] || '—')}</div><b>${esc(x.titulo)}</b>
@@ -3700,7 +3702,7 @@ function abrirCartao(id, col) {
   const responsavel = anotacao ? '' : nomeResp(x.responsavel);
   const ed = podeEditArea(areaAtual());
   const proprio = !anotacao && x.responsavel === EU.id;
-  const conclusaoDireta = proprio && EU.cargo === 'Coordenador' && EU.area === x.area;
+  const conclusaoDireta = proprio && concluiDireto(x.area);
   const coord = !anotacao && podeAprovarTarefaKanban(areaAtual());
   const gerenciaStatus = !anotacao && podeGerenciarStatusKanban(areaAtual());
   const podeIniciar = proprio && (x.status || 'pendente') === 'pendente';
@@ -3852,7 +3854,7 @@ async function kanbanIniciarTarefa(id) {
 }
 async function kanbanSolicitarConclusao(id) {
   const x = QCAR.find(c => c.id === id);
-  const conclusaoDireta = !!(x && x.responsavel === EU.id && EU.cargo === 'Coordenador' && EU.area === x.area);
+  const conclusaoDireta = !!(x && x.responsavel === EU.id && concluiDireto(x.area));
   const porOutraPessoa = !!(x && x.responsavel !== EU.id);
   if (!await confirmar(conclusaoDireta
     ? 'Concluir esta tarefa? Por você ser o responsável e coordenador da área de origem, ela será aprovada automaticamente.'
