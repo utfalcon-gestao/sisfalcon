@@ -5600,13 +5600,13 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 h3{font-size:.95rem}
 .kbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:10px}
 .kbar .acts,.kbar .meta{margin:0}
-.kbar input{flex:1 1 150px;width:auto;max-width:300px;padding:6px 12px}
+.kbar input{min-width:0;flex:1 1 150px;width:auto;max-width:300px;padding:6px 12px}
 .kmenu{position:relative}
 .kmenu>summary{list-style:none;cursor:pointer;padding:6px 12px;border:1px solid #d1d5db;border-radius:8px;background:#fff;font-size:.84rem;font-weight:600}
 .kmenu>summary::-webkit-details-marker{display:none}
 .kmenu>div{position:absolute;z-index:30;top:calc(100% + 4px);right:0;display:flex;flex-direction:column;gap:8px;width:230px;max-height:60vh;overflow:auto;padding:10px;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 12px 30px rgba(16,24,40,.16)}
-.kboard-tags[hidden]{display:none}
-.main:has(#kb,#kbm){padding-bottom:0}
+.kboard-tags[hidden],#kb [hidden]{display:none!important}
+.main:has(#kb,#kbm){padding-bottom:0}.app:has(#kb,#kbm){min-height:0}
 :is(#kb,#kbm){align-items:stretch;padding-bottom:6px}
 :is(#kb,#kbm) .kcol{display:flex;flex-direction:column;align-self:flex-start;max-height:100%;min-height:0}
 :is(#kb,#kbm) .kl{flex:0 1 auto;min-height:40px;overflow-y:auto;scrollbar-width:thin}
@@ -5615,6 +5615,7 @@ h3{font-size:.95rem}
 #kb .kbox-b{flex:0 1 auto;min-height:0;align-items:stretch}
 #kb .kbox-b>.kcol{align-self:stretch;max-height:none}
 </style>`);
+let kbTags = false;
 function kbAltura() {
   const k = $('kb') || $('kbm');
   if (k) k.style.height = Math.max(320, innerHeight - k.getBoundingClientRect().top - scrollY - 8) + 'px';
@@ -5638,19 +5639,20 @@ desenharQuadro = function () {
   const filtros = ct.querySelector('input[type=search]')?.closest('section');
   const ferramentas = ct.querySelector('[onclick="arqAbrir()"]')?.parentElement;
   const tags = ct.querySelector('.kboard-tags');
-  if (abas) bar.append(abas);
+  
   if (filtros) bar.append(filtros.querySelector('input'));
   if (filtros) menu('Filtros', [...filtros.querySelectorAll('select')]);
   const extras = ferramentas ? [...ferramentas.children] : [];
   if (tags) {
     const b = document.createElement('button'); b.className = 'sm sec'; b.textContent = 'Etiquetas';
-    b.onclick = () => { tags.hidden = !tags.hidden; kbAltura(); };
-    tags.hidden = true; extras.push(b);
+    b.onclick = () => { kbTags = !kbTags; tags.hidden = !kbTags; kbAltura(); };
+    tags.hidden = !kbTags; extras.push(b);
   }
   menu('Mais', extras);
   const cont = $('qcont'); if (cont) bar.append(cont);
   filtros?.remove(); ferramentas?.remove();
   ct.prepend(bar);
+  if (abas) { abas.style.margin = '0 0 8px'; ct.prepend(abas); }
   ct.querySelectorAll(':scope>p.meta').forEach(p => p.textContent.startsWith('Arraste') ? p.remove() : kb.before(p));
   kbAltura();
   rol.forEach(([id, t]) => { const l = kb.querySelector(`.kcol[data-col="${id}"] .kl`); if (l) l.scrollTop = t; });
