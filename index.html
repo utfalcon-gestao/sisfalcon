@@ -1283,7 +1283,7 @@ const abas = () => {
     ['mem', 'Membros', true, 'Equipe'],
     ['freq', 'Frequência da equipe', ['Capitão', 'Vice-capitão', 'Gerente', 'Coordenador'].includes(EU.cargo), 'Equipe'],
     ['com', 'Comunidade', true, 'Equipe'],
-    ['check', 'Checklist', CHECK_INV, 'Equipe'],
+    ['check', 'Pendências gerais', CHECK_INV, 'Equipe'],
     ['inv', 'Inventário', CHECK_INV, 'Equipe'],
     ['docs', 'Documentos', true, 'Biblioteca'],
     ['cod', 'Códigos', true, 'Biblioteca'],
@@ -6329,6 +6329,76 @@ document.addEventListener('keydown', e => {
   e.preventDefault();
 });
 document.head.insertAdjacentHTML('beforeend', `<style>.kpe{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px;font-size:.75rem;color:var(--mut)}.kav{display:flex;gap:2px;margin-left:auto}.krapido{display:grid;gap:6px;margin-top:8px}.kitem-info{display:flex;gap:6px;flex-basis:100%;margin:2px 0 6px 24px}.kitem-info select,.kitem-info input{min-width:0;font-size:.75rem}.kitem-info .venc{color:#b91c1c}.kchk-item{flex-wrap:wrap}</style>`);
+
+/* ---------- Tabela do quadro ---------- */
+let VISAO = 'quadro', ORDEM = 'titulo';
+const ST = { pendente: 'A fazer', em_andamento: 'Em andamento', aguardando_aprovacao: 'Aguardando aprovação', concluida: 'Concluída' };
+const nomeQuadro = a => ({ __utfalcon_gestao_capitania__: 'Capitania', __utfalcon_gestao_administrativo__: 'Administrativo', __utfalcon_gestao_projetos__: 'Projetos' }[a] || a);
+const pessoas = x => [x.responsavel, ...(x.participantes || [])].filter(Boolean);
+function visao() {
+  const kb = $('kb'); if (!kb) return;
+  $('kvis')?.remove(); $('ktab')?.remove();
+  kb.insertAdjacentHTML('beforebegin', `<div id="kvis" class="kvis">${[['quadro', 'Quadro'], ['tabela', 'Tabela']].map(([v, n]) => `<button class="sm ${VISAO === v ? '' : 'sec'}" onclick="VISAO='${v}';visao()">${n}</button>`).join('')}${podeEditArea(areaAtual()) ? '<button class="sm sec" onclick="regrasAbrir()">⚡ Automações</button>' : ''}</div>`);
+  kb.style.display = VISAO === 'tabela' ? 'none' : '';
+  if (VISAO !== 'tabela') return;
+  const val = x => ({ titulo: x.titulo, coluna: (QCOL.find(c => c.id === x.coluna_id) || {}).nome || '', status: ST[x.status] || '', resp: pessoas(x).map(nomeDir).join(', '), prazo: x.prazo_em || '', prio: x.prioridade || '' });
+  const linhas = [...kb.querySelectorAll('.kc[data-id]')].filter(e => !e.hidden && e.style.display !== 'none').map(e => QCAR.find(c => c.id === e.dataset.id)).filter(x => x && x.tipo !== 'anotacoes')
+    .map(x => ({ x, v: val(x) })).sort((a, b) => String(a.v[ORDEM] || '~').localeCompare(String(b.v[ORDEM] || '~'), 'pt-BR'));
+  kb.insertAdjacentHTML('beforebegin', `<div id="ktab" class="koverview-wrap"><table class="koverview"><thead><tr>${[['titulo', 'Tarefa'], ['coluna', 'Coluna'], ['status', 'Status'], ['resp', 'Responsáveis'], ['prazo', 'Prazo'], ['prio', 'Prioridade']].map(([k, n]) => `<th><button class="kord" onclick="ORDEM='${k}';visao()">${n}${ORDEM === k ? ' ↓' : ''}</button></th>`).join('')}</tr></thead><tbody>${linhas.map(({ x, v }) => `<tr onclick="abrirCartao('${x.id}')"><td><button class="kord">${esc(v.titulo)}</button></td><td>${esc(v.coluna)}</td><td>${v.status}</td><td>${esc(v.resp)}</td><td>${x.prazo_em ? esc(kanbanPrazoBr(x.prazo_em)) : ''}</td><td>${esc(v.prio)}</td></tr>`).join('') || '<tr><td colspan="6">Nenhuma tarefa.</td></tr>'}</tbody></table></div>`);
+}
+const desenharVis = desenharQuadro, filtrarVis = filtrarQuadro;
+desenharQuadro = function () { desenharVis(); visao(); };
+filtrarQuadro = function () { filtrarVis(); visao(); };
+/* ---------- Painel na Visão dos quadros ---------- */
+const quadrosBase = telaQuadros;
+telaQuadros = async function () {
+  await quadrosBase(); const alvo = $('ct');
+  const [r, m] = await Promise.all([sb.from('kanban_cartoes').select('titulo,area,status,prazo_em,responsavel,participantes').eq('tipo', 'tarefas').eq('modelo', false).is('arquivado_em', null).neq('status', 'concluida'), sb.from('membros').select('id,nome')]);
+  if (!alvo.isConnected || r.error) return;
+  const nomes = Object.fromEntries((m.data || []).map(p => [p.id, p.nome])), agora = Date.now(), t = r.data;
+  const aberta = x => x.status !== 'aguardando_aprovacao' && x.prazo_em, venc = x => aberta(x) && Date.parse(x.prazo_em) < agora;
+  const grupos = [['Atrasadas', t.filter(venc)], ['Vencem em 48 h', t.filter(x => aberta(x) && !venc(x) && Date.parse(x.prazo_em) - agora < 1728e5)], ['Aguardando aprovação', t.filter(x => x.status === 'aguardando_aprovacao')]];
+  const p = {}; t.forEach(x => pessoas(x).forEach(id => { p[id] ||= [0, 0]; p[id][0]++; if (venc(x)) p[id][1]++; }));
+  alvo.insertAdjacentHTML('afterbegin', `<section><h3>Painel</h3>${grupos.map(([n, l]) => `<details><summary><b>${l.length}</b> ${n}</summary>${l.map(x => `<p>${esc(x.titulo)} <span class="meta">${esc(nomeQuadro(x.area))} · ${esc(pessoas(x).map(id => nomes[id] || '').join(', '))}</span></p>`).join('') || '<p class="meta">Nenhuma.</p>'}</details>`).join('')}<details><summary>Tarefas em aberto por pessoa</summary><div class="koverview-wrap"><table class="koverview"><thead><tr><th>Pessoa</th><th>Em aberto</th><th>Atrasadas</th></tr></thead><tbody>${Object.entries(p).sort((a, b) => b[1][0] - a[1][0]).map(([id, [a, v]]) => `<tr><td>${esc(nomes[id] || '—')}</td><td>${a}</td><td>${v}</td></tr>`).join('')}</tbody></table></div></details></section>`);
+};
+/* ---------- Automações ---------- */
+const GATILHOS = { criado: 'um cartão for criado', coluna: 'um cartão entrar na coluna', status: 'o status mudar para', checklist: 'o checklist for todo marcado', vencido: 'o prazo vencer' };
+const ACOES = { status: 'mudar o status para', aprovacao: 'pedir aprovação', mover: 'mover para a coluna', etiqueta: 'colocar a etiqueta', prioridade: 'mudar a prioridade para', prazo: 'definir o prazo para daqui (dias)', responsavel: 'adicionar o responsável' };
+function opcoes(tipo) {
+  if (tipo === 'coluna' || tipo === 'mover') return QCOL.filter(c => c.tipo !== 'anotacoes').map(c => [c.id, c.nome]);
+  if (tipo === 'status') return Object.entries(ST);
+  if (tipo === 'etiqueta') return QETQ.map(e => [e.id, e.nome]);
+  if (tipo === 'prioridade') return [['baixa', 'Baixa'], ['media', 'Média'], ['alta', 'Alta'], ['urgente', 'Urgente']];
+  if (tipo === 'prazo') return [1, 2, 3, 7, 15, 30].map(n => [String(n), n + ' dias']);
+  if (tipo === 'responsavel') return QMEM.map(m => [m.id, m.nome]);
+  return null;
+}
+function regraValor(qual) {
+  const tipo = $('rg_' + qual).value, v = $('rg_' + qual + 'v'), o = qual === 'a' && tipo === 'status' ? Object.entries(ST).slice(0, 2) : opcoes(tipo);
+  v.hidden = !o; v.innerHTML = (o || []).map(([id, n]) => `<option value="${id}">${esc(n)}</option>`).join('');
+}
+const frase = (t, v, mapa) => mapa[t] + (v ? ' “' + ((opcoes(t) || []).find(o => o[0] === v) || [0, '(removido)'])[1] + '”' : '');
+async function regrasAbrir() {
+  const r = await sb.from('kanban_regras').select('*').eq('area', ARA).order('criado_em');
+  if (r.error) return nota('gerr', 'Não consegui abrir as automações: ' + msg(r.error));
+  const sel = (id, mapa, q) => `<select id="${id}" onchange="regraValor('${q}')">${Object.entries(mapa).map(([k, n]) => `<option value="${k}">${n}</option>`).join('')}</select>`;
+  $('kextra').innerHTML = `<section><h3>Automações deste quadro</h3>${r.data.map(x => `<p>Quando ${esc(frase(x.gatilho, x.gatilho_valor, GATILHOS))}, ${esc(frase(x.acao, x.acao_valor, ACOES))}. ${x.ativa ? '' : '<b>(pausada)</b>'} <button class="sm sec" onclick="regraMudar('${x.id}',{ativa:${!x.ativa}})">${x.ativa ? 'Pausar' : 'Ativar'}</button> <button class="sm sec" onclick="regraMudar('${x.id}')">Excluir</button></p>`).join('') || '<p class="meta">Nenhuma regra ainda.</p>'}
+    <label>Quando</label>${sel('rg_g', GATILHOS, 'g')}<select id="rg_gv" aria-label="Qual"></select><label>Então</label>${sel('rg_a', ACOES, 'a')}<select id="rg_av" aria-label="Qual"></select>
+    <p><button onclick="regraCriar()">Criar regra</button> <button class="sec" onclick="$('kextra').innerHTML=''">Fechar</button></p></section>`;
+  regraValor('g'); regraValor('a');
+}
+async function regraCriar() {
+  const d = { area: ARA, gatilho: $('rg_g').value, gatilho_valor: $('rg_gv').value || null, acao: $('rg_a').value, acao_valor: $('rg_av').value || null };
+  if ((!$('rg_gv').hidden && !d.gatilho_valor) || (!$('rg_av').hidden && !d.acao_valor)) return nota('gerr', 'Escolha uma opção para completar a regra.');
+  const r = await sb.from('kanban_regras').insert(d);
+  if (r.error) return nota('gerr', msg(r.error)); regrasAbrir();
+}
+async function regraMudar(id, dados) {
+  if (!dados && !await confirmar('Excluir esta regra?')) return;
+  const q = sb.from('kanban_regras'), r = await (dados ? q.update(dados) : q.delete()).eq('id', id);
+  if (r.error) return nota('gerr', msg(r.error)); regrasAbrir();
+}
+document.head.insertAdjacentHTML('beforeend', '<style>.kvis{display:flex;gap:6px;margin:8px 0}.kord{background:none;border:0;padding:0;min-height:0;font:inherit;color:inherit;cursor:pointer;text-align:left}#ktab tbody tr{cursor:pointer}</style>');
 </script>
 <style>
 .jx-w{position:sticky;top:0;height:0;z-index:6;flex:none;margin:0;padding:0}
