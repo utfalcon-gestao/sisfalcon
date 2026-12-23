@@ -1280,13 +1280,14 @@ const abas = () => {
     ['traj', 'Minha trajetória', true, 'Meu espaço'],
     ['reun', podeNovoEvento() ? 'Novo evento' : 'Eventos', true, 'Equipe'],
     ['mem', 'Membros', true, 'Equipe'],
+    ['freq', 'Frequência da equipe', EU.cargo === 'Coordenador', 'Equipe'],
     ['com', 'Comunidade', true, 'Equipe'],
     ['check', 'Checklist', CHECK_INV, 'Equipe'],
     ['inv', 'Inventário', CHECK_INV, 'Equipe'],
     ['docs', 'Documentos', true, 'Biblioteca'],
     ['cod', 'Códigos', true, 'Biblioteca'],
-    ['quad', 'Visão dos quadros', quadrosDoPainelKanban().length > 0, CG.alcance === 'Todos' || ['Gerente', 'Coordenador'].includes(EU.cargo) ? 'Gestão' : 'Equipe'],
-    ['freq', 'Frequência da equipe', ['Capitão', 'Vice-capitão', 'Gerente', 'Coordenador'].includes(EU.cargo), 'Gestão'],
+    ['quad', 'Visão dos quadros', quadrosDoPainelKanban().length > 0 && !(EU.cargo === 'Coordenador' && CG.alcance !== 'Todos'), CG.alcance === 'Todos' || ['Gerente', 'Coordenador'].includes(EU.cargo) ? 'Gestão' : 'Equipe'],
+    ['freq', 'Frequência da equipe', ['Capitão', 'Vice-capitão', 'Gerente'].includes(EU.cargo), 'Gestão'],
     ['just', 'Justificativas', PJ(), 'Gestão'],
     ['aprov', 'Trajetórias e honrarias', ehCapitania(EU), 'Gestão'],
     ['pass', 'Pacotes', ehCapitania(EU), 'Gestão']
@@ -1944,7 +1945,7 @@ async function iniFrequencia() {
 async function iniTarefas() {
   const pRep = sb.from('kanban_reprovacoes').select('id').eq('membro_id', EU.id).then(r => r);   // vai junto, sem esperar na fila
   const tr = await sb.from('kanban_cartoes').select('id,status,prazo_em')
-    .eq('tipo', 'tarefas').or(`responsavel.eq.${EU.id},participantes.cs.{${EU.id}}`).is('arquivado_em', null).eq('modelo', false);
+    .eq('tipo', 'tarefas').or(`responsavel.eq.${EU.id},participantes.cs.{${EU.id}}`).or('arquivado_em.is.null,status.eq.concluida').eq('modelo', false);
   if (tr.error) throw tr.error;
   const t = tr.data || [], total = t.length, feitas = t.filter(x => x.status === 'concluida').length, pct = total ? Math.round(feitas * 100 / total) : 0;
   const vencidas = t.filter(x => !['concluida', 'aguardando_aprovacao'].includes(x.status) && x.prazo_em && kanbanPrazoVencido(x.prazo_em)).length;
@@ -3253,7 +3254,7 @@ async function telaMinhas() {
   const alvo = $('ct');
   await carregarConvidado();
   const tr = await sb.from('kanban_cartoes').select('*').eq('tipo', 'tarefas')
-    .or(`responsavel.eq.${EU.id},participantes.cs.{${EU.id}}`).is('arquivado_em', null).eq('modelo', false);
+    .or(`responsavel.eq.${EU.id},participantes.cs.{${EU.id}}`).or('arquivado_em.is.null,status.eq.concluida').eq('modelo', false);
   if (!alvo.isConnected) return;
   if (tr.error) return nota('gerr', tr.error.message);
   const tarefas = tr.data || [];
@@ -3261,7 +3262,7 @@ async function telaMinhas() {
   const ids = [...MEUS].filter(id => !tarefas.some(x => x.id === id));
   let outros = [];
   if (ids.length) {
-    const o = await sb.from('kanban_cartoes').select('*').in('id', ids).is('arquivado_em', null).eq('modelo', false);
+    const o = await sb.from('kanban_cartoes').select('*').in('id', ids).or('arquivado_em.is.null,status.eq.concluida').eq('modelo', false);
     outros = (o.data || []).filter(x => CONV.includes(x.area));
   }
   const cols = [...new Set(tarefas.concat(outros).map(x => x.coluna_id))];
@@ -3275,7 +3276,7 @@ async function telaMinhas() {
     return `<div ${attrCor('kc', x.cor)} tabindex="0" onclick="abrirMinha('${x.id}','${esc(encodeURIComponent(x.area).replace(/'/g, '%27'))}')" onkeydown="if(event.key==='Enter'&&event.target===this)this.click()">
       <div class="meta">${esc(nomeOrigemKanban(x.area))} · ${esc(nomeCol[x.coluna_id] || '—')}</div><b>${esc(x.titulo)}</b>
       <div class="kf">${x.tipo === 'anotacoes' ? '<span class="ktype note">Anotação</span>' : htmlPrioridade(x.prioridade)}${x.prazo_em ? `<span class="meta ${kanbanPrazoVencido(x.prazo_em) && !['concluida', 'aguardando_aprovacao'].includes(x.status) ? 'kdeadline-late' : ''}">Prazo ${esc(kanbanPrazoBr(x.prazo_em))}</span>` : ''}${meu || x.tipo === 'anotacoes' ? '' : '<span class="tag x">Você participa</span>'}</div>
-      ${botoes ? `<div class="kstatus-actions">${botoes}</div>` : ''}${btnQuadro(x.id, x.area)}</div>`;
+      ${botoes ? `<div class="kstatus-actions">${botoes}</div>` : ''}${x.status === 'concluida' && x.tipo !== 'anotacoes' ? '' : btnQuadro(x.id, x.area)}</div>`;
   };
   const coluna = (nome, lista) => `<div class="kcol"><div class="kh"><b class="kn">${nome}</b><span class="meta">${lista.length}</span></div>
     <div class="kl">${lista.sort((a, b) => prazo(a) - prazo(b)).map(cartao).join('') || '<p class="meta">Nada aqui.</p>'}</div></div>`;
@@ -4372,7 +4373,7 @@ async function comApagarCom(pid, cid) {
 document.addEventListener('keydown', e => {
   const j = [...document.querySelectorAll('.jan:not(:empty)')].pop();
   if (!j || document.querySelector('dialog[open]')) return;
-  if (e.key === 'Escape') { const b = [...j.querySelectorAll('button.sec')].pop(); if (b) b.click(); }
+  if (e.key === 'Escape') { e.preventDefault(); fecharJanela(j); }
   else if (e.key === 'Enter' && e.target.matches('.jan input:not([type=checkbox]):not(#kchk_novo)') && !e.target.closest('.kdetail')) {
     const b = j.querySelector('button:not(.sec):not(.bad):not(.ib)'); if (b) { e.preventDefault(); b.click(); }
   }
@@ -6020,6 +6021,90 @@ pacAprovar = async function (id) {
 .twh>:only-child{grid-column:2;justify-self:center}
 .side nav{scrollbar-width:thin;scrollbar-color:#c7ccd4 transparent}
 @media(max-width:620px){.fi>.tag{grid-column:1/-1;justify-self:start}}
+</style>
+<script>
+/* ---------- Janelas: X no canto e clique fora para sair ---------- */
+// O botão que já fecha cada janela continua fazendo o trabalho; o X e o clique fora só o acionam.
+const botaoFechar = j => [...j.querySelectorAll('button')].filter(b => b.closest('.jan, .fundo') === j
+  && /^(Fechar|Cancelar|Voltar)$/.test(b.textContent.trim()) && !b.classList.contains('bad')).pop();
+let PERGUNTANDO = false;
+async function fecharJanela(j) {
+  if (PERGUNTANDO || !botaoFechar(j)) return;
+  // não joga fora o que a pessoa digitou sem perguntar antes
+  if ([...j.querySelectorAll('[data-mexido]')].some(el => el.value !== '' || el.defaultValue)) {
+    PERGUNTANDO = true;
+    const sair = await dialogo('Descartar o que foi preenchido?', { ok: 'Descartar' });
+    PERGUNTANDO = false;
+    if (!sair) return;
+  }
+  botaoFechar(j)?.click();
+}
+const botaoX = acao => {
+  const w = document.createElement('div'); w.className = 'jx-w';
+  w.innerHTML = '<button type="button" class="jx" aria-label="Fechar" title="Fechar">✕</button>';
+  w.firstChild.onclick = acao;
+  return w;
+};
+function prepararJanelas() {
+  document.querySelectorAll('.jan:not(:empty), .fundo').forEach(j => {
+    const caixa = j.classList.contains('fundo') ? j.querySelector('section') : j.firstElementChild;
+    const fechar = caixa && botaoFechar(j);
+    if (!fechar) return;
+    if (fechar.textContent.trim() === 'Fechar' && fechar.style.display !== 'none') fechar.style.display = 'none';
+    if (!caixa.querySelector(':scope > .jx-w')) { caixa.classList.add('tem-x'); caixa.prepend(botaoX(() => fecharJanela(j))); }
+  });
+  document.querySelectorAll('dialog.dlg > form').forEach(f => {
+    if (!f.querySelector(':scope > .jx-w')) { f.classList.add('tem-x'); f.prepend(botaoX(() => f.parentElement.close('nao'))); }
+  });
+}
+new MutationObserver(prepararJanelas).observe(document.body, { childList: true, subtree: true });
+
+// Só fecha se o clique começou e terminou fora (selecionar texto e soltar fora não fecha).
+let APERTOU_FORA = null;
+const ehFundo = (alvo, e) => {
+  if (alvo.matches?.('.jan, .fundo')) return e.offsetX < alvo.clientWidth && e.offsetY < alvo.clientHeight;   // ignora a barra de rolagem
+  if (alvo.matches?.('.fundo > .trava')) return true;
+  if (!alvo.matches?.('dialog.dlg')) return false;
+  const r = alvo.getBoundingClientRect();
+  return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+};
+document.addEventListener('pointerdown', e => { APERTOU_FORA = ehFundo(e.target, e) ? e.target : null; }, true);
+document.addEventListener('click', e => {
+  if (e.target !== APERTOU_FORA || !ehFundo(e.target, e)) return;
+  APERTOU_FORA = null;
+  if (e.target.matches('dialog.dlg')) return e.target.close('nao');
+  fecharJanela(e.target.closest('.jan, .fundo'));
+});
+['input', 'change'].forEach(tipo => document.addEventListener(tipo, e => {
+  const el = e.target;
+  // caixinhas com onchange (checklist, permissões) e "Mover para" já salvam na hora
+  if (!el.closest?.('.jan') || el.type === 'search' || el.id === 'kq_mover' || (el.type === 'checkbox' && el.getAttribute('onchange'))) return;
+  el.dataset.mexido = '1';
+}, true));
+
+/* ---------- Quadros: progresso no canto de cima ---------- */
+const desenharSemProgresso = desenharQuadro;
+desenharQuadro = function () {
+  desenharSemProgresso();
+  const abas = $('ct').querySelector('[onclick="setVista(\'quadro\')"]')?.parentElement;
+  if (!abas) return;
+  // mesma conta da Visão dos quadros: concluídas entram mesmo já tendo saído das colunas
+  const t = QCAR.concat(QARQ).filter(x => x.tipo !== 'anotacoes' && !x.modelo && (!x.arquivado_em || x.status === 'concluida'));
+  const feitas = t.filter(x => x.status === 'concluida').length, pct = t.length ? Math.round(feitas * 100 / t.length) : 0;
+  abas.insertAdjacentHTML('beforeend', `<div class="kprogq"><span>Progresso do quadro</span><span class="kprog"><i style="width:${pct}%"></i></span><b>${pct}%</b><span class="meta">${feitas} de ${t.length} concluídas</span></div>`);
+  kbAltura();
+};
+prepararJanelas();
+</script>
+<style>
+.jx-w{position:sticky;top:0;height:0;z-index:6;flex:none;margin:0;padding:0}
+.jx{position:absolute;right:-6px;top:-6px;width:32px;height:32px;min-height:0;padding:0;display:flex;align-items:center;justify-content:center;border-radius:50%;border:1px solid var(--line);background:#fff;color:var(--ink2);font:600 14px/1 Inter,system-ui,sans-serif;cursor:pointer}
+.jx:hover{background:#fee2e2;border-color:#fecaca;color:var(--err)}
+.tem-x h3:first-of-type,.tem-x>.top,.tem-x>.mem-top,.tem-x>p:first-of-type{padding-right:36px}
+.kprogq{margin-left:auto;display:flex;align-items:center;gap:8px;font-size:.84rem;font-weight:600;white-space:nowrap}
+.kprogq .kprog{width:140px;height:8px;margin:0}
+.kprogq .meta{margin:0;font-weight:400}
+@media(max-width:620px){.kprogq{width:100%;margin-left:0}.kprogq>span:first-child{display:none}.kprogq .kprog{flex:1;width:auto}}
 </style>
 </body>
 </html>
