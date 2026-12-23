@@ -1281,7 +1281,7 @@ const abas = () => {
     ['freq', 'Frequência da equipe', ['Capitão', 'Vice-capitão', 'Gerente', 'Coordenador'].includes(EU.cargo), 'Gestão'],
     ['just', 'Justificativas', PJ(), 'Gestão'],
     ['aprov', 'Trajetórias e honrarias', ehCapitania(EU), 'Gestão'],
-    ['pass', 'Passagem de cargos', ehCapitania(EU), 'Gestão']
+    ['pass', 'Pacotes', ehCapitania(EU), 'Gestão']
   ].filter(a => a[2]);
 
   const meuEspaco = ['Meu espaço', 'Equipe'].flatMap(g => base.filter(a => a[3] === g));
@@ -1309,7 +1309,7 @@ const abas = () => {
   return principais;
 };
 const tituloAba = () => ABA.startsWith('ar:') ? esc((AREAS[+ABA.slice(3)] || {}).area || 'Área') : (ESPACOS_GESTAO[ABA]?.nome || TIT[ABA]);
-const TIT = { check: 'Checklist', inv: 'Inventário', tar: 'Minhas tarefas', quad: 'Visão dos quadros', com: 'Comunidade', ini: 'Início', falt: 'Minha frequência', traj: 'Minha trajetória', conta: 'Minha conta', docs: 'Documentos', cod: 'Códigos', reun: 'Eventos', nova: 'Novo evento', freq: 'Frequência da equipe', just: 'Justificativas', mem: 'Membros', aprov: 'Trajetórias e honrarias', tick: 'Tickets', pass: 'Passagem de cargos', gcap: 'Capitania', gadm: 'Gerência do Administrativo', gproj: 'Gerência de Projetos' };
+const TIT = { check: 'Checklist', inv: 'Inventário', tar: 'Minhas tarefas', quad: 'Visão dos quadros', com: 'Comunidade', ini: 'Início', falt: 'Minha frequência', traj: 'Minha trajetória', conta: 'Minha conta', docs: 'Documentos', cod: 'Códigos', reun: 'Eventos', nova: 'Novo evento', freq: 'Frequência da equipe', just: 'Justificativas', mem: 'Membros', aprov: 'Trajetórias e honrarias', tick: 'Tickets', pass: 'Pacotes', gcap: 'Capitania', gadm: 'Gerência do Administrativo', gproj: 'Gerência de Projetos' };
 
 function gaveta(a) { $('sd').classList.toggle('open', a); $('sc').classList.toggle('on', a); }
 function irPara(a) {
@@ -1338,7 +1338,7 @@ function desenharMenu() { const n = document.querySelector('#sd nav'); if (n) { 
 const SUB = { tar: 'Tudo o que está com você, de todas as áreas.', reun: 'Reuniões, eventos e marcos da equipe.', mem: 'Quem faz parte da equipe e como falar com cada pessoa.',
   quad: 'Andamento das tarefas por quadro.', falt: 'Sua presença nas reuniões e as justificativas.', traj: 'Cargos que você exerceu e honrarias recebidas.', conta: 'Seus dados, foto e senha.',
   tick: 'Bugs, sugestões e dúvidas sobre o sistema.', docs: 'Estatuto, regulamentos, atas e outros arquivos da equipe.', cod: 'Repositórios e pastas de código da equipe.', nova: 'Marque reuniões, capacitações e outros eventos.',
-  freq: 'Presença dos membros nos últimos 6 e 12 meses.', just: 'Analise as justificativas de falta.', aprov: 'Registros de trajetória e honrarias aguardando decisão.', pass: 'Passagem de cargos para a próxima gestão.' };
+  freq: 'Presença dos membros nos últimos 6 e 12 meses.', just: 'Analise as justificativas de falta.', aprov: 'Registros de trajetória e honrarias aguardando decisão.', pass: 'Eleição, cadastro e desligamento de membros.' };
 function casca() {
   const nav = htmlMenu(), rolagem = document.querySelector('#sd nav')?.scrollTop || 0;
   app.innerHTML = `<div class="mbar"><button class="ham" aria-label="Abrir menu" onclick="gaveta(true)">${ic('menu')}</button><img class="logo" src="${LOGO}" alt="UTFalcon">${avatar(EU.nome, 34, FOTOS[EU.id])}</div>
@@ -1650,7 +1650,7 @@ function desenharMem() {
   $('ct').innerHTML = `<section class="cp"><div class="tb">
       <input id="bq" type="search" placeholder="Buscar pelo nome" aria-label="Buscar pelo nome" value="${esc(BUSCA)}" oninput="setBusca(this.value)">
       <select id="fs" aria-label="Filtrar" onchange="setFiltro(this.value)">${optsFiltro()}</select>
-      ${CG.cadastrar ? `<button class="sm" onclick="NOVO=!NOVO;desenharMem()">${NOVO ? 'Fechar cadastro' : '+ Novo membro'}</button>` : ''}
+      
       ${CG.dados_pessoais ? '<button class="sm sec" id="rb" onclick="gerarRelatorio()">Baixar planilha</button>' : ''}</div>
       <p class="meta" id="mc" style="margin:8px 0 0"></p></section>` + (form && '<div class="jan">' + form + '</div>') + '<div id="lista"></div>';
   listaMem();
@@ -5730,6 +5730,211 @@ desenharQuadro = function () {
   ct.querySelectorAll(':scope>p.meta').forEach(p => p.textContent.startsWith('Arraste') ? p.remove() : kb.before(p));
   kbAltura();
   rol.forEach(([id, t]) => { const l = kb.querySelector(`.kcol[data-col="${id}"] .kl`); if (l) l.scrollTop = t; });
+};
+</script>
+<script>
+/* ---------- Arraste fluido: a tela muda na hora e o banco salva em segundo plano ---------- */
+(() => {
+  let fila = Promise.resolve(), pendentes = 0;
+  const calmo = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const marcos = () => new Map([...document.querySelectorAll('#kb .kc[data-id], #kb .kcol[data-col]')].map(e => [e.dataset.id || e.dataset.col, e.getBoundingClientRect()]));
+  // redesenha e desliza cada item do lugar antigo para o novo
+  const redesenhar = () => {
+    const antes = marcos(), x = $('kb')?.scrollLeft || 0;
+    desenharQuadro();
+    if ($('kb')) $('kb').scrollLeft = x;
+    if (calmo) return;
+    document.querySelectorAll('#kb .kc[data-id], #kb .kcol[data-col]').forEach(e => {
+      const a = antes.get(e.dataset.id || e.dataset.col); if (!a || !a.width) return;
+      const n = e.getBoundingClientRect(), dx = a.left - n.left, dy = a.top - n.top;
+      if (dx || dy) e.animate([{ transform: `translate(${dx}px,${dy}px)` }, { transform: 'none' }], { duration: 180, easing: 'ease-out' });
+    });
+  };
+  const salvar = (tarefa, erro, sempre) => {
+    pendentes++;
+    fila = fila.then(async () => {
+      let falha;
+      try { falha = await tarefa(); } catch (e) { falha = msg(e); }
+      pendentes--;
+      if (falha) nota('gerr', erro + falha);
+      if (falha || (sempre && !pendentes)) await telaArea();
+    }).catch(e => console.error(e));
+  };
+  moverCartao = async (id, col, antes) => {
+    const x = QCAR.find(c => c.id === id), destino = QCOL.find(c => c.id === col); if (!x || !destino) return;
+    const l = QCAR.filter(c => c.coluna_id === col && c.id !== id).sort(porPos);
+    let i = antes ? l.findIndex(c => c.id === antes) : l.length; if (i < 0) i = l.length;
+    const p = i > 0 ? l[i - 1].pos : null, n = i < l.length ? l[i].pos : null;
+    const pos = p == null && n == null ? 1 : p == null ? n - 1 : n == null ? p + 1 : (p + n) / 2;
+    const converte = (x.tipo || 'tarefas') !== (destino.tipo || 'tarefas');
+    x.coluna_id = col; x.pos = pos;
+    redesenhar();
+    salvar(async () => { const r = await sb.rpc('kanban_mover_cartao', { p_cartao: id, p_coluna_destino: col, p_pos: pos }); return r.error && msg(r.error); },
+      'Não consegui mover o cartão: ', converte);
+  };
+  colOrdenar = async ids => {
+    ids.forEach((id, n) => { const c = QCOL.find(k => k.id === id); if (c) c.pos = n + 1; });
+    QCOL.sort((a, b) => a.pos - b.pos);
+    redesenhar();
+    salvar(async () => {
+      const r = await Promise.all(ids.map((id, n) => sb.from('kanban_colunas').update({ pos: n + 1 }).eq('id', id).select('id')));
+      const f = r.find(y => y.error || !y.data.length);
+      return f && (f.error ? msg(f.error) : 'o banco não permitiu.');
+    }, 'Não consegui mover a coluna: ', true);
+  };
+  // linha laranja mostrando onde o cartão vai cair, e rolagem da coluna perto das bordas
+  let arrastando = null;
+  const limpar = () => document.querySelectorAll('.cai-antes, .cai-fim').forEach(e => e.classList.remove('cai-antes', 'cai-fim'));
+  document.addEventListener('dragstart', e => { arrastando = e.target.closest?.('#kb .kc') || null; }, true);
+  document.addEventListener('dragover', e => {
+    if (!arrastando) return;
+    const col = e.target.closest?.('#kb .kcol[data-col]');
+    limpar(); if (!col) return;
+    const lista = col.querySelector('.kl'), r = lista.getBoundingClientRect();
+    if (e.clientY < r.top + 45) lista.scrollTop -= 12; else if (e.clientY > r.bottom - 45) lista.scrollTop += 12;
+    const dep = [...lista.querySelectorAll('.kc')].find(c => { if (c === arrastando || c.hidden) return false; const k = c.getBoundingClientRect(); return e.clientY < k.top + k.height / 2; });
+    if (dep) dep.classList.add('cai-antes'); else lista.classList.add('cai-fim');
+  }, true);
+  ['drop', 'dragend'].forEach(t => document.addEventListener(t, () => { arrastando = null; limpar(); }, true));
+})();
+</script>
+<style>
+.kc.dg{opacity:.4}
+.kc.cai-antes{box-shadow:0 -5px 0 -1px var(--or)}
+.kl.cai-fim{box-shadow:inset 0 -4px 0 var(--or)}
+</style>
+<script>
+/* ---------- Pacotes: eleição, cadastro de membros e desligamento ---------- */
+ICO.pass = '<path d="M21 8l-9-5-9 5v8l9 5 9-5V8zM3 8l9 5 9-5M12 13v8"/>';
+let PACS = [], PAC_NOVO = '';
+telaPass = async function () {
+  const alvo = $('ct');
+  if (!ehCapitania(EU)) return nota('gerr', 'Só a capitania acessa esta tela.');
+  PASS = null;
+  await carregaPM();
+  const [r, d] = await Promise.all([sb.from('passagens').select('id,nome,status,inicio,fim').order('criado_em', { ascending: false }), sb.from('pacotes').select('*').order('criado_em', { ascending: false })]);
+  if (!alvo.isConnected) return;
+  PASSL = r.data || []; PACS = d.data || [];
+  desenharPassL();
+  if (r.error || d.error) nota('gerr', d.error ? 'Rode o pacotes.sql no Supabase. ' + msg(d.error) : msg(r.error));
+};
+const capitaes = () => Object.values(PM).filter(m => m.ativo && ehCapitania(m));
+const linhaCad = () => `<div class="row pc-l" style="margin-top:8px"><input class="pc-n" placeholder="Nome completo" maxlength="120"><input class="pc-e" type="email" placeholder="E-mail" maxlength="120">
+  <select class="pc-c" aria-label="Cargo">${CARGOS.map(c => `<option ${c === 'Membro' ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select>
+  <select class="pc-a" aria-label="Área ou gerência"><option value="">Sem área</option>${AREAS.map(a => `<option value="${esc(a.area)}">${esc(a.area)}</option>`).join('')}${GERS().map(g => `<option value="g:${esc(g)}">Gerência ${esc(g)}</option>`).join('')}</select></div>`;
+function pacNovo(t) { PAC_NOVO = PAC_NOVO === t ? '' : t; desenharPassL(); }
+desenharPassL = function () {
+  const ano = new Date().getFullYear() + 1;
+  const tipos = [['ele', 'Eleição'], ['cad', 'Cadastro de membros'], ['des', 'Desligamento']];
+  const form = {
+    ele: `<section><h3>Nova eleição</h3><label for="pn1">Nome</label><input id="pn1" maxlength="80" value="Gestão ${ano}"><div class="row"><div><label for="pn2">Início da gestão</label><input id="pn2" type="date" value="${ano}-01-01"></div><div><label for="pn3">Fim da gestão</label><input id="pn3" type="date" value="${ano}-12-31"></div></div><p class="err" id="pne"></p><button class="sm" onclick="criarPass(this)">Criar</button></section>`,
+    cad: `<section><h3>Cadastro de membros</h3><p class="meta">Ao concluir, cada pessoa recebe a senha por e-mail.</p><div id="pc">${linhaCad()}</div><p class="err" id="pce" style="white-space:pre-line"></p><div class="acts"><button class="sm sec" onclick="$('pc').insertAdjacentHTML('beforeend', linhaCad())">+ Outra pessoa</button><button class="sm" onclick="pacCadastrar(this)">Concluir pacote</button></div></section>`,
+    des: `<section><h3>Desligamento</h3><p class="meta">O cadastro é desativado, sem excluir nada. Precisa da aprovação do capitão e do vice.</p><label for="pd_n">Nome do pacote</label><input id="pd_n" maxlength="80" value="Desligamento">${Object.values(PM).filter(m => m.ativo && !ehCapitania(m)).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')).map(m => `<label class="chk"><input type="checkbox" class="pd" value="${m.id}">${esc(m.nome)}</label>`).join('')}<p class="err" id="pde"></p><button class="sm" onclick="pacDesligar(this)">Criar pacote</button></section>`
+  };
+  $('ct').innerHTML = `<section><h3>Novo pacote</h3><div class="acts" style="margin:0">${tipos.map(([k, n]) => `<button class="sm ${PAC_NOVO === k ? '' : 'sec'}" onclick="pacNovo('${k}')">${n}</button>`).join('')}</div></section>${form[PAC_NOVO] || ''}
+    <section><h3>Eleições</h3>${PASSL.map(p => `<div class="pr top"><span><b>${esc(p.nome)}</b> <span class="tag ${tagPs(p.status)}">${esc(p.status)}</span></span><button class="sm sec" onclick="abrirPass('${p.id}')">Abrir</button></div>`).join('') || '<p class="meta">Nenhuma eleição.</p>'}</section>
+    <section><h3>Desligamentos</h3>${PACS.map(p => `<div class="pr top"><span><b>${esc(p.nome)}</b> <span class="tag ${p.status === 'Aplicado' ? '' : 'n1'}">${esc(p.status)}</span><br><span class="meta">${p.membros.map(i => esc(nomeP(i))).join(', ')}</span>${p.status === 'Rascunho' ? `<br><span class="meta">${capitaes().map(c => esc(c.nome) + (p.aprovacoes.includes(c.id) ? ': aprovou' : ': aguardando')).join(' · ')}</span>` : ''}</span>${p.status === 'Rascunho' ? `<span class="acts" style="margin:0">${p.aprovacoes.includes(EU.id) ? '' : `<button class="sm" onclick="pacAprovar('${p.id}')">Aprovar</button>`}<button class="sm bad" onclick="pacCancelar('${p.id}')">Cancelar</button></span>` : ''}</div>`).join('') || '<p class="meta">Nenhum desligamento.</p>'}</section>`;
+};
+async function pacCadastrar(b) {
+  const linhas = [...document.querySelectorAll('.pc-l')], erros = [];
+  b.disabled = true;
+  let feitos = 0;
+  for (const l of linhas) {
+    const v = k => l.querySelector('.pc-' + k).value.trim(), a = v('a'), g = a.startsWith('g:');
+    if (!v('n') && !v('e')) continue;
+    try {
+      const r = await servidor({ acao: 'criar', nome: v('n'), email: v('e'), cargo: v('c'), area: g ? '' : a, gerencia: g ? a.slice(2) : '' });
+      feitos++; l.remove();
+      if (!r.emailEnviado) erros.push(v('n') + ': cadastrado, mas o e-mail não saiu. ' + (r.aviso || ''));
+    } catch (e) { erros.push((v('n') || v('e')) + ': ' + msg(e)); }
+  }
+  b.disabled = false;
+  nota('pce', [`${feitos} cadastrado(s).`, ...erros].join('\n'));
+}
+async function pacRpc(nome, dados, erro) {
+  const r = await sb.rpc(nome, dados);
+  if (r.error) { nota(erro || 'gerr', msg(r.error)); return null; }
+  return r;
+}
+async function pacDesligar(b) {
+  b.disabled = true;
+  const r = await pacRpc('pacote_criar', { p_nome: $('pd_n').value.trim() || 'Desligamento', p_membros: [...document.querySelectorAll('.pd:checked')].map(x => x.value) }, 'pde');
+  if (!r) { b.disabled = false; return; }
+  PAC_NOVO = ''; telaPass();
+}
+async function pacAprovar(id) {
+  if (!await confirmar('Aprovar este desligamento? Na segunda aprovação as pessoas perdem o acesso.')) return;
+  if (await pacRpc('pacote_aprovar', { p_id: id })) telaPass();
+}
+async function pacCancelar(id) {
+  if (await confirmar('Cancelar este pacote? Ninguém será desativado.') && await pacRpc('pacote_cancelar', { p_id: id })) telaPass();
+}
+// eleição: marcar quem sai da equipe
+const passSemSaida = desenharPass;
+desenharPass = function () {
+  passSemSaida();
+  const id = String(PASS.id), aberto = PASS.status === 'Rascunho';
+  sb.from('passagem_saidas').select('membro_id').eq('passagem_id', id).then(r => {
+    if (!PASS || String(PASS.id) !== id) return;
+    if (r.error) return nota('gerr', 'Rode o pacotes.sql no Supabase. ' + msg(r.error));
+    const saem = new Set((r.data || []).map(x => x.membro_id));
+    if (!aberto) {
+      if (saem.size) $('ct').insertAdjacentHTML('beforeend', `<section><h3>Saíram da equipe</h3><p>${[...saem].map(i => esc(nomeP(i))).join(', ')}</p></section>`);
+      return;
+    }
+    const lista = $('pl'); if (!lista) return;
+    const marcar = () => lista.querySelectorAll('.pl').forEach(el => {
+      if (el.querySelector('.ps')) return;
+      const m = el.id.slice(3);
+      el.insertAdjacentHTML('beforeend', `<label class="chk ps"><input type="checkbox" ${saem.has(m) ? 'checked' : ''}>Sai da equipe</label>`);
+      el.querySelector('.ps input').onchange = async e => {
+        const sim = e.target.checked;
+        if (!await pacRpc('passagem_saida', { p_passagem: id, p_membro: m, p_sai: sim })) { e.target.checked = !sim; return; }
+        sim ? saem.add(m) : saem.delete(m); PAP = []; aprovPass();
+      };
+    });
+    marcar(); new MutationObserver(marcar).observe(lista, { childList: true });
+  });
+};
+</script>
+<script>
+/* ---------- Histórico dos pacotes numa planilha (PACOTES_URL no config.js) ---------- */
+async function registrar(registros) {
+  if (typeof PACOTES_URL === 'undefined' || !registros.length) return false;
+  try {
+    const { data } = await sb.auth.getSession();
+    const r = await fetch(PACOTES_URL, { method: 'POST', body: JSON.stringify({ token: data.session.access_token, registros }) });
+    const j = await r.json();
+    if (!j.ok) throw new Error(j.erro);
+    return true;
+  } catch (e) { nota('gerr', 'Não consegui gravar na planilha: ' + msg(e)); return false; }
+}
+// ao abrir Pacotes, envia o que está concluído; o desligamento sai do Supabase só depois de gravado
+const telaSemRegistro = telaPass;
+telaPass = async function () {
+  await telaSemRegistro();
+  const feitos = PACS.filter(p => p.status === 'Aplicado');
+  const eleicoes = PASSL.filter(p => p.status === 'Aplicada');
+  const ok = await registrar([
+    ...feitos.map(p => ({ id: p.id, tipo: 'Desligamento', nome: p.nome, quem: p.aprovacoes.map(nomeP).join(', '), detalhes: p.membros.map(nomeP).join(', ') })),
+    ...eleicoes.map(p => ({ id: 'ele-' + p.id, tipo: 'Eleição', nome: p.nome, quem: 'Capitão e vice', detalhes: 'Gestão de ' + dataBr(p.inicio) + ' a ' + dataBr(p.fim) }))]);
+  if (!ok || !feitos.length) return;
+  for (const p of feitos) await pacRpc('pacote_limpar', { p_id: p.id });
+  PACS = PACS.filter(p => p.status !== 'Aplicado');
+  if (PASS === null && $('ct').querySelector('[onclick^="pacNovo"]')) desenharPassL();
+};
+const cadastroSemRegistro = servidor;
+let CADASTRADOS = [];
+servidor = async function (corpo) {
+  const r = await cadastroSemRegistro(corpo);
+  if (corpo.acao === 'criar') CADASTRADOS.push(`${corpo.nome} (${corpo.cargo})`);
+  return r;
+};
+const concluirSemRegistro = pacCadastrar;
+pacCadastrar = async function (b) {
+  CADASTRADOS = [];
+  await concluirSemRegistro(b);
+  if (CADASTRADOS.length) await registrar([{ id: crypto.randomUUID(), tipo: 'Cadastro', nome: 'Cadastro de membros', quem: EU.nome, detalhes: CADASTRADOS.join(', ') }]);
 };
 </script>
 </body>
