@@ -1120,7 +1120,7 @@ function telaLogin(aviso) {
   app.innerHTML = `<div class="lg noite">${passaro('lgp')}<div class="lgc">
     <img class="lgl" src="${LOGO}" alt="UTFalcon">
     <h1>Acesse sua conta</h1><p class="meta sub">Entre com seu RA ou e-mail e sua senha. No primeiro acesso, use o e-mail informado no cadastro e a senha temporária.</p>
-    <form id="f"><label for="u">RA</label><input id="u" type="text" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required>
+    <form id="f"><label for="u">RA ou e-mail</label><input id="u" type="text" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required>
     <label for="p">Senha</label><input id="p" type="password" autocomplete="current-password" required>
     <label class="ver"><input type="checkbox" onchange="$('p').type = this.checked ? 'text' : 'password'">Mostrar senha</label>
     <p class="err" id="e" role="alert">${esc(aviso || '')}</p><button class="full">Entrar</button></form>
@@ -1233,7 +1233,7 @@ function telaTrocaObrigatoria() {
   app.querySelectorAll('.lgc input').forEach(i => { i.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $('b').click(); } }; });
   $('b').onclick = async () => {
     const ra = $('ra1').value.trim(), rn = raNorm(ra);
-    if (rn.length < 5 || rn.length > 20) return nota('e', 'Informe o seu RA completo (por exemplo, a1234567).');
+    if (rn.length < 5 || rn.length > 20) return nota('e', 'Informe o seu RA completo (somente os números, como 1234567).');
     if (senhaTb) {
       const a = $('n1').value;
       if (a.length < 8) return nota('e', 'Use pelo menos 8 caracteres.');
@@ -1373,19 +1373,20 @@ addEventListener('mousemove', acompanharMenu);
 addEventListener('pointerdown', acompanharMenu);
 // Telas de painel e formulário encolhem um pouco (até 80%) para caber na altura da janela. Listas continuam rolando.
 let OBS_ALTURA = null, QUADRO_ALTURA = 0;
-function caberNaTela() {
+function ajustarAltura() {
   const m = $('conteudo'); if (!m) return;
   m.style.zoom = '';
   if (!['ini', 'conta', 'nova'].includes(ABA) || innerWidth <= 860) return;
   const h = m.scrollHeight;
   if (h > innerHeight) m.style.zoom = Math.max(0.8, innerHeight / h).toFixed(3);
 }
-const pedirAjuste = () => { cancelAnimationFrame(QUADRO_ALTURA); QUADRO_ALTURA = requestAnimationFrame(caberNaTela); };
+const pedirAjuste = () => { cancelAnimationFrame(QUADRO_ALTURA); QUADRO_ALTURA = requestAnimationFrame(ajustarAltura); };
 function vigiarAltura() {
   OBS_ALTURA?.disconnect();
   OBS_ALTURA = new MutationObserver(pedirAjuste);
   OBS_ALTURA.observe($('conteudo'), { childList: true, subtree: true });
   pedirAjuste();
+  setTimeout(pedirAjuste, 400);   // mede de novo depois da animação do menu lateral (0,32 s)
 }
 addEventListener('resize', pedirAjuste);
 function htmlMenu() {
@@ -1399,7 +1400,7 @@ function htmlMenu() {
 function alternarGrupo(b) { GRUPOS[b.dataset.g] = b.getAttribute('aria-expanded') !== 'true'; gravarLocal('grupos', GRUPOS); desenharMenu(); }
 function desenharMenu() { const n = document.querySelector('#sd nav'); if (n) { const t = n.scrollTop; n.innerHTML = htmlMenu(); n.scrollTop = t; } }
 
-const SUB = { tar: 'Tudo o que está com você, de todas as áreas.', reun: 'Reuniões, eventos e marcos da equipe.', mem: 'Quem faz parte da equipe e como falar com cada pessoa.',
+const SUB = { tar: 'Tudo o que está com você, de todas as áreas.', reun: 'Reuniões, eventos e marcos da equipe.', mem: 'Quem faz parte da equipe.',
   quad: 'Andamento das tarefas por quadro.', falt: 'Sua presença nas reuniões e as justificativas.', traj: 'Cargos que você exerceu e honrarias recebidas.', conta: 'Seus dados, foto e senha.',
   tick: 'Bugs, sugestões e dúvidas sobre o sistema.', docs: 'Estatuto, regulamentos, atas e outros arquivos da equipe.', cod: 'Repositórios e pastas de código da equipe.', nova: 'Marque reuniões, capacitações e outros eventos.',
   freq: 'Presença dos membros nos últimos 6 e 12 meses.', just: 'Analise as justificativas de falta.', aprov: 'Registros de trajetória e honrarias aguardando decisão.', pass: 'Eleição, cadastro e desligamento de membros.' };
@@ -1856,7 +1857,7 @@ async function cadastrar() {
   try {
     const r = await servidor({ acao: 'criar', nome: $('cn').value, email: $('ce').value, cargo: $('cc').value, area: $('ca').value, gerencia: $('cg').value });
     NOVO = false; await telaMem();
-    nota('gerr', r.emailEnviado ? `Cadastrado com o ID UTFalcon ${r.numero}. A senha foi enviada por e-mail.` : `Cadastrado com o ID UTFalcon ${r.numero}, mas o e-mail não foi enviado (${r.aviso}). Abra a pessoa e use "Nova senha" para tentar de novo.`, r.emailEnviado);
+    nota('gerr', r.emailEnviado ? `Cadastrado com o ID UTFalcon ${r.numero}. A senha foi enviada por e-mail.` : `Cadastrado com o ID UTFalcon ${r.numero}, mas o e-mail não foi enviado (${r.aviso}). Para tentar de novo, a capitania usa Pacotes → Nova senha, ou a pessoa usa "Esqueci minha senha".`, r.emailEnviado);
   } catch (e) { b.disabled = false; b.textContent = 'Cadastrar e enviar senha'; nota('cm', msg(e)); }
 }
 
@@ -5498,7 +5499,7 @@ function aprovarSolic(i) {
     try {
       const r = await servidor({ acao: 'criar', nome: x.nome, email: x.email, cargo: $('ap_c').value, area: $('ap_a').value, gerencia: $('ap_a').value ? '' : $('ap_g').value });
       await decidirSolic(x.id, 'aprovada');
-      nota('gerr', r.emailEnviado ? 'Cadastrado. A senha foi enviada por e-mail.' : 'Cadastrado, mas o e-mail falhou. Use "Nova senha" em Membros.', r.emailEnviado);
+      nota('gerr', r.emailEnviado ? 'Cadastrado. A senha foi enviada por e-mail.' : 'Cadastrado, mas o e-mail falhou. Use Pacotes → Nova senha.', r.emailEnviado);
     } catch (e) { b.disabled = false; nota('ap_e', msg(e)); }
   };
 }
@@ -6482,19 +6483,34 @@ document.head.insertAdjacentHTML('beforeend', '<style>.kvis{display:flex;gap:6px
 .main:has(.conta){padding-top:16px}
 .main:has(.conta) .phd{margin-bottom:12px}
 }
+/* Minha conta em telas médias: perfil em cima, e-mail e senha lado a lado */
+@media(min-width:861px) and (max-width:1099px){
+#ct:has(>section>.conta){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+#ct:has(>section>.conta)>section{display:flex;flex-direction:column;margin:0;padding:12px 16px}
+#ct:has(>section>.conta)>section:nth-of-type(-n+2){grid-column:1/-1}
+#ct:has(>section>.conta) h3{margin-top:0}
+#ct:has(>section>.conta) .grid2{align-items:end}
+#ct:has(>section>.conta) .full{margin-top:auto}
+#ct:has(>section>.conta) label{margin-top:8px}
+#ct:has(>section>.conta) p.meta{margin-bottom:0}
+#ct:has(>section>.conta) .err:empty{margin:6px 0 0}
+}
 @media(min-width:1100px){
-#ct:has(>section>.conta){display:grid;grid-template-columns:270px minmax(0,1fr);grid-template-rows:auto 1fr;gap:12px;align-items:start}
-#ct:has(>section>.conta)>section{margin:0;padding:16px}
-#ct:has(>section>.conta)>section:nth-of-type(1){grid-area:1/1}
-#ct:has(>section>.conta)>section:nth-of-type(2){grid-area:1/2/3/3}
-#ct:has(>section>.conta)>section:nth-of-type(3){grid-area:2/1}
+/* Minha conta: perfil à esquerda; dados em cima; e-mail e senha lado a lado */
+#ct:has(>section>.conta){display:grid;grid-template-columns:270px minmax(0,1fr) minmax(0,1fr);gap:12px;align-items:stretch}
+#ct:has(>section>.conta)>section{display:flex;flex-direction:column;margin:0;padding:16px}
+#ct:has(>section>.conta)>section:nth-of-type(1){grid-area:1/1/3/2;justify-content:center}
+#ct:has(>section>.conta)>section:nth-of-type(2){grid-area:1/2/2/4}
+#ct:has(>section>.conta)>section:nth-of-type(3){grid-area:2/2}
+#ct:has(>section>.conta)>section:nth-of-type(4){grid-area:2/3}
 #ct:has(>section>.conta) .conta{flex-direction:column;text-align:center;gap:10px}
 #ct:has(>section>.conta) .conta .acts{justify-content:center}
-#ct:has(>section>.conta)>section:nth-of-type(2) .grid2{grid-template-columns:repeat(3,minmax(0,1fr))}
-#ct:has(>section>.conta)>section:nth-of-type(3) .grid2{grid-template-columns:1fr}
+#ct:has(>section>.conta)>section:nth-of-type(2) .grid2{grid-template-columns:repeat(4,minmax(0,1fr))}
+#ct:has(>section>.conta)>section:nth-of-type(n+3)>.err{margin-top:auto}
+#ct:has(>section>.conta)>section .full{margin-top:0}
 #ct:has(>section>.conta) h3{margin-top:0}
+#ct:has(>section>.conta) .grid2{align-items:end}
 }
-@media(min-width:1500px){#ct:has(>section>.conta)>section:nth-of-type(2) .grid2{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media(min-width:861px){
 .jan:not(:empty)>*{max-width:min(900px,100%)}
 .jan:not(:empty)>section.klargo{max-width:min(1600px,100%)}
