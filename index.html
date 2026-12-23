@@ -1271,7 +1271,7 @@ const podeVerEspacoInterno = a => {
   return ehCapitania(EU) || (EU.cargo === 'Gerente' && EU.gerencia === a.gerencia);
 };
 let COMP = [];
-const podeVerArea = a => (!!a && !a.interno && COMP.includes(a.area)) || podeVerAreaPropria(a);
+const podeVerArea = a => (!!a && COMP.includes(a.area)) || podeVerAreaPropria(a);
 const podeVerAreaPropria = a => a && a.interno
   ? podeVerEspacoInterno(a)
   : !!a && (CG.alcance === 'Todos' || (CG.alcance === 'Gerência' && !!EU.gerencia && EU.gerencia === a.gerencia) || (!!EU.area && EU.area === a.area));
@@ -1320,7 +1320,8 @@ const abas = () => {
   const blocos = { Administrativo: porGerencia('Administrativo'), 'Gestão': [...gestaoFuncional, ...gestaoInterna, ...porGerencia('Gestão')], Projetos: porGerencia('Projetos') };
   const ordem = { 'Gestão': ['Gestão', 'Administrativo', 'Projetos'], Administrativo: ['Administrativo', 'Gestão', 'Projetos'], Projetos: ['Projetos', 'Administrativo', 'Gestão'] }[meuGrupo()] || ['Administrativo', 'Gestão', 'Projetos'];
   const principais = [...meuEspaco, ...secretaria, ...ordem.flatMap(g => blocos[g]),
-    ...AREAS.map((a, i) => [a, i]).filter(([a]) => COMP.includes(a.area)).map(([a, i]) => ['ar:' + i, a.area, true, 'Quadros compartilhados'])];
+    ...AREAS.map((a, i) => [a, i]).filter(([a]) => COMP.includes(a.area)).map(([a, i]) => ['ar:' + i, a.area, true, 'Quadros compartilhados']),
+    ...Object.entries(ESPACOS_GESTAO).filter(([, a]) => COMP.includes(a.area)).map(([k, a]) => [k, a.nome, true, 'Quadros compartilhados'])];
   const outrasGerencias = [...new Set(areasVisiveis.map(([a]) => a.gerencia || 'Outras áreas'))]
     .filter(g => !['Administrativo', 'Gestão', 'Projetos'].includes(g))
     .sort((a, b) => a.localeCompare(b, 'pt-BR'));
@@ -2989,7 +2990,7 @@ const ehConv = a => !!a && !a.interno && CONV.includes(a.area) && !podeVerArea(a
 async function carregarConvidado() {
   const antesComp = COMP.join('|');
   const c = await sb.from('kanban_compartilhados').select('area').eq('membro_id', EU.id);
-  COMP = (c.data || []).map(x => x.area).filter(n => AREAS.some(a => a.area === n && !a.interno && !podeVerAreaPropria(a)));
+  COMP = (c.data || []).map(x => x.area).filter(n => AREAS.concat(Object.values(ESPACOS_GESTAO)).some(a => a.area === n && !podeVerAreaPropria(a)));
   if (antesComp !== COMP.join('|')) setTimeout(desenharMenu);
   const r = await sb.rpc('kanban_meus');
   MEUS = new Set((r.data || []).map(x => x.id));
@@ -7618,17 +7619,16 @@ desenharQuadro = function () {
   }
   async function compartilhar() {
     const a = areaAtual();
-    if (a.interno) return nota('gerr', 'Os quadros internos da gestão não podem ser compartilhados.');
     const [pode, atual] = await Promise.all([sb.rpc('kanban_pode_compartilhar', { p_area: a.area }), sb.from('kanban_compartilhados').select('membro_id').eq('area', a.area)]);
     if (pode.error || atual.error) return nota('gerr', 'Para compartilhar, rode o compartilhar.sql no Supabase.');
     if (!pode.data) return nota('gerr', 'Só a capitania, a gerência ou a coordenação da área podem compartilhar este quadro.');
     if (!QDIR.length) QDIR = semContaDesenvolvedor((await sb.rpc('diretorio')).data || []);
     const com = new Set(atual.data.map(x => x.membro_id));
-    const d = tcNo(`<dialog class="dlg"><form method="dialog" style="display:grid;gap:10px;padding:20px;width:min(420px,86vw)"><b>Compartilhar ${esc(a.area)}</b><span class="meta">Quem for adicionado vê todos os quadros desta área, sem poder editar.</span><input type="search" placeholder="Buscar pessoa" aria-label="Buscar pessoa"><div style="display:grid;gap:6px;max-height:320px;overflow:auto"></div><button class="sec">Fechar</button></form></dialog>`);
+    const d = tcNo(`<dialog class="dlg"><form method="dialog" style="display:grid;gap:10px;padding:20px;width:min(420px,86vw)"><b>Compartilhar ${esc(a.nome || a.area)}</b><span class="meta">Quem for adicionado vê todos os quadros desta área, sem poder editar.</span><input type="search" placeholder="Buscar pessoa" aria-label="Buscar pessoa"><div style="display:grid;gap:6px;max-height:320px;overflow:auto"></div><button class="sec">Fechar</button></form></dialog>`);
     const busca = d.querySelector('input'), lista = d.querySelector('div');
     const desenhar = () => {
       const q = sa(busca.value);
-      lista.replaceChildren(...QDIR.filter(m => m.ativo !== false && m.id !== EU.id && m.area !== a.area && sa(m.nome).includes(q))
+      lista.replaceChildren(...QDIR.filter(m => m.ativo !== false && m.id !== EU.id && (a.interno || m.area !== a.area) && sa(m.nome).includes(q))
         .sort((x, y) => com.has(y.id) - com.has(x.id) || x.nome.localeCompare(y.nome, 'pt-BR'))
         .map(m => {
           const tem = com.has(m.id), l = tcNo(`<span style="display:flex;gap:8px;align-items:center">${avatar(m.nome, 28, FOTOS[m.id])}<span style="margin-right:auto">${esc(m.nome)}</span></span>`);
@@ -7647,7 +7647,7 @@ desenharQuadro = function () {
     desenhar(); d.onclose = () => d.remove(); document.body.append(d); d.showModal();
   }
   function cabecalho() {
-    const ct = $('ct'); if (!ct || !$('kb')) return;
+    const ct = $('ct'); if (!ct || !$('kb') || window.kxDesenhando) return;
     const q = sel => ct.querySelector(`:scope > :not(#kxh) ${sel}, :scope > ${sel}:not(#kxh ${sel})`) || document.querySelector(`#kxh ${sel}`);
     const menuDe = n => [...document.querySelectorAll('#ct .kmenu')].reverse().find(m => !m.closest('#kxh') && m.firstElementChild.textContent.startsWith(n)) || [...document.querySelectorAll('#kxh .kmenu')].find(m => m.firstElementChild.textContent.startsWith(n));
     const busca = q('input[placeholder="Buscar cartões"]'), filtros = menuDe('Filtros'), ferr = menuDe('Ferramentas'), prog = q('.kprogq');
@@ -7671,11 +7671,13 @@ desenharQuadro = function () {
     const ver = v => () => { VISAO = v; visao(); };
     const lista = [['quadro', 'Quadro'], ['tabela', 'Tabela'], ['calendario', 'Calendário'], ['cronograma', 'Cronograma'], ['painel', 'Painel'], ['mapa', 'Mapa']];
     h.append(tcBotao((lista.find(v => v[0] === VISAO) || lista[0])[1] + ' ▾', () => popup(h, 'Visualizações', lista.map(([v, n]) => [n, ver(v), VISAO === v])), 'vis'));
-    [prog, busca, filtros].forEach(n => n && fim.append(n));
-    [...new Set(QCAR.flatMap(x => [x.responsavel, ...(x.participantes || [])]).filter(Boolean))].slice(0, 4).forEach(id => fim.append(tcNo(`<span title="${esc(nomeDir(id))}">${avatar(nomeDir(id), 30, FOTOS[id])}</span>`)));
-    fim.append(tcBotao('Compartilhar', compartilhar, 'comp'));
+    [busca, filtros].forEach(n => n && fim.append(n));
+    [...new Set(QCAR.flatMap(x => [x.responsavel, ...(x.participantes || [])]).filter(Boolean))].forEach((id, n, l) => { if (n < 3) fim.append(tcNo(`<span class="kxav" title="${esc(nomeDir(id))}">${avatar(nomeDir(id), 30, FOTOS[id])}</span>`)); else if (n === 3) fim.append(tcNo(`<span class="kxmais" title="${esc(l.slice(3).map(nomeDir).join(', '))}">+${l.length - 3}</span>`)); });
+    const cima = tcNo('<div class="kxl1"></div>'), direita = tcNo('<div class="kxdir"></div>');
+    if (prog) direita.append(prog);
+    direita.append(tcBotao('Compartilhar', compartilhar, 'comp'));
     const pontos = tcBotao('⋯', () => {
-      const outros = ferr ? [...ferr.lastElementChild.children].filter(b => !/Arquivad/.test(b.textContent)) : [];
+      const outros = ferr ? [...ferr.lastElementChild.children].filter(b => !/Arquivad|Calend|Cronograma|Painel|Tabela/.test(b.textContent)) : [];
       const itens = [['Arquivados', () => arqAbrir()], ...outros.map(b => [esc(b.textContent), () => b.click()])];
       if (ed) itens.push(['Mudar fundo', () => setTimeout(() => {
         popup(h, 'Fundo do quadro', [], true); const m = h.querySelector('.kxm');
@@ -7686,9 +7688,11 @@ desenharQuadro = function () {
       if (ed && MQ.atual) itens.push(['Excluir quadro', mqExcluir]);
       popup(h, 'Menu do quadro', itens, true);
     });
-    pontos.setAttribute('aria-label', 'Menu do quadro'); fim.append(pontos);
+    pontos.setAttribute('aria-label', 'Menu do quadro'); direita.append(pontos);
     if (ferr) { ferr.hidden = true; fim.append(ferr); }
-    h.append(fim); ct.prepend(h); if (abas) ct.prepend(abas);
+    h.append(fim);
+    const baixo = tcNo('<div class="kxl2"></div>'); baixo.append(...h.childNodes);
+    if (abas) cima.append(abas); cima.append(direita); h.append(cima, baixo); ct.prepend(h);
   }
   window.kxCab = cabecalho;
   document.addEventListener('click', e => { if (!e.target.closest?.('#kxh') && e.target.isConnected) document.querySelector('.kxm')?.remove(); });
@@ -7819,22 +7823,23 @@ desenharQuadro = function () {
       : [...new Set(cartoes.map(x => x.responsavel || ''))].map(id => [id ? nomeDir(id) : 'Sem responsável', cartoes.filter(x => (x.responsavel || '') === id)]);
     const hoje = pos(new Date());
     grupos.filter(g => g[1].length).forEach(([nome, lista]) => {
-      linha(`${nome} (${lista.length})`, 'grp');
+      linha(`${nome} (${lista.length})`, 'kxgrp');
       lista.sort((a, b) => a.prazo_em.localeCompare(b.prazo_em)).forEach(x => {
-        const titulo = item(x), f = linha(titulo), fim = pos(x.prazo_em), ini = x.inicio ? Math.min(pos(x.inicio + 'T12:00'), fim) : fim;
+        const titulo = item(x), f = linha(titulo), fim = pos(x.prazo_em), comeco = x.inicio ? x.inicio + 'T12:00' : x.criado_em || x.prazo_em, ini = Math.min(pos(comeco), fim);
         if (hoje >= 0 && hoje < dias) f.append(tcNo(`<em style="left:${pct(hoje + .5)}"></em>`));
         if (fim < 0) return f.append(tcNo(`<small style="left:4px">‹ ${esc(kanbanPrazoBr(x.prazo_em).slice(0, 10))}</small>`));
         if (ini >= dias) return f.append(tcNo(`<small style="right:4px">${esc(kanbanPrazoBr(x.prazo_em).slice(0, 10))} ›</small>`));
-        const b = tcNo(`<div class="kxbar${classe(x)}" title="${esc(x.titulo)} · ${esc(kanbanPrazoBr(x.prazo_em))}"></div>`), de = Math.max(0, ini);
+        const b = tcNo(`<div class="kxbar${x.inicio ? '' : ' est'}${classe(x)}" title="${esc(x.titulo)} · ${esc(kanbanPrazoBr(x.prazo_em))}"></div>`), de = Math.max(0, ini);
         b.style.left = pct(de); b.style.width = pct(Math.min(dias - 1, fim) - de + 1); f.append(b);
         if (!podeMexer()) return;
-        b.append(tcNo('<i></i>'));
+        b.append(tcNo('<u></u>'), tcNo('<i></i>'));
         b.onpointerdown = e => {
-          const borda = e.target.tagName === 'I', x0 = e.clientX, w = f.clientWidth / dias, w0 = b.offsetWidth, l0 = b.offsetLeft; let n = 0;
+          const borda = e.target.tagName === 'I', esq = e.target.tagName === 'U', x0 = e.clientX, w = f.clientWidth / dias, w0 = b.offsetWidth, l0 = b.offsetLeft; let n = 0;
           b.setPointerCapture(e.pointerId);
-          b.onpointermove = ev => { n = Math.round((ev.clientX - x0) / w); if (borda) b.style.width = Math.max(w, w0 + n * w) + 'px'; else b.style.left = l0 + n * w + 'px'; };
+          b.onpointermove = ev => { n = Math.round((ev.clientX - x0) / w); if (borda) b.style.width = Math.max(w, w0 + n * w) + 'px'; else { b.style.left = l0 + n * w + 'px'; if (esq) b.style.width = Math.max(w, w0 - n * w) + 'px'; } };
           b.onpointerup = () => {
             b.onpointermove = b.onpointerup = null; if (!n) return;
+            if (esq) return salvar(x.id, { inicio: dia(mais(comeco, Math.min(n, fim - ini))) });
             const dados = { prazo_em: prazoEm(x, dia(mais(x.prazo_em, borda ? Math.max(n, ini - fim) : n))) };
             if (!borda && x.inicio) dados.inicio = dia(mais(x.inicio + 'T12:00', n));
             if (borda && !x.inicio) dados.inicio = dia(x.prazo_em);
@@ -7843,8 +7848,9 @@ desenharQuadro = function () {
         };
       });
     });
-    el.append(t);
-    if (todos.length > cartoes.length) el.append(tcNo(`<p class="meta">${todos.length - cartoes.length} cartão(ões) sem data não aparecem aqui.</p>`));
+    const sem = todos.filter(x => !x.prazo_em);
+    if (sem.length) { linha(`Sem prazo (${sem.length})`, 'kxgrp'); sem.forEach(x => linha(item(x)).append(tcBotao('Definir prazo', () => abrirCartao(x.id), 'kxdef'))); }
+    el.append(t, tcNo('<p class="meta">Barra cheia: do início ao prazo. Barra listrada: sem data de início, conta desde a criação do cartão. Arraste as pontas para ajustar.</p>'));
   }
 
   function painel(el) {
@@ -8010,6 +8016,35 @@ desenharQuadro = function () {
   };
   const v0 = visao; visao = function () { v0(); depois(); };
   const d0 = desenharQuadro; desenharQuadro = function () { d0(); depois(); };
+})();
+</script>
+<style>
+#kxh{display:block;padding:0!important}
+#kxh .kxl1,#kxh .kxl2{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:6px 12px}
+#kxh .kxl1{border-bottom:1px solid #eceef2;padding-block:0;min-height:48px}
+#kxh .kxdir{margin-left:auto;display:flex;align-items:center;gap:8px}
+#ct div.acts:has(>[onclick="setVista('quadro')"]){gap:4px;margin:0;align-items:stretch}
+#ct div.acts>[onclick^="setVista"]{background:none!important;color:#5f6878!important;border:0!important;border-bottom:3px solid transparent!important;border-radius:0!important;min-height:46px;padding:0 12px;margin:0}
+#ct div.acts>[onclick^="setVista"]:not(.sec){color:#B85408!important;border-bottom-color:#B85408!important}
+#kxh .kxav+.kxav{margin-left:-14px}#kxh .kxav .bdg{margin:0}
+#kxh .kxmais{margin-left:-14px;min-width:30px;height:30px;padding:0 4px;border-radius:15px;display:inline-flex;align-items:center;justify-content:center;background:#e9ebf0;border:2px solid #fff;font-size:.74rem;font-weight:700}
+#kxh .fim .kxav:first-of-type{margin-left:6px}
+#kxh .kprogq>span:first-child{display:none}#kxh .kprogq .meta{display:inline}
+#kxh .kxm[style*="right"]{top:46px}
+.kxgl.kxgrp{background:#f7f8fa;font-weight:700;margin:0;padding:0;color:#172033}
+.kxbar.est{background:repeating-linear-gradient(135deg,#f8c9a0 0 6px,#fbdfc6 6px 12px);border-right:6px solid #E8710A}
+.kxbar.est.venc{border-right-color:#c9372c}
+.kxbar u{position:absolute;left:0;top:0;bottom:0;width:7px;cursor:ew-resize}
+.jan .kxdef,.kxdef{margin:4px 8px;min-height:26px;padding:2px 10px;font-size:.75rem;background:#fff;color:#B85408;border:1px dashed #E8710A;border-radius:5px;cursor:pointer;width:auto}
+</style>
+<script>
+(() => {
+  const d = desenharQuadro;
+  desenharQuadro = function () {
+    window.kxDesenhando = (window.kxDesenhando || 0) + 1;
+    try { d(); } finally { window.kxDesenhando--; }
+    window.kxCab?.();
+  };
 })();
 </script>
 </body>
