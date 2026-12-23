@@ -6970,8 +6970,6 @@ function tlBarra() {
   if (extras.length) menu('🗂 Arquivo', 'Arquivo', extras);
   if (ed) barra.append(tcBotao('⚡ Automações', () => regrasAbrir()));
   const ver = v => () => { VISAO = v; visao(); };
-  menu('▦ Visualizações', 'Visualizações', [item('▥ Quadro', ver('quadro'), VISAO === 'quadro'), item('▤ Tabela', ver('tabela'), VISAO === 'tabela'),
-    item('📅 Calendário', () => { QMES = new Date(); calAbrir(); }), item('≡ Cronograma', () => tempoAbrir()), item('◔ Painel', tlPainel)]);
   pai.append(barra, pop);
 }
 const tlVisaoBase = visao;
@@ -7016,7 +7014,7 @@ desenharQuadro = function () {
 };
 async function mqIr(nome) { MQ.atual = nome; localStorage.setItem('mq:' + ARA, nome); QF = null; await telaArea(); }
 async function mqNovo() {
-  const nome = (prompt('Nome do novo quadro:') || '').trim().slice(0, 60);
+  const nome = (await perguntar('Nome do novo quadro:') || '').trim().slice(0, 60);
   if (!nome) return;
   if (MQ.col.some(c => sa(c.quadro || 'Principal') === sa(nome)) || sa(nome) === sa('Principal')) return nota('gerr', 'Já existe um quadro com esse nome.');
   const r = await sb.from('kanban_colunas').insert(['A fazer', 'Em andamento', 'Concluído'].map((n, i) => ({ area: ARA, quadro: nome, nome: n, tipo: 'tarefas', pos: i + 1 })));
@@ -7093,7 +7091,7 @@ desenharQuadro = function () {
 const MQ_FUNDOS = { Cinza: '#f4f5f7', Laranja: '#fde6d0', Azul: '#dbeafe', Verde: '#dcfce7', Roxo: '#ede9fe', Grafite: '#4b5263' };
 const mqFundo = () => $('kb')?.style.setProperty('--mq-fundo', localStorage.getItem(`mqf:${ARA}:${MQ.atual}`) || MQ_FUNDOS.Cinza);
 async function mqRenomear() {
-  const de = MQ.atual, nome = (prompt('Novo nome do quadro:', de) || '').trim().slice(0, 60);
+  const de = MQ.atual, nome = (await perguntar('Novo nome do quadro:', de) || '').trim().slice(0, 60);
   if (!nome || nome === de) return;
   if (sa(nome) === sa('Principal') || MQ.col.some(c => c.quadro !== de && sa(c.quadro || '') === sa(nome))) return nota('gerr', 'Já existe um quadro com esse nome.');
   const r = await sb.from('kanban_colunas').update({ quadro: nome }).eq('area', ARA).eq('quadro', de).select('id');
@@ -7270,5 +7268,64 @@ visao = function () {
 })();
 </script>
 <style>.tl-barra>button:first-child:not(:only-child).pw{display:none}</style>
+<style>
+/* ===== Padrão único de janelas, menus e animações (quadro e demais telas) ===== */
+.jan:not(:empty){animation:pzfundo .18s ease-out}
+.jan:not(:empty)>*,dialog.dlg[open]>form{border-radius:12px;animation:tcin .18s cubic-bezier(.2,.8,.2,1)}
+.tc-menu,.tt-menu,.tl-pop,.tlq-m{border-radius:10px!important;box-shadow:0 10px 30px #0003!important}
+.tc-menu:not([hidden]),.tt-menu:not([hidden]),.tl-pop:not([hidden]),.tlq-m{animation:kcin .14s ease-out}
+@keyframes pzfundo{from{background-color:transparent}}
+#mqb:not(.cores) .mq-cor{display:none}
+</style>
+<script>
+(() => {
+  const calmo = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
+  // A janela do cartão cresce a partir do cartão clicado, como no Trello.
+  let origem = null;
+  document.addEventListener('pointerdown', e => { const c = e.target.closest?.('#kb .kc[data-id]'); if (c) origem = { id: c.dataset.id, r: c.getBoundingClientRect() }; }, true);
+  const abrir = abrirCartao;
+  abrirCartao = function (id, col) {
+    abrir(id, col);
+    const s = $('kform')?.firstElementChild;
+    if (!s || !origem || origem.id !== id || calmo()) return;
+    const a = origem.r, b = s.getBoundingClientRect(); origem = null;
+    s.style.animation = 'none';
+    s.animate([{ transformOrigin: '0 0', transform: `translate(${a.left - b.left}px,${a.top - b.top}px) scale(${a.width / b.width},${a.height / b.height})`, opacity: .3 }, { transformOrigin: '0 0', transform: 'none', opacity: 1 }], { duration: 220, easing: 'cubic-bezier(.2,.8,.2,1)' });
+  };
+  // Toda janela fecha com a mesma animação.
+  const fechar = fecharJanela;
+  fecharJanela = async function (j) {
+    const s = j.firstElementChild;
+    const mexido = [...j.querySelectorAll('[data-mexido]')].some(el => el.value !== '' || el.defaultValue);
+    if (s && !mexido && !calmo()) await s.animate({ opacity: [1, 0], transform: ['none', 'translateY(10px) scale(.97)'] }, { duration: 130 }).finished;
+    return fechar(j);
+  };
+  // Os menus do cartão abrem junto do botão clicado.
+  document.addEventListener('click', e => {
+    const b = e.target.closest?.('.tlcard .tc-acoes button, .tlcard .tc-fim button, .tlcard .tc-pe button'); if (!b) return;
+    const sec = b.closest('.tlcard'), r = b.getBoundingClientRect();
+    setTimeout(() => {
+      const m = sec.querySelector('.tc-menu'); if (!m || m.hidden) return;
+      const base = m.offsetParent.getBoundingClientRect(), alt = m.offsetHeight;
+      const top = r.bottom + 6 + alt > innerHeight ? Math.max(8, r.top - alt - 6) : r.bottom + 6;
+      Object.assign(m.style, { left: Math.max(8, Math.min(r.left, innerWidth - m.offsetWidth - 8)) - base.left + 'px', top: top - base.top + 'px', right: 'auto', bottom: 'auto', maxHeight: innerHeight - 16 + 'px', overflowY: 'auto' });
+    }, 20);
+  }, true);
+  // O ✕ continua funcionando depois que um menu do cartão troca de conteúdo.
+  const montar = tcMontar;
+  tcMontar = function (sec, x) {
+    montar(sec, x);
+    const b = tcBotao('Fechar', () => { QF = null; $('kform').innerHTML = ''; });
+    b.hidden = true; sec.append(b);
+  };
+  // Cores de fundo recolhidas num único botão.
+  const antes = visao;
+  visao = function () {
+    antes();
+    const barra = $('mqb');
+    if (barra && !barra.querySelector('.pz-fundo')) barra.querySelector('.mq-cor')?.before(tcBotao('🎨 Fundo', () => barra.classList.toggle('cores'), 'sec sm pz-fundo'));
+  };
+})();
+</script>
 </body>
 </html>
