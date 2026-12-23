@@ -4994,11 +4994,23 @@ abrirCartao = function (id, col) {
   verTres(id, col);
   const sec = document.querySelector('#kform > section.kdetail'), grade = sec?.querySelector('.k2'); if (!id || !grade) return;
   sec.classList.add('ktela');
-  if (!matchMedia('(min-width:1300px)').matches || grade.classList.contains('k3')) return;
+  if (!matchMedia('(min-width:900px)').matches || grade.classList.contains('k3')) return;
   const h = [...grade.firstElementChild.children].find(e => e.tagName === 'H3' && e.textContent === 'Comentários'); if (!h) return;
   const meio = document.createElement('div');
   while (h.nextSibling) meio.append(h.nextSibling);
   meio.prepend(h); grade.firstElementChild.after(meio); grade.classList.add('k3');
+};
+// Se ainda passar da altura da tela, reduz a janela inteira para caber.
+const verCompacto = abrirCartao;
+abrirCartao = function (id, col) {
+  verCompacto(id, col);
+  const s = document.querySelector('#kform > section.ktela'); if (!s) return;
+  new ResizeObserver(() => {
+    if (!s.isConnected) return;
+    s.style.zoom = 1;
+    const z = (innerHeight - 24) / s.offsetHeight;
+    if (z < 1) s.style.zoom = Math.max(z, .7);
+  }).observe(s);
 };
 function flutuarBotoes() { return;
   document.querySelectorAll('#kb .kadd').forEach(b => {
@@ -6363,6 +6375,26 @@ telaNova = async function (...args) {
 .jan .ktela .kdetail-description{margin:8px 0 0;padding:0;border:0;background:none;line-height:1.55}
 .jan .ktela>.k2 :is(input,textarea,select,details){background-color:#fff}
 .jan .ktela .kdetail-footer{margin-top:14px}
+/* Janela do cartão: compacta */
+@media(min-width:900px){
+.jan:not(:empty):has(.ktela){padding:12px}
+.jan:not(:empty)>section.klargo.ktela{max-width:min(1020px,100%);padding:14px 16px;font-size:.84rem}
+.jan .ktela>.k2{gap:10px;margin-top:8px}
+.jan .ktela>.k2.k3{grid-template-columns:minmax(0,1.35fr) repeat(2,minmax(0,1fr));gap:10px}
+.jan .ktela>.k2>div{padding:10px 12px}
+.jan .ktela>.k2 h3,.jan .ktela>.k2 p>b:only-child{font-size:.9rem;margin:10px 0 6px}
+.jan .ktela>.k2>div>:first-child,.jan .ktela>.k2>div>:first-child b{margin-top:0}
+.jan .ktela .kdetail-description{font-size:.82rem;line-height:1.4;margin:4px 0 0;white-space:pre-line}
+.jan .ktela .kdetail-meta{gap:4px 12px;margin:0;font-size:.76rem}
+.jan .ktela :is(input:not([type=checkbox]),select){min-height:32px;height:32px;padding:4px 9px;font-size:.82rem}
+.jan .ktela textarea,.jan .ktela textarea#kcom_t{min-height:0;height:54px;padding:6px 9px;font-size:.82rem}
+.jan .ktela :is(button,.btnl){min-height:30px;padding:4px 11px;font-size:.8rem}
+.jan .ktela :is(label,p){margin-block:6px 4px}
+.jan .ktela :is(input,textarea)+button{margin-top:6px}
+.jan .ktela details{margin-top:8px;padding:6px 10px}
+.jan .ktela>.k2 a[href^="http"]:not(.btnl),.jan .ktela .kdetail-url{display:block;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.jan .ktela .kdetail-footer{margin-top:10px;padding-top:8px}
+}
 }
 </style>
 </body>
