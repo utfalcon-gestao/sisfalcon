@@ -839,24 +839,10 @@ div.cd.sel{border-color:var(--or);box-shadow:0 0 0 2px var(--or)}
 button,.btnl,input,select,textarea,.kc{transition:background-color .15s,border-color .15s,box-shadow .15s,color .15s}
 @media(hover:hover){.kc:hover{box-shadow:0 4px 14px rgba(16,24,40,.1)}}
 @media print{.side,.mbar,#toasts,.acts{display:none!important}.app{display:block}body{background:#fff}}
-.leg{display:flex;flex-wrap:wrap;gap:6px 14px;margin-bottom:14px;font-size:.8rem}
-.leg span::before{content:"";display:inline-block;width:10px;height:10px;margin-right:5px;border-radius:50%;background:var(--c)}
-.trilha{display:flex;overflow-x:auto;padding-bottom:12px;position:relative}
-.mcol{flex:0 0 250px;display:grid;grid-template-rows:subgrid;grid-row:span 3}
-.trilha{display:grid;grid-auto-flow:column;grid-auto-columns:250px;grid-template-rows:auto auto auto}
-.cima,.baixo{display:flex;flex-direction:column;gap:10px;padding:0 10px}
-.cima{justify-content:flex-end}
-.tronco{display:flex;align-items:center;justify-content:center;padding:22px 8px;background:linear-gradient(var(--or),var(--or)) center/100% 6px no-repeat}
-.passou .tronco{background-image:linear-gradient(#cbd5e1,#cbd5e1)}
-.no{width:100%;text-align:center;padding:10px 12px;border:3px solid var(--or);border-radius:28px;background:#fff}
-.passou .no{border-color:#cbd5e1}.prox .no{background:#fff4e8;box-shadow:0 6px 18px rgba(232,113,10,.3)}
-.no small,.ramo small{display:block;font-size:.74rem;font-weight:400;opacity:.85}
-.no .kprog{display:block;margin-top:6px}
-.ramo{position:relative;border:2px solid var(--c);border-radius:20px;background:#fff;overflow-wrap:anywhere}
-.ramo>summary{cursor:pointer;list-style:none;padding:8px 14px;border-radius:17px;background:var(--c);color:#fff;font-weight:600;font-size:.86rem}
-.cima .ramo:last-child::after,.baixo .ramo:first-of-type::before{content:"";position:absolute;left:50%;width:4px;height:22px;margin-left:-2px;background:var(--c)}
-.cima .ramo:last-child::after{top:100%}.baixo .ramo:first-of-type::before{bottom:100%}
-.folha{padding:7px 12px;border-top:1px solid var(--line);font-size:.82rem}
+.nev [hidden],.nev.marco .so-evento{display:none!important}
+.nev-duas{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(360px,100%),1fr));gap:0 24px}
+.nev-col>select+div:not([hidden]){margin-top:10px;gap:8px}
+.nev label{margin-top:10px}.nev textarea{min-height:76px}.nev>.full{margin-top:14px}
 </style>
 </head>
 <body>
@@ -1189,7 +1175,6 @@ const abas = () => {
     ['reun', 'Reuniões e eventos', true, 'Equipe'],
     ['mem', 'Membros', true, 'Equipe'],
     ['com', 'Comunidade', true, 'Equipe'],
-    ['cron', 'Rumo à competição', true, 'Equipe'],
     ['check', 'Checklist', true, 'Equipe'],
     ['inv', 'Inventário', true, 'Equipe'],
     ['docs', 'Documentos', true, 'Biblioteca'],
@@ -1226,7 +1211,7 @@ const abas = () => {
   return principais;
 };
 const tituloAba = () => ABA.startsWith('ar:') ? esc((AREAS[+ABA.slice(3)] || {}).area || 'Área') : (ESPACOS_GESTAO[ABA]?.nome || TIT[ABA]);
-const TIT = { cron: 'Rumo à competição', check: 'Checklist', inv: 'Inventário', tar: 'Minhas tarefas', quad: 'Visão dos quadros', com: 'Comunidade', ini: 'Início', falt: 'Minha frequência', traj: 'Minha trajetória', conta: 'Minha conta', docs: 'Documentos', cod: 'Códigos', reun: 'Reuniões e eventos', nova: 'Novo evento', freq: 'Frequência da equipe', just: 'Justificativas', mem: 'Membros', aprov: 'Trajetórias e honrarias', tick: 'Tickets', pass: 'Passagem de cargos', gcap: 'Capitania', gadm: 'Gerência do Administrativo', gproj: 'Gerência de Projetos' };
+const TIT = { check: 'Checklist', inv: 'Inventário', tar: 'Minhas tarefas', quad: 'Visão dos quadros', com: 'Comunidade', ini: 'Início', falt: 'Minha frequência', traj: 'Minha trajetória', conta: 'Minha conta', docs: 'Documentos', cod: 'Códigos', reun: 'Reuniões e eventos', nova: 'Novo evento', freq: 'Frequência da equipe', just: 'Justificativas', mem: 'Membros', aprov: 'Trajetórias e honrarias', tick: 'Tickets', pass: 'Passagem de cargos', gcap: 'Capitania', gadm: 'Gerência do Administrativo', gproj: 'Gerência de Projetos' };
 
 function gaveta(a) { $('sd').classList.toggle('open', a); $('sc').classList.toggle('on', a); }
 function irPara(a) {
@@ -1267,7 +1252,7 @@ function casca() {
   document.querySelector('#sd nav').scrollTop = rolagem;
   document.title = (ESPACOS_GESTAO[ABA]?.nome || (ABA.startsWith('ar:') ? (AREAS[+ABA.slice(3)] || {}).area : TIT[ABA]) || 'Gestão') + ' · UTFalcon';
   if (ABA.startsWith('ar:') || ESPACOS_GESTAO[ABA]) return telaArea();
-  ({ tar: telaMinhas, ini: telaIni, quad: telaQuadros, com: telaCom, falt: telaFalt, mem: telaMem, conta: telaConta, traj: telaTraj, docs: telaDocs, cod: telaCod, aprov: telaAprov, reun: telaReun, nova: telaNova, freq: telaFreq, just: telaJust, tick: telaTick, pass: telaPass, cron: telaCron, check: telaCheck, inv: telaInv })[ABA]();
+  ({ tar: telaMinhas, ini: telaIni, quad: telaQuadros, com: telaCom, falt: telaFalt, mem: telaMem, conta: telaConta, traj: telaTraj, docs: telaDocs, cod: telaCod, aprov: telaAprov, reun: telaReun, nova: telaNova, freq: telaFreq, just: telaJust, tick: telaTick, pass: telaPass, check: telaCheck, inv: telaInv })[ABA]();
 }
 
 /* ---------- Início: blocos em posições fixas ---------- */
@@ -5107,7 +5092,7 @@ function telaSolicitar(codigo) {
   };
 }
 
-/* ===== Cronograma da competição (Ferramentas e Início) ===== */
+/* ===== Marcos da equipe (Ferramentas e Início) ===== */
 let MARCOS = [];
 const lerMarcos = () => sb.from('cronograma').select('*').order('data');
 const diaBr = d => d.split('-').reverse().join('/');
@@ -5118,25 +5103,25 @@ function editarMarco(i) {
   $('mc_ok').onclick = async () => {
     const dados = { titulo: $('mc_t').value.trim(), data: $('mc_d').value };
     if (!dados.titulo || !dados.data) return nota('mc_e', 'Informe título e data.');
-    const r = x ? await sb.from('cronograma').update(dados).eq('id', x.id) : await sb.from('cronograma').insert({ ...dados, publicado: MARCOS.some(m => m.publicado) });
+    const r = x ? await sb.from('cronograma').update({ ...dados, publicado: true }).eq('id', x.id) : await sb.from('cronograma').insert({ ...dados, publicado: true });
     if (r.error) return nota('mc_e', msg(r.error));
-    telaCron();
+    irPara(ABA);
   };
 }
 async function lancarCron(publicado) {
   const r = await sb.from('cronograma').update({ publicado }).in('id', MARCOS.map(x => x.id));
   if (r.error) return nota('gerr', msg(r.error));
-  telaCron();
+  irPara(ABA);
 }
 async function excluirMarco(id) {
   if (!await confirmar('Excluir este marco?')) return;
   const r = await sb.from('cronograma').delete().eq('id', id);
   if (r.error) return nota('gerr', msg(r.error));
-  telaCron();
+  irPara(ABA);
 }
 function verCron() {
   const d = document.createElement('div'); d.className = 'jan';
-  d.innerHTML = `<section><h3>Cronograma da competição</h3>${MARCOS.map(x => `<div class="item"><b>${esc(x.titulo)}</b><div class="meta">${diaBr(x.data)}${x.data < hojeLocal() ? ' · já passou' : ''}</div></div>`).join('')}<button class="sm sec">Fechar</button></section>`;
+  d.innerHTML = `<section><h3>Marcos da equipe</h3>${MARCOS.map(x => `<div class="item"><b>${esc(x.titulo)}</b><div class="meta">${diaBr(x.data)}${x.data < hojeLocal() ? ' · já passou' : ''}</div></div>`).join('')}<button class="sm sec">Fechar</button></section>`;
   d.querySelector('button').onclick = () => d.remove();
   document.body.append(d);
 }
@@ -5146,7 +5131,7 @@ telaIni = async function () {
   const feito = iniSemCron();
   const r = await lerMarcos();
   const hs = alvo.querySelector('.hs'), lista = (r.data || []).filter(x => x.publicado), proximos = lista.filter(x => x.data >= hojeLocal()), prox = proximos[0];
-  MARCOS_CAL = lista.map(x => ({ data: x.data, titulo: '🏁 ' + x.titulo, escopo: 'Cronograma da competição', cor: '#c2570c' }));
+  MARCOS_CAL = lista.map(x => ({ data: x.data, titulo: '🏁 ' + x.titulo, escopo: 'Marcos da equipe', cor: '#c2570c' }));
   if (alvo.isConnected && $('cal') && !$('cal').querySelector('.sk')) desenharCal();
   if (hs && prox) {
     MARCOS = lista;
@@ -5269,50 +5254,6 @@ async function carregar(t, ordem) {
 const nomeDe = id => (PESSOAS.find(p => p.id === id) || {}).nome;
 const caixa = (h, vazio) => `<section>${h || `<p class="meta">${vazio}</p>`}</section><div id="fj" class="jan"></div>`;
 
-async function telaCron() {
-  const [r, k, c, d] = await Promise.all([lerMarcos(),
-    sb.from('kanban_cartoes').select('id,titulo,area,status,prazo_em,responsavel').eq('tipo', 'tarefas').is('arquivado_em', null).eq('modelo', false),
-    sb.from('checklist').select('*'), sb.rpc('diretorio')]);
-  if (ABA !== 'cron') return;
-  if (r.error) { $('ct').innerHTML = erroBanco(r.error); return; }
-  MARCOS = r.data || []; PESSOAS = d.data || [];
-  const cap = ehCapitania(EU), lancado = MARCOS.some(x => x.publicado), dia = x => new Date(x).toLocaleDateString('en-CA'), hoje = dia(Date.now());
-  const trabalhos = [
-    ...(k.data || []).map(t => ({ titulo: t.titulo, grupo: nomeOrigemKanban(t.area), quem: t.responsavel, prazo: t.prazo_em ? dia(t.prazo_em) : null, feito: t.status === 'concluida', atrasado: t.status !== 'concluida' && t.status !== 'aguardando_aprovacao' && !!t.prazo_em && kanbanPrazoVencido(t.prazo_em) })),
-    ...(c.data || []).map(t => ({ titulo: t.titulo, grupo: 'Checklist', quem: t.responsavel, prazo: t.prazo, feito: t.feito, atrasado: !t.feito && !!t.prazo && t.prazo < hoje }))];
-  const CORES = ['#E8710A', '#2563eb', '#059669', '#7c3aed', '#db2777', '#0891b2', '#ca8a04', '#dc2626', '#4f46e5', '#65a30d'];
-  const nomes = [...new Set(trabalhos.map(x => x.grupo))].sort(), cor = g => CORES[nomes.indexOf(g) % CORES.length];
-  const galhos = lista => {
-    const g = {};
-    lista.forEach(x => (g[x.grupo] ||= []).push(x));
-    return Object.keys(g).sort().map(nome => {
-      const l = g[nome], ruins = l.filter(x => x.atrasado).length;
-      return `<details class="ramo" style="--c:${cor(nome)}"><summary>${esc(nome)} <small>${l.filter(x => x.feito).length}/${l.length}${ruins ? ' · ⚠ ' + ruins : ''}</small></summary>${l.map(x => `<div class="folha">${x.feito ? '✓ ' : x.atrasado ? '⚠ ' : ''}${esc(x.titulo)}<small>${esc(nomeDe(x.quem) || 'Sem responsável')}${x.prazo ? ' · ' + dataBr(x.prazo) : ''}</small></div>`).join('')}</details>`;
-    });
-  };
-  const coluna = (cabeca, lista, extra = '', classe = '') => {
-    const r = galhos(lista);
-    return `<div class="mcol ${classe}"><div class="cima">${r.filter((_, i) => i % 2 === 0).join('')}</div><div class="tronco">${cabeca}</div><div class="baixo">${extra}${r.filter((_, i) => i % 2).join('')}</div></div>`;
-  };
-  const vis = MARCOS.map((m, i) => ({ m, i })).filter(x => cap || x.m.publicado);
-  const prox = vis.find(x => x.m.data >= hoje);
-  let antes = '';
-  const nos = vis.map(({ m, i }) => {
-    const l = trabalhos.filter(x => x.prazo && x.prazo > antes && x.prazo <= m.data); antes = m.data;
-    const n = Math.round((new Date(m.data + 'T00:00') - new Date(hoje + 'T00:00')) / 864e5), pct = l.length ? Math.round(l.filter(x => x.feito).length * 100 / l.length) : 0;
-    return coluna(`<div class="no"><b>${esc(m.titulo)}</b><small>${diaBr(m.data)} · ${n === 0 ? 'é hoje' : n === 1 ? 'falta 1 dia' : n > 1 ? 'faltam ' + n + ' dias' : 'já passou'}${cap && !m.publicado ? ' · rascunho' : ''}</small><span class="kprog"><i style="width:${pct}%"></i></span></div>`, l,
-      cap ? `<div class="acts">${botao('Editar', `editarMarco(${i})`, 'sec')}${botao('Excluir', `excluirMarco('${m.id}')`, 'bad')}</div>` : '', (m.data < hoje ? 'passou ' : '') + (prox && prox.i === i ? 'prox' : ''));
-  }).join('');
-  const resto = (nome, l) => l.length ? coluna(`<div class="no"><b>${nome}</b></div>`, l) : '';
-  const legenda = `<div class="leg">${nomes.map(g => `<span style="--c:${cor(g)}">${esc(g)}</span>`).join('')}</div>`;
-  const destaque = prox ? `<section><p class="meta">Próximo marco</p><h3>${esc(prox.m.titulo)} · ${diaBr(prox.m.data)}</h3></section>` : '';
-  $('ct').innerHTML = (cap ? `<div class="novo" style="gap:8px">${MARCOS.length ? botao(lancado ? 'Tirar do Início' : 'Lançar no Início', `lancarCron(${!lancado})`, 'sec') : ''}${botao('+ Novo marco', 'editarMarco()')}</div>` : '')
-    + destaque + (k.error || c.error ? `<p class="err">Parte dos trabalhos não carregou: ${esc(msg(k.error || c.error))}</p>` : '')
-    + `<section>${legenda}<div class="trilha">${nos || '<p class="meta">Nenhum marco publicado.</p>'}${resto('Depois do último marco', trabalhos.filter(x => x.prazo && x.prazo > antes))}${resto('Sem prazo', trabalhos.filter(x => !x.prazo && !x.feito))}</div></section><div id="fj" class="jan"></div>`;
-  const p = document.querySelector('.trilha .prox');
-  if (p) p.parentNode.scrollLeft = p.offsetLeft - p.parentNode.offsetLeft - 20;
-}
-
 const CK = [['titulo', 'Item'], ['responsavel', 'Responsável', 'pessoa'], ['prazo', 'Prazo', 'date']];
 const formCheck = i => formulario(LISTA[i] ? 'Editar item' : 'Novo item', CK, LISTA[i], d => gravar('checklist', LISTA[i], d));
 async function marcarCheck(id, feito) {
@@ -5373,6 +5314,53 @@ novoAviso = async function (...args) {
     if (s.error) return nota('fe', msg(s.error));
     e.target.textContent = 'Modelo salvo';
   };
+};
+/* ===== Marcos dentro de Reuniões e eventos ===== */
+const novaSemMarco = telaNova;
+telaNova = async function (...args) {
+  await novaSemMarco(...args);
+  const sel = $('nc'), botaoCriar = $('nb'); if (!sel || !botaoCriar) return;
+  const sec = sel.closest('section'), rot = id => sec.querySelector(`label[for="${id}"]`);
+  sec.classList.add('nev');
+  [...sel.options].filter(o => o.value === 'Marco').forEach(o => o.remove());
+  sel.add(new Option('Marco (data importante para toda a equipe)', 'Marco'), sel.querySelector('option[value="__nova"]'));
+  const coluna = (de, ate) => {
+    const d = document.createElement('div'); d.className = 'nev-col';
+    let el = de; while (el && el !== ate) { const prox = el.nextElementSibling; d.append(el); el = prox; }
+    return d;
+  };
+  const esq = coluna(rot('nc'), rot('nx')), dir = coluna(rot('nx'), $('nm'));
+  const duas = document.createElement('div'); duas.className = 'nev-duas'; duas.append(esq, dir); $('nm').before(duas);
+  [$('ne').parentNode, $('nh').parentNode, $('wf'), dir].forEach(el => el.classList.add('so-evento'));
+  const antes = sel.onchange;
+  sel.onchange = function (e) {
+    antes?.call(this, e);
+    const marco = sel.value === 'Marco';
+    sec.classList.toggle('marco', marco);
+    botaoCriar.textContent = marco ? 'Criar marco' : 'Criar evento';
+    $('nt').maxLength = marco ? 60 : 120;
+    botaoCriar.onclick = marco ? criarMarco : () => criarReun();
+  };
+};
+async function criarMarco() {
+  const titulo = $('nt').value.trim().slice(0, 60), data = $('nd').value, b = $('nb');
+  if (!titulo || !data) return nota('nm', 'Informe título e data.');
+  b.disabled = true;
+  const r = await sb.from('cronograma').insert({ titulo, data, publicado: true });
+  if (r.error) { b.disabled = false; return nota('nm', msg(r.error)); }
+  irPara('reun');
+}
+const reunSemMarco = desenharReun;
+desenharReun = function (...args) {
+  reunSemMarco(...args);
+  const alvo = $('ct'), marca = alvo.firstElementChild;
+  lerMarcos().then(r => {
+    if (ABA !== 'reun' || r.error || !marca?.isConnected || alvo.querySelector('#marcos')) return;
+    const pode = podeNovoEvento();
+    MARCOS = (r.data || []).filter(x => pode || x.publicado);
+    const itens = MARCOS.map((x, i) => x.data >= hojeLocal() ? `<div class="pr top"><span><b>${esc(x.titulo)}</b><br><span class="meta">${diaBr(x.data)}${x.publicado ? '' : ' · rascunho (salve para publicar)'}</span></span>${pode ? `<span class="acts">${botao('Editar', `editarMarco(${i})`, 'sec')}${botao('Excluir', `excluirMarco('${x.id}')`, 'bad')}</span>` : ''}</div>` : '').join('');
+    alvo.insertAdjacentHTML('beforeend', `<section id="marcos"><h3>Próximos marcos</h3>${itens || '<p class="meta">Nenhum marco futuro.</p>'}</section><div id="fj" class="jan"></div>`);
+  });
 };
 </script>
 </body>
