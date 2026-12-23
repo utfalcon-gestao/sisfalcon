@@ -7609,37 +7609,58 @@ desenharQuadro = function () {
     itens.forEach(([n, f, on]) => m.append(tcBotao(n, () => { m.remove(); f(); }, on ? 'on' : '')));
     h.append(m);
   }
+  function compartilhar() {
+    const a = areaAtual(), link = location.href;
+    const gente = QDIR.concat(QMEM).filter((m, n, l) => m.ativo !== false && l.findIndex(o => o.id === m.id) === n && (m.area === a.area || QMEM.some(q => q.id === m.id && a.interno)));
+    const d = tcNo(`<dialog class="dlg"><form method="dialog" style="display:grid;gap:10px;padding:20px;width:min(380px,86vw)"><b>Compartilhar quadro</b><input readonly aria-label="Link do quadro" value="${esc(link)}"><button type="button">Copiar link</button><b>Pessoas desta área</b><div style="display:grid;gap:6px;max-height:240px;overflow:auto">${gente.map(m => `<span style="display:flex;gap:8px;align-items:center">${avatar(m.nome, 28, FOTOS[m.id])}${esc(m.nome)}</span>`).join('') || '<span class="meta">Ninguém listado.</span>'}</div><p class="meta">O link não libera acesso a quem ainda não pode ver este quadro.</p><button class="sec">Fechar</button></form></dialog>`);
+    d.querySelector('button[type=button]').onclick = async e => { try { await navigator.clipboard.writeText(link); e.target.textContent = 'Link copiado'; } catch (x) { d.querySelector('input').select(); } };
+    d.onclose = () => d.remove(); document.body.append(d); d.showModal();
+  }
   function cabecalho() {
-    const h1 = document.querySelector('.phd h1'); if (!h1 || !$('kb')) return;
+    const ct = $('ct'); if (!ct || !$('kb')) return;
+    const q = sel => ct.querySelector(`:scope > :not(#kxh) ${sel}, :scope > ${sel}:not(#kxh ${sel})`) || document.querySelector(`#kxh ${sel}`);
+    const menuDe = n => [...document.querySelectorAll('#ct .kmenu')].reverse().find(m => !m.closest('#kxh') && m.firstElementChild.textContent.startsWith(n)) || [...document.querySelectorAll('#kxh .kmenu')].find(m => m.firstElementChild.textContent.startsWith(n));
+    const busca = q('input[placeholder="Buscar cartões"]'), filtros = menuDe('Filtros'), ferr = menuDe('Ferramentas'), prog = q('.kprogq');
+    const abas = ct.querySelector('[onclick="setVista(\'quadro\')"]')?.parentElement;
     $('kxh')?.remove();
     const h = tcNo('<div id="kxh"></div>'), fim = tcNo('<div class="fim"></div>'), ed = podeEditArea(areaAtual());
-    const nome = tcBotao(esc(titulo()), () => {
-      if (!ed) return;
-      const i = tcNo(`<input class="nome" maxlength="60" aria-label="Nome do quadro" value="${esc(titulo())}">`);
-      let feito = false; const fim2 = ok => { if (feito) return; feito = true; ok ? renomear(i.value) : cabecalho(); };
-      i.onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') fim2(true); if (e.key === 'Escape') fim2(false); };
-      i.onblur = () => fim2(true); nome.replaceWith(i); i.focus(); i.select();
-    }, 'nome');
-    const ver = v => () => { VISAO = v; visao(); };
-    const vis = tcBotao(svg('M4 4v16M10 4v10M16 4v13') + '▾', () => popup(h, 'Visualizações', [['Quadro', ver('quadro'), VISAO === 'quadro'], ['Tabela', ver('tabela'), VISAO === 'tabela'], ['Calendário', () => { QMES = new Date(); calAbrir(); }], ['Cronograma', () => tempoAbrir()], ['Painel', () => tlPainel()]]));
-    vis.title = 'Visualizações';
-    const icone = (d, rot, f) => { const b = tcBotao(svg(d), f); b.title = rot; b.setAttribute('aria-label', rot); fim.append(b); return b; };
-    [...new Set(QCAR.flatMap(x => [x.responsavel, ...(x.participantes || [])]).filter(Boolean))].slice(0, 5).forEach(id => fim.append(tcNo(`<span title="${esc(nomeDir(id))}">${avatar(nomeDir(id), 30, FOTOS[id])}</span>`)));
-    if (ed) icone('M13 2 4 14h7l-1 8 9-12h-7z', 'Automações', () => regrasAbrir());
-    icone('M4 7h16M7 12h10M10 17h4', 'Filtrar', () => setTimeout(() => { const d = [...document.querySelectorAll('.kbar .kmenu')].find(m => m.textContent.trim().startsWith('Filtros')); if (d) d.open = true; }));
-    const chave = 'utffav:' + EU.id, area = areaAtual().area;
-    const favs = () => { try { return JSON.parse(localStorage.getItem(chave)) || []; } catch (e) { return []; } };
-    const est = icone('m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z', 'Favoritar', () => { const f = favs(); localStorage.setItem(chave, JSON.stringify(f.includes(area) ? f.filter(a => a !== area) : [...f, area])); cabecalho(); });
-    if (favs().includes(area)) est.firstChild.style.fill = 'currentColor';
-    const comp = tcBotao('Compartilhar', () => setVista('pasta'), 'comp'); fim.append(comp);
-    icone('M5 12h.01M12 12h.01M19 12h.01', 'Menu do quadro', () => {
-      const itens = [['Arquivados', () => arqAbrir()]];
-      if (ed) itens.push(['Mudar fundo', () => $('mqb')?.classList.toggle('cores')]);
-      if (ed && MQ.atual) itens.push(['Excluir quadro', mqExcluir]);
-      popup(h, 'Menu', itens, true);
+    const rotulo = n => n || Object.assign({}, ...MQ.col.filter(c => !c.quadro).map(c => c.config || {})).titulo || 'Principal';
+    [...new Set(['', ...MQ.col.map(c => c.quadro || '')])].forEach(n => {
+      const ativo = n === MQ.atual, b = tcBotao(esc(rotulo(n)), () => {
+        if (!ativo) return mqIr(n);
+        if (!ed) return;
+        const i = tcNo(`<input class="nome" maxlength="60" aria-label="Nome do quadro" value="${esc(rotulo(n))}">`);
+        let feito = false; const sair = ok => { if (feito) return; feito = true; ok ? renomear(i.value) : cabecalho(); };
+        i.onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') sair(true); if (e.key === 'Escape') sair(false); };
+        i.onblur = () => sair(true); b.replaceWith(i); i.focus(); i.select();
+      }, ativo ? 'quadro on' : 'quadro');
+      if (ativo && ed) b.title = 'Clique para renomear';
+      h.append(b);
     });
-    h.append(nome, vis, fim); h1.after(h);
+    if (ed) { const mais = tcBotao('+ Quadro', mqNovo); h.append(mais); }
+    const ver = v => () => { VISAO = v; visao(); };
+    const lista = [['quadro', 'Quadro'], ['tabela', 'Tabela'], ['calendario', 'Calendário'], ['cronograma', 'Cronograma'], ['painel', 'Painel'], ['mapa', 'Mapa']];
+    h.append(tcBotao((lista.find(v => v[0] === VISAO) || lista[0])[1] + ' ▾', () => popup(h, 'Visualizações', lista.map(([v, n]) => [n, ver(v), VISAO === v])), 'vis'));
+    [prog, busca, filtros].forEach(n => n && fim.append(n));
+    [...new Set(QCAR.flatMap(x => [x.responsavel, ...(x.participantes || [])]).filter(Boolean))].slice(0, 4).forEach(id => fim.append(tcNo(`<span title="${esc(nomeDir(id))}">${avatar(nomeDir(id), 30, FOTOS[id])}</span>`)));
+    fim.append(tcBotao('Compartilhar', compartilhar, 'comp'));
+    const pontos = tcBotao('⋯', () => {
+      const outros = ferr ? [...ferr.lastElementChild.children].filter(b => !/Arquivad/.test(b.textContent)) : [];
+      const itens = [['Arquivados', () => arqAbrir()], ...outros.map(b => [esc(b.textContent), () => b.click()])];
+      if (ed) itens.push(['Mudar fundo', () => setTimeout(() => {
+        popup(h, 'Fundo do quadro', [], true); const m = h.querySelector('.kxm');
+        const g = tcNo('<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px"></div>');
+        Object.entries(MQ_FUNDOS).forEach(([nome, cor]) => { const b = tcBotao('', () => { localStorage.setItem(`mqf:${ARA}:${MQ.atual}`, cor); kxSalvar({ fundo: cor }); mqFundo(); }, 'cor'); b.style.background = cor; b.title = nome; b.setAttribute('aria-label', 'Fundo ' + nome); g.append(b); });
+        m.append(g);
+      })]);
+      if (ed && MQ.atual) itens.push(['Excluir quadro', mqExcluir]);
+      popup(h, 'Menu do quadro', itens, true);
+    });
+    pontos.setAttribute('aria-label', 'Menu do quadro'); fim.append(pontos);
+    if (ferr) { ferr.hidden = true; fim.append(ferr); }
+    h.append(fim); ct.prepend(h); if (abas) ct.prepend(abas);
   }
+  window.kxCab = cabecalho;
   document.addEventListener('click', e => { if (!e.target.closest?.('#kxh') && e.target.isConnected) document.querySelector('.kxm')?.remove(); });
   async function mudar(id, dados) {
     const r = await sb.from('kanban_cartoes').update(dados).eq('id', id).select('id');
@@ -7657,14 +7678,17 @@ desenharQuadro = function () {
       <td><select aria-label="Lista" ${ed ? '' : 'disabled'}>${QCOL.filter(c => (c.tipo || 'tarefas') === 'tarefas').map(c => `<option value="${c.id}" ${c.id === x.coluna_id ? 'selected' : ''}>${esc(c.nome)}</option>`).join('')}</select></td>
       <td>${etiquetasDoCartao(x.id).map(e => `<span class="et" style="--c:${esc(e.cor)}">${esc(e.nome)}</span>`).join('')}</td>
       <td>${gente(x).map(id => `<span title="${esc(nomeDir(id))}">${avatar(nomeDir(id), 26, FOTOS[id])}</span>`).join('')}</td>
-      <td><input type="datetime-local" aria-label="Data de entrega" ${ed ? '' : 'disabled'} value="${x.prazo_em ? kanbanDateTimeInput(x.prazo_em) : ''}"></td><td>${esc(kxRotulo(x))}</td><td>${esc(PRIORIDADES_KANBAN[x.prioridade || 'media'] || '')}</td></tr>`).join('') || '<tr><td colspan="7">Nenhum cartão com esses filtros.</td></tr>'}</tbody></table>`;
+      <td><input type="date" aria-label="Data de entrega" ${ed ? '' : 'disabled'} value="${x.prazo_em ? kanbanDateTimeInput(x.prazo_em).slice(0, 10) : ''}"></td><td>${esc(kxRotulo(x))}</td><td>${esc(PRIORIDADES_KANBAN[x.prioridade || 'media'] || '')}</td></tr>`).join('') || '<tr><td colspan="7">Nenhum cartão com esses filtros.</td></tr>'}</tbody></table>`;
     caixa.querySelectorAll('th button').forEach(b => { b.onclick = () => { desc = ORDEM === b.dataset.k && !desc; ORDEM = b.dataset.k; visao(); }; });
     caixa.querySelectorAll('tr[data-id]').forEach(tr => {
       const id = tr.dataset.id, x = QCAR.find(c => c.id === id);
       tr.querySelector('td button').onclick = () => abrirCartao(id);
       tr.querySelector('select').onchange = e => moverCartao(id, e.target.value, null);
-      tr.querySelector('input').onchange = e => {
-        const v = e.target.value ? kanbanDateTimeIso(e.target.value) : null;
+      const campo = tr.querySelector('input'), antes = campo.value;
+      campo.onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') campo.blur(); };
+      campo.onblur = () => {
+        if (campo.value === antes) return;
+        const v = campo.value ? kanbanDateTimeIso(`${campo.value}T${x.prazo_em ? kanbanDateTimeInput(x.prazo_em).slice(11, 16) : '23:59'}`) : null;
         if (!v && x.responsavel) { nota('gerr', 'Uma tarefa com responsável precisa de prazo.'); return visao(); }
         mudar(id, { prazo_em: v });
       };
@@ -7687,6 +7711,190 @@ desenharQuadro = function () {
       sec.querySelector('.tc-acoes').append(caixa);
     }, 'tc-contorno'));
   };
+})();
+</script>
+<style>
+#kxv{background:#fff;border:1px solid #dde1e8;border-radius:12px;padding:12px;margin-top:8px;animation:kxin .18s ease}
+.kxvb{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}.kxvb h3{margin:0 auto 0 0;text-transform:capitalize}
+.kxcal{display:grid;grid-template-columns:repeat(7,minmax(110px,1fr));overflow-x:auto}
+.kxcal>b{padding:4px;font-size:.75rem;text-align:center}
+.kxdia{min-height:104px;border:1px solid #eceef2;padding:4px;display:flex;flex-direction:column;gap:3px}
+.kxdia.fora{background:#f7f8fa}.kxdia.hoje{box-shadow:inset 0 0 0 2px #E8710A}.kxdia.sobre{background:#fff4e8}
+.kxit{display:block;width:100%;text-align:left;font-size:.76rem;padding:3px 6px;border:0;border-left:4px solid #E8710A;border-radius:5px;background:#f1f2f4;color:#172033;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-height:0;margin:0}
+.kxit.ok{border-color:#22a06b;opacity:.7}.kxit.venc{border-color:#c9372c;background:#ffeceb}
+.kxtl{overflow-x:auto;border:1px solid #eceef2}
+.kxln{display:flex;border-bottom:1px solid #eceef2}
+.kxln>span{position:sticky;left:0;z-index:3;width:170px;flex:none;background:#fff;padding:6px 8px;font-size:.8rem;font-weight:600;border-right:1px solid #eceef2}
+.kxfx{position:relative;flex:none;min-height:34px}
+.kxfx .kxit{position:absolute;width:auto;height:26px;cursor:grab;touch-action:none}
+.kxfx .kxit i{position:absolute;right:0;top:0;bottom:0;width:8px;cursor:ew-resize}
+.kxfx small{position:absolute;font-size:.68rem;top:8px}
+.kxpn{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:12px}
+.kxpn>div{border:1px solid #dde1e8;border-radius:10px;padding:12px}
+.kxpn p{display:grid;grid-template-columns:120px 1fr 28px;gap:8px;align-items:center;margin:7px 0;font-size:.82rem}
+.kxpn p i{display:block;height:14px;border-radius:4px;background:#E8710A;transition:width .4s}
+.kxmp{display:grid;grid-template-columns:260px minmax(0,1fr);gap:10px}#kxmapa{height:520px;border-radius:10px}
+@media(max-width:700px){.kxmp{grid-template-columns:1fr}}
+</style>
+<script>
+(() => {
+  let mes = new Date(), semana = false, grupo = 'lista', larg = 34, mapa = null;
+  const dia = d => new Date(d).toLocaleDateString('sv');
+  const mais = (d, n) => { const r = new Date(d); r.setDate(r.getDate() + n); return r; };
+  const gente = x => [x.responsavel, ...(x.participantes || [])].filter(Boolean);
+  const classe = x => x.status === 'concluida' ? ' ok' : x.prazo_em && kanbanPrazoVencido(x.prazo_em) ? ' venc' : '';
+  const visiveis = () => [...document.querySelectorAll('#kb .kc[data-id]')].filter(e => !e.hidden && e.style.display !== 'none').map(e => QCAR.find(c => c.id === e.dataset.id)).filter(x => x && x.tipo !== 'anotacoes');
+  const podeMexer = () => podeEditArea(areaAtual());
+  async function salvar(id, dados) {
+    const r = await sb.from('kanban_cartoes').update(dados).eq('id', id).select('id');
+    if (r.error || !r.data.length) nota('gerr', r.error ? msg(r.error) : 'Sem permissão para alterar.');
+    await telaArea();
+  }
+  const prazoEm = (x, d) => kanbanDateTimeIso(`${d}T${x.prazo_em ? kanbanDateTimeInput(x.prazo_em).slice(11, 16) : '23:59'}`);
+  const item = x => { const b = tcBotao(esc(x.titulo), () => { if (QCAR.includes(x)) abrirCartao(x.id); }, 'kxit' + classe(x)); b.title = x.titulo; return b; };
+  const barraTopo = (tit, botoes) => { const d = tcNo(`<div class="kxvb"><h3>${tit}</h3></div>`); botoes.forEach(([n, f, on]) => d.append(tcBotao(n, () => { f(); visao(); }, on ? 'sm' : 'sm sec'))); return d; };
+
+  function calendario(el) {
+    const cartoes = visiveis(), ini = semana ? mais(mes, -mes.getDay()) : new Date(mes.getFullYear(), mes.getMonth(), 1);
+    const comeco = mais(ini, -ini.getDay()), total = semana ? 7 : 42;
+    const andar = n => () => { mes = semana ? mais(mes, 7 * n) : new Date(mes.getFullYear(), mes.getMonth() + n, 1); };
+    el.append(barraTopo(mes.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' }), [['‹', andar(-1)], ['Hoje', () => { mes = new Date(); }], ['›', andar(1)], ['Mês', () => { semana = false; }, !semana], ['Semana', () => { semana = true; }, semana]]));
+    const g = tcNo('<div class="kxcal"></div>'); ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'].forEach(n => g.append(tcNo(`<b>${n}</b>`)));
+    const arrasta = (b, x) => { b.draggable = podeMexer(); b.ondragstart = e => e.dataTransfer.setData('text', x.id); return b; };
+    for (let i = 0; i < total; i++) {
+      const d = mais(comeco, i), k = dia(d);
+      const c = tcNo(`<div class="kxdia${!semana && d.getMonth() !== mes.getMonth() ? ' fora' : ''}${k === dia(new Date()) ? ' hoje' : ''}"><small>${d.getDate()}</small></div>`);
+      cartoes.filter(x => x.prazo_em && dia(x.prazo_em) === k).forEach(x => c.append(arrasta(item(x), x)));
+      c.ondragover = e => { e.preventDefault(); c.classList.add('sobre'); }; c.ondragleave = () => c.classList.remove('sobre');
+      c.ondrop = e => { e.preventDefault(); const x = QCAR.find(y => y.id === e.dataTransfer.getData('text')); if (x && podeMexer()) salvar(x.id, { prazo_em: prazoEm(x, k) }); };
+      g.append(c);
+    }
+    el.append(g);
+    const sem = cartoes.filter(x => !x.prazo_em);
+    if (sem.length) { const d = tcNo('<div class="kxvb" style="margin-top:10px"><b>Sem data (arraste para um dia):</b></div>'); sem.forEach(x => { const b = arrasta(item(x), x); b.style.width = 'auto'; d.append(b); }); el.append(d); }
+  }
+
+  function cronograma(el) {
+    const cartoes = visiveis().filter(x => x.prazo_em), dias = 90, base = mais(new Date(dia(mes) + 'T00:00'), -14);
+    const pos = d => Math.round((new Date(dia(d) + 'T00:00') - base) / 864e5);
+    el.append(barraTopo('Cronograma', [['‹', () => { mes = mais(mes, -30); }], ['Hoje', () => { mes = new Date(); }], ['›', () => { mes = mais(mes, 30); }], ['Semanas', () => { larg = 34; }, larg === 34], ['Meses', () => { larg = 12; }, larg === 12], ['Por lista', () => { grupo = 'lista'; }, grupo === 'lista'], ['Por membro', () => { grupo = 'membro'; }, grupo === 'membro']]));
+    const t = tcNo('<div class="kxtl"></div>'), linha = nome => { const l = tcNo(`<div class="kxln"><span>${esc(nome)}</span><div class="kxfx" style="width:${dias * larg}px"></div></div>`); t.append(l); return l.lastChild; };
+    const cab = linha('');
+    for (let i = 0; i < dias; i++) { const d = mais(base, i); if (larg > 20 || d.getDate() === 1 || d.getDay() === 1) cab.append(tcNo(`<small style="left:${i * larg + 3}px">${d.getDate() === 1 ? d.toLocaleDateString('pt-BR', { month: 'short' }) : d.getDate()}</small>`)); }
+    const grupos = grupo === 'lista' ? QCOL.map(c => [c.nome, cartoes.filter(x => x.coluna_id === c.id)])
+      : [...new Set(cartoes.map(x => x.responsavel || ''))].map(id => [id ? nomeDir(id) : 'Sem responsável', cartoes.filter(x => (x.responsavel || '') === id)]);
+    grupos.filter(g => g[1].length).forEach(([nome, lista]) => {
+      const f = linha(nome); f.style.height = lista.length * 30 + 6 + 'px';
+      f.style.background = `linear-gradient(90deg,transparent ${pos(new Date()) * larg}px,#E8710A ${pos(new Date()) * larg}px ${pos(new Date()) * larg + 2}px,transparent 0)`;
+      lista.forEach((x, n) => {
+        const fim = pos(x.prazo_em), ini = x.inicio ? Math.min(pos(x.inicio + 'T12:00'), fim) : fim;
+        if (fim < 0 || ini >= dias) return;
+        const b = item(x), de = Math.max(0, ini); let moveu = false;
+        Object.assign(b.style, { left: de * larg + 'px', top: n * 30 + 4 + 'px', width: Math.max(1, Math.min(dias - 1, fim) - de + 1) * larg + 'px' });
+        const abrir = b.onclick; b.onclick = () => { if (!moveu) abrir(); };
+        if (podeMexer()) {
+          b.append(tcNo('<i></i>'));
+          b.onpointerdown = e => {
+            const borda = e.target.tagName === 'I', x0 = e.clientX, w0 = b.offsetWidth, l0 = b.offsetLeft; let n0 = 0; moveu = false;
+            b.setPointerCapture(e.pointerId);
+            b.onpointermove = ev => { n0 = Math.round((ev.clientX - x0) / larg); if (n0) moveu = true; if (borda) b.style.width = Math.max(larg, w0 + n0 * larg) + 'px'; else b.style.left = l0 + n0 * larg + 'px'; };
+            b.onpointerup = () => {
+              b.onpointermove = b.onpointerup = null; if (!n0) return;
+              const novoFim = dia(mais(x.prazo_em, borda ? Math.max(n0, ini - fim) : n0)), dados = { prazo_em: prazoEm(x, novoFim) };
+              if (!borda && x.inicio) dados.inicio = dia(mais(x.inicio + 'T12:00', n0));
+              if (borda && !x.inicio) dados.inicio = dia(x.prazo_em);
+              salvar(x.id, dados);
+            };
+          };
+        }
+        f.append(b);
+      });
+    });
+    el.append(t);
+    if (!cartoes.length) el.append(tcNo('<p class="meta">Defina datas nos cartões para vê-los aqui.</p>'));
+  }
+
+  function painel(el) {
+    const t = visiveis().concat(QARQ.filter(x => x.status === 'concluida' && x.tipo !== 'anotacoes'));
+    const prazo = x => x.status === 'concluida' ? 'Concluído' : !x.prazo_em ? 'Sem data' : kanbanPrazoVencido(x.prazo_em) ? 'Atrasado' : 'No prazo';
+    const conta = f => { const m = {}; t.forEach(x => f(x).forEach(k => { m[k] = (m[k] || 0) + 1; })); return Object.entries(m).sort((a, b) => b[1] - a[1]); };
+    const bloco = (tit, l) => `<div><b>${tit}</b>${l.map(([n, q]) => `<p><span>${esc(n)}</span><span><i style="width:${q / Math.max(...l.map(y => y[1])) * 100}%"></i></span><b>${q}</b></p>`).join('') || '<p>Sem dados</p>'}</div>`;
+    el.append(barraTopo(`Painel · ${t.length} cartões`, []), tcNo(`<div class="kxpn">${bloco('Cartões por lista', conta(x => x.status === 'concluida' ? [] : [QCOL.find(c => c.id === x.coluna_id)?.nome || 'Outra']))}${bloco('Cartões por data de entrega', conta(x => [prazo(x)]))}${bloco('Cartões por membro', conta(x => gente(x).length ? gente(x).map(nomeDir) : ['Sem membro']))}${bloco('Cartões por etiqueta', conta(x => etiquetasDoCartao(x.id).map(e => e.nome)))}${bloco('Cartões por status', conta(x => [kxRotulo(x)]))}</div>`));
+  }
+
+  const leaflet = () => window.L ? Promise.resolve() : new Promise((ok, erro) => {
+    const u = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.';
+    document.head.append(tcNo(`<link rel="stylesheet" href="${u}css">`));
+    const j = document.createElement('script'); j.src = u + 'js'; j.onload = ok; j.onerror = () => { j.remove(); erro(); }; document.head.append(j);
+  });
+  async function localizar(x) {
+    const onde = await perguntar('Endereço ou nome do local (deixe vazio para remover):', x.local || '');
+    if (onde === null) return;
+    if (!onde.trim()) return salvar(x.id, { local: null, lat: null, lng: null });
+    try {
+      const r = await (await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&q=' + encodeURIComponent(onde.trim()))).json();
+      if (!r[0]) return nota('gerr', 'Não encontrei esse local. Tente incluir a cidade.');
+      await salvar(x.id, { local: onde.trim().slice(0, 200), lat: +r[0].lat, lng: +r[0].lon });
+    } catch (e) { nota('gerr', 'Não consegui buscar o local agora.'); }
+  }
+  async function verMapa(el) {
+    const cartoes = visiveis();
+    el.append(barraTopo('Mapa', []));
+    if (cartoes[0] && !('lat' in cartoes[0])) return el.append(tcNo('<p class="meta">Para usar o Mapa, rode o status.sql no Supabase.</p>'));
+    const g = tcNo('<div class="kxmp"><div style="display:grid;gap:4px;align-content:start;max-height:520px;overflow:auto"></div><div id="kxmapa"></div></div>'); el.append(g);
+    cartoes.forEach(x => g.firstChild.append(tcBotao(`${esc(x.titulo)}<br><small>${x.local ? esc(x.local) : '+ Adicionar local'}</small>`, () => { if (podeMexer()) localizar(x); }, 'sm sec')));
+    try { await leaflet(); } catch (e) { g.lastChild.textContent = 'Não consegui carregar o mapa.'; return; }
+    if (!g.isConnected) return;
+    mapa?.remove();
+    mapa = L.map(g.lastChild).setView([-25.095, -50.162], 12);
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(mapa);
+    const pontos = cartoes.filter(x => x.lat != null);
+    pontos.forEach(x => L.circleMarker([x.lat, x.lng], { radius: 9, color: '#B85408', fillOpacity: .8 }).addTo(mapa).bindTooltip(esc(x.titulo)).on('click', () => abrirCartao(x.id)));
+    if (pontos.length) mapa.fitBounds(pontos.map(x => [x.lat, x.lng]), { padding: [30, 30], maxZoom: 15 });
+  }
+
+  const v0 = visao;
+  visao = function () {
+    const rol = document.querySelector('#kxv .kxtl')?.scrollLeft || 0;
+    $('kxv')?.remove();
+    v0();
+    const kb = $('kb'), f = { calendario, cronograma, painel, mapa: verMapa }[VISAO];
+    if (!kb || !f) return;
+    kb.style.display = 'none';
+    const el = tcNo('<div id="kxv"></div>'); kb.before(el); f(el);
+    const t = el.querySelector('.kxtl'); if (t) t.scrollLeft = rol;
+  };
+})();
+</script>
+<style>
+#kcab .kl2,#ct>.kbar,.phd .tt{display:none!important}
+#kcab{margin:0!important}
+#kxh{background:#fff!important;color:#172033!important;border:1px solid #dde1e8;box-shadow:0 1px 3px #17203314;margin:8px 0;border-top:3px solid #B85408}
+#kxh button{color:#172033;font-weight:600}
+#kxh button:hover{background:#f1f2f4}
+#kxh button.quadro.on{background:#fff4e8;color:#B85408;font-size:1.05rem;font-weight:700}
+#kxh button.vis{border-left:1px solid #dde1e8;border-radius:0;margin-left:6px;padding-left:14px}
+#kxh button.comp{background:#B85408;color:#fff}
+#kxh button.cor{height:34px;border:1px solid #c3c8d2}
+#kxh .fim{gap:8px}
+#kxh .fim .bdg{border-color:#fff}
+#kxh .fim input[placeholder]{width:200px;min-height:34px;margin:0}
+#kxh .fim .kprogq{margin:0;border:0;box-shadow:none;padding:0 6px}
+#kxh .kprogq>span:first-child,#kxh .kprogq .meta{display:none}
+#kxh .kprogq .kprog{width:70px}
+#kxh .kmenu[hidden]{display:none!important}
+#ktab{background:#fff;border:1px solid #dde1e8;border-radius:12px;overflow:auto;max-height:70vh;margin:8px 0}
+#ktab table{min-width:900px}
+#ktab td:first-child{min-width:260px;white-space:normal}
+#ktab td:first-child button{text-align:left;background:none;border:0;color:#172033;font-weight:600;cursor:pointer}
+#ktab th button{background:none;border:0;color:#5f6878;font-weight:700;cursor:pointer;white-space:nowrap}
+</style>
+<script>
+(() => {
+  const d = desenharQuadro;
+  desenharQuadro = function () { d(); window.kxCab(); $('ktab')?.classList.remove('koverview-wrap'); };
+  const v = visao;
+  visao = function () { v(); $('ktab')?.classList.remove('koverview-wrap'); };
 })();
 </script>
 </body>
