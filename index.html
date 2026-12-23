@@ -5823,6 +5823,28 @@ addEventListener('resize', kbAltura);
 document.addEventListener('click', e => document.querySelectorAll('.kmenu[open]').forEach(d => { if (!d.contains(e.target) || e.target.closest('.kmenu button')) d.open = false; }));
 const desenharEnxuto = desenharQuadro, minhasEnxuto = telaMinhas;
 telaMinhas = async function () { await minhasEnxuto(); kbAltura(); };
+/* ---------- Minhas tarefas: pedidos de conclusão para quem aprova ---------- */
+const minhasPedidos = telaMinhas;
+telaMinhas = async function () {
+  await minhasPedidos();
+  const espacos = [...AREAS, ...Object.values(ESPACOS_GESTAO)].filter(x => podeAprovarTarefaKanban(x)).map(x => x.area);
+  if (!espacos.length) return;
+  const r = await sb.from('kanban_cartoes').select('id,titulo,area,responsavel,prazo_em,conclusao_solicitada_em').in('area', espacos)
+    .eq('tipo', 'tarefas').eq('status', 'aguardando_aprovacao').eq('modelo', false).is('arquivado_em', null).order('conclusao_solicitada_em');
+  if (!QDIR.length) QDIR = (await sb.rpc('diretorio')).data || [];
+  const kb = $('kbm'); if (!kb || $('kped')) return;
+  if (r.error) return nota('gerr', 'Não consegui carregar os pedidos de conclusão: ' + msg(r.error));
+  const cartao = x => {
+    const abrir = `abrirMinha('${x.id}','${esc(encodeURIComponent(x.area).replace(/'/g, '%27'))}')`;
+    return `<div class="kc" tabindex="0" onclick="${abrir}" onkeydown="if(event.key==='Enter'&&event.target===this)this.click()">
+      <div class="meta">${esc(nomeOrigemKanban(x.area))} · ${esc(nomeDir(x.responsavel))}</div><b>${esc(x.titulo)}</b>
+      <div class="kf"><span class="meta">${x.conclusao_solicitada_em ? 'Pedido em ' + esc(kanbanPrazoBr(x.conclusao_solicitada_em)) : ''}</span></div>
+      <div class="kstatus-actions"><button class="sm" onclick="event.stopPropagation();${abrir}">Analisar</button></div></div>`;
+  };
+  kb.insertAdjacentHTML('beforeend', `<div class="kcol" id="kped" data-s="aguardando_aprovacao"><div class="kh"><b class="kn">Pedidos de conclusão</b><span class="meta">${r.data.length}</span></div>
+    <div class="kl">${r.data.map(cartao).join('') || '<p class="meta">Nenhum pedido para aprovar.</p>'}</div></div>`);
+  kbAltura();
+};
 desenharQuadro = function () {
   const rol = [...document.querySelectorAll('#kb .kcol[data-col]')].map(c => [c.dataset.col, c.querySelector('.kl').scrollTop]);
   desenharEnxuto();
