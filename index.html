@@ -919,6 +919,22 @@ const nota = (id, t, ok) => {
   if (id === 'gerr' && t && !ok) telaTravada();
 };
 const ICO = {
+  maisEvento: '<rect x="3" y="3" width="18" height="18" rx="5"/><path d="M12 8v8M8 12h8"/>',
+  agenda: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 10h18"/>',
+  check: '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 13l2 2 4-4"/>',
+  inv: '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/>',
+  gcap: '<path d="M12 3l2.7 5.6 6.1.8-4.5 4.2 1.1 6L12 16.7 6.6 19.6l1.1-6-4.5-4.2 6.1-.8z"/>',
+  gadm: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 13h18"/>',
+  gproj: '<circle cx="12" cy="5" r="2"/><path d="M11 7L6 21M13 7l5 14M8 15h8"/>',
+  asa: '<path d="M2 16c6-1 10-4 20-11-2 8-8 13-15 13z"/>',
+  raio: '<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>',
+  estrutura: '<path d="M3 20h18L12 4zM7.5 12h9L12 20z"/>',
+  megafone: '<path d="M3 10v4h4l9 5V5l-9 5zM19 9a4 4 0 0 1 0 6"/>',
+  moeda: '<circle cx="12" cy="12" r="9"/><path d="M15 9c-1-2-6-2-6 .5s6 2 6 4.5-5 2.500-6 .5M12 6v12"/>',
+  engrenagem: '<circle cx="12" cy="12" r="3.500"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4M5 5l3 3M16 16l3 3M19 5l-3 3M8 16l-3 3"/>',
+  medidor: '<path d="M4 18a9 9 0 1 1 16 0M12 15l4-5"/>',
+  camadas: '<path d="M12 3l9 5-9 5-9-5zM3 13l9 5 9-5"/>',
+  alvo: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/>',
   tar: '<path d="M9 6h11M9 12h11M9 18h11M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2"/>',
   quad: '<rect x="3" y="4" width="5" height="16" rx="1"/><rect x="10" y="4" width="5" height="10" rx="1"/><rect x="17" y="4" width="4" height="13" rx="1"/>',
   com: '<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/>',
@@ -928,7 +944,7 @@ const ICO = {
   traj: '<circle cx="6" cy="18" r="2"/><circle cx="18" cy="6" r="2"/><path d="M6 16V9a3 3 0 0 1 3-3h7"/>',
   cod: '<path d="M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/>',
   docs: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
-  aprov: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8.5 12.5l2.5 2.5 4.5-5"/>',
+  aprov: '<circle cx="12" cy="9" r="6"/><path d="M9 14l-2 7 5-3 5 3-2-7"/>',
   falt: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3v4M16 3v4M4 10h16M9 15l2 2 4-4"/>',
   reun: '<rect x="3" y="4" width="7" height="7" rx="1"/><rect x="14" y="4" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3M21 14v.01M14 21h.01M21 18v3h-3"/>',
   nova: '<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>',
@@ -938,6 +954,21 @@ const ICO = {
   pass: '<path d="M7 8h12l-3-3M17 16H5l3 3"/>',
   menu: '<path d="M4 7h16M4 12h16M4 17h16"/>'
 };
+const ICONE_AREA = [[/aero/, 'asa'], [/el[eé]tr|eletr/, 'raio'], [/estrut/, 'estrutura'], [/market|comunica|m[ií]dia/, 'megafone'], [/financ|patroc|capta/, 'moeda'], [/desempenho|est[aá]bil|controle/, 'medidor'], [/carga|mec[aâ]n|manufat|constru/, 'engrenagem']];
+function iconeDe(a) {
+  if (a[0] === 'reun') return podeNovoEvento() ? 'maisEvento' : 'agenda';
+  if (!a[0].startsWith('ar:')) return a[0];
+  // cada área recebe o ícone do seu nome; sem correspondência (ou repetido), o próximo livre
+  const usados = [], pool = ['camadas', 'alvo', 'engrenagem', 'medidor', 'estrutura', 'asa', 'raio', 'megafone', 'moeda'];
+  let meu = 'camadas';
+  for (let i = 0; i <= +a[0].slice(3); i++) {
+    const nome = String(AREAS[i]?.area || '').toLowerCase();
+    let k = (ICONE_AREA.find(([re]) => re.test(nome)) || [])[1];
+    if (!k || usados.includes(k)) k = pool.find(x => !usados.includes(x)) || 'camadas';
+    usados.push(k); meu = k;
+  }
+  return meu;
+}
 const ic = k => `<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICO[k] || ICO.docs}</svg>`;
 
 if (typeof SUPABASE_URL === 'undefined' || !/^https:\/\/.+\.supabase\.co$/.test(SUPABASE_URL)) {
@@ -1182,7 +1213,7 @@ const abas = () => {
     ['tar', 'Minhas tarefas', true, 'Meu espaço'],
     ['falt', 'Minha frequência', true, 'Meu espaço'],
     ['traj', 'Minha trajetória', true, 'Meu espaço'],
-    ['reun', 'Eventos', true, 'Equipe'],
+    ['reun', podeNovoEvento() ? 'Novo evento' : 'Eventos', true, 'Equipe'],
     ['mem', 'Membros', true, 'Equipe'],
     ['com', 'Comunidade', true, 'Equipe'],
     ['check', 'Checklist', true, 'Equipe'],
@@ -1242,7 +1273,7 @@ function htmlMenu() {
   const aberto = g => GRUPOS[g] ?? ['Meu espaço', 'Equipe', 'Biblioteca', meuGrupo(), atual].includes(g);
   let g = '';
   return lista.map(a => (a[3] !== g ? (g = a[3], `<button class="grp" aria-expanded="${aberto(g)}" data-g="${esc(g)}" onclick="alternarGrupo(this)">${esc(g)}</button>`) : '')
-    + (aberto(a[3]) ? `<button class="nv ${a[0] === ABA || (ABA === 'nova' && a[0] === 'reun') ? 'on' : ''}" ${a[0] === ABA ? 'aria-current="page"' : ''} onclick="irPara('${a[0]}');gaveta(false)">${ic(a[0])}<span>${esc(a[1])}</span></button>` : '')).join('');
+    + (aberto(a[3]) ? `<button class="nv ${a[0] === ABA || (ABA === 'nova' && a[0] === 'reun') ? 'on' : ''}" ${a[0] === ABA ? 'aria-current="page"' : ''} onclick="irPara('${a[0] === 'reun' && podeNovoEvento() ? 'nova' : a[0]}');gaveta(false)">${ic(iconeDe(a))}<span>${esc(a[1])}</span></button>` : '')).join('');
 }
 function alternarGrupo(b) { GRUPOS[b.dataset.g] = b.getAttribute('aria-expanded') !== 'true'; gravarLocal('grupos', GRUPOS); desenharMenu(); }
 function desenharMenu() { const n = document.querySelector('#sd nav'); if (n) { const t = n.scrollTop; n.innerHTML = htmlMenu(); n.scrollTop = t; } }
@@ -1977,7 +2008,7 @@ const nomeEscopo = e => e === 'Projetos' ? 'Gerência de Projetos' : e === 'Admi
 const rotuloEscopo = e => e === 'Geral' ? 'Geral (todos os membros)' : e === 'Gestão' ? 'Gestão (capitão, vice e gerentes)' : e === 'Coordenadores' ? 'Coordenadores (Projetos e Administrativo)' : nomeEscopo(e);
 function telaNova() {
   const d = new Date(Date.now() - 3 * 3600000), horaPadrao = String(d.getUTCHours()).padStart(2, '0') + ':' + String(Math.floor(d.getUTCMinutes() / 15) * 15).padStart(2, '0');
-  $('ct').innerHTML = `<div class="acts" style="margin:0 0 12px"><button class="sm sec" onclick="irPara('reun')">‹ Voltar</button></div><section><h3>Novo evento</h3><p class="meta">O evento abre para confirmação de presença. Se a caixa "Conta na frequência" estiver marcada, ao encerrá-lo ele entra no cálculo da frequência. Evento do tipo Geral também vai para o Google Agenda.</p>
+  $('ct').innerHTML = `<div class="acts" style="margin:0 0 12px"><button class="sm sec" onclick="irPara('reun')">Ver eventos e marcos</button></div><section><h3>Novo evento</h3><p class="meta">O evento abre para confirmação de presença. Se a caixa "Conta na frequência" estiver marcada, ao encerrá-lo ele entra no cálculo da frequência. Evento do tipo Geral também vai para o Google Agenda.</p>
     <label for="nc">O que é</label><select id="nc" onchange="ajustaCat()">${CATEGORIAS.map(c => `<option>${esc(c)}</option>`).join('')}</select>
     <label for="nt">Título</label><input id="nt" maxlength="120" placeholder="Ex.: Reunião geral de dezembro ou Confraternização de fim de ano">
     <div class="grid2"><div><label for="ne">Para quem</label><select id="ne" onchange="ajustaGG()">${escoposPermitidos().map(e => `<option value="${esc(e)}">${esc(rotuloEscopo(e))}</option>`).join('')}</select></div>
