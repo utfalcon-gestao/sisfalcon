@@ -3762,7 +3762,7 @@ function abrirCartao(id, col) {
     <div class="top"><h3 style="margin:0">${esc(x.titulo)}</h3>${anotacao ? '<span class="ktype note">Anotação</span>' : `<span class="kst ${status[1]}">${status[0]}</span>`}</div>
     <div class="kdetail-meta">
       <span><b>Quadro:</b> ${esc(origem)}</span><span><b>Coluna:</b> ${esc(coluna ? coluna.nome : '—')}</span>
-      ${anotacao ? '<span><b>Categoria:</b> Anotação</span>' : `<span><b>Responsável:</b> ${responsavel ? esc(responsavel) : 'Não atribuído'}</span><span><b>Prioridade:</b> ${htmlPrioridade(x.prioridade)}</span>`}
+      ${anotacao ? '<span><b>Categoria:</b> Anotação</span>' : `<span><b>Responsáveis:</b> ${responsavel ? esc([responsavel, ...(x.participantes || []).map(nomeDir)].join(', ')) : 'Não atribuído'}</span><span><b>Prioridade:</b> ${htmlPrioridade(x.prioridade)}</span>`}
       ${!anotacao ? `<span><b>Prazo:</b> ${x.prazo_em ? esc(kanbanPrazoBr(x.prazo_em)) : 'Não definido'}${x.prazo_em && kanbanPrazoVencido(x.prazo_em) && !['concluida','aguardando_aprovacao'].includes(x.status) ? ' · <span class=\"kdeadline-late\">Vencido</span>' : ''}</span>` : ''}
     </div>
     ${htmlEtiquetas(id) ? `<div class="kdetail-tags"><b>Etiquetas:</b>${htmlEtiquetas(id)}</div>` : ''}
@@ -4639,8 +4639,7 @@ abrirCartao = function (id, col) {
   const x = id && QCAR.find(c => c.id === id), meta = document.querySelector('#kform .kdetail-meta');
   if (!x || !meta) return;
   const atual = x.participantes || [], ed = podeEditArea(areaAtual()) && x.tipo !== 'anotacoes';
-  meta.insertAdjacentHTML('afterend', `${atual.length ? `<p><b>Outros responsáveis:</b> ${atual.map(p => esc(nomeDir(p))).join(', ')}</p>` : ''}
-    ${ed ? `<details><summary>Adicionar responsável</summary><div id="kpart">${QMEM.filter(m => m.id !== x.responsavel).map(m => `<label class="chk"><input type="checkbox" value="${m.id}" ${atual.includes(m.id) ? 'checked' : ''}>${esc(m.nome)}</label>`).join('')}</div><button class="sm" style="margin-top:8px" onclick="partSalvar('${id}')">Salvar participantes</button></details>` : ''}
+  meta.insertAdjacentHTML('afterend', `
     <h3>Links</h3>${(x.links || []).filter(linkOk).map((u, i) => `<div class="pr top"><a href="${esc(u)}" target="_blank" rel="noopener noreferrer" style="overflow-wrap:anywhere">${esc(u)}</a>${podeEditArea(areaAtual()) ? `<button class="sm sec" onclick="linkRemover('${id}',${i})">Remover</button>` : ''}</div>`).join('') || '<p class="meta">Nenhum link.</p>'}
     ${podeEditArea(areaAtual()) ? `<label for="klk">Novo link (https://…)</label><input id="klk" type="url" maxlength="600" onkeydown="if(event.key==='Enter'){event.preventDefault();linkAdicionar('${id}')}"><button class="sm" style="margin-top:8px" onclick="linkAdicionar('${id}')">Adicionar link</button>` : ''}`);
 };
@@ -4765,24 +4764,11 @@ function tempoAbrir() {
 const formBase = editarFormularioCartao, desenhar3 = desenharQuadro;
 editarFormularioCartao = function (id, col) {
   formBase(id, col);
-  const um = $('kq_l'), resp = $('kq_r');
-  if (id) {
-    const x = QCAR.concat(QARQ).find(c => c.id === id);
-    if (!x || x.tipo === 'anotacoes' || !resp || resp.disabled) return;
-    resp.insertAdjacentHTML('afterend', '<div class="kresp"><label>Mais responsáveis</label><div id="kq_part"></div><button type="button" class="sm sec" onclick="campoMais(\'kq_part\')">+ Adicionar responsável</button></div>');
-    (x.participantes || []).forEach(p => {
-      campoMais('kq_part', false);
-      const sel = $('kq_part').lastElementChild.querySelector('select');
-      if (![...sel.options].some(o => o.value === p)) sel.add(new Option(nomeDir(p), p));
-      sel.value = p;
-    });
-    return;
-  }
-  if (!um) return;
+  const um = $('kq_l'); if (id || !um) return;
   um.style.display = document.querySelector('label[for="kq_l"]').style.display = 'none';
   const anotacao = (QCOL.find(c => c.id === col) || {}).tipo === 'anotacoes';
   const grupo = (g, titulo, botao) => `<label>${titulo}</label><div id="${g}"></div><button type="button" class="sm sec" onclick="campoMais('${g}')">${botao}</button>`;
-  $('kq_e').insertAdjacentHTML('beforebegin', `<div class="kmais">${anotacao ? '' : grupo('kq_part', 'Mais responsáveis', '+ Adicionar responsável') + grupo('kq_itens', 'Checklist', '+ Adicionar item')}
+  $('kq_e').insertAdjacentHTML('beforebegin', `<div class="kmais">${anotacao ? '' : grupo('kq_itens', 'Checklist', '+ Adicionar item')}
     ${grupo('kq_ls', 'Links', '+ Adicionar link')}<label for="kq_com">Comentário (opcional)</label><textarea id="kq_com" rows="3" maxlength="1000"></textarea></div>`);
   campoMais('kq_ls', false); campoMais('kq_itens', false);
   if (!QDIR.length) sb.rpc('diretorio').then(r => { QDIR = r.data || []; });
@@ -4974,6 +4960,44 @@ abrirCartao = function (id, col) {
     || el.nextElementSibling?.matches('.kdetail-description')));
   duasColunas(sec, el => el.matches('.top:not(.pr)'), el => esquerda.has(el), el => el.matches('.kdetail-footer'));
   sec.scrollTop = 0;
+};
+/* ---------- Responsáveis: o primeiro é o principal; os demais entram como participantes ---------- */
+function montarResponsaveis() {
+  const wrap = $('kq_responsavel_wrap'), sel = $('kq_r'); if (!QF || !wrap || !sel || sel.disabled) return;
+  if (!QF.resp) {
+    const x = QCAR.concat(QARQ).find(c => c.id === QF.id);
+    QF.resp = [...new Set([x?.responsavel, ...(x?.participantes || [])].filter(Boolean))];
+  }
+  wrap.querySelector('.kresp')?.remove();
+  [...wrap.children].forEach(c => { c.style.display = 'none'; });
+  const area = areaAtual(), principal = QF.resp[0] || '';
+  if (principal && ![...sel.options].some(o => o.value === principal)) sel.add(new Option(nomeDir(principal), principal));
+  sel.value = QF.responsavelSelecionado = principal;
+  const m = QMEM.find(p => p.id === principal);
+  if (m && !area?.interno && m.area !== area?.area) QF.incluirOutrasAreas = true;
+  const onde = area?.interno ? '' : (QF.onde || 'area');
+  const lista = QMEM.filter(p => !QF.resp.includes(p.id) && (!onde || (p.area === area?.area) === (onde === 'area')));
+  const aba = (v, t) => `<button type="button" class="sm ${onde === v ? '' : 'sec'}" onclick="QF.onde='${v}';montarResponsaveis()">${t}</button>`;
+  wrap.insertAdjacentHTML('beforeend', `<div class="kresp"><label>Responsável</label>
+    ${QF.resp.map((id, i) => `<span class="kchip">${esc(nomeDir(id))}${i === 0 && QF.resp.length > 1 ? ' <small>principal</small>' : ''}<button type="button" aria-label="Remover" onclick="QF.resp.splice(${i},1);montarResponsaveis()">×</button></span>`).join('')}
+    <button type="button" class="sm sec" aria-expanded="${!!QF.painel}" onclick="QF.painel=!QF.painel;montarResponsaveis()">${QF.resp.length ? '+ Adicionar mais um' : '+ Adicionar responsável'}</button>
+    ${QF.painel ? `<div class="kpainel">${onde ? `<div class="acts">${aba('area', 'Da área')}${aba('equipe', 'Restante da equipe')}</div>` : ''}
+      <div class="klista">${lista.map(p => `<button type="button" onclick="QF.resp.push('${p.id}');QF.painel=false;montarResponsaveis()">${esc(p.nome)}</button>`).join('') || '<p class="meta">Ninguém mais para adicionar.</p>'}</div></div>` : ''}
+    <div id="kq_part" hidden>${QF.resp.slice(1).map(id => `<input type="hidden" value="${id}">`).join('')}</div></div>`);
+}
+const formResp = editarFormularioCartao, destinoBase = kanbanAtualizarEditorDestino;
+editarFormularioCartao = function (id, col) { formResp(id, col); montarResponsaveis(); };
+kanbanAtualizarEditorDestino = function () { destinoBase(); montarResponsaveis(); };
+const verTres = abrirCartao;
+abrirCartao = function (id, col) {
+  verTres(id, col);
+  const sec = document.querySelector('#kform > section.kdetail'), grade = sec?.querySelector('.k2'); if (!id || !grade) return;
+  sec.classList.add('ktela');
+  if (!matchMedia('(min-width:1300px)').matches || grade.classList.contains('k3')) return;
+  const h = [...grade.firstElementChild.children].find(e => e.tagName === 'H3' && e.textContent === 'Comentários'); if (!h) return;
+  const meio = document.createElement('div');
+  while (h.nextSibling) meio.append(h.nextSibling);
+  meio.prepend(h); grade.firstElementChild.after(meio); grade.classList.add('k3');
 };
 function flutuarBotoes() { return;
   document.querySelectorAll('#kb .kadd').forEach(b => {
@@ -6289,6 +6313,23 @@ telaNova = async function (...args) {
 .kform-tela>.k2>div:first-child>*{flex:none}
 .kform-tela #kq_o{min-height:90px}
 .kform-tela #kq_d{flex:1 0 260px}
+}
+.kresp .kchip{display:inline-flex;align-items:center;gap:6px;margin:0 6px 6px 0;padding:4px 6px 4px 12px;border:1px solid var(--line);border-radius:99px;font-size:.86rem}
+.kresp .kchip small{color:var(--mut)}
+.kresp .kchip button{background:transparent;color:var(--mut);border:0;padding:0 6px;min-height:0}
+.kresp>button{display:block}
+.kpainel{margin-top:6px;border:1px solid var(--line);border-radius:8px;padding:8px}
+.klista{max-height:190px;overflow-y:auto;margin-top:6px}
+.klista button{display:block;width:100%;text-align:left;background:transparent;color:var(--ink);border:0;border-radius:6px;padding:7px 8px;font-weight:400}
+.klista button:hover{background:#f3f4f6}
+@media(min-width:1100px){
+.jan:not(:empty)>section.klargo.ktela{display:flex;flex-direction:column;overflow:hidden;max-height:calc(100vh - 24px)}
+.ktela>.k2{flex:1;min-height:0;grid-template-rows:minmax(0,1fr);align-items:stretch}
+.ktela>.k2.k3{grid-template-columns:repeat(3,minmax(0,1fr));gap:0 22px}
+.ktela>.k2>div{min-height:0;overflow-y:auto;padding:0 4px 8px}
+.ktela h3{margin:10px 0 6px}
+.ktela .top h3{margin:0}
+.jan .ktela textarea#kcom_t{min-height:0;height:74px}
 }
 </style>
 </body>
