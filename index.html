@@ -3732,7 +3732,7 @@ async function delCol(id) {
 
 function abrirCartao(id, col) {
   if (!id) return editarFormularioCartao(null, col);
-  const x = QCAR.find(c => c.id === id); if (!x) return;
+  const x = QCAR.concat(QARQ).find(c => c.id === id); if (!x) return;
   const anotacao = x.tipo === 'anotacoes';
   const status = anotacao ? null : statusKanban(x.status || 'pendente');
   const coluna = QCOL.find(c => c.id === x.coluna_id);
@@ -3885,11 +3885,23 @@ function kanbanAtualizarEditorDestino() {
     ? 'Este cartão será uma anotação: não recebe responsável e não entra nas métricas de tarefas.'
     : 'Esta tarefa terá responsável e acompanhamento de status visível para quem acessa o quadro.';
 }
+// Recarrega o quadro sem tirar a pessoa do lugar: mantém a rolagem e o cartão aberto.
+async function kbAtualizar(id) {
+  const aberto = !!$('kform')?.firstElementChild && QF?.id === id;
+  const kb = $('kb'), x = kb?.scrollLeft || 0, y = scrollY, cols = {};
+  kb?.querySelectorAll('.kcol[data-col] .kl').forEach(l => { cols[l.parentElement.dataset.col] = l.scrollTop; });
+  QF = null; await telaArea();
+  if ($('kb')) {
+    $('kb').scrollLeft = x;
+    $('kb').querySelectorAll('.kcol[data-col] .kl').forEach(l => { l.scrollTop = cols[l.parentElement.dataset.col] || 0; });
+  }
+  scrollTo(0, y);
+  if (aberto && QCAR.concat(QARQ).some(c => c.id === id)) abrirCartao(id);
+}
 async function kanbanIniciarTarefa(id) {
-  if (!await confirmar('Iniciar esta tarefa?')) return;
   const r = await sb.rpc('kanban_iniciar_tarefa', { p_cartao: id });
   if (r.error) return nota('gerr', 'Não consegui iniciar a tarefa: ' + msg(r.error));
-  QF = null; await telaArea(); nota('gerr', 'Tarefa iniciada.', true);
+  await kbAtualizar(id); nota('gerr', 'Tarefa iniciada.', true);
 }
 async function kanbanSolicitarConclusao(id) {
   const x = QCAR.find(c => c.id === id);
@@ -3902,7 +3914,7 @@ async function kanbanSolicitarConclusao(id) {
       : 'Enviar esta tarefa para aprovação do coordenador da área de origem?')) return;
   const r = await sb.rpc('kanban_solicitar_conclusao', { p_cartao: id });
   if (r.error) return nota('gerr', 'Não consegui solicitar a conclusão: ' + msg(r.error));
-  QF = null; await telaArea();
+  await kbAtualizar(id);
   nota('gerr', conclusaoDireta ? 'Tarefa concluída e aprovada automaticamente.' : 'Conclusão enviada para aprovação.', true);
 }
 async function kanbanReprovar(id) {
@@ -3923,7 +3935,7 @@ async function kanbanReprovar(id) {
     const antigo = c.data.responsavel;
     const up = await sb.from('kanban_cartoes').update({ responsavel: novo, participantes: (c.data.participantes || []).filter(x => x !== antigo && x !== novo),
       reprovados: [...new Set([...(c.data.reprovados || []), antigo].filter(Boolean))] }).eq('id', id).select('id');
-    d.remove(); QF = null; await telaArea();
+    d.remove(); await kbAtualizar(id);
     const falhou = up.error || !up.data?.length;
     nota('gerr', falhou ? 'A tarefa foi devolvida, mas não consegui trocar o responsável. Troque pelo cartão.' : 'Tarefa reprovada e delegada.', !falhou);
   };
@@ -3941,14 +3953,14 @@ async function kanbanDecidirConclusao(id, aprovar) {
   }
   const r = await sb.rpc('kanban_decidir_conclusao', { p_cartao: id, p_aprovar: aprovar, p_observacao: observacao });
   if (r.error) return nota('gerr', 'Não consegui registrar a decisão: ' + msg(r.error));
-  QF = null; await telaArea(); nota('gerr', aprovar ? 'Tarefa concluída e aprovada.' : 'Tarefa devolvida para ajustes.', true);
+  await kbAtualizar(id); nota('gerr', aprovar ? 'Tarefa concluída e aprovada.' : 'Tarefa devolvida para ajustes.', true);
 }
 async function kanbanGerenciarStatus(id, status) {
   const rotulo = status === 'pendente' ? 'A fazer' : 'Em andamento';
   if (!await confirmar(`Alterar o status da tarefa para "${rotulo}"? A equipe toda verá a atualização no quadro.`)) return;
   const r = await sb.rpc('kanban_gerenciar_status', { p_cartao: id, p_status: status });
   if (r.error) return nota('gerr', 'Não consegui atualizar o status: ' + msg(r.error));
-  QF = null; await telaArea(); nota('gerr', 'Status atualizado para ' + rotulo + '.', true);
+  await kbAtualizar(id); nota('gerr', 'Status atualizado para ' + rotulo + '.', true);
 }
 async function salvarCartao(b) {
   const t = $('kq_t').value.trim(), link = $('kq_l').value.trim(), col = $('kq_c').value;
@@ -4554,7 +4566,7 @@ async function reabrir(id) {
   if (!motivo) return nota('gerr', 'Informe o motivo para reabrir.');
   const r = await sb.rpc('kanban_reabrir_tarefa', { p_cartao: id, p_motivo: motivo });
   if (r.error) return nota('gerr', 'Não consegui reabrir: ' + msg(r.error));
-  QF = null; await telaArea(); nota('gerr', 'Tarefa reaberta. Está em andamento de novo.', true);
+  await kbAtualizar(id); nota('gerr', 'Tarefa reaberta. Está em andamento de novo.', true);
 }
 async function arquivar(id, sim) {
   const r = await sb.from('kanban_cartoes').update({ arquivado_em: sim ? new Date().toISOString() : null }).eq('id', id);
@@ -5074,6 +5086,7 @@ addEventListener('offline', () => aviso('Você está sem internet. As alteraçõ
 const umaVez = fn => { let rodando = false; return async function (...a) { if (rodando) return; rodando = true; try { return await fn.apply(this, a); } finally { rodando = false; } }; };
 addDoc = umaVez(addDoc); addCod = umaVez(addCod); salvarConta = umaVez(salvarConta); trocar = umaVez(trocar);
 comentar = umaVez(comentar); partSalvar = umaVez(partSalvar); linksSalvar = umaVez(linksSalvar); chkAdicionar = umaVez(chkAdicionar);
+kanbanIniciarTarefa = umaVez(kanbanIniciarTarefa); kanbanSolicitarConclusao = umaVez(kanbanSolicitarConclusao); reabrir = umaVez(reabrir);
 copiar = umaVez(copiar); arquivar = umaVez(arquivar); moverCartao = umaVez(moverCartao); colOrdenar = umaVez(colOrdenar);
 decJust = umaVez(decJust); decTraj = umaVez(decTraj); decHon = umaVez(decHon); decTick = umaVez(decTick); salvarTraj = umaVez(salvarTraj);
 addPres = umaVez(addPres); alternarReun = umaVez(alternarReun); cancelarHon = umaVez(cancelarHon); cancelarTraj = umaVez(cancelarTraj);
@@ -6637,6 +6650,7 @@ document.head.insertAdjacentHTML('beforeend', '<style>.kvis{display:flex;gap:6px
 #kb .kc .tlo{display:inline-block;width:0;height:14px;overflow:hidden;vertical-align:-2px;border:0 solid currentColor;border-radius:50%;transition:width .12s,margin .12s;cursor:pointer}
 #kb .kc:hover .tlo,#kb .kc:focus-within .tlo{width:14px;margin-right:7px;border-width:1.5px}
 #kb .kc .tlo:hover{background:#4bce97}
+@media (hover:none){#kb .kc .tlo{width:18px;height:18px;margin-right:8px;border-width:1.5px;vertical-align:-4px}}
 #kb .kc .tll{position:absolute;top:4px;right:4px;width:30px;height:30px;min-height:0;padding:0;border:0;border-radius:50%;background:rgba(29,33,37,.85);color:#fff;display:none;align-items:center;justify-content:center}
 #kb .kc:hover .tll,#kb .kc:focus-within .tll{display:flex}
 #kb .kadd{background:transparent;border:0;color:#b6c2cf;text-align:left;justify-content:flex-start;margin-top:6px}
@@ -6744,6 +6758,11 @@ document.addEventListener('click', e => {
   if (alvo.matches('.tlm')) alvo.closest('.kh').classList.toggle('aberto');
   else if (alvo.matches('.tll')) tlMenu(alvo.closest('.kc'));
   else kanbanSolicitarConclusao(alvo.closest('.kc').dataset.id);
+}, true);
+// Enter ou espaço na bolinha concluem a tarefa sem abrir o cartão.
+document.addEventListener('keydown', e => {
+  if (!['Enter', ' '].includes(e.key) || !e.target.matches?.('#kb .tlo')) return;
+  e.preventDefault(); e.stopPropagation(); e.target.click();
 }, true);
 document.addEventListener('contextmenu', e => { const c = e.target.closest?.('#kb .kc[data-id]'); if (!c || !podeEditArea(areaAtual())) return; e.preventDefault(); tlMenu(c); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') tlFechar(); });
@@ -6855,6 +6874,7 @@ function tcMontar(sec, x) {
   const solicitar = acoes && [...acoes.children].find(b => b.getAttribute('onclick')?.startsWith('kanbanSolicitarConclusao'));
   const bola = tcBotao(x.status === 'concluida' ? '✓' : '', () => solicitar?.click(), 'tc-bola' + (x.status === 'concluida' ? ' ok' : ''));
   bola.setAttribute('aria-label', solicitar ? solicitar.textContent : 'Situação da tarefa'); bola.title = bola.getAttribute('aria-label'); bola.disabled = !solicitar;
+  if (podeEditArea(areaAtual()) && !anot && x.status === 'concluida') { bola.disabled = false; bola.title = 'Reabrir tarefa'; bola.setAttribute('aria-label', 'Reabrir tarefa'); bola.onclick = () => reabrir(id); }
   const linhaT = tcNo('<div class="tc-titulo"></div>'); if (!anot) linhaT.append(bola); linhaT.append(titulo);
   const d = tcNo('<div class="tc-recuo"></div>'); esq.append(linhaT, d);
 
@@ -7155,6 +7175,7 @@ visao = function () {
 #conteudo #kb .kc.mq-vaga{background:#fff4e8;border:2px dashed #E8710A;box-shadow:none;translate:none;opacity:1}
 #conteudo #kb .kc.mq-vaga>*{visibility:hidden}
 #conteudo #kb .kc.mq-voando{rotate:3deg;box-shadow:0 12px 24px #17203340;transition:none}
+#conteudo #kb .kh .kn{color:#172033}
 </style>
 </body>
 </html>
