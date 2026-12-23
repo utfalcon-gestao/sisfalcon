@@ -1279,7 +1279,7 @@ const abas = () => {
     ['falt', 'Minha frequência', true, 'Meu espaço'],
     ['traj', 'Minha trajetória', true, 'Meu espaço'],
     ['nova', 'Novo evento', podeNovoEvento(), 'Equipe'],
-    ['reun', 'Reuniões', true, 'Equipe'],
+    ['reun', 'Reuniões e marcos', true, 'Equipe'],
     ['mem', 'Membros', true, 'Equipe'],
     ['freq', 'Frequência da equipe', ['Capitão', 'Vice-capitão', 'Gerente', 'Coordenador'].includes(EU.cargo), 'Equipe'],
     ['com', 'Comunidade', true, 'Equipe'],
@@ -1318,7 +1318,7 @@ const abas = () => {
   return principais;
 };
 const tituloAba = () => ABA.startsWith('ar:') ? esc((AREAS[+ABA.slice(3)] || {}).area || 'Área') : (ESPACOS_GESTAO[ABA]?.nome || TIT[ABA]);
-const TIT = { check: 'Checklist', inv: 'Inventário', tar: 'Minhas tarefas', quad: 'Visão dos quadros', com: 'Comunidade', ini: 'Início', falt: 'Minha frequência', traj: 'Minha trajetória', conta: 'Minha conta', docs: 'Documentos', cod: 'Códigos', reun: 'Reuniões', nova: 'Novo evento', freq: 'Frequência da equipe', just: 'Justificativas', mem: 'Membros', aprov: 'Trajetórias e honrarias', tick: 'Tickets', pass: 'Pacotes', gcap: 'Capitania', gadm: 'Gerência do Administrativo', gproj: 'Gerência de Projetos' };
+const TIT = { check: 'Checklist', inv: 'Inventário', tar: 'Minhas tarefas', quad: 'Visão dos quadros', com: 'Comunidade', ini: 'Início', falt: 'Minha frequência', traj: 'Minha trajetória', conta: 'Minha conta', docs: 'Documentos', cod: 'Códigos', reun: 'Reuniões e marcos', nova: 'Novo evento', freq: 'Frequência da equipe', just: 'Justificativas', mem: 'Membros', aprov: 'Trajetórias e honrarias', tick: 'Tickets', pass: 'Pacotes', gcap: 'Capitania', gadm: 'Gerência do Administrativo', gproj: 'Gerência de Projetos' };
 
 function gaveta(a) { $('sd').classList.toggle('open', a); $('sc').classList.toggle('on', a); }
 function irPara(a) {
@@ -1928,11 +1928,12 @@ async function iniReunioes() {
     ${avisoPresenca(r)}</div>`).join('');
 }
 
-// No Início: quem coordena a área marca a lista; os demais pedem à coordenação.
+// No Início: reunião Geral é por QR Code; nas outras, quem gerencia marca a lista.
 function avisoPresenca(r) {
-  const area = ehReuniaoDeArea(r), marca = area && CG.presentes && r.pode_gerir;
-  const situacao = r.presente ? '<span class="tag">Presença confirmada</span>'
-    : marca ? '' : `<span class="tag n1">${area ? 'Peça à coordenação para marcar sua presença' : 'Aponte a câmera do celular para o QR Code da reunião'}</span>`;
+  const geral = r.escopo === 'Geral', marca = !geral && podeLista(r);
+  const pedir = geral ? 'Aponte a câmera do celular para o QR Code da reunião'
+    : ehReuniaoDeArea(r) ? 'Peça à coordenação para marcar sua presença' : 'Sua presença é marcada na lista da reunião';
+  const situacao = r.presente ? '<span class="tag">Presença confirmada</span>' : marca ? '' : `<span class="tag n1">${pedir}</span>`;
   return situacao + (marca ? `<button class="sm" onclick="abrirListaPresenca('${r.id}')">Marcar presenças</button>` : '');
 }
 let LISTA_PENDENTE = null;
@@ -2086,23 +2087,34 @@ const cardReun = r => `<div class="item"><div class="top"><span><b>${esc(r.titul
   <span class="tag ${r.status === 'Aberta' ? 'n3' : 'x'}">${r.status}</span></div>
   ${minhaSit(r) ? `<div style="margin-top:8px">${minhaSit(r)}</div>` : ''}
   <div class="acts">${podeQR(r) && r.token && r.status === 'Aberta' ? `<button class="sm" onclick="mostrarQR('${r.id}')">QR Code</button>` : ''}
-  ${CG.presentes && r.pode_gerir ? `<button class="sm sec" onclick="verLista('${r.id}')">${ehReuniaoDeArea(r) ? 'Lista de presença' : 'Presentes'}</button>` : ''}
+  ${podeLista(r) ? `<button class="sm sec" onclick="verLista('${r.id}')">Lista de presença</button>`
+    : r.status === 'Encerrada' ? `<button class="sm sec" onclick="verPresentes('${r.id}')">Quem esteve presente</button>` : ''}
   ${CG.status && r.pode_gerir ? `<button class="sm sec" onclick="alternarReun('${r.id}')">${r.status === 'Aberta' ? 'Encerrar' : 'Reabrir'}</button>` : ''}
-  ${r.pode_excluir ? `<button class="sm bad" onclick="excluirReun('${r.id}')">Excluir</button>` : ''}</div><div id="d_${r.id}" class="jan"></div></div>`;
-// Reunião de coordenadoria (uma área) é por lista de presença, sem QR Code.
+  ${r.pode_excluir && podeMarcar(r) ? `<button class="sm bad" onclick="excluirReun('${r.id}')">Excluir</button>` : ''}</div><div id="d_${r.id}" class="jan"></div></div>`;
+// QR Code só existe em reunião Geral; as outras são por lista de presença.
 const ehReuniaoDeArea = r => AREAS.some(a => a.area === r.escopo);
-// Coordenador nunca gera QR Code, em nenhuma reunião.
-const podeQR = r => !!CG.qr && EU.cargo !== 'Coordenador' && !ehReuniaoDeArea(r);
+// Coordenador nunca gera QR Code.
+const podeQR = r => !!CG.qr && EU.cargo !== 'Coordenador' && r.escopo === 'Geral';
 const GRUPOS_REUN = [['', 'Todas'], ['geral', 'Geral'], ['gestao', 'Gestão'], ['gerencia', 'Gerências'], ['coord', 'Coordenadorias']];
 const grupoReun = r => r.escopo === 'Geral' ? 'geral' : r.escopo === 'Gestão' ? 'gestao'
   : ehReuniaoDeArea(r) || r.escopo === 'Coordenadores' ? 'coord' : 'gerencia';
 let REUN_G = '';
+// Só quem pode registrar presença vê a lista, encerra ou exclui.
+const podeMarcar = r => !!r.pode_gerir && !!(CG.registro || CG.status);
+const podeLista = r => !!CG.presentes && podeMarcar(r);
+// Para os demais: só os nomes, só depois de encerrada (precisa da função presentes_reuniao no banco).
+async function verPresentes(id) {
+  const { data, error } = await sb.rpc('presentes_reuniao', { p_id: id });
+  if (error) { console.error(error); return nota('gerr', 'A lista de presentes ainda não está disponível. Avise a capitania.'); }
+  const l = data || [];
+  $('d_' + id).innerHTML = `<div class="dp"><h3>Presentes (${l.length})</h3>${l.map(x => `<div class="pr"><b>${esc(x.nome)}</b> <span class="meta">${esc(x.cargo)}${x.area ? ' · ' + esc(x.area) : ''}</span></div>`).join('') || '<p class="meta">Ninguém registrou presença.</p>'}
+    <div class="acts"><button class="sm sec" onclick="$('d_${id}').innerHTML=''">Fechar</button></div></div>`;
+}
 function desenharReun() {
   const l = RL.filter(r => !REUN_G || grupoReun(r) === REUN_G);
   const ab = l.filter(r => r.status === 'Aberta'), en = l.filter(r => r.status !== 'Aberta');
   const filtro = `<div class="ev-filtro">${GRUPOS_REUN.map(([k, n]) => `<button class="sm ${REUN_G === k ? '' : 'sec'}" aria-pressed="${REUN_G === k}" onclick="REUN_G='${k}';desenharReun()">${n} (${RL.filter(r => !k || grupoReun(r) === k).length})</button>`).join('')}</div>`;
-  $('ct').innerHTML = (podeNovoEvento() ? '<div class="novo"><button class="sm" onclick="irPara(\'nova\')">+ Novo evento</button></div>' : '')
-    + filtro + `<section><h3>Abertas (${ab.length})</h3>${ab.map(cardReun).join('') || '<p class="meta">Nenhuma reunião aberta.</p>'}</section>`
+  $('ct').innerHTML = filtro + `<section><h3>Abertas (${ab.length})</h3>${ab.map(cardReun).join('') || '<p class="meta">Nenhuma reunião aberta.</p>'}</section>`
     + `<section><h3>Encerradas (${en.length})</h3>${en.map(cardReun).join('') || '<p class="meta">Nenhuma reunião encerrada.</p>'}</section>`;
 }
 async function mostrarQR(id) {
@@ -2121,11 +2133,22 @@ async function verLista(id) {
   const { data, error } = await sb.rpc('lista_reuniao', { p_id: id });
   if (error) return nota('gerr', error.message);
   const lista = data || [], pres = lista.filter(x => x.presente), aus = lista.filter(x => !x.presente);
-  const lin = (x, p) => `<div class="pr top"><span><b>${esc(x.nome)}</b> <span class="meta">${esc(x.cargo)}${x.area ? ' · ' + esc(x.area) : ''}${p ? ' · ' + new Date(x.registrada_em).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) + ' · ' + esc(x.metodo) : ''}</span></span>
-    ${p ? (CG.status ? `<button class="sm bad" onclick="remPres('${id}','${x.membro_id}')">Remover</button>` : '') : (CG.registro || CG.status ? `<button class="sm sec" onclick="addPres('${id}','${x.membro_id}')">Registrar presença</button>` : '')}</div>`;
+  const lin = (x, p) => `<label class="pr plin"><input type="checkbox" ${p ? 'checked' : ''} ${(p ? CG.status : CG.registro || CG.status) ? '' : 'disabled'} onchange="marcarPresenca('${id}','${x.membro_id}',this)"><span><b>${esc(x.nome)}</b> <span class="meta">${esc(x.cargo)}${x.area ? ' · ' + esc(x.area) : ''}${p ? ' · ' + new Date(x.registrada_em).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) + ' · ' + esc(x.metodo) : ''}</span></span></label>`;
   $('d_' + id).innerHTML = `<div class="dp"><h3>Presentes (${pres.length})</h3>${pres.map(x => lin(x, true)).join('') || '<p class="meta">Ninguém registrou presença ainda.</p>'}
     <h3 style="margin-top:14px">Ainda sem presença (${aus.length})</h3>${aus.map(x => lin(x, false)).join('') || '<p class="meta">Todos presentes.</p>'}
     <div class="acts"><button class="sm sec" onclick="$('d_${id}').innerHTML=''">Fechar</button></div></div>`;
+}
+// Marca ou desmarca sem redesenhar a página inteira por trás da janela.
+async function marcarPresenca(id, membro, caixa) {
+  const marcou = caixa.checked;
+  caixa.disabled = true;
+  // na Geral a presença pode ter vindo do QR Code: confirma antes de apagar
+  if (!marcou && RL.find(x => x.id === id)?.escopo === 'Geral' && !await confirmar('Remover esta presença?')) { caixa.checked = true; caixa.disabled = false; return; }
+  const e = await sb.rpc(marcou ? 'registrar_manual' : 'remover_presenca', { p_reuniao: id, p_membro: membro });
+  if (e.error) { caixa.checked = !marcou; caixa.disabled = false; return nota('gerr', e.error.message); }
+  const r = RL.find(x => x.id === id), meta = $('d_' + id)?.closest('.item')?.querySelector('.top .meta');
+  if (r && meta) { r.total += marcou ? 1 : -1; meta.textContent = meta.textContent.replace(/\d+ presente\(s\)/, r.total + ' presente(s)'); }
+  await verLista(id);
 }
 async function addPres(r, m) { const e = await sb.rpc('registrar_manual', { p_reuniao: r, p_membro: m }); if (e.error) return nota('gerr', e.error.message); await telaReun(); verLista(r); }
 async function remPres(r, m) { if (!await confirmar('Remover esta presença?')) return; const e = await sb.rpc('remover_presenca', { p_reuniao: r, p_membro: m }); if (e.error) return nota('gerr', e.error.message); await telaReun(); verLista(r); }
@@ -2149,7 +2172,7 @@ const nomeEscopo = e => e === 'Projetos' ? 'Gerência de Projetos' : e === 'Admi
 const rotuloEscopo = e => e === 'Geral' ? 'Geral (todos os membros)' : e === 'Gestão' ? 'Gestão (capitão, vice e gerentes)' : e === 'Coordenadores' ? 'Coordenadores (Projetos e Administrativo)' : nomeEscopo(e);
 function telaNova() {
   const d = new Date(Date.now() - 3 * 3600000), horaPadrao = String(d.getUTCHours()).padStart(2, '0') + ':' + String(Math.floor(d.getUTCMinutes() / 15) * 15).padStart(2, '0');
-  $('ct').innerHTML = `<div class="acts" style="margin:0 0 12px"><button class="sm sec" onclick="irPara('reun')">Ver reuniões e marcos</button></div><section><h3>Novo evento</h3><p class="meta">O evento abre para confirmação de presença. Se a caixa "Conta na frequência" estiver marcada, ao encerrá-lo ele entra no cálculo da frequência. Evento do tipo Geral também vai para o Google Agenda.</p>
+  $('ct').innerHTML = `<section><h3>Novo evento</h3><p class="meta">O evento abre para confirmação de presença. Se a caixa "Conta na frequência" estiver marcada, ao encerrá-lo ele entra no cálculo da frequência. Evento do tipo Geral também vai para o Google Agenda.</p>
     <label for="nc">O que é</label><select id="nc" onchange="ajustaCat()">${CATEGORIAS.map(c => `<option>${esc(c)}</option>`).join('')}</select>
     <label for="nt">Título</label><input id="nt" maxlength="120" placeholder="Ex.: Reunião geral de dezembro ou Confraternização de fim de ano">
     <div class="grid2"><div><label for="ne">Para quem</label><select id="ne" onchange="ajustaGG()">${escoposPermitidos().map(e => `<option value="${esc(e)}">${esc(rotuloEscopo(e))}</option>`).join('')}</select></div>
@@ -5668,7 +5691,7 @@ desenharReun = function (...args) {
   if (!secoes.length) return;
   const abertas = RL.filter(r => r.status === 'Aberta').length, pode = podeNovoEvento();
   const grade = document.createElement('div'); grade.className = 'evg';
-  grade.innerHTML = `<div class="ev-topo"><div class="ev-n"><b>${abertas}</b><span>${abertas === 1 ? 'aberto' : 'abertos'}</span></div><div class="ev-n"><b>${RL.length - abertas}</b><span>${RL.length - abertas === 1 ? 'encerrado' : 'encerrados'}</span></div><div class="ev-n"><b id="ev_prox">–</b><span id="ev_rot">próximo marco</span></div>${pode ? '<button onclick="irPara(\'nova\')">+ Novo evento</button>' : ''}</div>
+  grade.innerHTML = `<div class="ev-topo"><div class="ev-n"><b>${abertas}</b><span>${abertas === 1 ? 'aberto' : 'abertos'}</span></div><div class="ev-n"><b>${RL.length - abertas}</b><span>${RL.length - abertas === 1 ? 'encerrado' : 'encerrados'}</span></div><div class="ev-n"><b id="ev_prox">–</b><span id="ev_rot">próximo marco</span></div></div>
     <div class="ev-lista"></div><aside><section id="marcos"><h3>Próximos marcos</h3><p class="meta">Carregando…</p></section></aside><div id="fj" class="jan"></div>`;
   grade.querySelector('.ev-lista').append(...secoes);
   alvo.replaceChildren(grade);
@@ -6152,6 +6175,8 @@ telaNova = async function (...args) {
 .ev-topo{background:#fff;color:var(--ink);border:1px solid var(--line);box-shadow:var(--sh)}
 .ev-n b{color:var(--ord)}.ev-n span{color:var(--mut)}
 .ev-filtro{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.jan label.plin{display:flex;align-items:center;gap:12px;margin:0;padding:12px 0;font-weight:400;font-size:.95rem;color:var(--ink);cursor:pointer}
+.jan label.plin input{width:20px;height:20px;min-height:0;flex:none;margin:0;accent-color:var(--or);cursor:pointer}
 @media(max-width:620px){.kprogq{width:100%;margin-left:0;height:36px}.kprogq>span:first-child{display:none}.kprogq .kprog{flex:1;width:auto}}
 </style>
 </body>
