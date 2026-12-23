@@ -4004,6 +4004,7 @@ async function salvarCartao(b) {
       atribuicao_externa: anotacao ? false : atribuicaoExterna, coluna_id: col };
     if (QF.id && col !== QF.col) dados.pos = proxPos(col);
     if (QF.id) {
+      if ($('kq_part')) dados.participantes = parts.filter(p => p !== dados.responsavel);
       const r = await sb.from('kanban_cartoes').update(dados).eq('id', QF.id);
       if (r.error) { b.disabled = false; return nota('kq_e', 'Não consegui salvar: ' + msg(r.error)); }
     } else {
@@ -4015,10 +4016,10 @@ async function salvarCartao(b) {
         const rp = await sb.from('kanban_cartoes').update({ participantes: extras }).eq('id', cartaoId);
         if (rp.error) nota('gerr', 'O cartão foi criado, mas sem os outros responsáveis: ' + msg(rp.error));
       }
-      if (citados.length) {
-        const nomes = citados.map(id => '@' + nomeDir(id)).join(' ');
-        const rc = await sb.from('kanban_comentarios').insert({ cartao_id: cartaoId, texto: (nomes + ' veja este cartão.').slice(0, 1000), mencionados: citados });
-        if (rc.error) nota('gerr', 'O cartão foi criado, mas as citações falharam: ' + msg(rc.error));
+      const comentario = $('kq_com')?.value.trim();
+      if (comentario) {
+        const rc = await sb.from('kanban_comentarios').insert({ cartao_id: cartaoId, texto: comentario });
+        if (rc.error) nota('gerr', 'O cartão foi criado, mas o comentário falhou: ' + msg(rc.error));
       }
       if (itens.length) {
         const ci = await sb.from('kanban_checklist_itens').insert(itens.map((texto, n) => ({ cartao_id: cartaoId, texto: texto.slice(0, 200), pos: n + 1 })));
@@ -4513,7 +4514,7 @@ abrirCartao = function (id, col) {
   if (!x || !pe) return;
   if (podeEditArea(areaAtual()) && x.tipo !== 'anotacoes' && x.status === 'concluida') pe.insertAdjacentHTML('afterbegin', `<button class="sm" onclick="reabrir('${id}')">Reabrir tarefa</button>`);
   if (podeEditArea(areaAtual())) pe.insertAdjacentHTML('afterbegin', `<button class="sm sec" onclick="duplicar('${id}')">Duplicar</button>${x.tipo === 'anotacoes' || x.status !== 'concluida' ? `<button class="sm sec" onclick="arquivar('${id}',true)">Arquivar</button>` : ''}`);
-  pe.insertAdjacentHTML('beforebegin', `<h3>Comentários</h3><div id="kcom" class="meta">Carregando…</div><label for="kcom_t">Novo comentário (use @nome para citar alguém)</label><textarea id="kcom_t" rows="2" maxlength="1000"></textarea><button class="sm" style="margin-top:8px" onclick="comentar('${id}')">Comentar</button>`);
+  pe.insertAdjacentHTML('beforebegin', `<h3>Comentários</h3><div id="kcom" class="meta">Carregando…</div><label for="kcom_t">Novo comentário</label><textarea id="kcom_t" rows="2" maxlength="1000"></textarea><button class="sm" style="margin-top:8px" onclick="comentar('${id}')">Comentar</button>`);
   comsCarregar(id);
 };
 async function comsCarregar(id) {
@@ -4638,8 +4639,8 @@ abrirCartao = function (id, col) {
   const x = id && QCAR.find(c => c.id === id), meta = document.querySelector('#kform .kdetail-meta');
   if (!x || !meta) return;
   const atual = x.participantes || [], ed = podeEditArea(areaAtual()) && x.tipo !== 'anotacoes';
-  meta.insertAdjacentHTML('afterend', `${atual.length ? `<p><b>Participantes:</b> ${atual.map(p => esc(nomeDir(p))).join(', ')}</p>` : ''}
-    ${ed ? `<details><summary>Escolher participantes</summary><div id="kpart">${QMEM.filter(m => m.id !== x.responsavel).map(m => `<label class="chk"><input type="checkbox" value="${m.id}" ${atual.includes(m.id) ? 'checked' : ''}>${esc(m.nome)}</label>`).join('')}</div><button class="sm" style="margin-top:8px" onclick="partSalvar('${id}')">Salvar participantes</button></details>` : ''}
+  meta.insertAdjacentHTML('afterend', `${atual.length ? `<p><b>Outros responsáveis:</b> ${atual.map(p => esc(nomeDir(p))).join(', ')}</p>` : ''}
+    ${ed ? `<details><summary>Adicionar responsável</summary><div id="kpart">${QMEM.filter(m => m.id !== x.responsavel).map(m => `<label class="chk"><input type="checkbox" value="${m.id}" ${atual.includes(m.id) ? 'checked' : ''}>${esc(m.nome)}</label>`).join('')}</div><button class="sm" style="margin-top:8px" onclick="partSalvar('${id}')">Salvar participantes</button></details>` : ''}
     <h3>Links</h3>${(x.links || []).filter(linkOk).map((u, i) => `<div class="pr top"><a href="${esc(u)}" target="_blank" rel="noopener noreferrer" style="overflow-wrap:anywhere">${esc(u)}</a>${podeEditArea(areaAtual()) ? `<button class="sm sec" onclick="linkRemover('${id}',${i})">Remover</button>` : ''}</div>`).join('') || '<p class="meta">Nenhum link.</p>'}
     ${podeEditArea(areaAtual()) ? `<label for="klk">Novo link (https://…)</label><input id="klk" type="url" maxlength="600" onkeydown="if(event.key==='Enter'){event.preventDefault();linkAdicionar('${id}')}"><button class="sm" style="margin-top:8px" onclick="linkAdicionar('${id}')">Adicionar link</button>` : ''}`);
 };
@@ -4663,19 +4664,6 @@ function linkAdicionar(id) {
 function linkRemover(id, i) {
   linksSalvar(id, (QCAR.find(c => c.id === id).links || []).filter(linkOk).filter((_, n) => n !== i));
 }
-comentar = async function (id) {
-  const t = $('kcom_t').value.trim(); if (!t) return;
-  const citados = QDIR.filter(m => t.includes('@' + m.nome)).map(m => m.id).slice(0, 10);
-  const r = await sb.from('kanban_comentarios').insert({ cartao_id: id, texto: t, mencionados: citados });
-  if (r.error) return nota('gerr', msg(r.error));
-  $('kcom_t').value = ''; comsCarregar(id);
-};
-const comsBase = comsCarregar;
-comsCarregar = async function (id) {
-  await comsBase(id);
-  const t = $('kcom_t'); if (!t || $('kcit')) return;
-  t.insertAdjacentHTML('beforebegin', `<select id="kcit" aria-label="Citar alguém" style="margin-bottom:8px" onchange="if(this.value){$('kcom_t').value+='@'+this.value+' ';this.value=''}"><option value="">Citar alguém…</option>${QDIR.map(m => `<option>${esc(m.nome)}</option>`).join('')}</select>`);
-};
 telaIni = async function () {
   const alvo = $('ct'), mem = memoriaIni();
   const pintar = lista => {
@@ -4777,12 +4765,25 @@ function tempoAbrir() {
 const formBase = editarFormularioCartao, desenhar3 = desenharQuadro;
 editarFormularioCartao = function (id, col) {
   formBase(id, col);
-  const um = $('kq_l'); if (id || !um) return;
+  const um = $('kq_l'), resp = $('kq_r');
+  if (id) {
+    const x = QCAR.concat(QARQ).find(c => c.id === id);
+    if (!x || x.tipo === 'anotacoes' || !resp || resp.disabled) return;
+    resp.insertAdjacentHTML('afterend', '<div class="kresp"><label>Mais responsáveis</label><div id="kq_part"></div><button type="button" class="sm sec" onclick="campoMais(\'kq_part\')">+ Adicionar responsável</button></div>');
+    (x.participantes || []).forEach(p => {
+      campoMais('kq_part', false);
+      const sel = $('kq_part').lastElementChild.querySelector('select');
+      if (![...sel.options].some(o => o.value === p)) sel.add(new Option(nomeDir(p), p));
+      sel.value = p;
+    });
+    return;
+  }
+  if (!um) return;
   um.style.display = document.querySelector('label[for="kq_l"]').style.display = 'none';
   const anotacao = (QCOL.find(c => c.id === col) || {}).tipo === 'anotacoes';
   const grupo = (g, titulo, botao) => `<label>${titulo}</label><div id="${g}"></div><button type="button" class="sm sec" onclick="campoMais('${g}')">${botao}</button>`;
   $('kq_e').insertAdjacentHTML('beforebegin', `<div class="kmais">${anotacao ? '' : grupo('kq_part', 'Mais responsáveis', '+ Adicionar responsável') + grupo('kq_itens', 'Checklist', '+ Adicionar item')}
-    ${grupo('kq_ls', 'Links', '+ Adicionar link')}${grupo('kq_cit', 'Citar pessoas', '+ Citar pessoa')}</div>`);
+    ${grupo('kq_ls', 'Links', '+ Adicionar link')}<label for="kq_com">Comentário (opcional)</label><textarea id="kq_com" rows="3" maxlength="1000"></textarea></div>`);
   campoMais('kq_ls', false); campoMais('kq_itens', false);
   if (!QDIR.length) sb.rpc('diretorio').then(r => { QDIR = r.data || []; });
 };
@@ -6279,6 +6280,16 @@ telaNova = async function (...args) {
 #ct:has(>section>.conta) h3{margin-top:0}
 }
 @media(min-width:1500px){#ct:has(>section>.conta)>section:nth-of-type(2) .grid2{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(min-width:861px){
+.jan:not(:empty)>*{max-width:min(900px,100%)}
+.jan:not(:empty)>section.klargo{max-width:min(1600px,100%)}
+.jan:not(:empty)>section.klargo.kform-tela{max-width:min(1800px,100%);height:calc(100vh - 20px)}
+.jan textarea{min-height:120px}
+.kform-tela>.k2>div:first-child{display:flex;flex-direction:column}
+.kform-tela>.k2>div:first-child>*{flex:none}
+.kform-tela #kq_o{min-height:90px}
+.kform-tela #kq_d{flex:1 0 260px}
+}
 </style>
 </body>
 </html>
