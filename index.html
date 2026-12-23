@@ -864,6 +864,10 @@ h1,h2,h3{letter-spacing:-.02em}
 .phd[data-aba=tar]~#ct .kcol:nth-child(2){border-top-color:var(--or)}
 .phd[data-aba=tar]~#ct .kcol:nth-child(3){border-top-color:#eab308}
 .phd[data-aba=tar]~#ct .kcol:nth-child(4){border-top-color:#059669}
+::selection{background:#fed7aa;color:#111827}
+h1,h2,h3{text-wrap:balance}
+.side,.kb,.jan{scrollbar-width:thin;scrollbar-color:#c7ccd4 transparent}
+button:not(:disabled):active,.btnl:active{filter:brightness(.94)}
 </style>
 </head>
 <body>
@@ -982,6 +986,10 @@ function iconeDe(a) {
 }
 const ic = k => `<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICO[k] || ICO.docs}</svg>`;
 
+if (typeof supabase === 'undefined') {
+  app.innerHTML = '<div class="lg"><div class="lgc"><h1>Não foi possível carregar</h1><p class="meta">Confira a internet e tente de novo.</p><button class="full" onclick="location.reload()">Tentar de novo</button></div></div>';
+  throw new Error('supabase');
+}
 if (typeof SUPABASE_URL === 'undefined' || !/^https:\/\/.+\.supabase\.co$/.test(SUPABASE_URL)) {
   app.innerHTML = '<div class="lg"><div class="lgc"><h1>Falta configurar</h1><p class="meta">Confira SUPABASE_URL e SUPABASE_KEY no arquivo config.js.</p></div></div>';
   throw new Error('config');
@@ -990,6 +998,16 @@ if (typeof SUPABASE_URL === 'undefined' || !/^https:\/\/.+\.supabase\.co$/.test(
 const ABA_ID = sessionStorage.getItem('utf_aba') || String(Date.now()) + Math.random().toString(36).slice(2);
 sessionStorage.setItem('utf_aba', ABA_ID);
 try { Object.keys(localStorage).filter(k => /^sb-.*-auth-token/.test(k)).forEach(k => localStorage.removeItem(k)); } catch (e) {}   // apaga logins antigos salvos
+
+// Fotos ficam no navegador por até 24 horas, mas nunca atravessam o fim desta sessão.
+// A sentinela sobrevive a recarregamentos da mesma aba e some quando a aba/navegador é fechado.
+const FOTOS_CHAVE = 'utf-fotos', FOTOS_SESSAO = 'utf-fotos-sessao', FOTOS_VALE = 864e5;
+const limparCacheSessao = id => { try { if (id) localStorage.removeItem('agenda:' + id); localStorage.removeItem(FOTOS_CHAVE); sessionStorage.removeItem(FOTOS_SESSAO); } catch (e) {} };
+try {
+  if (sessionStorage.getItem(FOTOS_SESSAO) !== ABA_ID) localStorage.removeItem(FOTOS_CHAVE);
+  sessionStorage.setItem(FOTOS_SESSAO, ABA_ID);
+} catch (e) {}
+
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { storage: sessionStorage, storageKey: 'utf-auth-' + ABA_ID } });
 
 let QRP = (() => { const p = new URLSearchParams(location.search), r = p.get('r'), t = p.get('t'); if (r && t) history.replaceState(null, '', location.pathname); return r && t ? { r, t } : null; })();
@@ -1021,6 +1039,7 @@ window.addEventListener('pageshow', registrarAtividade);
 
 async function encerrarPorInatividade(motivo) {
   if (!EU) return;
+  const meuId = EU.id;
   pararControleInatividade();
   try {
     // Encerra apenas a sessão deste navegador/dispositivo.
@@ -1028,6 +1047,7 @@ async function encerrarPorInatividade(motivo) {
   } catch (e) {
     console.error('Não consegui encerrar a sessão por inatividade:', e);
   }
+  limparCacheSessao(meuId);
   EU = null; CG = null; AREAS = []; CARGOS = []; MEMBROS = []; FOTOS = {};
   telaLogin(motivo);
 }
@@ -1107,20 +1127,21 @@ function telaEsqueci(aviso) {
 }
 async function iniciar() {
   const { data: s } = await sb.auth.getSession();
-  if (!s.session) return telaLogin();
-  if (ficouSuspensa()) { await sb.auth.signOut({ scope: 'local' }); return telaLogin(MSG_PAUSA); }
+  if (!s.session) { limparCacheSessao(); FOTOS = {}; FOTOS_EM = 0; return telaLogin(); }
+  try { sessionStorage.setItem(FOTOS_SESSAO, ABA_ID); } catch (e) {}
+  if (ficouSuspensa()) { const meuId = s.session.user.id; await sb.auth.signOut({ scope: 'local' }); limparCacheSessao(meuId); FOTOS = {}; FOTOS_EM = 0; return telaLogin(MSG_PAUSA); }
   // Tudo de uma vez: cada consulta em fila custava uma ida e volta ao servidor antes de a tela aparecer.
   const uid = s.session.user.id;
   const [{ data: m, error }, an, cg, a, , fo, rr] = await Promise.all([
-    sb.from('membros').select('*').eq('id', uid).maybeSingle(),
+    sb.from('membros').select('id,numero,nome,email,cargo,gerencia,area,ativo,entrada,edita_area,deve_trocar_senha').eq('id', uid).maybeSingle(),
     sb.from('justificativa_analistas').select('membro_id'),
-    sb.from('cargos').select('*'),
-    sb.from('areas').select('*').order('area'),
+    sb.from('cargos').select('nome,alcance,cadastrar,dados_pessoais,documentos,presentes,qr,registro,status,trajetoria,criar'),
+    sb.from('areas').select('area,gerencia').order('area'),
     carregarTipos(),
     sb.from('fotos').select('foto').eq('membro_id', uid).maybeSingle(),
     sb.from('membros_privado').select('ra').eq('membro_id', uid).maybeSingle()]);
   if (error) throw error;
-  if (!m || !m.ativo) { await sb.auth.signOut(); return telaLogin('Seu acesso não está ativo. Fale com a capitania.'); }
+  if (!m || !m.ativo) { await sb.auth.signOut(); limparCacheSessao(uid); FOTOS = {}; FOTOS_EM = 0; return telaLogin('Seu acesso não está ativo. Fale com a capitania.'); }
   EU = m;
   ANALISTAS = new Set((an.data || []).map(x => x.membro_id));
   const cargo = (cg.data || []).find(x => x.nome === m.cargo);
@@ -1157,7 +1178,7 @@ window.addEventListener('popstate', () => {
 });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('sd')) gaveta(false); });
 
-async function sair() { const meuId = EU && EU.id; pararControleInatividade(); await sb.auth.signOut(); try { localStorage.removeItem('agenda:' + meuId); localStorage.removeItem(FOTOS_CHAVE); } catch (e) {} EU = null; CG = null; history.replaceState(null, '', location.pathname); telaLogin(); }
+async function sair() { const meuId = EU && EU.id; pararControleInatividade(); await sb.auth.signOut(); limparCacheSessao(meuId); EU = null; CG = null; FOTOS = {}; FOTOS_EM = 0; history.replaceState(null, '', location.pathname); telaLogin(); }
 
 /* ---------- Troca obrigatória de senha ---------- */
 // RA sem espaços, pontos e traços, em minúsculas (é assim que o login o procura).
@@ -1328,7 +1349,6 @@ const EM_VOO = {};
 const junto = (chave, fn) => EM_VOO[chave] || (EM_VOO[chave] = Promise.resolve(fn()).finally(() => delete EM_VOO[chave]));
 const lerReunioes = () => junto('reunioes', () => sb.rpc('reunioes_lista'));
 // As fotos são o que mais pesa: ficam guardadas no navegador e só são baixadas de novo depois de 24 horas.
-const FOTOS_CHAVE = 'utf-fotos', FOTOS_VALE = 864e5;
 let FOTOS_EM = 0;
 function carregarFotos() {
   if (Date.now() - FOTOS_EM < FOTOS_VALE) return Promise.resolve();
@@ -1400,8 +1420,18 @@ async function telaIni() {
   const chave = 'agenda:' + EU.id;
   let salvo = null;
   try { salvo = JSON.parse(localStorage.getItem(chave)); } catch (e) {}
+
+  // Cache novo traz a hora em que foi salvo; o antigo (só o array) continua visível,
+  // mas é atualizado na primeira oportunidade. Assim não quebra quem já tinha cache.
+  const cacheAgenda = Array.isArray(salvo) ? { em: 0, eventos: salvo }
+    : salvo && Array.isArray(salvo.eventos) ? salvo : null;
+  const AGENDA_VALE = 120000;
+  if (!mem.agenda && cacheAgenda && Date.now() - (+cacheAgenda.em || 0) < AGENDA_VALE) {
+    mem.agenda = cacheAgenda.eventos; mem.agendaEm = +cacheAgenda.em;
+  }
+
   // A agenda do Google só tem os eventos gerais; os de área e gerência vêm da lista de reuniões.
-  let agendaEv = mem.agenda || (Array.isArray(salvo) ? salvo : null), reunEv = mem.reun || [];
+  let agendaEv = mem.agenda || (cacheAgenda ? cacheAgenda.eventos : null), reunEv = mem.reun || [];
   const juntar = () => {
     if (!alvo.isConnected) return;
     const chaveDe = e => e.data + '|' + chaveAtv(e), ja = new Set((agendaEv || []).map(chaveDe));
@@ -1422,11 +1452,13 @@ async function telaIni() {
     .catch(e => { if (alvo.isConnected) nota('gerr', 'Não consegui carregar os prazos: ' + msg(e)); });
   const doBanco = Promise.allSettled([aniv, reun, prazos, MARCOS_P]).then(juntar);
 
-  // A agenda do Google é a consulta mais lenta: só é pedida de novo depois de 2 minutos.
-  const agenda = mem.agenda && Date.now() - mem.agendaEm < 120000 ? Promise.resolve() : lerAgenda().then(ev => {
-    try { localStorage.setItem(chave, JSON.stringify(ev)); } catch (e) {}
+  // A agenda do Google é a consulta mais lenta: só é pedida de novo depois de 2 minutos,
+  // inclusive depois de recarregar esta mesma aba.
+  const agenda = mem.agenda && Date.now() - mem.agendaEm < AGENDA_VALE ? Promise.resolve() : lerAgenda().then(ev => {
+    const em = Date.now();
+    try { localStorage.setItem(chave, JSON.stringify({ em, eventos: ev })); } catch (e) {}
     const mudou = JSON.stringify(ev) !== JSON.stringify(agendaEv);
-    mem.agenda = ev; mem.agendaEm = Date.now();
+    mem.agenda = ev; mem.agendaEm = em;
     if (alvo.isConnected) { AGERR = ''; agendaEv = ev; if (mudou) juntar(); }
   }).catch(e => { if (alvo.isConnected && !agendaEv) { AGERR = msg(e); agendaEv = []; juntar(); } });
 
@@ -1624,9 +1656,9 @@ async function abrirMem(id) {
   el.innerHTML = '<div class="dp meta">Carregando…</div>';
   const ok = CG.dados_pessoais || id === EU.id;
   const [pv, tr, hn] = await Promise.all([
-    ok ? sb.from('membros_privado').select('*').eq('membro_id', id).maybeSingle() : Promise.resolve({ data: null }),
+    ok ? sb.from('membros_privado').select('nascimento,rg,cpf,ra,telefone,email_inst,endereco,end_rua,end_numero,end_bairro,end_cep,end_cidade,end_uf').eq('membro_id', id).maybeSingle() : Promise.resolve({ data: null }),
     sb.rpc('diretorio_trajetoria', { p_membro: id }),
-    sb.from('honrarias').select('*').eq('membro_id', id).eq('status', 'Aprovada').order('data', { ascending: false })]);
+    sb.from('honrarias').select('id,tipo,titulo,data').eq('membro_id', id).eq('status', 'Aprovada').order('data', { ascending: false })]);
   // quem não vê os dados pessoais enxerga só o contato que a pessoa deixou aberto aos colegas
   const p = ok ? (pv.data || {}) : { telefone: m.telefone, ra: m.ra, email_inst: m.email_inst };
   const mexe = podeMexer(m), hon = hn.data || [];
@@ -1693,7 +1725,7 @@ async function salvarMem(id, b) {
 async function gerarRelatorio() {
   const b = $('rb'); b.disabled = true; b.textContent = 'Gerando…';
   try {
-    const [pv, ms] = await Promise.all([sb.from('membros_privado').select('*'), sb.from('membros').select('id,numero,nome,email,cargo,gerencia,area,ativo,entrada').order('numero')]);
+    const [pv, ms] = await Promise.all([sb.from('membros_privado').select('membro_id,nascimento,rg,cpf,ra,telefone,email_inst,endereco,end_rua,end_numero,end_bairro,end_cep,end_cidade,end_uf'), sb.from('membros').select('id,numero,nome,email,cargo,gerencia,area,ativo,entrada').order('numero')]);
     if (pv.error) throw pv.error; if (ms.error) throw ms.error;
     const P = {}; (pv.data || []).forEach(x => { P[x.membro_id] = x; });
     const COLS = ['ID UTFalcon', 'Nome', 'E-mail de login', 'Cargo', 'Gerência', 'Área', 'Entrada na equipe', 'Situação', 'CPF', 'RG', 'RA', 'Data de nascimento', 'Telefone', 'E-mail institucional', 'Rua', 'Número', 'Bairro', 'CEP', 'Cidade', 'Estado'];
@@ -1706,7 +1738,7 @@ async function gerarRelatorio() {
       ws['!cols'] = COLS.map((c, i) => ({ wch: Math.min(40, Math.max(c.length + 2, ...linhas.map(l => String(l[i]).length + 2))) }));
       const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Membros'); XLSX.writeFile(wb, nome + '.xlsx');
     } else {
-      const csv = '\ufeff' + [COLS, ...linhas].map(l => l.map(c => '"' + String(c).replace(/"/g, '""') + '"').join(';')).join('\r\n');
+      const csv = '\ufeff' + [COLS, ...linhas].map(l => l.map(c => '"' + String(c).replace(/^[=+\-@]/, "'$&").replace(/"/g, '""') + '"').join(';')).join('\r\n');
       const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' })); a.download = nome + '.csv'; a.click();
     }
     nota('gerr', 'Planilha gerada com ' + linhas.length + ' membro(s)' + (FILTRO || BUSCA ? ' (respeitando o filtro)' : '') + '. Ela contém dados pessoais: não compartilhe fora da gestão.', true);
@@ -2176,7 +2208,7 @@ const reduzirFoto = f => new Promise((ok, no) => {
 
 async function telaConta() {
   const alvo = $('ct');
-  const { data: p, error } = await sb.from('membros_privado').select('*').eq('membro_id', EU.id).maybeSingle();
+  const { data: p, error } = await sb.from('membros_privado').select('nascimento,rg,cpf,ra,telefone,email_inst,contato_visivel,endereco,end_rua,end_numero,end_bairro,end_cep,end_cidade,end_uf').eq('membro_id', EU.id).maybeSingle();
   if (!alvo.isConnected) return;
   if (error) return nota('gerr', error.message);
   const v = p || {};
@@ -2387,8 +2419,8 @@ async function remHon(id, mid) {
 async function telaTraj(aviso) {
   const alvo = $('ct');
   const [tr, hn] = await Promise.all([
-    sb.from('trajetoria').select('*').eq('membro_id', EU.id).order('inicio', { ascending: false }),
-    sb.from('honrarias').select('*').eq('membro_id', EU.id).order('data', { ascending: false })]);
+    sb.from('trajetoria').select('id,cargo,local,inicio,fim,status,decisor').eq('membro_id', EU.id).order('inicio', { ascending: false }),
+    sb.from('honrarias').select('id,tipo,titulo,data,obs,status,decisor').eq('membro_id', EU.id).order('data', { ascending: false })]);
   if (!alvo.isConnected) return;
   if (tr.error) return nota('gerr', tr.error.message);
   const hon = hn.data || [];
@@ -2431,15 +2463,28 @@ async function cancelarTraj(id) {
 }
 
 /* ---------- Aprovações (capitania): trajetórias e honrarias ---------- */
-let TA = [], HA = [];
-async function telaAprov() {
+const APROV_TAMANHO = 50;
+let TA = [], HA = [], APROV_MAIS_T = false, APROV_MAIS_H = false, APROV_CARREGANDO = false, APROV_PEND_T = 0, APROV_PEND_H = 0;
+async function telaAprov(reiniciar = true) {
+  if (APROV_CARREGANDO) return;
   const alvo = $('ct');
-  const [t, h] = await Promise.all([
-    sb.from('trajetoria').select('*, membro:membros!membro_id(nome,cargo)').order('criado_em', { ascending: false }).limit(100),
-    sb.from('honrarias').select('*, membro:membros!membro_id(nome)').order('criado_em', { ascending: false }).limit(100)]);
-  if (!alvo.isConnected) return;
-  if (t.error) return nota('gerr', t.error.message);
-  TA = t.data || []; HA = h.data || []; desenharAprov();
+  const deT = reiniciar ? 0 : TA.length, deH = reiniciar ? 0 : HA.length;
+  if (reiniciar) { TA = []; HA = []; APROV_MAIS_T = false; APROV_MAIS_H = false; }
+  APROV_CARREGANDO = true;
+  try {
+    const [t, h, ct, ch] = await Promise.all([
+      sb.from('trajetoria').select('id,membro_id,cargo,local,inicio,fim,status,decisor,membro:membros!membro_id(nome)').order('criado_em', { ascending: false }).order('id', { ascending: false }).range(deT, deT + APROV_TAMANHO),
+      sb.from('honrarias').select('id,membro_id,tipo,titulo,data,obs,status,decisor,membro:membros!membro_id(nome)').order('criado_em', { ascending: false }).order('id', { ascending: false }).range(deH, deH + APROV_TAMANHO),
+      reiniciar ? sb.from('trajetoria').select('id', { count: 'exact', head: true }).eq('status', 'Pendente') : Promise.resolve(null),
+      reiniciar ? sb.from('honrarias').select('id', { count: 'exact', head: true }).eq('status', 'Pendente') : Promise.resolve(null)]);
+    if (!alvo.isConnected) return;
+    if (t.error || h.error || ct?.error || ch?.error) return nota('gerr', (t.error || h.error || ct?.error || ch?.error).message);
+    const lt = t.data || [], lh = h.data || [];
+    APROV_MAIS_T = lt.length > APROV_TAMANHO; APROV_MAIS_H = lh.length > APROV_TAMANHO;
+    if (reiniciar) { APROV_PEND_T = ct.count || 0; APROV_PEND_H = ch.count || 0; }
+    TA = TA.concat(lt.slice(0, APROV_TAMANHO)); HA = HA.concat(lh.slice(0, APROV_TAMANHO));
+    desenharAprov();
+  } finally { APROV_CARREGANDO = false; }
 }
 const podeSelf = () => CG.alcance === 'Todos';
 const itemAprov = x => `<div class="item"><div class="top"><span><b>${esc(x.membro ? x.membro.nome : '—')}</b><br><span class="meta">${esc(x.cargo)} · ${esc(x.local)} · ${mesAno(x.inicio)} – ${x.fim ? mesAno(x.fim) : 'atual'}</span></span>
@@ -2480,8 +2525,11 @@ async function salvarTraj(id) {
 function desenharAprov() {
   const tp = TA.filter(x => x.status === 'Pendente'), td = TA.filter(x => x.status !== 'Pendente');
   const hp = HA.filter(x => x.status === 'Pendente'), hd = HA.filter(x => x.status !== 'Pendente');
-  $('ct').innerHTML = `<section><h3>Pendentes (${tp.length + hp.length})</h3>${tp.map(itemAprov).join('')}${hp.map(itemHon).join('')}${tp.length + hp.length ? '' : '<p class="meta">Nada aguardando aprovação.</p>'}</section>`
-    + (td.length + hd.length ? `<section><h3>Últimas decisões</h3>${td.map(itemAprov).join('')}${hd.map(itemHon).join('')}</section>` : '');
+  const mais = APROV_MAIS_T || APROV_MAIS_H ? '<div class="acts"><button class="sm sec" onclick="telaAprov(false)">Mostrar decisões anteriores</button></div>' : '';
+  const pendentes = APROV_PEND_T + APROV_PEND_H;
+  const vazioPend = pendentes ? (tp.length + hp.length ? '' : '<p class="meta">Há pendências em registros anteriores. Use “Mostrar decisões anteriores”.</p>') : '<p class="meta">Nada aguardando aprovação.</p>';
+  $('ct').innerHTML = `<section><h3>Pendentes (${pendentes})</h3>${tp.map(itemAprov).join('')}${hp.map(itemHon).join('')}${vazioPend}</section>`
+    + (td.length + hd.length ? `<section><h3>Últimas decisões</h3>${td.map(itemAprov).join('')}${hd.map(itemHon).join('')}</section>` : '') + mais;
 }
 async function decTraj(id, d) {
   const { error } = await sb.rpc('decidir_trajetoria', { p_id: id, p_status: d });
@@ -2495,17 +2543,28 @@ async function decHon(id, d) {
 }
 
 /* ---------- Tickets ---------- */
-let TICK = [], TICK_VER = 'abertos', TICK_NOVO = false;
+const TICK_TAMANHO = 50;
+let TICK = [], TICK_VER = 'abertos', TICK_NOVO = false, TICK_MAIS = false, TICK_CARREGANDO = false;
 const STT = ['Aberto', 'Em andamento', 'Resolvido', 'Fechado'];
 const tagTk = x => x === 'Resolvido' ? '' : x === 'Fechado' ? 'x' : x === 'Em andamento' ? 'n2' : 'n1';
 const linksTk = t => String(t || '').split(/\r?\n/).map(l => l.trim()).filter(l => /^https:\/\/(drive|docs)\.google\.com\//.test(l));
 const dataHoraBr = d => new Date(d).toLocaleDateString('pt-BR');
-async function telaTick() {
+async function telaTick(reiniciar = true) {
+  if (TICK_CARREGANDO) return;
   const alvo = $('ct');
-  const r = await sb.from('tickets').select('*').order('criado_em', { ascending: false });
-  if (!alvo.isConnected) return;
-  if (r.error) return nota('gerr', r.error.message);
-  TICK = r.data || []; desenharTick();
+  const de = reiniciar ? 0 : TICK.length;
+  if (reiniciar) { TICK = []; TICK_MAIS = false; }
+  TICK_CARREGANDO = true;
+  try {
+    const r = await sb.from('tickets').select('id,tipo,titulo,descricao,anexos,status,resposta,respondido_por,autor_id,autor_nome,criado_em')
+      .order('criado_em', { ascending: false }).order('id', { ascending: false }).range(de, de + TICK_TAMANHO);
+    if (!alvo.isConnected) return;
+    if (r.error) return nota('gerr', r.error.message);
+    const lote = r.data || [];
+    TICK_MAIS = lote.length > TICK_TAMANHO;
+    TICK = TICK.concat(lote.slice(0, TICK_TAMANHO));
+    desenharTick();
+  } finally { TICK_CARREGANDO = false; }
 }
 const abertoTk = t => t.status === 'Aberto' || t.status === 'Em andamento';
 function desenharTick() {
@@ -2526,9 +2585,10 @@ function desenharTick() {
       <label for="tr_${t.id}">Resposta (opcional)</label><textarea id="tr_${t.id}" rows="2" maxlength="1000">${esc(t.resposta)}</textarea>
       <div class="acts"><button class="sm" onclick="decTick('${t.id}')">Salvar</button></div>`
       : t.status === 'Aberto' && t.autor_id === EU.id ? `<div class="acts"><button class="sm bad" onclick="apagarTick('${t.id}')">Cancelar ticket</button></div>` : ''}</div>`;
+  const mais = TICK_MAIS ? '<div class="acts" style="margin-top:12px"><button class="sm sec" onclick="telaTick(false)">Mostrar tickets anteriores</button></div>' : '';
   $('ct').innerHTML = `<section class="cp"><div class="tb">${adm ? `<select aria-label="Filtro" onchange="TICK_VER=this.value;desenharTick()"><option value="abertos" ${TICK_VER === 'abertos' ? 'selected' : ''}>Em aberto</option><option value="encerrados" ${TICK_VER === 'encerrados' ? 'selected' : ''}>Encerrados</option></select>` : '<span class="meta" style="flex:1">Achou um erro ou tem uma ideia? Abra um ticket.</span>'}
     <button class="sm" onclick="TICK_NOVO=!TICK_NOVO;desenharTick()">${TICK_NOVO ? 'Fechar' : '+ Novo ticket'}</button></div></section>${form && `<div class="jan">${form}</div>`}
-    <section>${lista.map(item).join('') || `<p class="meta">${adm ? 'Nenhum ticket aqui.' : 'Você ainda não abriu nenhum ticket.'}</p>`}</section>`;
+    <section>${lista.map(item).join('') || `<p class="meta">${adm ? 'Nenhum ticket aqui.' : 'Você ainda não abriu nenhum ticket.'}</p>`}${mais}</section>`;
 }
 async function enviarTick(b) {
   const g = i => $(i).value.trim();
@@ -2567,7 +2627,7 @@ async function telaPass() {
   const alvo = $('ct');
   if (!ehCapitania(EU)) return nota('gerr', 'Só a capitania acessa esta tela.');
   PASS = null;
-  const r = await sb.from('passagens').select('*').order('criado_em', { ascending: false });
+  const r = await sb.from('passagens').select('id,nome,status,inicio,fim,criado_por_nome').order('criado_em', { ascending: false });
   if (!alvo.isConnected) return;
   if (r.error) return nota('gerr', r.error.message);
   PASSL = r.data || []; desenharPassL();
@@ -2592,7 +2652,7 @@ async function criarPass(b) {
 }
 async function abrirPass(id) {
   await carregaPM();
-  const [p, it, ap] = await Promise.all([sb.from('passagens').select('*').eq('id', id).single(), sb.from('passagem_itens').select('*').eq('passagem_id', id), sb.from('passagem_aprovacoes').select('*').eq('passagem_id', id)]);
+  const [p, it, ap] = await Promise.all([sb.from('passagens').select('id,nome,status,inicio,fim').eq('id', id).single(), sb.from('passagem_itens').select('membro_id,cargo,cargo_antes,gerencia,gerencia_antes,area,area_antes').eq('passagem_id', id), sb.from('passagem_aprovacoes').select('membro_id,aprovada_em').eq('passagem_id', id)]);
   if (p.error) return nota('gerr', p.error.message);
   PASS = p.data; PI = (it.data || []).filter(x => PM[x.membro_id] && x.cargo_antes !== 'Conselheiro'); PAP = ap.data || [];
   desenharPass();
@@ -2655,7 +2715,7 @@ async function aprovarPass(b) {
   const r = await sb.rpc('passagem_aprovar', { p_id: PASS.id });
   if (r.error) { b.disabled = false; return nota('pae', r.error.message); }
   if (r.data === 'aplicada') { await iniciar(); return nota('gerr', 'Passagem aplicada: os novos cargos já valem.', true); }
-  const ap = await sb.from('passagem_aprovacoes').select('*').eq('passagem_id', PASS.id); PAP = ap.data || [];
+  const ap = await sb.from('passagem_aprovacoes').select('membro_id,aprovada_em').eq('passagem_id', PASS.id); PAP = ap.data || [];
   aprovPass(); nota('gerr', 'Sua aprovação foi registrada. Falta a do restante da capitania.', true);
 }
 async function cancelarPass() {
@@ -2666,16 +2726,28 @@ async function cancelarPass() {
 }
 
 /* ---------- Documentos (links do Drive ou GitHub) ---------- */
+const BIB_TAMANHO = 60;
 let CATS = ['Estatuto social', 'Regulamento geral', 'Atas', 'Outros'];
 const podeDocs = () => !!(CG.documentos || (EU.cargo === 'Gerente' && EU.gerencia === 'Administrativo'));
-let DOCS = [], DOCNOVO = false;
-async function telaDocs() {
+let DOCS = [], DOCNOVO = false, DOCS_MAIS = false, DOCS_CARREGANDO = false;
+async function telaDocs(reiniciar = true) {
+  if (DOCS_CARREGANDO) return;
   const alvo = $('ct');
-  const [d, c] = await Promise.all([sb.from('documentos').select('*').order('criado_em', { ascending: false }), sb.from('documento_categorias').select('nome').order('criado_em')]);
-  if (!alvo.isConnected) return;
-  if (d.error) return nota('gerr', d.error.message);
-  if (!c.error && c.data && c.data.length) CATS = c.data.map(x => x.nome);
-  DOCS = d.data || []; desenharDocs();
+  const de = reiniciar ? 0 : DOCS.length;
+  if (reiniciar) { DOCS = []; DOCS_MAIS = false; }
+  DOCS_CARREGANDO = true;
+  try {
+    const [d, c] = await Promise.all([
+      sb.from('documentos').select('id,categoria,titulo,url,criado_em').order('criado_em', { ascending: false }).order('id', { ascending: false }).range(de, de + BIB_TAMANHO),
+      reiniciar ? sb.from('documento_categorias').select('nome').order('criado_em') : Promise.resolve({ data: null, error: null })]);
+    if (!alvo.isConnected) return;
+    if (d.error) return nota('gerr', d.error.message);
+    if (reiniciar && !c.error && c.data && c.data.length) CATS = c.data.map(x => x.nome);
+    const lote = d.data || [];
+    DOCS_MAIS = lote.length > BIB_TAMANHO;
+    DOCS = DOCS.concat(lote.slice(0, BIB_TAMANHO));
+    desenharDocs();
+  } finally { DOCS_CARREGANDO = false; }
 }
 function catNova() { const n = $('dc').value === '__nova', b = $('dcn'); b.style.display = n ? '' : 'none'; if (n) b.focus(); }
 function desenharDocs() {
@@ -2689,7 +2761,8 @@ function desenharDocs() {
   const cats = [...CATS, ...new Set(DOCS.map(d => d.categoria).filter(c => !CATS.includes(c)))];
   const grupo = c => { const l = DOCS.filter(d => d.categoria === c); return l.length ? `<section class="cp"><h3 style="margin-bottom:4px">${esc(c)}</h3>${l.map(d => `<div class="pr top"><span><b>${esc(d.titulo)}</b> <span class="meta">${new Date(d.criado_em).toLocaleDateString('pt-BR')}</span></span>
     <span class="acts" style="margin:0"><a class="btnl sm" href="${hrefSeguro(d.url)}" target="_blank" rel="noopener noreferrer">Abrir</a>${podeDocs() ? `<button class="sm bad" onclick="rmDoc('${d.id}')">Remover</button>` : ''}</span></div>`).join('')}</section>` : ''; };
-  $('ct').innerHTML = topo + (form && '<div class="jan">' + form + '</div>') + (cats.map(grupo).join('') || '<section><p class="meta">Nenhum documento disponível ainda.</p></section>');
+  const mais = DOCS_MAIS ? '<div class="acts"><button class="sm sec" onclick="telaDocs(false)">Mostrar documentos anteriores</button></div>' : '';
+  $('ct').innerHTML = topo + (form && '<div class="jan">' + form + '</div>') + (cats.map(grupo).join('') || '<section><p class="meta">Nenhum documento disponível ainda.</p></section>') + mais;
 }
 async function addDoc() {
   const url = $('du').value.trim(), t = $('dt').value.trim();
@@ -2717,14 +2790,24 @@ async function rmDoc(id) {
 
 /* ---------- Códigos (repositórios GitHub, pastas de código): todos veem, só a gestão mexe ---------- */
 const podeCod = () => ['Capitão', 'Vice-capitão', 'Gerente'].includes(EU.cargo);
-let CODS = [], CODNOVO = false;
+let CODS = [], CODNOVO = false, CODS_MAIS = false, CODS_CARREGANDO = false;
 const origemLink = u => /github\.com|gitlab\.com/i.test(u) ? 'GitHub' : /drive\.google|docs\.google/i.test(u) ? 'Drive' : 'Link';
-async function telaCod() {
+async function telaCod(reiniciar = true) {
+  if (CODS_CARREGANDO) return;
   const alvo = $('ct');
-  const { data, error } = await sb.from('codigos').select('*').order('criado_em', { ascending: false });
-  if (!alvo.isConnected) return;
-  if (error) return nota('gerr', error.message);
-  CODS = data || []; desenharCod();
+  const de = reiniciar ? 0 : CODS.length;
+  if (reiniciar) { CODS = []; CODS_MAIS = false; }
+  CODS_CARREGANDO = true;
+  try {
+    const { data, error } = await sb.from('codigos').select('id,titulo,descricao,url,criado_em')
+      .order('criado_em', { ascending: false }).order('id', { ascending: false }).range(de, de + BIB_TAMANHO);
+    if (!alvo.isConnected) return;
+    if (error) return nota('gerr', error.message);
+    const lote = data || [];
+    CODS_MAIS = lote.length > BIB_TAMANHO;
+    CODS = CODS.concat(lote.slice(0, BIB_TAMANHO));
+    desenharCod();
+  } finally { CODS_CARREGANDO = false; }
 }
 function desenharCod() {
   const topo = podeCod() ? `<div class="novo"><button class="sm" onclick="CODNOVO=!CODNOVO;desenharCod()">${CODNOVO ? 'Fechar' : '+ Novo código'}</button></div>` : '';
@@ -2735,7 +2818,8 @@ function desenharCod() {
     <p id="ke" class="err"></p><div class="acts"><button onclick="addCod()">Adicionar</button><button class="sec" onclick="CODNOVO=false;desenharCod()">Cancelar</button></div></section>` : '';
   const lista = CODS.length ? `<section class="cp">${CODS.map(d => `<div class="pr top"><span><b>${esc(d.titulo)}</b> <span class="tag">${origemLink(d.url)}</span>${d.descricao ? `<br><span class="meta">${esc(d.descricao)}</span>` : ''}</span>
     <span class="acts" style="margin:0"><a class="btnl sm" href="${hrefSeguro(d.url)}" target="_blank" rel="noopener noreferrer">Abrir</a>${podeCod() ? `<button class="sm bad" onclick="rmCod('${d.id}')">Remover</button>` : ''}</span></div>`).join('')}</section>` : '<section><p class="meta">Nenhum código cadastrado ainda.</p></section>';
-  $('ct').innerHTML = topo + (form && '<div class="jan">' + form + '</div>') + lista;
+  const mais = CODS_MAIS ? '<div class="acts"><button class="sm sec" onclick="telaCod(false)">Mostrar códigos anteriores</button></div>' : '';
+  $('ct').innerHTML = topo + (form && '<div class="jan">' + form + '</div>') + lista + mais;
 }
 async function addCod() {
   const t = $('kt').value.trim(), u = $('ku').value.trim(), d = $('kd').value.trim();
@@ -2915,7 +2999,7 @@ async function telaArea() {
   if (ehConv(a)) AVISTA = 'quadro';
   if (AVISTA === 'quadro') return telaQuadro(chave, a);
   if (AVISTA === 'ferr') return telaFerramentas();
-  const [r, tl, mem] = await Promise.all([sb.from(tabelaArquivosAtual()).select('*').eq('area', a.area), sb.from('tipos_link').select('nome'), sb.from(tabelaMemoria()).select('texto').eq('area', a.area)]);
+  const [r, tl, mem] = await Promise.all([sb.from(tabelaArquivosAtual()).select('id,pai_id,tipo,nome,descricao,url,estilo,destaque').eq('area', a.area), sb.from('tipos_link').select('nome'), sb.from(tabelaMemoria()).select('texto').eq('area', a.area)]);
   MEMORIA = mem.error ? null : ((mem.data || [])[0]?.texto || '');
   const lay = await sb.from(tabelaMemoria()).select('layout').eq('area', a.area);
   LAYOUT_OK = !lay.error; LAYOUT = arrumarLayout((lay.data || [])[0]?.layout);
@@ -3203,11 +3287,11 @@ async function abrirMinha(id, codigo) {
   ARA = area; AVISTA = 'quadro'; PASTA = null; AFORM = null; QF = null;
   const a = areaAtual() || { area };
   const [c, k, d, e, ce] = await Promise.all([
-    sb.from('kanban_colunas').select('*').eq('area', area).order('pos'),
+    sb.from('kanban_colunas').select('id,nome,tipo,cor,grupo,grupo_cor,pos').eq('area', area).order('pos'),
     sb.from('kanban_cartoes').select('*').eq('area', area).order('pos'),
     sb.rpc('diretorio'),
-    sb.from('kanban_etiquetas').select('*').eq('area', area).order('nome'),
-    sb.from('kanban_cartao_etiquetas').select('*')]);
+    sb.from('kanban_etiquetas').select('id,nome,cor').eq('area', area).order('nome'),
+    sb.from('kanban_cartao_etiquetas').select('cartao_id,etiqueta_id')]);
   if (!['tar', 'ini'].includes(ABA) || ARA !== area) return;
   const erro = c.error || k.error || d.error || e.error || ce.error;
   if (erro) return nota('gerr', msg(erro));
@@ -3331,14 +3415,14 @@ let AREA_VEZ = 0;
 async function telaQuadro(chave, a) {
   const vez = ++AREA_VEZ;
   const [c, k, d, e] = await Promise.all([
-    sb.from('kanban_colunas').select('*').eq('area', a.area).order('pos'),
+    sb.from('kanban_colunas').select('id,nome,tipo,cor,grupo,grupo_cor,pos').eq('area', a.area).order('pos'),
     sb.from('kanban_cartoes').select('*').eq('area', a.area).order('pos'),
     sb.rpc('diretorio'),
-    sb.from('kanban_etiquetas').select('*').eq('area', a.area).order('nome'),
+    sb.from('kanban_etiquetas').select('id,nome,cor').eq('area', a.area).order('nome'),
   ]);
   if (ABA !== chave || vez !== AREA_VEZ) return;
   const ids = (k.data || []).map(x => x.id), blocos = [];
-  for (let n = 0; n < ids.length; n += 80) blocos.push(sb.from('kanban_cartao_etiquetas').select('*').in('cartao_id', ids.slice(n, n + 80)));
+  for (let n = 0; n < ids.length; n += 80) blocos.push(sb.from('kanban_cartao_etiquetas').select('cartao_id,etiqueta_id').in('cartao_id', ids.slice(n, n + 80)));
   const rs = await Promise.all(blocos);
   const ce = { data: rs.flatMap(r => r.data || []), error: (rs.find(r => r.error) || {}).error };
   if (ABA !== chave || vez !== AREA_VEZ) return;
@@ -4267,8 +4351,11 @@ document.addEventListener('keydown', e => {
   }
 });
 
+document.addEventListener('keydown', e => { if (e.key === 'Escape') document.querySelector('.cview')?.remove(); });
+
 sb.auth.getSession().then(({ data }) => {
   const cad = new URLSearchParams(location.search).get('cadastro');
+  if (!data.session) { limparCacheSessao(); FOTOS = {}; FOTOS_EM = 0; }
   if (cad) return telaSolicitar(cad);
   return data.session ? iniciar() : telaLogin();
 }).catch(() => telaFalha());
@@ -4303,7 +4390,7 @@ abrirCartao = function (id, col) {
   comsCarregar(id);
 };
 async function comsCarregar(id) {
-  const [r, d] = await Promise.all([sb.from('kanban_comentarios').select('*').eq('cartao_id', id).order('criado_em'), QDIR.length ? { data: QDIR } : sb.rpc('diretorio')]);
+  const [r, d] = await Promise.all([sb.from('kanban_comentarios').select('id,autor,criado_em,texto').eq('cartao_id', id).order('criado_em'), QDIR.length ? { data: QDIR } : sb.rpc('diretorio')]);
   QDIR = d.data || [];
   const el = $('kcom'); if (!el || QF?.id !== id) return;
   if (r.error) return el.textContent = 'Não consegui carregar: ' + r.error.message;
@@ -4758,8 +4845,11 @@ iniciar = async function () {
 };
 // Sessão encerrada em outra aba ou expirada: volta para a tela de entrada.
 sb.auth.onAuthStateChange(ev => {
-  if (ev !== 'SIGNED_OUT' || !EU) return;
-  pararControleInatividade(); EU = null; CG = null;
+  if (ev !== 'SIGNED_OUT') return;
+  const meuId = EU && EU.id;
+  pararControleInatividade(); limparCacheSessao(meuId); FOTOS = {}; FOTOS_EM = 0;
+  if (!EU) return;
+  EU = null; CG = null;
   telaLogin('Sua sessão terminou. Entre novamente.');
 });
 // Erro inesperado enquanto a tela carregava: não deixa a pessoa olhando para um esqueleto vazio.
@@ -4794,10 +4884,11 @@ const paraMim = (c, m = EU) => c.publico === 'gerencia' ? c.alvos.includes(m.ger
 const corpoAviso = (c, marcar) => `<h3>${esc(c.titulo)}</h3><p class="av">${esc(c.descricao || '')}</p>
   ${(c.links || []).map(l => `<p><a class="btnl sm sec" href="${hrefSeguro(l)}" target="_blank" rel="noopener noreferrer">Abrir link</a> <span class="meta">${esc(l)}</span></p>`).join('')}
   ${(c.checklist || []).map(i => `<label class="chk">${marcar ? '<input type="checkbox" class="ck">' : '•'} ${esc(i)}</label>`).join('')}`;
+const COMUNICADOS_COLUNAS = 'id,tipo,titulo,descricao,links,checklist,repetir,datas,publico,alvos,destinatarios,obrigatorio,botao,ativo,criado_em';
 
 async function conferirAvisos() {
   if (!EU || EU.deve_trocar_senha) return;
-  const [a, o] = await Promise.all([sb.from('comunicados').select('*').eq('ativo', true).order('criado_em'), sb.from('comunicado_oks').select('comunicado_id,ciclo').eq('membro_id', EU.id)]);
+  const [a, o] = await Promise.all([sb.from('comunicados').select(COMUNICADOS_COLUNAS).eq('ativo', true).order('criado_em'), sb.from('comunicado_oks').select('comunicado_id,ciclo').eq('membro_id', EU.id)]);
   if (a.error || o.error) return console.error('Avisos:', a.error || o.error);
   const c = (a.data || []).find(c => paraMim(c) && cicloDe(c) && !sessionStorage.getItem('adiado:' + c.id) && !(o.data || []).some(x => x.comunicado_id === c.id && x.ciclo === cicloDe(c)));
   if (!c) { if (TRAVADO) { TRAVADO = false; await entrar_(); } return; }
@@ -4833,7 +4924,7 @@ salvarConta = async () => {
 };
 
 async function verAvisos() {
-  const { data, error } = await sb.from('comunicados').select('*').order('criado_em', { ascending: false }).limit(30);
+  const { data, error } = await sb.from('comunicados').select(COMUNICADOS_COLUNAS).order('criado_em', { ascending: false }).limit(30);
   const d = document.createElement('div'); d.className = 'fundo';
   d.innerHTML = `<div class="trava"><section><button class="sm sec">Fechar</button>${error ? '<p class="err">Não consegui carregar.</p>'
     : data.filter(c => paraMim(c) && c.ativo && cicloDe(c)).sort((x, y) => cicloDe(y).localeCompare(cicloDe(x))).map(c => `<div class="item"><span class="meta">${diaBr(cicloDe(c))}</span>${corpoAviso(c)}</div>`).join('') || '<p class="meta">Nenhuma notificação.</p>'}</section></div>`;
@@ -4855,7 +4946,7 @@ function maisData(md = '01-01') {
 }
 async function telaFerramentas() {
   const alvo = $('ct');
-  const [a, m, o] = await Promise.all([sb.from('comunicados').select('*').eq('ativo', true).order('criado_em', { ascending: false }),
+  const [a, m, o] = await Promise.all([sb.from('comunicados').select(COMUNICADOS_COLUNAS).eq('ativo', true).order('criado_em', { ascending: false }),
     sb.from('membros').select('id,nome,gerencia,area').eq('ativo', true).order('nome'), sb.from('comunicado_oks').select('comunicado_id,membro_id,ciclo')]);
   if (!alvo.isConnected) return;
   if (a.error) { alvo.innerHTML = abasArea() + '<section><p class="err">Falta rodar o SQL das ferramentas no Supabase.</p></section>'; return; }
@@ -4960,7 +5051,7 @@ const cartaoRep = (x, i, extra = '') => `<div class="kc" tabindex="0" onclick="v
 const minhasBase = telaMinhas;
 telaMinhas = async function () {
   await minhasBase();
-  const r = await sb.from('kanban_reprovacoes').select('*').eq('membro_id', EU.id).order('criado_em', { ascending: false });
+  const r = await sb.from('kanban_reprovacoes').select('titulo,criado_em,area,encerrada,objetivo,descricao,motivo,membro_id,cartao_id').eq('membro_id', EU.id).order('criado_em', { ascending: false });
   const kb = $('kbm'); if (!kb) return;
   if (r.error) return nota('gerr', 'Reprovações indisponíveis (rode o reprovar.sql): ' + msg(r.error));
   REPROV = r.data;
@@ -4978,7 +5069,7 @@ function concAbrir() {
   $('kextra').innerHTML = `<section><h3>Concluídos</h3>${l.map(x => linhaArq(x, `<button class="sm" onclick="reabrirFechado('${x.id}')">Reabrir</button>`)).join('') || '<p class="meta">Nada concluído.</p>'}${fecharExtra}</section>`;
 }
 async function repAbrir() {
-  const r = await sb.from('kanban_reprovacoes').select('*').eq('area', areaAtual().area).order('criado_em', { ascending: false });
+  const r = await sb.from('kanban_reprovacoes').select('titulo,criado_em,area,encerrada,objetivo,descricao,motivo,membro_id,cartao_id').eq('area', areaAtual().area).order('criado_em', { ascending: false });
   if (r.error) return nota('gerr', msg(r.error));
   REPROV = r.data;
   $('kextra').innerHTML = `<section><h3>Reprovados</h3>${REPROV.map((x, i) => cartaoRep(x, i, ' · ' + esc(QMEM.find(m => m.id === x.membro_id)?.nome || '') + (x.encerrada && podeAprovarTarefaKanban(areaAtual()) && QARQ.some(c => c.id === x.cartao_id && c.encerrado_reprovado) ? ` <button class="sm sec" onclick="event.stopPropagation();repReabrir('${x.cartao_id}')">Reabrir atividade</button>` : ''))).join('') || '<p class="meta">Nenhuma reprovação.</p>'}${fecharExtra}</section>`;
@@ -5102,9 +5193,9 @@ const pedido = p => `<div class="pr"><b>${esc(p.nome)}</b><div class="meta">${es
 const linkUrl = x => location.origin + location.pathname + '?cadastro=' + x.codigo;
 telaFerramentas = async function () {
   const alvo = $('ct');
-  const [a, m, o, l, s] = await Promise.all([sb.from('comunicados').select('*').order('criado_em', { ascending: false }),
+  const [a, m, o, l, s] = await Promise.all([sb.from('comunicados').select(COMUNICADOS_COLUNAS).order('criado_em', { ascending: false }),
     sb.from('membros').select('id,nome,gerencia,area').eq('ativo', true).order('nome'), sb.from('comunicado_oks').select('comunicado_id,membro_id,ciclo'),
-    sb.from('convites_acesso').select('*').order('criado_em'), sb.from('solicitacoes_acesso').select('*').eq('status', 'pendente').order('criado_em')]);
+    sb.from('convites_acesso').select('id,codigo,titulo,ativo,expira_em,limite,usos').order('criado_em'), sb.from('solicitacoes_acesso').select('*').eq('status', 'pendente').order('criado_em')]);
   if (!alvo.isConnected) return;
   if (a.error) { alvo.innerHTML = abasArea() + '<section><p class="err">Não consegui carregar as notificações.</p></section>'; return; }
   FMEM = m.data || []; FAVS = a.data || []; LINKS = l.data || []; SOLIC = s.data || [];
@@ -5205,7 +5296,7 @@ function telaSolicitar(codigo) {
 
 /* ===== Marcos da equipe (Ferramentas e Início) ===== */
 let MARCOS = [];
-const lerMarcos = () => sb.from('cronograma').select('*').order('data');
+const lerMarcos = () => sb.from('cronograma').select('id,titulo,data,publicado').order('data');
 const diaBr = d => d.split('-').reverse().join('/');
 function editarMarco(i) {
   const x = MARCOS[i];
@@ -5419,7 +5510,7 @@ const avisoSemModelo = novoAviso;
 novoAviso = async function (...args) {
   await avisoSemModelo(...args);
   const f = $('fa'); if (!f) return;
-  const r = await sb.from('comunicado_modelos').select('*').order('titulo');
+  const r = await sb.from('comunicado_modelos').select('titulo,descricao').order('titulo');
   if (r.error || !f.isConnected) return;
   const m = r.data || [];
   f.insertAdjacentHTML('afterbegin', `<label for="fmod">Usar um modelo</label><select id="fmod"><option value="">Nenhum</option>${m.map((x, i) => `<option value="${i}">${esc(x.titulo)}</option>`).join('')}</select>`);
