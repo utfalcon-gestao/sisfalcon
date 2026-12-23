@@ -3763,7 +3763,7 @@ function abrirCartao(id, col) {
     <div class="top"><h3 style="margin:0">${esc(x.titulo)}</h3>${anotacao ? '<span class="ktype note">Anotação</span>' : `<span class="kst ${status[1]}">${status[0]}</span>`}</div>
     <div class="kdetail-meta">
       <span><b>Quadro:</b> ${esc(origem)}</span><span><b>Coluna:</b> ${esc(coluna ? coluna.nome : '—')}</span>
-      ${anotacao ? '<span><b>Categoria:</b> Anotação</span>' : `<span><b>Responsáveis:</b> ${responsavel ? esc([responsavel, ...(x.participantes || []).map(nomeDir)].join(', ')) : 'Não atribuído'}</span><span><b>Prioridade:</b> ${htmlPrioridade(x.prioridade)}</span>`}
+      ${anotacao ? '<span><b>Categoria:</b> Anotação</span>' : `<span><b>Responsáveis do cartão:</b> ${responsavel ? esc([responsavel, ...(x.participantes || []).map(nomeDir)].join(', ')) : 'Não atribuído'}</span><span><b>Prioridade:</b> ${htmlPrioridade(x.prioridade)}</span>`}
       ${!anotacao ? `<span><b>Prazo:</b> ${x.prazo_em ? esc(kanbanPrazoBr(x.prazo_em)) : 'Não definido'}${x.prazo_em && kanbanPrazoVencido(x.prazo_em) && !['concluida','aguardando_aprovacao'].includes(x.status) ? ' · <span class=\"kdeadline-late\">Vencido</span>' : ''}</span>` : ''}
     </div>
     ${htmlEtiquetas(id) ? `<div class="kdetail-tags"><b>Etiquetas:</b>${htmlEtiquetas(id)}</div>` : ''}
@@ -4058,7 +4058,7 @@ const chkPerm = x => { const ed = podeEditArea(areaAtual()), proprio = souResp(x
 function htmlChecklist(x) {
   const l = chkDe(x.id), p = chkProg(l), pm = chkPerm(x);
   if (!l.length && !pm.ed) return '';
-  const linha = (i, k) => `<div class="kchk-item ${i.concluido ? 'feito' : ''}"><label class="chk"><input type="checkbox" ${i.concluido ? 'checked' : ''} ${pm.marcar ? '' : 'disabled'} onchange="chkMarcar('${i.id}',this.checked)"><span>${esc(i.texto)}</span></label>
+  const linha = (i, k) => `<div class="kchk-item ${i.concluido ? 'feito' : ''}"><label class="chk"><input type="checkbox" ${i.concluido ? 'checked' : ''} ${pm.marcar || i.responsavel === EU.id ? '' : 'disabled'} onchange="chkMarcar('${i.id}',this.checked)"><span>${esc(i.texto)}</span></label>${itemInfo(i, pm.ed)}
     ${pm.ed ? `<span class="ara"><button class="ib" aria-label="Subir item" ${k === 0 ? 'disabled' : ''} onclick="chkMover('${i.id}',-1)">↑</button><button class="ib" aria-label="Descer item" ${k === l.length - 1 ? 'disabled' : ''} onclick="chkMover('${i.id}',1)">↓</button><button class="ib" aria-label="Editar item" onclick="chkEditar('${i.id}')">${icS('edit')}</button><button class="ib del" aria-label="Excluir item" onclick="chkExcluir('${i.id}')">${icS('del')}</button></span>` : ''}</div>`;
   return `<div class="kchk"><div class="top"><b>Checklist</b><span class="meta">${p.f}/${p.t} · ${p.pct}%</span></div>
     ${l.length ? `<div class="kprog" role="progressbar" aria-label="Progresso do checklist" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${p.pct}"><i style="width:${p.pct}%"></i></div>` : ''}
@@ -4077,7 +4077,7 @@ async function chkAdicionar(cid) {
   if (!t) return nota('kchk_e', 'Escreva o item.');
   if (chkDe(cid).length >= 30) return nota('kchk_e', 'Limite de 30 itens por cartão.');
   const pos = chkDe(cid).reduce((m, i) => Math.max(m, i.pos), 0) + 1;
-  const r = await sb.from('kanban_checklist_itens').insert({ cartao_id: cid, texto: t.slice(0, 200), pos }).select('id,cartao_id,texto,concluido,pos').single();
+  const r = await sb.from('kanban_checklist_itens').insert({ cartao_id: cid, texto: t.slice(0, 200), pos }).select('*').single();
   if (r.error) return nota('kchk_e', 'Não consegui adicionar: ' + msg(r.error));
   QCHK.push(r.data); chkRender(cid);
   const n = $('kchk_novo'); if (n) n.focus();
@@ -4118,7 +4118,7 @@ async function chkMover(id, dir) {
 async function chkCarregar() {
   const ids = QCAR.filter(x => (x.tipo || 'tarefas') === 'tarefas').map(x => x.id), blocos = [];
   for (let n = 0; n < ids.length; n += 80) blocos.push(ids.slice(n, n + 80));
-  const rs = await Promise.all(blocos.map(b => sb.from('kanban_checklist_itens').select('id,cartao_id,texto,concluido,pos').in('cartao_id', b)));
+  const rs = await Promise.all(blocos.map(b => sb.from('kanban_checklist_itens').select('*').in('cartao_id', b)));
   QCHK = [];
   rs.forEach(r => { if (r.error) console.warn('Checklist indisponível:', r.error.message); else QCHK.push(...(r.data || [])); });
 }
@@ -4617,7 +4617,7 @@ sb.channel('quadros')
     if (n?.area && areaAtual() && n.area !== areaAtual().area && !QCAR.some(c => c.id === n.id)) return;
     clearTimeout(qEspera);
     const atualizar = () => {
-      if (!($('kb') || $('kbm')) || document.querySelector('.jan:not(:empty), dialog[open]')) return;
+      if (!($('kb') || $('kbm')) || document.querySelector('.jan:not(:empty), dialog[open], .krapido')) return;
       if (document.activeElement?.matches('#ct input, #ct textarea, #ct select')) { qEspera = setTimeout(atualizar, 2000); return; }
       telaArea();
     };
@@ -4984,7 +4984,7 @@ function montarResponsaveis() {
   const onde = area?.interno ? '' : (QF.onde || 'area');
   const lista = QMEM.filter(p => !QF.resp.includes(p.id) && (!onde || (p.area === area?.area) === (onde === 'area')));
   const aba = (v, t) => `<button type="button" class="sm ${onde === v ? '' : 'sec'}" onclick="QF.onde='${v}';montarResponsaveis()">${t}</button>`;
-  wrap.insertAdjacentHTML('beforeend', `<div class="kresp"><label>Responsável</label>
+  wrap.insertAdjacentHTML('beforeend', `<div class="kresp"><label>Responsáveis do cartão</label>
     ${QF.resp.map((id, i) => `<span class="kchip">${esc(nomeDir(id))}${i === 0 && QF.resp.length > 1 ? ' <small>principal</small>' : ''}<button type="button" aria-label="Remover" onclick="QF.resp.splice(${i},1);montarResponsaveis()">×</button></span>`).join('')}
     <button type="button" class="sm sec" aria-expanded="${!!QF.painel}" onclick="QF.painel=!QF.painel;montarResponsaveis()">${QF.resp.length ? '+ Adicionar mais um' : '+ Adicionar responsável'}</button>
     ${QF.painel ? `<div class="kpainel">${onde ? `<div class="acts">${aba('area', 'Da área')}${aba('equipe', 'Restante da equipe')}</div>` : ''}
@@ -6264,6 +6264,71 @@ telaNova = async function (...args) {
   [...sel.options].filter(o => !DO_COORDENADOR.includes(o.value)).forEach(o => o.remove());   // tira também o "+ Nova categoria"
   $('nt').placeholder = 'Ex.: Reunião da área';
 };
+
+/* ---------- Item do checklist: quem faz e até quando ---------- */
+function itemInfo(i, ed) {
+  const venc = i.prazo && !i.concluido && i.prazo < new Date().toLocaleDateString('en-CA');
+  if (!ed) return i.responsavel || i.prazo ? `<div class="kitem-info meta">${i.responsavel ? 'Quem faz o item: ' + esc(nomeDir(i.responsavel)) : ''} ${i.prazo ? 'até ' + diaBr(i.prazo) : ''}</div>` : '';
+  return `<div class="kitem-info"><select aria-label="Quem faz este item" onchange="itemMudar('${i.id}',{responsavel:this.value||null})"><option value="">Quem faz o item?</option>${QMEM.map(m => `<option value="${m.id}" ${m.id === i.responsavel ? 'selected' : ''}>${esc(m.nome)}</option>`).join('')}</select><input type="date" aria-label="Prazo do item" class="${venc ? 'venc' : ''}" value="${i.prazo || ''}" onchange="itemMudar('${i.id}',{prazo:this.value||null})"></div>`;
+}
+async function itemMudar(id, dados) {
+  const r = await sb.from('kanban_checklist_itens').update(dados).eq('id', id).select('cartao_id').single();
+  if (r.error) return nota('kchk_e', msg(r.error));
+  Object.assign(QCHK.find(i => i.id === id) || {}, dados); chkRender(r.data.cartao_id);
+}
+/* ---------- Cartão limpo ---------- */
+function enxugar() {
+  const els = [...document.querySelectorAll('#kb .kc[data-id]')];
+  els.forEach(el => {
+    const x = QCAR.find(c => c.id === el.dataset.id); if (!x) return;
+    el.querySelectorAll(':scope > :is(.kd, .kf, .kcard-extra, .kchk-wrap, .kenx)').forEach(e => e.remove());
+    const p = chkProg(chkDe(x.id)), fim = ['concluida', 'aguardando_aprovacao'].includes(x.status);
+    const st = { em_andamento: 'Em andamento', aguardando_aprovacao: 'Aguardando aprovação', concluida: 'Concluída' }[x.status];
+    const tags = htmlEtiquetas(x.id);
+    if (tags) el.insertAdjacentHTML('afterbegin', `<div class="kenx">${tags}</div>`);
+    el.insertAdjacentHTML('beforeend', `<div class="kenx kpe">${st ? `<span class="kst ${x.status}">${st}</span>` : ''}${['alta', 'urgente'].includes(x.prioridade) ? htmlPrioridade(x.prioridade) : ''}
+      ${x.descricao ? '<span title="Tem descrição">≡</span>' : ''}${x.link || (x.links || []).length ? '<span title="Tem link">🔗</span>' : ''}${p.t ? `<span title="Checklist">☑ ${p.f}/${p.t}</span>` : ''}
+      ${x.prazo_em ? `<span class="${!fim && kanbanPrazoVencido(x.prazo_em) ? 'kdeadline-late' : ''}">🕒 ${esc(kanbanPrazoBr(x.prazo_em).slice(0, 5))}</span>` : ''}
+      <span class="kav">${[x.responsavel, ...(x.participantes || [])].filter(Boolean).map(id => `<span title="${esc(nomeDir(id))}">${avatar(nomeDir(id), 22, FOTOS[id])}</span>`).join('')}</span></div>`);
+  });
+  if (els.length) sb.from('kanban_comentarios').select('cartao_id').in('cartao_id', els.map(e => e.dataset.id)).then(r => {
+    const n = {}; (r.data || []).forEach(c => { n[c.cartao_id] = (n[c.cartao_id] || 0) + 1; });
+    els.forEach(el => { const pe = el.querySelector('.kpe'), q = n[el.dataset.id]; if (q && pe && !pe.querySelector('.kcm')) pe.insertAdjacentHTML('afterbegin', `<span class="kcm">💬 ${q}</span>`); });
+  });
+}
+const desenharLimpo = desenharQuadro, filtrarLimpo = filtrarQuadro;
+desenharQuadro = function () { desenharLimpo(); enxugar(); };
+filtrarQuadro = function () { filtrarLimpo(); enxugar(); };
+/* ---------- Criação rápida e atalhos ---------- */
+function rapido(b) {
+  const col = b?.closest('.kcol')?.dataset.col; if (!col) return;
+  document.querySelectorAll('.krapido').forEach(e => { e.nextElementSibling.hidden = false; e.remove(); });
+  b.hidden = true;
+  b.insertAdjacentHTML('beforebegin', `<div class="krapido"><input maxlength="120" placeholder="Título e Enter (Esc fecha)" aria-label="Título do cartão"><button type="button" class="sm sec">Mais opções</button></div>`);
+  const d = b.previousElementSibling, i = d.firstElementChild, fechar = () => { d.remove(); b.hidden = false; };
+  d.lastElementChild.onclick = () => { fechar(); abrirCartao(null, col); };
+  i.onkeydown = async e => {
+    e.stopPropagation();
+    if (e.key === 'Escape') return fechar();
+    const titulo = i.value.trim(); if (e.key !== 'Enter' || !titulo || i.disabled) return;
+    i.disabled = true;
+    const r = await sb.from('kanban_cartoes').insert({ area: ARA, coluna_id: col, tipo: (QCOL.find(c => c.id === col) || {}).tipo || 'tarefas', titulo, pos: proxPos(col) });
+    if (r.error) { i.disabled = false; return nota('gerr', 'Não consegui criar: ' + msg(r.error)); }
+    await telaArea(); rapido(document.querySelector(`#kb .kcol[data-col="${col}"] .kadd`));
+  };
+  i.focus();
+}
+document.addEventListener('click', e => { const b = e.target.closest('#kb .kadd'); if (!b) return; e.preventDefault(); e.stopPropagation(); rapido(b); }, true);
+document.addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey || !$('kb') || e.target.matches('input, textarea, select') || document.querySelector('.jan:not(:empty), .fundo, dialog[open]')) return;
+  const k = e.key.toLowerCase();
+  if (k === 'n') rapido(document.querySelector('#kb .kcol:hover .kadd') || document.querySelector('#kb .kcol:not([hidden]) .kadd'));
+  else if (k === '/') document.querySelector('input[type=search]')?.focus();
+  else if (k === 'f') [...document.querySelectorAll('button, summary')].find(x => x.textContent.trim().startsWith('Filtros'))?.click();
+  else return;
+  e.preventDefault();
+});
+document.head.insertAdjacentHTML('beforeend', `<style>.kpe{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px;font-size:.75rem;color:var(--mut)}.kav{display:flex;gap:2px;margin-left:auto}.krapido{display:grid;gap:6px;margin-top:8px}.kitem-info{display:flex;gap:6px;flex-basis:100%;margin:2px 0 6px 24px}.kitem-info select,.kitem-info input{min-width:0;font-size:.75rem}.kitem-info .venc{color:#b91c1c}.kchk-item{flex-wrap:wrap}</style>`);
 </script>
 <style>
 .jx-w{position:sticky;top:0;height:0;z-index:6;flex:none;margin:0;padding:0}
