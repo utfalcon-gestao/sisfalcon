@@ -2085,12 +2085,14 @@ const cardReun = r => `<div class="item"><div class="top"><span><b>${esc(r.titul
   <span class="meta">${dataBr(r.data)}${r.hora ? ' · ' + esc(hr(r.hora)) : ''} · ${r.total} presente(s)${r.criada_por_nome ? ' · criada por ' + esc(r.criada_por_nome) : ''}</span></span>
   <span class="tag ${r.status === 'Aberta' ? 'n3' : 'x'}">${r.status}</span></div>
   ${minhaSit(r) ? `<div style="margin-top:8px">${minhaSit(r)}</div>` : ''}
-  <div class="acts">${CG.qr && r.token && r.status === 'Aberta' && !ehReuniaoDeArea(r) ? `<button class="sm" onclick="mostrarQR('${r.id}')">QR Code</button>` : ''}
+  <div class="acts">${podeQR(r) && r.token && r.status === 'Aberta' ? `<button class="sm" onclick="mostrarQR('${r.id}')">QR Code</button>` : ''}
   ${CG.presentes && r.pode_gerir ? `<button class="sm sec" onclick="verLista('${r.id}')">${ehReuniaoDeArea(r) ? 'Lista de presença' : 'Presentes'}</button>` : ''}
   ${CG.status && r.pode_gerir ? `<button class="sm sec" onclick="alternarReun('${r.id}')">${r.status === 'Aberta' ? 'Encerrar' : 'Reabrir'}</button>` : ''}
   ${r.pode_excluir ? `<button class="sm bad" onclick="excluirReun('${r.id}')">Excluir</button>` : ''}</div><div id="d_${r.id}" class="jan"></div></div>`;
 // Reunião de coordenadoria (uma área) é por lista de presença, sem QR Code.
 const ehReuniaoDeArea = r => AREAS.some(a => a.area === r.escopo);
+// Coordenador nunca gera QR Code, em nenhuma reunião.
+const podeQR = r => !!CG.qr && EU.cargo !== 'Coordenador' && !ehReuniaoDeArea(r);
 const GRUPOS_REUN = [['', 'Todas'], ['geral', 'Geral'], ['gestao', 'Gestão'], ['gerencia', 'Gerências'], ['coord', 'Coordenadorias']];
 const grupoReun = r => r.escopo === 'Geral' ? 'geral' : r.escopo === 'Gestão' ? 'gestao'
   : ehReuniaoDeArea(r) || r.escopo === 'Coordenadores' ? 'coord' : 'gerencia';
@@ -2104,7 +2106,7 @@ function desenharReun() {
     + `<section><h3>Encerradas (${en.length})</h3>${en.map(cardReun).join('') || '<p class="meta">Nenhuma reunião encerrada.</p>'}</section>`;
 }
 async function mostrarQR(id) {
-  const r = RL.find(x => x.id === id); if (!CG.qr || !r || !r.token || ehReuniaoDeArea(r)) return;
+  const r = RL.find(x => x.id === id); if (!r || !r.token || !podeQR(r)) return;
   const caixa = $('d_' + id);
   try { await carregarLib('https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js'); } catch (e) { return nota('gerr', msg(e)); }
   if (!caixa || !caixa.isConnected) return;
