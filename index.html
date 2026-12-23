@@ -4824,7 +4824,7 @@ async function verAvisos() {
   const { data, error } = await sb.from('comunicados').select('*').order('criado_em', { ascending: false }).limit(30);
   const d = document.createElement('div'); d.className = 'fundo';
   d.innerHTML = `<div class="trava"><section><button class="sm sec">Fechar</button>${error ? '<p class="err">Não consegui carregar.</p>'
-    : data.filter(paraMim).map(c => `<div class="item"><span class="meta">${new Date(c.criado_em).toLocaleDateString('pt-BR')}</span>${corpoAviso(c)}</div>`).join('') || '<p class="meta">Nenhuma notificação.</p>'}</section></div>`;
+    : data.filter(c => paraMim(c) && c.ativo && cicloDe(c)).sort((x, y) => cicloDe(y).localeCompare(cicloDe(x))).map(c => `<div class="item"><span class="meta">${diaBr(cicloDe(c))}</span>${corpoAviso(c)}</div>`).join('') || '<p class="meta">Nenhuma notificação.</p>'}</section></div>`;
   d.querySelector('button').onclick = () => d.remove();
   document.body.append(d);
 }
