@@ -7063,5 +7063,46 @@ desenharQuadro = function () {
   if (kb && chave !== mqVisto) { mqVisto = chave; kb.classList.add('mq-entra'); }
 };
 </script>
+<style>
+#conteudo #kb{background:var(--mq-fundo,#f4f5f7)}
+#kb .kc.dg{opacity:.45;border-style:dashed}
+.mq-cor{width:36px;min-width:36px;height:32px;min-height:32px;padding:0;border:2px solid #dde1e8;border-radius:8px}
+</style>
+<script>
+/* ---------- Fundo, renomear e excluir quadro ---------- */
+const MQ_FUNDOS = { Cinza: '#f4f5f7', Laranja: '#fde6d0', Azul: '#dbeafe', Verde: '#dcfce7', Roxo: '#ede9fe', Grafite: '#4b5263' };
+const mqFundo = () => $('kb')?.style.setProperty('--mq-fundo', localStorage.getItem(`mqf:${ARA}:${MQ.atual}`) || MQ_FUNDOS.Cinza);
+async function mqRenomear() {
+  const de = MQ.atual, nome = (prompt('Novo nome do quadro:', de) || '').trim().slice(0, 60);
+  if (!nome || nome === de) return;
+  if (sa(nome) === sa('Principal') || MQ.col.some(c => c.quadro !== de && sa(c.quadro || '') === sa(nome))) return nota('gerr', 'Já existe um quadro com esse nome.');
+  const r = await sb.from('kanban_colunas').update({ quadro: nome }).eq('area', ARA).eq('quadro', de).select('id');
+  if (r.error || !r.data.length) return nota('gerr', r.error ? msg(r.error) : 'Sem permissão para renomear.');
+  localStorage.setItem(`mqf:${ARA}:${nome}`, localStorage.getItem(`mqf:${ARA}:${de}`) || MQ_FUNDOS.Cinza);
+  await mqIr(nome);
+}
+async function mqExcluir() {
+  const ids = MQ.col.filter(c => c.quadro === MQ.atual).map(c => c.id);
+  const n = await sb.from('kanban_cartoes').select('id', { count: 'exact', head: true }).in('coluna_id', ids);
+  if (n.error) return nota('gerr', msg(n.error));
+  if (n.count) return nota('gerr', `Este quadro ainda tem ${n.count} cartão(ões), contando arquivados. Mova ou exclua antes.`);
+  if (!await confirmar(`Excluir o quadro “${MQ.atual}” e suas colunas?`)) return;
+  const r = await sb.from('kanban_colunas').delete().in('id', ids);
+  if (r.error) return nota('gerr', msg(r.error));
+  await mqIr('');
+}
+const mqVisaoQuadro = visao;
+visao = function () {
+  mqVisaoQuadro(); mqFundo();
+  const barra = $('mqb'); if (!barra) return;
+  Object.entries(MQ_FUNDOS).forEach(([nome, cor], i) => {
+    const b = tcBotao('', () => { localStorage.setItem(`mqf:${ARA}:${MQ.atual}`, cor); mqFundo(); }, 'mq-cor');
+    b.style.background = cor; b.title = 'Fundo ' + nome; b.setAttribute('aria-label', b.title);
+    if (!i) b.style.marginLeft = 'auto';
+    barra.append(b);
+  });
+  if (MQ.atual && podeEditArea(areaAtual())) barra.append(tcBotao('Renomear', mqRenomear, 'sm sec'), tcBotao('Excluir quadro', mqExcluir, 'sm sec'));
+};
+</script>
 </body>
 </html>
