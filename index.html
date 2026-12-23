@@ -853,6 +853,17 @@ button,.btnl,input,select,textarea,.kc{transition:background-color .15s,border-c
 .ev-d b{font-size:1.25rem;line-height:1}.ev-d span{font-size:.72rem;font-weight:600;text-transform:uppercase}
 @media(max-width:900px){.ev{grid-template-columns:minmax(0,1fr)}}
 h1,h2,h3{letter-spacing:-.02em}
+.phd-i{display:none}
+.phd:not([data-aba=ini]):not([data-aba=reun]){display:flex;align-items:center;gap:16px;margin-bottom:16px;padding:18px 24px;border-radius:14px;background:linear-gradient(120deg,#111827,#374151);border-bottom:4px solid var(--or);color:#fff}
+.phd:not([data-aba=ini]):not([data-aba=reun]) h1{color:#fff}
+.phd:not([data-aba=ini]):not([data-aba=reun]) p{color:#d1d5db}
+.phd:not([data-aba=ini]):not([data-aba=reun]) .phd-i{display:flex;flex:0 0 46px;height:46px;align-items:center;justify-content:center;border-radius:12px;background:var(--or)}
+.phd-i svg{width:24px;height:24px}
+.phd:not([data-aba=ini]):not([data-aba=reun])~#ct>section{border-left:4px solid var(--or)}
+.phd[data-aba=tar]~#ct .kcol{border-top:4px solid #9ca3af}
+.phd[data-aba=tar]~#ct .kcol:nth-child(2){border-top-color:var(--or)}
+.phd[data-aba=tar]~#ct .kcol:nth-child(3){border-top-color:#eab308}
+.phd[data-aba=tar]~#ct .kcol:nth-child(4){border-top-color:#059669}
 </style>
 </head>
 <body>
@@ -1289,7 +1300,7 @@ function casca() {
     <div class="app"><aside class="side" id="sd"><img class="logo" src="${LOGO}" alt="UTFalcon"><nav>${nav}</nav>
       <div class="usr"><button class="me ${ABA === 'conta' ? 'on' : ''}" onclick="irPara('conta')">${avatar(EU.nome, 38, FOTOS[EU.id])}<span><b>${esc(EU.nome)}</b><small>${esc(nomeCargo(EU))}</small></span></button>
       <div class="usr-b"><button class="sec sm ${ABA === 'tick' ? 'on' : ''}" onclick="irPara('tick');gaveta(false)">Tickets</button><button class="sec sm" onclick="sair()">Sair</button></div></div></aside>
-    <main class="main" id="conteudo"><div class="phd"><h1>${tituloAba()}</h1>${SUB[ABA] ? `<p>${SUB[ABA]}</p>` : ''}</div><p class="err" id="gerr" role="alert"></p><div id="ct"><span class="sk"></span><span class="sk alto"></span></div></main></div>`;
+    <main class="main" id="conteudo"><div class="phd" data-aba="${esc(ABA)}"><i class="phd-i">${ic(iconeDe([ABA]))}</i><div><h1>${tituloAba()}</h1>${SUB[ABA] ? `<p>${SUB[ABA]}</p>` : ''}</div></div><p class="err" id="gerr" role="alert"></p><div id="ct"><span class="sk"></span><span class="sk alto"></span></div></main></div>`;
   document.querySelector('#sd nav').scrollTop = rolagem;
   document.title = (ESPACOS_GESTAO[ABA]?.nome || (ABA.startsWith('ar:') ? (AREAS[+ABA.slice(3)] || {}).area : TIT[ABA]) || 'Gestão') + ' · UTFalcon';
   if (ABA.startsWith('ar:') || ESPACOS_GESTAO[ABA]) return telaArea();
