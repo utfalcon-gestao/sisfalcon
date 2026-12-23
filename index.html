@@ -11,7 +11,7 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23E8710A'/%3E%3Cpath d='M12 45l15-27 8 14 6-9 11 22z' fill='%23fff'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" media="print" onload="this.media='all'">
 <link rel="preconnect" href="https://cdn.jsdelivr.net">
 <style>
 :root{--or:#E8710A;--ord:#B85408;--ink:#111827;--ink2:#374151;--mut:#6b7280;--line:#e5e7eb;--bg:#f5f6f8;--ok:#047857;--err:#b91c1c;--r:12px;--sh:0 1px 2px rgba(16,24,40,.05)}
@@ -1002,14 +1002,14 @@ let ANALISTAS = new Set();   // membros de TH liberados para analisar justificat
 /* ---------- Encerramento por inatividade ---------- */
 // Sem limite de tempo. Só pede login de novo se a página ficou parada (computador suspenso, aba congelada).
 const PAUSA_MAXIMA = 5 * 60 * 1000;
-let temporizadorInatividade = null;
+let temporizadorInatividade = null, ultimoSinal = 0;
 const sinal = () => sessionStorage.setItem('utf_vivo', Date.now());
 const ficouSuspensa = () => { const v = +sessionStorage.getItem('utf_vivo'); return v > 0 && Date.now() - v > PAUSA_MAXIMA; };
 const MSG_PAUSA = 'A página ficou suspensa. Entre novamente.';
 function registrarAtividade() {
-  if (!EU) return;
+  if (!EU || Date.now() - ultimoSinal < 5000) return;   // mexer o mouse não precisa gravar a cada pixel
   if (ficouSuspensa()) return encerrarPorInatividade(MSG_PAUSA);
-  sinal();
+  ultimoSinal = Date.now(); sinal();
 }
 function iniciarControleInatividade() {
   pararControleInatividade(); sinal();
@@ -1109,22 +1109,24 @@ async function iniciar() {
   const { data: s } = await sb.auth.getSession();
   if (!s.session) return telaLogin();
   if (ficouSuspensa()) { await sb.auth.signOut({ scope: 'local' }); return telaLogin(MSG_PAUSA); }
-  const { data: m, error } = await sb.from('membros').select('*').eq('id', s.session.user.id).maybeSingle();
+  // Tudo de uma vez: cada consulta em fila custava uma ida e volta ao servidor antes de a tela aparecer.
+  const uid = s.session.user.id;
+  const [{ data: m, error }, an, cg, a, , fo, rr] = await Promise.all([
+    sb.from('membros').select('*').eq('id', uid).maybeSingle(),
+    sb.from('justificativa_analistas').select('membro_id'),
+    sb.from('cargos').select('*'),
+    sb.from('areas').select('*').order('area'),
+    carregarTipos(),
+    sb.from('fotos').select('foto').eq('membro_id', uid).maybeSingle(),
+    sb.from('membros_privado').select('ra').eq('membro_id', uid).maybeSingle()]);
   if (error) throw error;
   if (!m || !m.ativo) { await sb.auth.signOut(); return telaLogin('Seu acesso não está ativo. Fale com a capitania.'); }
   EU = m;
-  const an = await sb.from('justificativa_analistas').select('membro_id');
   ANALISTAS = new Set((an.data || []).map(x => x.membro_id));
-  const [c, a, cs, , fo, rr] = await Promise.all([
-    sb.from('cargos').select('*').eq('nome', m.cargo).single(),
-    sb.from('areas').select('*').order('area'),
-    sb.from('cargos').select('nome'),
-    carregarTipos(),
-    sb.from('fotos').select('foto').eq('membro_id', m.id).maybeSingle(),
-    sb.from('membros_privado').select('ra').eq('membro_id', m.id).maybeSingle()]);
-  if (!c.data) throw (c.error || new Error('Cargo não encontrado.'));
-  CG = c.data; AREAS = a.data || []; CARGOS = (cs.data || []).map(x => x.nome);
-  FOTOS = {}; if (fo.data) FOTOS[EU.id] = fo.data.foto;
+  const cargo = (cg.data || []).find(x => x.nome === m.cargo);
+  if (!cargo) throw (cg.error || new Error('Cargo não encontrado.'));
+  CG = cargo; AREAS = a.data || []; CARGOS = (cg.data || []).map(x => x.nome);
+  FOTOS = {}; FOTOS_EM = 0; if (fo.data) FOTOS[EU.id] = fo.data.foto;
   EU.ra = rr.data && rr.data.ra ? rr.data.ra : '';
   iniciarControleInatividade();
   if (EU.deve_trocar_senha || !raNorm(EU.ra)) return telaTrocaObrigatoria();
@@ -1218,6 +1220,8 @@ const podeEditArea = a => a && a.interno
   ? podeVerEspacoInterno(a)
   : !!a && (ehCapitania(EU) || CG.alcance === 'Todos' || (CG.alcance === 'Gerência' && !!EU.gerencia && EU.gerencia === a.gerencia)
     || (!!EU.area && EU.area === a.area && (EU.cargo === 'Coordenador' || !!EU.edita_area)));
+// Checklist e Inventário estão em pausa. Para voltar a usar, troque para true.
+const CHECK_INV = false;
 const abas = () => {
   const base = [
     ['ini', 'Início', true, 'Meu espaço'],
@@ -1227,8 +1231,8 @@ const abas = () => {
     ['reun', podeNovoEvento() ? 'Novo evento' : 'Eventos', true, 'Equipe'],
     ['mem', 'Membros', true, 'Equipe'],
     ['com', 'Comunidade', true, 'Equipe'],
-    ['check', 'Checklist', true, 'Equipe'],
-    ['inv', 'Inventário', true, 'Equipe'],
+    ['check', 'Checklist', CHECK_INV, 'Equipe'],
+    ['inv', 'Inventário', CHECK_INV, 'Equipe'],
     ['docs', 'Documentos', true, 'Biblioteca'],
     ['cod', 'Códigos', true, 'Biblioteca'],
     ['quad', 'Visão dos quadros', quadrosDoPainelKanban().length > 0, CG.alcance === 'Todos' || ['Gerente', 'Coordenador'].includes(EU.cargo) ? 'Gestão' : 'Equipe'],
@@ -1313,6 +1317,26 @@ const htmlFixo = () => `<div class="fixo">
   <div class="lado"><div data-id="prox"><div class="wb"><section id="prox"></section></div></div><div class="bloco" id="b_pend"></div></div></div>`;
 
 /* ---------- Início ---------- */
+// O que o Início já carregou fica na memória: voltar para ele mostra tudo na hora e depois só atualiza.
+let INI = { de: null, blocos: {} }, MARCOS_P = null, MENC_P = null;
+function memoriaIni() {
+  if (INI.de !== EU.id) { INI = { de: EU.id, blocos: {} }; PRZ = []; ANIV = []; MARCOS_CAL = []; EVT = []; }
+  return INI;
+}
+// Dois pedidos iguais ao mesmo tempo viram um só.
+const EM_VOO = {};
+const junto = (chave, fn) => EM_VOO[chave] || (EM_VOO[chave] = Promise.resolve(fn()).finally(() => delete EM_VOO[chave]));
+const lerReunioes = () => junto('reunioes', () => sb.rpc('reunioes_lista'));
+// As fotos são o que mais pesa: baixa todas no máximo a cada 10 minutos, não a cada troca de tela.
+let FOTOS_EM = 0;
+function carregarFotos() {
+  if (Date.now() - FOTOS_EM < 600000) return Promise.resolve();
+  return junto('fotos', () => sb.from('fotos').select('membro_id,foto').then(r => {
+    if (r.error) return;
+    (r.data || []).forEach(x => { FOTOS[x.membro_id] = x.foto; });
+    FOTOS_EM = Date.now();
+  }));
+}
 let CAL = new Date(), EVT = [], COR = {}, ALVO = '', AGERR = '', PRZ = [], PRZ_VER = true;
 const isoDe = d => new Date(d).toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
 const corArea = a => { a = a || ''; const i = AREAS.findIndex(x => x.area === a); return ['#2563eb', '#059669', '#db2777', '#d97706', '#7c3aed', '#0891b2', '#dc2626', '#65a30d'][(i < 0 ? a.length : i) % 8]; };
@@ -1354,43 +1378,57 @@ async function telaIni() {
   const alvo = $('ct');   // cada troca de aba cria um #ct novo
   const h = new Date(), dt = h.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
   const qr = ULT ? caixaRes(ULT) : ''; ULT = null;
+  const mem = memoriaIni(), antes = mem.blocos;
   alvo.innerHTML = `<div class="hero">${avatar(EU.nome, 56, FOTOS[EU.id])}<div><b class="hi">Olá, ${esc(EU.nome.split(' ')[0])}. Vamos trabalhar?</b>
-    <span class="meta">${esc(dt.charAt(0).toUpperCase() + dt.slice(1))} · ${esc(nomeCargo(EU))}${lugar(EU) ? ' · ' + esc(lugar(EU)) : ''}</span><button class="sino" onclick="verAvisos()">🔔 Notificações</button></div><div class="hs"><span id="h_freq">${'<span class="hn"></span>'.repeat(4)}</span><span id="h_tar"><span class="ht"></span></span></div>${passaro('hp')}</div>
-    ${qr}<div class="bloco" id="b_reun"></div>${htmlFixo()}<div id="kextra" class="jan"></div><div id="kform" class="jan"></div>`;
+    <span class="meta">${esc(dt.charAt(0).toUpperCase() + dt.slice(1))} · ${esc(nomeCargo(EU))}${lugar(EU) ? ' · ' + esc(lugar(EU)) : ''}</span><button class="sino" onclick="verAvisos()">🔔 Notificações</button></div><div class="hs"><span id="h_freq">${antes.h_freq ?? '<span class="hn"></span>'.repeat(4)}</span><span id="h_tar">${antes.h_tar ?? '<span class="ht"></span>'}</span></div>${passaro('hp')}</div>
+    ${qr}<div class="bloco" id="b_reun">${antes.b_reun || ''}</div>${htmlFixo()}<div id="kextra" class="jan"></div><div id="kform" class="jan"></div>`;
+  $('b_pend').innerHTML = antes.b_pend || '';
 
   ALVO = '';
   const chave = 'agenda:' + EU.id;
   let salvo = null;
   try { salvo = JSON.parse(localStorage.getItem(chave)); } catch (e) {}
   // A agenda do Google só tem os eventos gerais; os de área e gerência vêm da lista de reuniões.
-  let agendaEv = [], reunEv = [];
+  let agendaEv = mem.agenda || (Array.isArray(salvo) ? salvo : null), reunEv = mem.reun || [];
   const juntar = () => {
-    const chaveDe = e => e.data + '|' + chaveAtv(e), ja = new Set(agendaEv.map(chaveDe));
-    EVT = [...agendaEv, ...reunEv.filter(e => !ja.has(chaveDe(e)))].sort((a, b) => (a.data + hh(a)).localeCompare(b.data + hh(b)));
+    if (!alvo.isConnected) return;
+    const chaveDe = e => e.data + '|' + chaveAtv(e), ja = new Set((agendaEv || []).map(chaveDe));
+    EVT = [...(agendaEv || []), ...reunEv.filter(e => !ja.has(chaveDe(e)))].sort((a, b) => (a.data + hh(a)).localeCompare(b.data + hh(b)));
     COR = {}; EVT.forEach(corDe); desenharCal();
   };
-  const usar = ev => { agendaEv = ev; juntar(); };
   AGERR = '';
-  if (Array.isArray(salvo)) usar(salvo);
+  if (agendaEv) juntar();
   else { $('cal').innerHTML = '<span class="sk alto"></span>'; $('prox').innerHTML = '<h3>Próximas atividades</h3><span class="sk"></span>'; }
-  PRZ = [];
-  sb.rpc('aniversariantes').then(r => { if (!alvo.isConnected) return; if (r.error) return console.error('Aniversários:', r.error); ANIV = r.data || []; desenharCal(); });
-  sb.rpc('reunioes_lista').then(r => {
-    if (!alvo.isConnected || r.error) return;
-    reunEv = (r.data || []).filter(x => x.aplica).map(x => ({ data: String(x.data), hora: x.hora, titulo: x.titulo, escopo: nomeEscopo(x.escopo) }));
-    juntar();
-  });
-  carregarPrazos().then(l => { if (alvo.isConnected) { PRZ = l; desenharCal(); } })
-    .catch(e => { if (alvo.isConnected) nota('gerr', 'Não consegui carregar os prazos: ' + msg(e)); });
-  const agenda = lerAgenda().then(ev => {
-    try { localStorage.setItem(chave, JSON.stringify(ev)); } catch (e) {}
-    if (alvo.isConnected) { AGERR = ''; usar(ev); }
-  }).catch(e => { if (alvo.isConnected && !Array.isArray(salvo)) { AGERR = msg(e); usar([]); } });
 
-  const por = (id, fn) => fn().then(html => { if (alvo.isConnected) $(id).innerHTML = html; })
+  // Dados do banco: chegam quase juntos, então o calendário é redesenhado uma vez só.
+  const aniv = sb.rpc('aniversariantes').then(r => { if (r.error) return console.error('Aniversários:', r.error); ANIV = r.data || []; });
+  const reun = lerReunioes().then(r => {
+    if (r.error) return;
+    reunEv = mem.reun = (r.data || []).filter(x => x.aplica).map(x => ({ data: String(x.data), hora: x.hora, titulo: x.titulo, escopo: nomeEscopo(x.escopo) }));
+  });
+  const prazos = carregarPrazos().then(l => { if (alvo.isConnected) PRZ = l; })
+    .catch(e => { if (alvo.isConnected) nota('gerr', 'Não consegui carregar os prazos: ' + msg(e)); });
+  const doBanco = Promise.allSettled([aniv, reun, prazos, MARCOS_P]).then(juntar);
+
+  // A agenda do Google é a consulta mais lenta: só é pedida de novo depois de 2 minutos.
+  const agenda = mem.agenda && Date.now() - mem.agendaEm < 120000 ? Promise.resolve() : lerAgenda().then(ev => {
+    try { localStorage.setItem(chave, JSON.stringify(ev)); } catch (e) {}
+    const mudou = JSON.stringify(ev) !== JSON.stringify(agendaEv);
+    mem.agenda = ev; mem.agendaEm = Date.now();
+    if (alvo.isConnected) { AGERR = ''; agendaEv = ev; if (mudou) juntar(); }
+  }).catch(e => { if (alvo.isConnected && !agendaEv) { AGERR = msg(e); agendaEv = []; juntar(); } });
+
+  const por = (id, fn) => fn().then(html => { if (alvo.isConnected) { antes[id] = html; $(id).innerHTML = html; } })
     .catch(e => { if (alvo.isConnected) $(id).innerHTML = id.startsWith('h_') ? '' : `<section><p class="err">Não consegui carregar este bloco: ${esc(msg(e))}</p></section>`;
       if (id.startsWith('h_')) nota('gerr', 'Não consegui carregar seus números: ' + msg(e)); });
-  await Promise.all([agenda, por('b_reun', iniReunioes), por('h_freq', iniFrequencia), por('h_tar', iniTarefas), por('b_pend', iniPendencias)]);
+  // Na primeira vez, o calendário só aparece depois dos avisos que ficam acima dele, para nada pular de lugar.
+  const primeira = !('b_reun' in antes), fixo = alvo.querySelector('.fixo');
+  const reunAberta = por('b_reun', iniReunioes);
+  if (primeira) {
+    fixo.style.visibility = 'hidden';
+    Promise.race([Promise.allSettled([reunAberta, MENC_P]), new Promise(f => setTimeout(f, 2000))]).then(() => { fixo.style.visibility = ''; });
+  }
+  await Promise.all([doBanco, agenda, reunAberta, por('h_freq', iniFrequencia), por('h_tar', iniTarefas), por('b_pend', iniPendencias)]);
 }
 
 // Feriados e datas da equipe, calculados para qualquer ano (as móveis partem da Páscoa).
@@ -1517,7 +1555,8 @@ const optsFiltro = () => {
 async function telaMem() {
   const alvo = $('ct');
   // Lista aberta a todos (só dados públicos da equipe) + dados completos quando o cargo permite.
-  const [dr, cm] = await Promise.all([sb.rpc('diretorio'), sb.from('membros').select('id,numero,nome,email,cargo,gerencia,area,ativo,entrada,edita_area').order('numero')]);
+  const [dr, cm, t] = await Promise.all([sb.rpc('diretorio'), sb.from('membros').select('id,numero,nome,email,cargo,gerencia,area,ativo,entrada,edita_area').order('numero'),
+    CG.dados_pessoais ? sb.from('membros_privado').select('membro_id,telefone') : { data: [] }, carregarFotos()]);
   if (!alvo.isConnected) return;
   if (dr.error) return nota('gerr', dr.error.message);
   const cheio = {}; (cm.data || []).forEach(x => { cheio[x.id] = x; });
@@ -1525,10 +1564,7 @@ async function telaMem() {
   MEMBROS = (dr.data || []).map(d => { if (d.telefone) TEL[d.id] = d.telefone; return Object.assign({ ativo: true, edita_area: false }, d, cheio[d.id] || {}); });
   (cm.data || []).forEach(x => { if (!MEMBROS.some(m => m.id === x.id)) MEMBROS.push(x); });   // inativos que o cargo enxerga
   MEMBROS.sort((a, b) => a.numero - b.numero);
-  if (CG.dados_pessoais) { const t = await sb.from('membros_privado').select('membro_id,telefone'); (t.data || []).forEach(x => { TEL[x.membro_id] = x.telefone; }); }
-  const fo = await sb.from('fotos').select('membro_id,foto');
-  (fo.data || []).forEach(x => { FOTOS[x.membro_id] = x.foto; });
-  if (!alvo.isConnected) return;
+  (t.data || []).forEach(x => { TEL[x.membro_id] = x.telefone; });
   desenharMem();
 }
 
@@ -1813,7 +1849,7 @@ async function blocoProdutividadeGerencia() {
 
 // Blocos do Início. Cada um busca só o que precisa, todos ao mesmo tempo.
 async function iniReunioes() {
-  const rl = await sb.rpc('reunioes_lista');
+  const rl = await lerReunioes();
   if (rl.error) throw rl.error;
   const hj = hojeIso(), de = isoMenos(7);
   return (rl.data || []).filter(r => r.status === 'Aberta' && r.aplica && r.data <= hj && r.data >= de).map(r => `<div class="banner"><div><b>${esc(r.titulo)}</b><div class="meta">Reunião aberta · ${esc(r.escopo)} · ${dataBr(r.data)}${r.hora ? ' às ' + esc(hr(r.hora)) : ''}</div></div>
@@ -1835,6 +1871,7 @@ async function iniFrequencia() {
     + numero(semJus, semJus === 1 ? 'falta sem just.' : 'faltas sem just.', 'j', 'falt');
 }
 async function iniTarefas() {
+  const pRep = sb.from('kanban_reprovacoes').select('id').eq('membro_id', EU.id).then(r => r);   // vai junto, sem esperar na fila
   const tr = await sb.from('kanban_cartoes').select('id,status,prazo_em')
     .eq('tipo', 'tarefas').or(`responsavel.eq.${EU.id},participantes.cs.{${EU.id}}`).is('arquivado_em', null).eq('modelo', false);
   if (tr.error) throw tr.error;
@@ -1846,7 +1883,7 @@ async function iniTarefas() {
   const hist = abertas.length ? await sb.from('kanban_atividades').select('cartao_id,acao,criado_em').in('cartao_id', abertas).order('criado_em', { ascending: false }) : {};
   const vistos = new Set();   // vale o último passo da conclusão de cada tarefa
   const devolvidas = (hist.data || []).filter(h => /conclu/.test(h.acao) && !vistos.has(h.cartao_id) && vistos.add(h.cartao_id) && h.acao === 'conclusao_devolvida').length;
-  const reprovadas = (await sb.from('kanban_reprovacoes').select('id').eq('membro_id', EU.id)).data?.length || 0;
+  const reprovadas = (await pRep).data?.length || 0;
   const st = (n, nome, cls) => `<span class="st ${n ? cls : 'zero'}"><b>${n}</b>${nome}</span>`;
   return `<button class="ht" onclick="irPara('tar')"><span class="ht-e"><span class="ht-l"><b>Minhas tarefas</b><em>${total - feitas} em aberto</em></span>
     <span class="ht-p"><span class="kprog"><i style="width:${pct}%"></i></span>${pct}%</span></span>
@@ -2073,10 +2110,9 @@ const itemFreq = m => { const s = statFreq(m); return `<div class="fi"><div>${av
   <span class="tag ${tagNivel(s.nivel)}">${esc(s.faixa)}</span></div>`; };
 async function telaFreq() {
   const alvo = $('ct');
-  const [fl, fo] = await Promise.all([sb.rpc('frequencia_lista'), sb.from('fotos').select('membro_id,foto')]);
+  const [fl] = await Promise.all([sb.rpc('frequencia_lista'), carregarFotos()]);
   if (!alvo.isConnected) return;
   if (fl.error) return nota('gerr', fl.error.message);
-  (fo.data || []).forEach(x => { FOTOS[x.membro_id] = x.foto; });
   const g = {}; (fl.data || []).filter(m => ehCapitania(EU) || (EU.cargo === 'Gerente' ? m.gerencia === EU.gerencia : m.area === EU.area)).forEach(m => (g[grupoDe(m)] = g[grupoDe(m)] || []).push(m));
   const chaves = Object.keys(g).sort((a, b) => a === 'Gestão' ? -1 : b === 'Gestão' ? 1 : a.localeCompare(b, 'pt-BR'));
   $('ct').innerHTML = `<section><h3>Faixas de frequência</h3>${FAIXAS.map(f => `<div class="top" style="margin-top:8px"><span class="tag n${f.nivel}">${esc(f.rotulo)}</span><span class="meta">${f.min}% ou mais nos últimos ${f.meses} meses</span></div>`).join('')}</section>`
@@ -3986,7 +4022,7 @@ async function telaCom(editar) {
       <input id="cm_f" type="file" accept="image/*" multiple hidden onchange="comEscolher(this)">
       <button class="tpost" id="cm_pb" onclick="comPublicar()" disabled>Publicar</button></div></div></div>
     <div id="cm_feed"></div><div id="cm_mais"></div></div>${comLateral()}</div>`;
-  try { const fo = await sb.from('fotos').select('membro_id,foto'); (fo.data || []).forEach(x => { FOTOS[x.membro_id] = x.foto; }); } catch (e) {}
+  try { await carregarFotos(); } catch (e) {}
   if (!$('cm_feed')) return;
   comCarregar(true);
 }
@@ -4314,7 +4350,10 @@ function calAbrir(d = 0) {
 }
 let qEspera;
 sb.channel('quadros')
-  .on('postgres_changes', { event: '*', schema: 'public', table: 'kanban_cartoes' }, () => {
+  .on('postgres_changes', { event: '*', schema: 'public', table: 'kanban_cartoes' }, p => {
+    // Mudança em cartão de outra área não precisa recarregar o quadro que está aberto.
+    const n = p?.new;
+    if (n?.area && areaAtual() && n.area !== areaAtual().area && !QCAR.some(c => c.id === n.id)) return;
     clearTimeout(qEspera);
     const atualizar = () => {
       if (!($('kb') || $('kbm')) || document.querySelector('.jan:not(:empty), dialog[open]')) return;
@@ -4379,11 +4418,19 @@ comsCarregar = async function (id) {
   t.insertAdjacentHTML('beforebegin', `<select id="kcit" aria-label="Citar alguém" style="margin-bottom:8px" onchange="if(this.value){$('kcom_t').value+='@'+this.value+' ';this.value=''}"><option value="">Citar alguém…</option>${QDIR.map(m => `<option>${esc(m.nome)}</option>`).join('')}</select>`);
 };
 telaIni = async function () {
-  await iniBase();
-  const r = await sb.from('kanban_comentarios').select('texto,criado_em,kanban_cartoes(titulo,area)').contains('mencionados', [EU.id]).gte('criado_em', new Date(Date.now() - 14 * 864e5).toISOString()).order('criado_em', { ascending: false }).limit(5);
-  if (ABA !== 'ini' || !r.data?.length || $('kmenc')) return;
-  const heroi = $('ct').querySelector('.hero');
-  (heroi || $('ct')).insertAdjacentHTML(heroi ? 'afterend' : 'afterbegin', `<section id="kmenc"><h3>Citaram você</h3>${r.data.map(c => `<div class="item"><div class="top"><span><b>${esc(c.kanban_cartoes?.titulo || 'Cartão')}</b><br><span class="meta">${esc(kanbanPrazoBr(c.criado_em))}</span></span>${AREAS.some(a => a.area === c.kanban_cartoes?.area && podeVerArea(a)) ? `<button class="sm sec" onclick="irPara('ar:${AREAS.findIndex(a => a.area === c.kanban_cartoes.area)}')">Abrir quadro</button>` : ''}</div><div class="txt">${esc(c.texto)}</div></div>`).join('')}</section>`);
+  const alvo = $('ct'), mem = memoriaIni();
+  const pintar = lista => {
+    if (!alvo.isConnected) return;
+    $('kmenc')?.remove();
+    if (!lista.length) return;
+    const heroi = $('ct').querySelector('.hero');
+    (heroi || $('ct')).insertAdjacentHTML(heroi ? 'afterend' : 'afterbegin', `<section id="kmenc"><h3>Citaram você</h3>${lista.map(c => `<div class="item"><div class="top"><span><b>${esc(c.kanban_cartoes?.titulo || 'Cartão')}</b><br><span class="meta">${esc(kanbanPrazoBr(c.criado_em))}</span></span>${AREAS.some(a => a.area === c.kanban_cartoes?.area && podeVerArea(a)) ? `<button class="sm sec" onclick="irPara('ar:${AREAS.findIndex(a => a.area === c.kanban_cartoes.area)}')">Abrir quadro</button>` : ''}</div><div class="txt">${esc(c.texto)}</div></div>`).join('')}</section>`);
+  };
+  MENC_P = sb.from('kanban_comentarios').select('texto,criado_em,kanban_cartoes(titulo,area)').contains('mencionados', [EU.id]).gte('criado_em', new Date(Date.now() - 14 * 864e5).toISOString()).order('criado_em', { ascending: false }).limit(5)
+    .then(r => { if (!r.error) pintar(mem.menc = r.data || []); });
+  const feito = iniBase();
+  if (mem.menc) pintar(mem.menc);
+  await Promise.all([feito, MENC_P]);
 };
 /* ---------- Quadros: arrastar colunas, modelos, repetição e linha do tempo ---------- */
 let QMOD = [], qSemMod = null;
@@ -4707,7 +4754,6 @@ sb.auth.onAuthStateChange(ev => {
 addEventListener('unhandledrejection', e => { console.error(e.reason); telaTravada(); });
 addEventListener('online', () => aviso('Conexão restabelecida.'));
 addEventListener('offline', () => aviso('Você está sem internet. As alterações só são salvas quando a conexão voltar.', true));
-addEventListener('online', () => aviso('Conexão restabelecida.'));
 // Clique duplo não pode gravar a mesma coisa duas vezes.
 const umaVez = fn => { let rodando = false; return async function (...a) { if (rodando) return; rodando = true; try { return await fn.apply(this, a); } finally { rodando = false; } }; };
 addDoc = umaVez(addDoc); addCod = umaVez(addCod); salvarConta = umaVez(salvarConta); trocar = umaVez(trocar);
@@ -5025,11 +5071,12 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 
 /* aviso sem repetição chega também a quem já está com o site aberto, sem interromper quem está digitando */
 REPETE.nunca = 'Não repetir (envia na hora)';
+let avisosEm = 0;
 const olharAvisos = () => {
-  if (!EU || TRAVADO || document.hidden || /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName) || document.querySelector('.jan section')) return;
-  conferirAvisos();
+  if (!EU || TRAVADO || document.hidden || Date.now() - avisosEm < 60000 || /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName) || document.querySelector('.jan section')) return;
+  avisosEm = Date.now(); conferirAvisos();
 };
-setInterval(olharAvisos, 60000);
+setInterval(olharAvisos, 180000);
 document.addEventListener('visibilitychange', olharAvisos);
 
 /* ferramentas em colunas, com link de cadastro e solicitações */
@@ -5174,30 +5221,42 @@ function verCron() {
 }
 const iniSemCron = telaIni;
 telaIni = async function () {
-  const alvo = $('ct');
+  const alvo = $('ct'), mem = memoriaIni();
+  MARCOS_P = lerMarcos().then(r => {
+    if (r.error) return console.error('Marcos:', r.error);
+    mem.marcos = (r.data || []).filter(x => x.publicado);
+    MARCOS_CAL = mem.marcos.map(x => ({ data: x.data, titulo: '🏁 ' + x.titulo, escopo: 'Marcos da equipe', cor: '#c2570c' }));
+    gravarLocal('marco', { tem: mem.marcos.some(x => x.data >= hojeLocal()) });
+  });
   const feito = iniSemCron();
-  const r = await lerMarcos();
-  const hs = alvo.querySelector('.hs'), lista = (r.data || []).filter(x => x.publicado), proximos = lista.filter(x => x.data >= hojeLocal()), prox = proximos[0];
-  MARCOS_CAL = lista.map(x => ({ data: x.data, titulo: '🏁 ' + x.titulo, escopo: 'Marcos da equipe', cor: '#c2570c' }));
-  if (alvo.isConnected && $('cal') && !$('cal').querySelector('.sk')) desenharCal();
-  if (hs && prox) {
-    MARCOS = lista;
+  // O cartão do próximo marco já nasce no lugar, para os outros blocos não mudarem de posição depois.
+  const hs = alvo.querySelector('.hs');
+  let card = null, proximos = [], k = 0;
+  const reservar = () => {
+    if (card || !hs) return;
     hs.classList.add('com-cron');
     hs.insertAdjacentHTML('beforeend', '<button class="hcron" onclick="verCron()"></button>');
-    const card = hs.lastElementChild;
-    let k = 0;
-    const mostrar = () => {
-      const x = proximos[k], n = Math.round((new Date(x.data) - new Date(hojeLocal())) / 864e5);
-      card.innerHTML = `<div class="hc-in"><span class="hc-t">${esc(x.titulo)}</span><b>${n ? `${n} <small>${n === 1 ? 'dia' : 'dias'}</small>` : 'É hoje'}</b><em>${diaBr(x.data)}</em></div>${proximos.length > 1 ? `<i class="hc-p">${proximos.map((_, q) => `<u class="${q === k ? 'on' : ''}"></u>`).join('')}</i>` : ''}`;
-    };
-    mostrar();
-    if (proximos.length > 1) {
-      const giro = setInterval(() => {
-        if (!card.isConnected) return clearInterval(giro);   // saiu do Início: o relógio para
-        if (document.hidden || card.matches(':hover')) return;
-        k = (k + 1) % proximos.length; mostrar();
-      }, 4000);
-    }
+    card = hs.lastElementChild;
+  };
+  const mostrar = () => {
+    k %= proximos.length;
+    const x = proximos[k], n = Math.round((new Date(x.data) - new Date(hojeLocal())) / 864e5);
+    card.innerHTML = `<div class="hc-in"><span class="hc-t">${esc(x.titulo)}</span><b>${n ? `${n} <small>${n === 1 ? 'dia' : 'dias'}</small>` : 'É hoje'}</b><em>${diaBr(x.data)}</em></div>${proximos.length > 1 ? `<i class="hc-p">${proximos.map((_, q) => `<u class="${q === k ? 'on' : ''}"></u>`).join('')}</i>` : ''}`;
+  };
+  const pintar = () => {
+    proximos = (mem.marcos || []).filter(x => x.data >= hojeLocal());
+    if (!proximos.length) { if (card) { card.remove(); card = null; hs.classList.remove('com-cron'); } return; }
+    MARCOS = mem.marcos; reservar(); if (card) mostrar();
+  };
+  if (mem.marcos) pintar(); else if (lerLocal('marco').tem !== false) reservar();
+  await MARCOS_P;
+  if (alvo.isConnected) pintar();
+  if (card && proximos.length > 1) {
+    const giro = setInterval(() => {
+      if (!card || !card.isConnected) return clearInterval(giro);   // saiu do Início: o relógio para
+      if (document.hidden || card.matches(':hover')) return;
+      k++; mostrar();
+    }, 4000);
   }
   await feito;
 };
