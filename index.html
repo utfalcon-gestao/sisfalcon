@@ -2239,6 +2239,9 @@ async function excluirReun(id) {
 }
 
 /* ---------- Novo evento ---------- */
+// Envio ao Google Agenda e criação de Meet: a função "reuniao-google" ainda não existe (falta autorização do Google).
+// Quando ela for publicada, troque para true.
+const GOOGLE_EVENTOS = false;
 const CATEGORIAS = ['Reunião', 'Festa', 'Confraternização', 'Imersão', 'Capacitação', 'Outro evento'];
 function ajustaCat() { const c = $('nc'); if (c) $('ncp').checked = c.value === 'Reunião'; }
 function escoposPermitidos() {
@@ -2251,7 +2254,7 @@ const nomeEscopo = e => e === 'Projetos' ? 'Gerência de Projetos' : e === 'Admi
 const rotuloEscopo = e => e === 'Geral' ? 'Geral (todos os membros)' : e === 'Gestão' ? 'Gestão (capitão, vice e gerentes)' : e === 'Coordenadores' ? 'Coordenadores (Projetos e Administrativo)' : nomeEscopo(e);
 function telaNova() {
   const d = new Date(Date.now() - 3 * 3600000), horaPadrao = String(d.getUTCHours()).padStart(2, '0') + ':' + String(Math.floor(d.getUTCMinutes() / 15) * 15).padStart(2, '0');
-  $('ct').innerHTML = `<section><h3>Novo evento</h3><p class="meta">O evento abre para confirmação de presença. Se a caixa "Conta na frequência" estiver marcada, ao encerrá-lo ele entra no cálculo da frequência. Evento do tipo Geral também vai para o Google Agenda.</p>
+  $('ct').innerHTML = `<section><h3>Novo evento</h3><p class="meta">O evento abre para confirmação de presença. Se a caixa "Conta na frequência" estiver marcada, ao encerrá-lo ele entra no cálculo da frequência.${GOOGLE_EVENTOS ? ' Evento do tipo Geral também vai para o Google Agenda.' : ''}</p>
     <label for="nc">O que é</label><select id="nc" onchange="ajustaCat()">${CATEGORIAS.map(c => `<option>${esc(c)}</option>`).join('')}</select>
     <label for="nt">Título</label><input id="nt" maxlength="120" placeholder="Ex.: Reunião geral de dezembro ou Confraternização de fim de ano">
     <div class="grid2"><div><label for="ne">Para quem</label><select id="ne" onchange="ajustaGG()">${escoposPermitidos().map(e => `<option value="${esc(e)}">${esc(rotuloEscopo(e))}</option>`).join('')}</select></div>
@@ -2267,12 +2270,12 @@ function telaNova() {
 }
 // Hora de fim e Meet automático só existem para reunião Geral (a que vai para o Google Agenda).
 function ajustaGG() {
-  const g = $('ne').value === 'Geral';
+  const g = GOOGLE_EVENTOS && $('ne').value === 'Geral';
   $('wf').style.display = $('wg').style.display = g ? '' : 'none';
   $('wl').style.display = g && $('ng').checked ? 'none' : '';
 }
 async function criarReun() {
-  const t = $('nt').value.trim(), geral = $('ne').value === 'Geral', fim = $('nf').value, meet = geral && $('ng').checked, desc = $('nx').value;
+  const t = $('nt').value.trim(), geral = GOOGLE_EVENTOS && $('ne').value === 'Geral', fim = $('nf').value, meet = geral && $('ng').checked, desc = $('nx').value;
   if (t.length < 3) return nota('nm', 'Informe o título.');
   if (!$('nd').value || !$('nh').value) return nota('nm', 'Informe data e hora.');
   if (geral && fim && fim <= $('nh').value) return nota('nm', 'A hora de fim precisa ser depois da hora de início.');
