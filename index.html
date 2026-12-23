@@ -3812,6 +3812,7 @@ function editarFormularioCartao(id, col) {
     return `${m.nome}${origem !== areaAtual()?.area ? ' · ' + origem : ''}`;
   };
   QF = { id: id || null, col: x.coluna_id, tipoOriginal: tipo, responsavelSelecionado: x.responsavel || '', prazoSelecionado: kanbanDateTimeInput(x.prazo_em), incluirOutrasAreas: incluirOutrasAreasInicial, prioridadeSelecionada: prioridadeKanban(x.prioridade), etiquetasSelecionadas: QCAR_ETQ.filter(e => e.cartao_id === x.id).map(e => e.etiqueta_id) };
+  QF.etiquetasIniciais = [...QF.etiquetasSelecionadas];
   const listaResponsaveisInicial = responsaveis.filter(m => areaAtual()?.interno || QF.incluirOutrasAreas || m.area === areaAtual()?.area);
   const htmlResponsavel = responsavel => anotacao
     ? '<label>Responsável</label><p class="meta">Não se aplica a anotações.</p>'
@@ -3830,6 +3831,7 @@ function editarFormularioCartao(id, col) {
       <div id="kq_responsavel_wrap">${htmlResponsavel(x.responsavel)}</div>
       <div><label for="kq_c">Coluna</label><select id="kq_c" ${dis} onchange="kanbanAtualizarEditorDestino()">${QCOL.map(c => `<option value="${c.id}" ${c.id === x.coluna_id ? 'selected' : ''}>${esc(c.nome)} · ${c.tipo === 'anotacoes' ? 'Anotações' : 'Tarefas'}</option>`).join('')}</select></div>
     </div>
+    ${QETQ.length ? `<label>Etiquetas</label><div id="kq_etiquetas_wrap" style="display:flex;flex-wrap:wrap;gap:4px 14px">${QETQ.map(e => `<label class="chk"><input type="checkbox" value="${e.id}" ${QF.etiquetasSelecionadas.includes(e.id) ? 'checked' : ''} ${dis}> <span class="ketq" style="--ketq-cor:${esc(e.cor)}"><i class="ketq-dot"></i>${esc(e.nome)}</span></label>`).join('')}</div>` : ''}
     <p class="err" id="kq_e"></p><div class="acts">${ed ? '<button class="sm" onclick="salvarCartao(this)">' + (id ? 'Salvar alterações' : 'Criar') + '</button>' : ''}${ed && id ? '<button class="sm bad" onclick="excluirCartao()">Excluir cartão</button>' : ''}<button class="sm sec" onclick="QF=null;$('kform').innerHTML=''">Cancelar</button></div>
   </section>`;
   $('kform').scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -4014,7 +4016,10 @@ async function salvarCartao(b) {
       cartaoId = r.data.id;
       const extras = parts.filter(p => p !== dados.responsavel);
       if (extras.length) {
-        const rp = await sb.from('kanban_cartoes').update({ participantes: extras }).eq('id', cartaoId);
+        // uma automação pode ter acabado de adicionar alguém: junta em vez de sobrescrever
+        const ja = await sb.from('kanban_cartoes').select('participantes').eq('id', cartaoId).single();
+        const todos = [...new Set([...extras, ...(ja.data?.participantes || [])])].filter(p => p !== dados.responsavel);
+        const rp = await sb.from('kanban_cartoes').update({ participantes: todos }).eq('id', cartaoId);
         if (rp.error) nota('gerr', 'O cartão foi criado, mas sem os outros responsáveis: ' + msg(rp.error));
       }
       const comentario = $('kq_com')?.value.trim();
@@ -4029,10 +4034,18 @@ async function salvarCartao(b) {
     }
   }
 
-  const rt = await sb.rpc('kanban_atualizar_etiquetas_cartao', { p_cartao: cartaoId, p_etiquetas: etiquetas });
-  if (rt.error) {
-    QF = null; await telaArea();
-    return nota('gerr', 'O cartão foi salvo, mas não consegui atualizar as etiquetas: ' + msg(rt.error));
+  // Só grava o que a pessoa mudou, para não apagar etiquetas colocadas por automação.
+  const iniciais = QF.etiquetasIniciais || [];
+  const tiradas = iniciais.filter(id => !etiquetas.includes(id));
+  const postas = mudouTipo ? etiquetas : etiquetas.filter(id => !iniciais.includes(id));
+  if (tiradas.length || postas.length) {
+    const ja = await sb.from('kanban_cartao_etiquetas').select('etiqueta_id').eq('cartao_id', cartaoId);
+    const atuais = (ja.data || []).map(e => e.etiqueta_id).filter(id => !tiradas.includes(id));
+    const rt = ja.error ? ja : await sb.rpc('kanban_atualizar_etiquetas_cartao', { p_cartao: cartaoId, p_etiquetas: [...new Set([...postas, ...atuais])].slice(0, 10) });
+    if (rt.error) {
+      QF = null; await telaArea();
+      return nota('gerr', 'O cartão foi salvo, mas não consegui atualizar as etiquetas: ' + msg(rt.error));
+    }
   }
   QF = null; await telaArea();
 }
@@ -6382,7 +6395,7 @@ async function regrasAbrir() {
   const r = await sb.from('kanban_regras').select('*').eq('area', ARA).order('criado_em');
   if (r.error) return nota('gerr', 'Não consegui abrir as automações: ' + msg(r.error));
   const sel = (id, mapa, q) => `<select id="${id}" onchange="regraValor('${q}')">${Object.entries(mapa).map(([k, n]) => `<option value="${k}">${n}</option>`).join('')}</select>`;
-  $('kextra').innerHTML = `<section><h3>Automações deste quadro</h3>${r.data.map(x => `<p>Quando ${esc(frase(x.gatilho, x.gatilho_valor, GATILHOS))}, ${esc(frase(x.acao, x.acao_valor, ACOES))}. ${x.ativa ? '' : '<b>(pausada)</b>'} <button class="sm sec" onclick="regraMudar('${x.id}',{ativa:${!x.ativa}})">${x.ativa ? 'Pausar' : 'Ativar'}</button> <button class="sm sec" onclick="regraMudar('${x.id}')">Excluir</button></p>`).join('') || '<p class="meta">Nenhuma regra ainda.</p>'}
+  $('kextra').innerHTML = `<section><h3>Automações deste quadro</h3>${r.data.map(x => `<p>Quando ${esc(frase(x.gatilho, x.gatilho_valor, GATILHOS))}, ${esc(frase(x.acao, x.acao_valor, ACOES))}. ${x.ativa ? '' : '<b>(pausada)</b>'} <button class="sm sec" onclick="regraMudar('${x.id}',{ativa:${!x.ativa}})">${x.ativa ? 'Pausar' : 'Ativar'}</button> <button class="sm sec" onclick="regraMudar('${x.id}')">Excluir</button>${x.ultimo_erro ? `<br><span class="err">Falhou em ${esc(kanbanPrazoBr(x.erro_em))}: ${esc(x.ultimo_erro)}</span>` : ''}</p>`).join('') || '<p class="meta">Nenhuma regra ainda.</p>'}
     <label>Quando</label>${sel('rg_g', GATILHOS, 'g')}<select id="rg_gv" aria-label="Qual"></select><label>Então</label>${sel('rg_a', ACOES, 'a')}<select id="rg_av" aria-label="Qual"></select>
     <p><button onclick="regraCriar()">Criar regra</button> <button class="sec" onclick="$('kextra').innerHTML=''">Fechar</button></p></section>`;
   regraValor('g'); regraValor('a');
