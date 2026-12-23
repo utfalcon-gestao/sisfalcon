@@ -1000,7 +1000,7 @@ const ICO = {
 };
 const ICONE_AREA = [[/aero/, 'asa'], [/el[eé]tr|eletr/, 'raio'], [/estrut/, 'estrutura'], [/market|comunica|m[ií]dia/, 'megafone'], [/financ|patroc|capta/, 'moeda'], [/desempenho|est[aá]bil|controle/, 'medidor'], [/carga|mec[aâ]n|manufat|constru/, 'engrenagem']];
 function iconeDe(a) {
-  if (a[0] === 'reun') return podeNovoEvento() ? 'maisEvento' : 'agenda';
+  if (a[0] === 'reun') return 'agenda';
   if (!a[0].startsWith('ar:')) return a[0];
   // cada área recebe o ícone do seu nome; sem correspondência (ou repetido), o próximo livre
   const usados = [], pool = ['camadas', 'alvo', 'engrenagem', 'medidor', 'estrutura', 'asa', 'raio', 'megafone', 'moeda'];
@@ -1278,7 +1278,8 @@ const abas = () => {
     ['tar', 'Minhas tarefas', true, 'Meu espaço'],
     ['falt', 'Minha frequência', true, 'Meu espaço'],
     ['traj', 'Minha trajetória', true, 'Meu espaço'],
-    ['reun', podeNovoEvento() ? 'Novo evento' : 'Eventos', true, 'Equipe'],
+    ['nova', 'Novo evento', podeNovoEvento(), 'Equipe'],
+    ['reun', 'Reuniões', true, 'Equipe'],
     ['mem', 'Membros', true, 'Equipe'],
     ['freq', 'Frequência da equipe', ['Capitão', 'Vice-capitão', 'Gerente', 'Coordenador'].includes(EU.cargo), 'Equipe'],
     ['com', 'Comunidade', true, 'Equipe'],
@@ -1317,7 +1318,7 @@ const abas = () => {
   return principais;
 };
 const tituloAba = () => ABA.startsWith('ar:') ? esc((AREAS[+ABA.slice(3)] || {}).area || 'Área') : (ESPACOS_GESTAO[ABA]?.nome || TIT[ABA]);
-const TIT = { check: 'Checklist', inv: 'Inventário', tar: 'Minhas tarefas', quad: 'Visão dos quadros', com: 'Comunidade', ini: 'Início', falt: 'Minha frequência', traj: 'Minha trajetória', conta: 'Minha conta', docs: 'Documentos', cod: 'Códigos', reun: 'Eventos', nova: 'Novo evento', freq: 'Frequência da equipe', just: 'Justificativas', mem: 'Membros', aprov: 'Trajetórias e honrarias', tick: 'Tickets', pass: 'Pacotes', gcap: 'Capitania', gadm: 'Gerência do Administrativo', gproj: 'Gerência de Projetos' };
+const TIT = { check: 'Checklist', inv: 'Inventário', tar: 'Minhas tarefas', quad: 'Visão dos quadros', com: 'Comunidade', ini: 'Início', falt: 'Minha frequência', traj: 'Minha trajetória', conta: 'Minha conta', docs: 'Documentos', cod: 'Códigos', reun: 'Reuniões', nova: 'Novo evento', freq: 'Frequência da equipe', just: 'Justificativas', mem: 'Membros', aprov: 'Trajetórias e honrarias', tick: 'Tickets', pass: 'Pacotes', gcap: 'Capitania', gadm: 'Gerência do Administrativo', gproj: 'Gerência de Projetos' };
 
 function gaveta(a) { $('sd').classList.toggle('open', a); $('sc').classList.toggle('on', a); }
 function irPara(a) {
@@ -1338,7 +1339,7 @@ function htmlMenu() {
   const aberto = g => GRUPOS[g] ?? ['Meu espaço', 'Equipe', 'Biblioteca', meuGrupo(), atual].includes(g);
   let g = '';
   return lista.map(a => (a[3] !== g ? (g = a[3], `<button class="grp" aria-expanded="${aberto(g)}" data-g="${esc(g)}" onclick="alternarGrupo(this)">${esc(g)}</button>`) : '')
-    + (aberto(a[3]) ? `<button class="nv ${a[0] === ABA || (ABA === 'nova' && a[0] === 'reun') ? 'on' : ''}" ${a[0] === ABA ? 'aria-current="page"' : ''} onclick="irPara('${a[0] === 'reun' && podeNovoEvento() ? 'nova' : a[0]}');gaveta(false)">${ic(iconeDe(a))}<span>${esc(a[1])}</span></button>` : '')).join('');
+    + (aberto(a[3]) ? `<button class="nv ${a[0] === ABA ? 'on' : ''}" ${a[0] === ABA ? 'aria-current="page"' : ''} onclick="irPara('${a[0]}');gaveta(false)">${ic(iconeDe(a))}<span>${esc(a[1])}</span></button>` : '')).join('');
 }
 function alternarGrupo(b) { GRUPOS[b.dataset.g] = b.getAttribute('aria-expanded') !== 'true'; gravarLocal('grupos', GRUPOS); desenharMenu(); }
 function desenharMenu() { const n = document.querySelector('#sd nav'); if (n) { const t = n.scrollTop; n.innerHTML = htmlMenu(); n.scrollTop = t; } }
@@ -1924,8 +1925,18 @@ async function iniReunioes() {
   if (rl.error) throw rl.error;
   const hj = hojeIso(), de = isoMenos(7);
   return (rl.data || []).filter(r => r.status === 'Aberta' && r.aplica && r.data <= hj && r.data >= de).map(r => `<div class="banner"><div><b>${esc(r.titulo)}</b><div class="meta">Reunião aberta · ${esc(r.escopo)} · ${dataBr(r.data)}${r.hora ? ' às ' + esc(hr(r.hora)) : ''}</div></div>
-    ${r.presente ? '<span class="tag">Presença confirmada</span>' : '<span class="tag n1">Aponte a câmera do celular para o QR Code da reunião</span>'}</div>`).join('');
+    ${avisoPresenca(r)}</div>`).join('');
 }
+
+// No Início: quem coordena a área marca a lista; os demais pedem à coordenação.
+function avisoPresenca(r) {
+  const area = ehReuniaoDeArea(r), marca = area && CG.presentes && r.pode_gerir;
+  const situacao = r.presente ? '<span class="tag">Presença confirmada</span>'
+    : marca ? '' : `<span class="tag n1">${area ? 'Peça à coordenação para marcar sua presença' : 'Aponte a câmera do celular para o QR Code da reunião'}</span>`;
+  return situacao + (marca ? `<button class="sm" onclick="abrirListaPresenca('${r.id}')">Marcar presenças</button>` : '');
+}
+let LISTA_PENDENTE = null;
+function abrirListaPresenca(id) { LISTA_PENDENTE = id; REUN_G = ''; irPara('reun'); }
 
 // Números da faixa do Início: cada bloquinho leva à tela com o detalhe.
 const numero = (valor, rotulo, classe, aba) => `<button class="hn ${classe}" onclick="irPara('${aba}')"><b>${valor}</b><small>${rotulo}</small></button>`;
@@ -2065,26 +2076,35 @@ async function telaReun() {
   const { data, error } = await sb.rpc('reunioes_lista');
   if (!alvo.isConnected) return;
   if (error) return nota('gerr', error.message);
-  RL = (data || []).filter(r => r.aplica || r.pode_gerir); desenharReun();
+  RL = (data || []).filter(r => r.aplica || r.pode_gerir); if (PENDQR) REUN_G = ''; desenharReun();
   if (PENDQR) { const id = PENDQR; PENDQR = null; mostrarQR(id); }
+  if (LISTA_PENDENTE) { const id = LISTA_PENDENTE; LISTA_PENDENTE = null; setTimeout(() => verLista(id)); }   // depois de a tela montar
 }
 const minhaSit = r => !r.aplica || EU.cargo === 'Conselheiro' ? '' : r.presente ? '<span class="tag n3">Você esteve presente</span>' : r.status === 'Encerrada' ? '<span class="tag n0">Você faltou</span>' : '';
 const cardReun = r => `<div class="item"><div class="top"><span><b>${esc(r.titulo)}</b> <span class="tag x">${esc(r.escopo)}</span>${r.categoria && r.categoria !== 'Reunião' ? ` <span class="tag n2">${esc(r.categoria)}</span>` : ''}${r.conta_presenca === false ? ' <span class="tag x">não conta na frequência</span>' : ''}<br>
   <span class="meta">${dataBr(r.data)}${r.hora ? ' · ' + esc(hr(r.hora)) : ''} · ${r.total} presente(s)${r.criada_por_nome ? ' · criada por ' + esc(r.criada_por_nome) : ''}</span></span>
   <span class="tag ${r.status === 'Aberta' ? 'n3' : 'x'}">${r.status}</span></div>
   ${minhaSit(r) ? `<div style="margin-top:8px">${minhaSit(r)}</div>` : ''}
-  <div class="acts">${CG.qr && r.token && r.status === 'Aberta' ? `<button class="sm" onclick="mostrarQR('${r.id}')">QR Code</button>` : ''}
-  ${CG.presentes && r.pode_gerir ? `<button class="sm sec" onclick="verLista('${r.id}')">Presentes</button>` : ''}
+  <div class="acts">${CG.qr && r.token && r.status === 'Aberta' && !ehReuniaoDeArea(r) ? `<button class="sm" onclick="mostrarQR('${r.id}')">QR Code</button>` : ''}
+  ${CG.presentes && r.pode_gerir ? `<button class="sm sec" onclick="verLista('${r.id}')">${ehReuniaoDeArea(r) ? 'Lista de presença' : 'Presentes'}</button>` : ''}
   ${CG.status && r.pode_gerir ? `<button class="sm sec" onclick="alternarReun('${r.id}')">${r.status === 'Aberta' ? 'Encerrar' : 'Reabrir'}</button>` : ''}
   ${r.pode_excluir ? `<button class="sm bad" onclick="excluirReun('${r.id}')">Excluir</button>` : ''}</div><div id="d_${r.id}" class="jan"></div></div>`;
+// Reunião de coordenadoria (uma área) é por lista de presença, sem QR Code.
+const ehReuniaoDeArea = r => AREAS.some(a => a.area === r.escopo);
+const GRUPOS_REUN = [['', 'Todas'], ['geral', 'Geral'], ['gestao', 'Gestão'], ['gerencia', 'Gerências'], ['coord', 'Coordenadorias']];
+const grupoReun = r => r.escopo === 'Geral' ? 'geral' : r.escopo === 'Gestão' ? 'gestao'
+  : ehReuniaoDeArea(r) || r.escopo === 'Coordenadores' ? 'coord' : 'gerencia';
+let REUN_G = '';
 function desenharReun() {
-  const ab = RL.filter(r => r.status === 'Aberta'), en = RL.filter(r => r.status !== 'Aberta');
+  const l = RL.filter(r => !REUN_G || grupoReun(r) === REUN_G);
+  const ab = l.filter(r => r.status === 'Aberta'), en = l.filter(r => r.status !== 'Aberta');
+  const filtro = `<div class="ev-filtro">${GRUPOS_REUN.map(([k, n]) => `<button class="sm ${REUN_G === k ? '' : 'sec'}" aria-pressed="${REUN_G === k}" onclick="REUN_G='${k}';desenharReun()">${n} (${RL.filter(r => !k || grupoReun(r) === k).length})</button>`).join('')}</div>`;
   $('ct').innerHTML = (podeNovoEvento() ? '<div class="novo"><button class="sm" onclick="irPara(\'nova\')">+ Novo evento</button></div>' : '')
-    + `<section><h3>Abertas (${ab.length})</h3>${ab.map(cardReun).join('') || '<p class="meta">Nenhuma reunião aberta.</p>'}</section>`
+    + filtro + `<section><h3>Abertas (${ab.length})</h3>${ab.map(cardReun).join('') || '<p class="meta">Nenhuma reunião aberta.</p>'}</section>`
     + `<section><h3>Encerradas (${en.length})</h3>${en.map(cardReun).join('') || '<p class="meta">Nenhuma reunião encerrada.</p>'}</section>`;
 }
 async function mostrarQR(id) {
-  const r = RL.find(x => x.id === id); if (!CG.qr || !r || !r.token) return;
+  const r = RL.find(x => x.id === id); if (!CG.qr || !r || !r.token || ehReuniaoDeArea(r)) return;
   const caixa = $('d_' + id);
   try { await carregarLib('https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js'); } catch (e) { return nota('gerr', msg(e)); }
   if (!caixa || !caixa.isConnected) return;
@@ -2127,7 +2147,7 @@ const nomeEscopo = e => e === 'Projetos' ? 'Gerência de Projetos' : e === 'Admi
 const rotuloEscopo = e => e === 'Geral' ? 'Geral (todos os membros)' : e === 'Gestão' ? 'Gestão (capitão, vice e gerentes)' : e === 'Coordenadores' ? 'Coordenadores (Projetos e Administrativo)' : nomeEscopo(e);
 function telaNova() {
   const d = new Date(Date.now() - 3 * 3600000), horaPadrao = String(d.getUTCHours()).padStart(2, '0') + ':' + String(Math.floor(d.getUTCMinutes() / 15) * 15).padStart(2, '0');
-  $('ct').innerHTML = `<div class="acts" style="margin:0 0 12px"><button class="sm sec" onclick="irPara('reun')">Ver eventos e marcos</button></div><section><h3>Novo evento</h3><p class="meta">O evento abre para confirmação de presença. Se a caixa "Conta na frequência" estiver marcada, ao encerrá-lo ele entra no cálculo da frequência. Evento do tipo Geral também vai para o Google Agenda.</p>
+  $('ct').innerHTML = `<div class="acts" style="margin:0 0 12px"><button class="sm sec" onclick="irPara('reun')">Ver reuniões e marcos</button></div><section><h3>Novo evento</h3><p class="meta">O evento abre para confirmação de presença. Se a caixa "Conta na frequência" estiver marcada, ao encerrá-lo ele entra no cálculo da frequência. Evento do tipo Geral também vai para o Google Agenda.</p>
     <label for="nc">O que é</label><select id="nc" onchange="ajustaCat()">${CATEGORIAS.map(c => `<option>${esc(c)}</option>`).join('')}</select>
     <label for="nt">Título</label><input id="nt" maxlength="120" placeholder="Ex.: Reunião geral de dezembro ou Confraternização de fim de ano">
     <div class="grid2"><div><label for="ne">Para quem</label><select id="ne" onchange="ajustaGG()">${escoposPermitidos().map(e => `<option value="${esc(e)}">${esc(rotuloEscopo(e))}</option>`).join('')}</select></div>
@@ -5642,7 +5662,7 @@ async function criarMarco() {
 const reunSemMarco = desenharReun;
 desenharReun = function (...args) {
   reunSemMarco(...args);
-  const alvo = $('ct'), secoes = [...alvo.querySelectorAll(':scope > section')];
+  const alvo = $('ct'), secoes = [...alvo.querySelectorAll(':scope > section, :scope > .ev-filtro')];
   if (!secoes.length) return;
   const abertas = RL.filter(r => r.status === 'Aberta').length, pode = podeNovoEvento();
   const grade = document.createElement('div'); grade.className = 'evg';
@@ -5671,12 +5691,6 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 .phd h1{font-size:1.2rem}
 .phd p,.phd .phd-i{display:none!important}
 .phd:not([data-aba=ini]):not([data-aba=reun])~#ct>section{border-left:1px solid var(--line)}
-.hero{background:none;color:var(--ink);padding:0;min-height:0;border-radius:0}
-.hero::before,.hero::after{display:none}
-.hero .hi{font-size:1.2rem}
-.hero .meta{color:var(--mut)}
-.hero .ht,.hero .hcron{border:1px solid var(--line);color:var(--ink)}
-.hero .sino{color:var(--ink);border-color:var(--line)}
 h3{font-size:.95rem}
 .kbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:10px}
 .kbar .acts,.kbar .meta{margin:0}
@@ -6094,6 +6108,16 @@ desenharQuadro = function () {
   kbAltura();
 };
 prepararJanelas();
+
+/* ---------- Novo evento: o que o coordenador pode criar ---------- */
+const DO_COORDENADOR = ['Reunião', 'Imersão', 'Capacitação', 'Marco'];
+const novaCompleta = telaNova;
+telaNova = async function (...args) {
+  await novaCompleta(...args);
+  const sel = $('nc'); if (!sel || EU.cargo !== 'Coordenador') return;
+  [...sel.options].filter(o => !DO_COORDENADOR.includes(o.value)).forEach(o => o.remove());   // tira também o "+ Nova categoria"
+  $('nt').placeholder = 'Ex.: Reunião da área';
+};
 </script>
 <style>
 .jx-w{position:sticky;top:0;height:0;z-index:6;flex:none;margin:0;padding:0}
@@ -6104,6 +6128,28 @@ prepararJanelas();
 .kprogq .kprog{width:150px;height:6px;margin:0;background:var(--line)}
 .kprogq b{color:var(--ord);font-variant-numeric:tabular-nums}
 .kprogq .meta{margin:0;padding-left:10px;border-left:1px solid var(--line);font-weight:400}
+/* blocos de Minhas tarefas alinhados: a classe "ok" das mensagens empurrava o de concluídas para baixo */
+.ht .st{margin:0}
+/* menu lateral grafite, a mesma cor da faixa do Início */
+.side{background:var(--graf);border-right-color:var(--graf);scrollbar-color:#4b4e55 transparent}
+.side nav{scrollbar-color:#4b4e55 transparent}
+.side>.logo{background:#fff;border-radius:12px;padding:5px 12px;height:60px}
+.side .grp,.side button.grp:hover{color:#9ca3af;background:transparent}
+.side button.grp:hover{color:#fff}
+.side .nv{color:#d1d5db}
+.side .nv:hover{background:#26282d;color:#fff}
+.side .nv.on{background:#33261b;color:#ffb36b}
+.side .nv.on svg{color:var(--or)}
+.side .usr{border-top-color:#33353b}
+.side .me{color:#fff}.side .me small{color:#9ca3af}
+.side .me:hover{background:#26282d}
+.side .usr-b button.sec{background:transparent;color:#e5e7eb;border-color:#4b4e55}
+.side .usr-b button.sec:hover{background:#26282d}
+.side .usr .on{background:#33261b;color:#ffb36b;border-color:var(--or)}
+/* topo de Reuniões claro: a faixa escura é só do Início */
+.ev-topo{background:#fff;color:var(--ink);border:1px solid var(--line);box-shadow:var(--sh)}
+.ev-n b{color:var(--ord)}.ev-n span{color:var(--mut)}
+.ev-filtro{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
 @media(max-width:620px){.kprogq{width:100%;margin-left:0;height:36px}.kprogq>span:first-child{display:none}.kprogq .kprog{flex:1;width:auto}}
 </style>
 </body>
