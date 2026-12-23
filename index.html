@@ -6353,6 +6353,16 @@ telaNova = async function (...args) {
 .ktela h3{margin:10px 0 6px}
 .ktela .top h3{margin:0}
 .jan .ktela textarea#kcom_t{min-height:0;height:74px}
+/* Janela do cartão: painéis iguais, sem rolagem interna */
+.jan:not(:empty)>section.klargo.ktela{max-width:min(1240px,100%);max-height:none;overflow:visible;padding:18px 20px}
+.jan .ktela>.k2{flex:none;grid-template-rows:auto;gap:14px;align-items:stretch;margin-top:12px}
+.jan .ktela>.k2.k3{grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.jan .ktela>.k2>div{overflow:visible;padding:14px 16px 16px;border:1px solid var(--line);border-top:3px solid var(--or);border-radius:10px;background:#f9fafb}
+.jan .ktela>.k2>div>:first-child{margin-top:0}
+.jan .ktela>.k2 h3,.jan .ktela>.k2 p>b:only-child{font-size:1rem;color:var(--ink)}
+.jan .ktela .kdetail-description{margin:8px 0 0;padding:0;border:0;background:none;line-height:1.55}
+.jan .ktela>.k2 :is(input,textarea,select,details){background-color:#fff}
+.jan .ktela .kdetail-footer{margin-top:14px}
 }
 </style>
 </body>
