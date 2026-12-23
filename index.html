@@ -890,6 +890,11 @@ button.cf-mes:hover{background:#fff7ed}
 .cf-n.hj{outline:2px solid var(--or)}
 .cf .cf-s:first-child{grid-column:1}
 </style>
+<style>
+.pac{max-width:560px;margin:0 auto}
+.pac-t{text-align:center;margin-bottom:14px}
+.pac section>button,.pac section>.acts>button:last-child{margin-top:14px}
+</style>
 </head>
 <body>
 <div id="app"><div class="boot" role="status">Carregando…</div></div>
@@ -5942,16 +5947,18 @@ let PAC_MODO = '';
 function pacNovo(t) { PAC_NOVO = t; PAC_MODO = ''; desenharPassL(); }
 function pacModo(m) { PAC_MODO = m; desenharPassL(); }
 const botaoPac = (acao, rotulo, on) => `<button class="sm ${on ? '' : 'sec'}" onclick="${acao}">${rotulo}</button>`;
+const pacCaixa = (id, rotulo, acao, opcoes, atual) => `<label for="${id}">${rotulo}</label><select id="${id}" onchange="${acao}"><option value="" disabled ${opcoes[atual] ? '' : 'selected'}>Selecione…</option>${Object.entries(opcoes).map(([v, n]) => `<option value="${v}" ${v === atual ? 'selected' : ''}>${n}</option>`).join('')}</select>`;
 function pacPessoas() {
   const l = Object.values(PM).filter(m => PAC_NOVO === 'rea' ? !m.ativo : PAC_NOVO === 'exc' || m.ativo)
     .filter(m => PAC_NOVO === 'hon' || (m.id !== EU.id && (!['des', 'exc'].includes(PAC_NOVO) || !ehCapitania(m))))
     .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+  if (PAC_MODO === 'um') return `<label for="pp1">Pessoa</label><select id="pp1" class="pp"><option value="">Selecione…</option>${l.map(m => `<option value="${m.id}">${esc(m.nome)}</option>`).join('')}</select>`;
   return `<div style="max-height:260px;overflow:auto;margin:10px 0">${l.map(m => `<label class="chk"><input type="${PAC_MODO === 'um' ? 'radio' : 'checkbox'}" name="pp" class="pp" value="${m.id}">${esc(m.nome)}</label>`).join('') || '<p class="meta">Ninguém disponível.</p>'}</div>`;
 }
 function pacForm() {
   const t = PAC_NOVO, ano = new Date().getFullYear() + 1;
   if (t === 'ele') return `<label for="pn1">Nome</label><input id="pn1" maxlength="80" value="Gestão ${ano}"><div class="row"><div><label for="pn2">Início</label><input id="pn2" type="date" value="${ano}-01-01"></div><div><label for="pn3">Fim</label><input id="pn3" type="date" value="${ano}-12-31"></div></div><p class="err" id="pne"></p><button class="sm" onclick="criarPass(this)">Criar</button>`;
-  const modo = `<div class="acts">${botaoPac("pacModo('um')", 'Individual', PAC_MODO === 'um')}${botaoPac("pacModo('varios')", 'Coletivo', PAC_MODO === 'varios')}</div>`;
+  const modo = pacCaixa('pm', 'Para quem', 'pacModo(this.value)', { um: 'Individual', varios: 'Coletivo' }, PAC_MODO);
   if (!PAC_MODO) return modo;
   if (t === 'cad') return modo + `<div id="pc">${linhaCad()}</div><p class="err" id="pce" style="white-space:pre-line"></p><div class="acts">${PAC_MODO === 'varios' ? `<button class="sm sec" onclick="$('pc').insertAdjacentHTML('beforeend', linhaCad())">+ Outra pessoa</button>` : ''}<button class="sm" onclick="pacCadastrar(this)">Concluir</button></div>`;
   const hon = t === 'hon' ? `<div class="row"><div><label for="ph_t">Honraria</label><select id="ph_t">${HON_T.map(h => `<option>${esc(h.nome)}</option>`).join('')}</select></div><div><label for="ph_n">Título (opcional)</label><input id="ph_n" maxlength="80"></div><div><label for="ph_d">Data</label><input id="ph_d" type="date" value="${hojeIso()}" max="${hojeIso()}"></div></div>` : '';
@@ -5960,15 +5967,15 @@ function pacForm() {
 }
 desenharPassL = function () {
   const item = (nome, status, extra, botoes) => `<div class="pr top"><span><b>${esc(nome)}</b> <span class="tag ${['Aplicada', 'Aplicado'].includes(status) ? '' : 'n1'}">${esc(status)}</span>${extra}</span><span class="acts" style="margin:0">${botoes}</span></div>`;
-  const novo = PAC_NOVO === '' ? '' : `<section><h3>Novo pacote</h3><div class="acts" style="margin:0">${Object.entries(PAC_TIPOS).map(([k, n]) => botaoPac(`pacNovo('${k}')`, n, PAC_NOVO === k)).join('')}</div>${PAC_TIPOS[PAC_NOVO] ? pacForm() : ''}</section>`;
+  const novo = PAC_NOVO === '' ? '' : `<section>${pacCaixa('pt', 'Tipo de pacote', 'pacNovo(this.value)', PAC_TIPOS, PAC_NOVO)}${PAC_TIPOS[PAC_NOVO] ? pacForm() : ''}</section>`;
   const lista = PASSL.map(p => item(p.nome, p.status, '', `<button class="sm sec" onclick="abrirPass('${p.id}')">Abrir</button>`))
     .concat(PACS.map(p => item(p.nome, p.status, `<br><span class="meta">${p.membros.map(i => esc(nomeP(i))).join(', ')}</span>${p.status === 'Rascunho' ? `<br><span class="meta">${capitaes().map(c => esc(c.nome) + (p.aprovacoes.includes(c.id) ? ': aprovou' : ': aguardando')).join(' · ')}</span>` : ''}`,
       p.status === 'Rascunho' ? `${p.aprovacoes.includes(EU.id) ? '' : `<button class="sm" onclick="pacAprovar('${p.id}')">Aprovar</button>`}<button class="sm bad" onclick="pacCancelar('${p.id}')">Cancelar</button>` : ''))).join('');
-  $('ct').innerHTML = `<div class="novo"><button class="sm" onclick="pacNovo(PAC_NOVO === '' ? '?' : '')">${PAC_NOVO === '' ? '+ Novo pacote' : 'Fechar'}</button></div>${novo}<section>${lista || '<p class="meta">Nenhum pacote.</p>'}</section>`;
+  $('ct').innerHTML = `<div class="pac"><div class="pac-t"><button class="sm" onclick="pacNovo(PAC_NOVO === '' ? '?' : '')">${PAC_NOVO === '' ? '+ Novo pacote' : 'Fechar'}</button></div>${novo}<section>${lista || '<p class="meta">Nenhum pacote.</p>'}</section></div>`;
   if (PAC_NOVO === 'hon') carregarTipos();
 };
 async function pacConcluir(b) {
-  const ids = [...document.querySelectorAll('.pp:checked')].map(x => x.value), t = PAC_NOVO;
+  const ids = [...document.querySelectorAll('input.pp:checked, select.pp')].map(x => x.value).filter(Boolean), t = PAC_NOVO;
   if (!ids.length) return nota('pde', 'Escolha ao menos uma pessoa.');
   const nomes = ids.map(nomeP).join(', ');
   if (t === 'des' || t === 'exc') {
