@@ -3412,7 +3412,7 @@ async function abrirMinha(id, codigo) {
   ARA = area; AVISTA = 'quadro'; PASTA = null; AFORM = null; QF = null;
   const a = areaAtual() || { area };
   const [c, k, d, e, ce] = await Promise.all([
-    sb.from('kanban_colunas').select('id,nome,tipo,cor,grupo,grupo_cor,pos').eq('area', area).order('pos'),
+    sb.from('kanban_colunas').select('*').eq('area', area).order('pos'),
     sb.from('kanban_cartoes').select('*').eq('area', area).order('pos'),
     sb.rpc('diretorio'),
     sb.from('kanban_etiquetas').select('id,nome,cor').eq('area', area).order('nome'),
@@ -3540,7 +3540,7 @@ let AREA_VEZ = 0;
 async function telaQuadro(chave, a) {
   const vez = ++AREA_VEZ;
   const [c, k, d, e] = await Promise.all([
-    sb.from('kanban_colunas').select('id,nome,tipo,cor,grupo,grupo_cor,pos').eq('area', a.area).order('pos'),
+    sb.from('kanban_colunas').select('*').eq('area', a.area).order('pos'),
     sb.from('kanban_cartoes').select('*').eq('area', a.area).order('pos'),
     sb.rpc('diretorio'),
     sb.from('kanban_etiquetas').select('id,nome,cor').eq('area', a.area).order('nome'),
@@ -3718,7 +3718,7 @@ async function salvarColuna(id, b) {
       : await sb.from('kanban_colunas').update({ nome: nome.slice(0, 60), cor, grupo, grupo_cor: corGrupo(grupo) }).eq('id', id);
     if (mudouTipo && !r.error) r = await sb.from('kanban_colunas').update({ cor, grupo, grupo_cor: corGrupo(grupo) }).eq('id', id);
   } else {
-    r = await sb.from('kanban_colunas').insert({ area: ARA, nome: nome.slice(0, 60), tipo, cor, grupo, grupo_cor: corGrupo(grupo), pos: QCOL.reduce((m, c) => Math.max(m, c.pos), 0) + 1 });
+    r = await sb.from('kanban_colunas').insert({ area: ARA, ...(MQ.atual ? { quadro: MQ.atual } : {}), nome: nome.slice(0, 60), tipo, cor, grupo, grupo_cor: corGrupo(grupo), pos: QCOL.reduce((m, c) => Math.max(m, c.pos), 0) + 1 });
   }
   if (r.error) { b.disabled = false; return nota('kcf_e', msg(r.error)); }
   $('kcolform').innerHTML = ''; await telaArea();
@@ -6961,6 +6961,75 @@ document.addEventListener('click', e => {
   document.querySelectorAll('.tl-pop').forEach(p => { p.hidden = true; });
   document.querySelectorAll('.tl-barra [aria-expanded]').forEach(b => b.setAttribute('aria-expanded', false));
 });
+</script>
+<style>
+/* ---------- Vários quadros + cartão e barra no visual do site ---------- */
+#mqb{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+.jan:not(:empty)>section.kdetail.tlcard{--ink:#172033;--ink2:#3b4559;--mut:#5f6878;--line:#dde1e8;--ord:#B85408;--bg:#f4f5f7;background:#fff}
+.tc-capa,.tlcard .kcm,.tlcard details,.tc-barra{background:#fff}.tc-capa.cor{background:color-mix(in srgb,var(--c) 45%,#fff)}
+.tc-corpo>div+div{background:#f4f5f7}
+.jan .tlcard :is(input:not([type=checkbox]),select,textarea){background:#fff;color:#172033;border-color:#dde1e8}
+.jan .tlcard :is(button,.btnl),.jan .tlcard>.jx-w .jx,.jan .tlcard .tc-capa select{background:#fff;color:#3b4559;border-color:#dde1e8}
+.jan .tlcard :is(button,.btnl):hover,.tl-barra button:hover,.tl-pop button:hover{background:#fff4e8}
+.jan .tlcard button.tc-azul{background:#E8710A;border-color:#E8710A;color:#fff}
+.jan .tlcard button.bad{background:#fee2e2;color:#b91c1c}
+.tlcard .kdetail-note{background:#fff7ed}.tlcard .kprio{background:#f4f5f7;color:#3b4559;border-color:#dde1e8}.tlcard .kprog{background:#dde1e8}
+.tc-menu,.tl-pop,.tl-barra{background:#fff;border-color:#dde1e8;box-shadow:0 8px 24px #0002}
+.tl-barra button,.tl-pop button{color:#3b4559}
+.tl-barra button[aria-expanded=true],.tl-barra button.on,.tl-pop button.on{background:#fff4e8;color:#B85408}
+.tc-pe{flex:none;display:flex;justify-content:center;gap:6px;padding:8px;border-top:1px solid #dde1e8}
+.tlcard.sem-com .tc-corpo{grid-template-columns:1fr}.tlcard.sem-com .tc-corpo>div+div{display:none}
+</style>
+<script>
+/* ---------- Vários quadros por área ---------- */
+const MQ = { area: '', atual: '', col: [], car: [], vis: null };
+const mqDesenhar = desenharQuadro;
+desenharQuadro = function () {
+  if (QCOL !== MQ.vis) { MQ.col = QCOL; MQ.car = QCAR; }
+  if (MQ.area !== ARA) { MQ.area = ARA; MQ.atual = localStorage.getItem('mq:' + ARA) || ''; }
+  const doCartao = id => { const x = MQ.car.find(c => c.id === id), col = x && MQ.col.find(c => c.id === x.coluna_id); return col ? col.quadro || '' : null; };
+  if (DESTACAR && doCartao(DESTACAR) !== null) MQ.atual = doCartao(DESTACAR);
+  if (!MQ.col.some(c => (c.quadro || '') === MQ.atual)) MQ.atual = '';
+  QCOL = MQ.vis = MQ.col.filter(c => (c.quadro || '') === MQ.atual);
+  QCAR = MQ.car.filter(x => QCOL.some(c => c.id === x.coluna_id));
+  mqDesenhar();
+};
+async function mqIr(nome) { MQ.atual = nome; localStorage.setItem('mq:' + ARA, nome); QF = null; await telaArea(); }
+async function mqNovo() {
+  const nome = (prompt('Nome do novo quadro:') || '').trim().slice(0, 60);
+  if (!nome) return;
+  if (MQ.col.some(c => sa(c.quadro || 'Principal') === sa(nome)) || sa(nome) === sa('Principal')) return nota('gerr', 'Já existe um quadro com esse nome.');
+  const r = await sb.from('kanban_colunas').insert(['A fazer', 'Em andamento', 'Concluído'].map((n, i) => ({ area: ARA, quadro: nome, nome: n, tipo: 'tarefas', pos: i + 1 })));
+  if (r.error) return nota('gerr', 'Não consegui criar o quadro: ' + msg(r.error));
+  await mqIr(nome);
+}
+const mqVisao = visao;
+visao = function () {
+  mqVisao();
+  const kb = $('kb'); if (!kb) return;
+  $('mqb')?.remove();
+  const barra = tcNo('<div id="mqb"></div>');
+  [...new Set(['', ...MQ.col.map(c => c.quadro || '')])].forEach(n => barra.append(tcBotao(esc(n || 'Principal'), () => mqIr(n), n === MQ.atual ? 'sm' : 'sm sec')));
+  if (podeEditArea(areaAtual())) barra.append(tcBotao('+ Quadro', mqNovo, 'sm sec'));
+  (kb.parentElement.querySelector(':scope > section.cp') || kb).before(barra);
+};
+/* ---------- Barra do cartão aberto: Power-ups, Automações, Comentários ---------- */
+const mqMontar = tcMontar;
+tcMontar = function (sec, x) {
+  mqMontar(sec, x);
+  if (!sec.classList.contains('tlcard')) return;
+  const fechar = () => { QF = null; $('kform').innerHTML = ''; }, pe = tcNo('<nav class="tc-pe"></nav>');
+  const extras = [...document.querySelectorAll('.tl-pop [data-extra]')];
+  if (extras.length) pe.append(tcBotao('🔌 Power-ups', () => {
+    const menu = sec.querySelector('.tc-menu');
+    menu.innerHTML = '<b>Power-ups</b>';
+    menu.append(...extras.map(b => tcBotao(b.innerHTML, () => { fechar(); b.click(); })));
+    setTimeout(() => { menu.hidden = false; });
+  }));
+  if (podeEditArea(areaAtual()) && $('kextra')) pe.append(tcBotao('⚡ Automações', () => { fechar(); regrasAbrir(); }));
+  pe.append(tcBotao('💬 Comentários', () => sec.classList.toggle('sem-com')));
+  sec.append(pe);
+};
 </script>
 </body>
 </html>
