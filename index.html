@@ -839,6 +839,22 @@ div.cd.sel{border-color:var(--or);box-shadow:0 0 0 2px var(--or)}
 button,.btnl,input,select,textarea,.kc{transition:background-color .15s,border-color .15s,box-shadow .15s,color .15s}
 @media(hover:hover){.kc:hover{box-shadow:0 4px 14px rgba(16,24,40,.1)}}
 @media print{.side,.mbar,#toasts,.acts{display:none!important}.app{display:block}body{background:#fff}}
+.mapa,.mapa ul{list-style:none;margin:0;padding:0}
+.mapa ul{margin-left:18px}
+.mapa ul li{position:relative;padding:8px 0 0 20px}
+.mapa ul li::before{content:"";position:absolute;left:0;top:0;width:20px;height:26px;border-left:2px solid var(--line);border-bottom:2px solid var(--line);border-bottom-left-radius:12px}
+.mapa ul li:not(:last-child)::after{content:"";position:absolute;left:0;top:0;bottom:0;border-left:2px solid var(--line)}
+.marco{position:relative;padding:0 0 18px 22px;border-left:3px solid var(--or)}
+.marco::before{content:"";position:absolute;left:-8px;top:12px;width:13px;height:13px;border-radius:50%;background:var(--or)}
+.marco.passou{border-color:#d1d5db}.marco.passou::before{background:#9ca3af}
+.bal{display:inline-block;max-width:100%;padding:8px 16px;border:2px solid var(--line);border-radius:22px;background:#fff;color:var(--ink);font-weight:600;overflow-wrap:anywhere}
+summary.bal{cursor:pointer}
+.bal small{display:block;font-weight:400;font-size:.76rem;color:var(--mut)}
+.bal.mc{min-width:min(280px,100%);border-color:var(--or)}
+.bal.mc .kprog{display:block;margin-top:6px}
+.bal.folha{border-radius:14px;font-weight:500;font-size:.88rem}
+.bal.ok{border-color:#34d399;background:#ecfdf5}
+.bal.ruim{border-color:#f87171;background:#fef2f2}
 </style>
 </head>
 <body>
@@ -1171,7 +1187,7 @@ const abas = () => {
     ['reun', 'Reuniões e eventos', true, 'Equipe'],
     ['mem', 'Membros', true, 'Equipe'],
     ['com', 'Comunidade', true, 'Equipe'],
-    ['cron', 'Cronograma', true, 'Equipe'],
+    ['cron', 'Rumo à competição', true, 'Equipe'],
     ['check', 'Checklist', true, 'Equipe'],
     ['inv', 'Inventário', true, 'Equipe'],
     ['hist', 'Histórico', ehCapitania(EU), 'Gestão'],
@@ -1209,7 +1225,7 @@ const abas = () => {
   return principais;
 };
 const tituloAba = () => ABA.startsWith('ar:') ? esc((AREAS[+ABA.slice(3)] || {}).area || 'Área') : (ESPACOS_GESTAO[ABA]?.nome || TIT[ABA]);
-const TIT = { cron: 'Cronograma', check: 'Checklist', inv: 'Inventário', hist: 'Histórico', tar: 'Minhas tarefas', quad: 'Visão dos quadros', com: 'Comunidade', ini: 'Início', falt: 'Minha frequência', traj: 'Minha trajetória', conta: 'Minha conta', docs: 'Documentos', cod: 'Códigos', reun: 'Reuniões e eventos', nova: 'Novo evento', freq: 'Frequência da equipe', just: 'Justificativas', mem: 'Membros', aprov: 'Trajetórias e honrarias', tick: 'Tickets', pass: 'Passagem de cargos', gcap: 'Capitania', gadm: 'Gerência do Administrativo', gproj: 'Gerência de Projetos' };
+const TIT = { cron: 'Rumo à competição', check: 'Checklist', inv: 'Inventário', hist: 'Histórico', tar: 'Minhas tarefas', quad: 'Visão dos quadros', com: 'Comunidade', ini: 'Início', falt: 'Minha frequência', traj: 'Minha trajetória', conta: 'Minha conta', docs: 'Documentos', cod: 'Códigos', reun: 'Reuniões e eventos', nova: 'Novo evento', freq: 'Frequência da equipe', just: 'Justificativas', mem: 'Membros', aprov: 'Trajetórias e honrarias', tick: 'Tickets', pass: 'Passagem de cargos', gcap: 'Capitania', gadm: 'Gerência do Administrativo', gproj: 'Gerência de Projetos' };
 
 function gaveta(a) { $('sd').classList.toggle('open', a); $('sc').classList.toggle('on', a); }
 function irPara(a) {
@@ -5253,13 +5269,38 @@ const nomeDe = id => (PESSOAS.find(p => p.id === id) || {}).nome;
 const caixa = (h, vazio) => `<section>${h || `<p class="meta">${vazio}</p>`}</section><div id="fj" class="jan"></div>`;
 
 async function telaCron() {
-  const r = await lerMarcos(); if (ABA !== 'cron') return;
-  if (r.error) { $('ct').innerHTML = '<section><p class="err">Rode o extras.sql no Supabase.</p></section>'; return; }
-  MARCOS = r.data || [];
-  const cap = ehCapitania(EU), lancado = MARCOS.some(x => x.publicado), hoje = new Date(new Date().toDateString());
-  const falta = d => { const n = Math.round((new Date(d + 'T00:00') - hoje) / 864e5); return n === 0 ? 'É hoje' : n === 1 ? 'Falta 1 dia' : n > 1 ? `Faltam ${n} dias` : 'Já passou'; };
-  const itens = MARCOS.map((x, i) => cap || x.publicado ? `<div class="pr top"><span><b>${esc(x.titulo)}</b><br><span class="meta">${diaBr(x.data)} · ${falta(x.data)}${cap ? ' · ' + (x.publicado ? 'No Início' : 'Rascunho') : ''}</span></span>${cap ? `<span class="acts">${botao('Editar', `editarMarco(${i})`, 'sec')}${botao('Excluir', `excluirMarco('${x.id}')`, 'bad')}</span>` : ''}</div>` : '').join('');
-  $('ct').innerHTML = (cap ? `<div class="novo" style="gap:8px">${MARCOS.length ? botao(lancado ? 'Tirar do Início' : 'Lançar no Início', `lancarCron(${!lancado})`, 'sec') : ''}${botao('+ Novo marco', 'editarMarco()')}</div>` : '') + caixa(itens, 'Nenhum marco publicado.');
+  const [r, k, c, d] = await Promise.all([lerMarcos(),
+    sb.from('kanban_cartoes').select('id,titulo,area,status,prazo_em,responsavel').eq('tipo', 'tarefas').is('arquivado_em', null).eq('modelo', false),
+    sb.from('checklist').select('*'), sb.rpc('diretorio')]);
+  if (ABA !== 'cron') return;
+  if (r.error) { $('ct').innerHTML = erroBanco(r.error); return; }
+  MARCOS = r.data || []; PESSOAS = d.data || [];
+  const cap = ehCapitania(EU), lancado = MARCOS.some(x => x.publicado), dia = x => new Date(x).toLocaleDateString('en-CA'), hoje = dia(Date.now());
+  const trabalhos = [
+    ...(k.data || []).map(t => ({ titulo: t.titulo, grupo: nomeOrigemKanban(t.area), quem: t.responsavel, prazo: t.prazo_em ? dia(t.prazo_em) : null, feito: t.status === 'concluida', atrasado: t.status !== 'concluida' && t.status !== 'aguardando_aprovacao' && !!t.prazo_em && kanbanPrazoVencido(t.prazo_em) })),
+    ...(c.data || []).map(t => ({ titulo: t.titulo, grupo: 'Checklist', quem: t.responsavel, prazo: t.prazo, feito: t.feito, atrasado: !t.feito && !!t.prazo && t.prazo < hoje }))];
+  const galhos = lista => {
+    const g = {};
+    lista.forEach(t => (g[t.grupo] ||= []).push(t));
+    return Object.entries(g).sort().map(([nome, l]) => {
+      const ruins = l.filter(t => t.atrasado).length;
+      return `<li><details><summary class="bal ${ruins ? 'ruim' : l.every(t => t.feito) ? 'ok' : ''}">${esc(nome)} <small>${l.filter(t => t.feito).length}/${l.length}${ruins ? ' · ' + ruins + (ruins === 1 ? ' atrasada' : ' atrasadas') : ''}</small></summary><ul>${l.map(t => `<li><div class="bal folha ${t.atrasado ? 'ruim' : t.feito ? 'ok' : ''}">${esc(t.titulo)}<small>${esc(nomeDe(t.quem) || 'Sem responsável')}${t.prazo ? ' · ' + dataBr(t.prazo) : ''}${t.feito ? ' · concluída' : ''}</small></div></li>`).join('')}</ul></details></li>`;
+    }).join('');
+  };
+  const vis = MARCOS.map((m, i) => ({ m, i })).filter(x => cap || x.m.publicado);
+  const prox = vis.find(x => x.m.data >= hoje);
+  let antes = '';
+  const nos = vis.map(({ m, i }) => {
+    const l = trabalhos.filter(t => t.prazo && t.prazo > antes && t.prazo <= m.data); antes = m.data;
+    const n = Math.round((new Date(m.data + 'T00:00') - new Date(hoje + 'T00:00')) / 864e5), pct = l.length ? Math.round(l.filter(t => t.feito).length * 100 / l.length) : 0;
+    return `<li class="marco ${m.data < hoje ? 'passou' : ''}"><details ${prox && prox.i === i ? 'open' : ''}><summary class="bal mc">${esc(m.titulo)}<small>${diaBr(m.data)} · ${n === 0 ? 'é hoje' : n === 1 ? 'falta 1 dia' : n > 1 ? 'faltam ' + n + ' dias' : 'já passou'}${cap && !m.publicado ? ' · rascunho' : ''}</small><span class="kprog"><i style="width:${pct}%"></i></span></summary>
+      ${cap ? `<div class="acts">${botao('Editar', `editarMarco(${i})`, 'sec')}${botao('Excluir', `excluirMarco('${m.id}')`, 'bad')}</div>` : ''}<ul>${galhos(l) || '<li><p class="meta">Nenhum trabalho com prazo neste período.</p></li>'}</ul></details></li>`;
+  }).join('');
+  const resto = (nome, l) => l.length ? `<li class="marco"><details><summary class="bal">${nome} <small>${l.length}</small></summary><ul>${galhos(l)}</ul></details></li>` : '';
+  const destaque = prox ? `<section><p class="meta">Próximo marco</p><h3>${esc(prox.m.titulo)} · ${diaBr(prox.m.data)}</h3></section>` : '';
+  $('ct').innerHTML = (cap ? `<div class="novo" style="gap:8px">${MARCOS.length ? botao(lancado ? 'Tirar do Início' : 'Lançar no Início', `lancarCron(${!lancado})`, 'sec') : ''}${botao('+ Novo marco', 'editarMarco()')}</div>` : '')
+    + destaque + (k.error || c.error ? `<p class="err">Parte dos trabalhos não carregou: ${esc(msg(k.error || c.error))}</p>` : '')
+    + `<section><ul class="mapa">${nos || '<li><p class="meta">Nenhum marco publicado.</p></li>'}${resto('Depois do último marco', trabalhos.filter(t => t.prazo && t.prazo > antes))}${resto('Sem prazo', trabalhos.filter(t => !t.prazo && !t.feito))}</ul></section><div id="fj" class="jan"></div>`;
 }
 
 const CK = [['titulo', 'Item'], ['responsavel', 'Responsável', 'pessoa'], ['prazo', 'Prazo', 'date']];
