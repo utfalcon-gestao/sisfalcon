@@ -1157,7 +1157,7 @@ window.addEventListener('popstate', () => {
 });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('sd')) gaveta(false); });
 
-async function sair() { const meuId = EU && EU.id; pararControleInatividade(); await sb.auth.signOut(); try { localStorage.removeItem('agenda:' + meuId); } catch (e) {} EU = null; CG = null; history.replaceState(null, '', location.pathname); telaLogin(); }
+async function sair() { const meuId = EU && EU.id; pararControleInatividade(); await sb.auth.signOut(); try { localStorage.removeItem('agenda:' + meuId); localStorage.removeItem(FOTOS_CHAVE); } catch (e) {} EU = null; CG = null; history.replaceState(null, '', location.pathname); telaLogin(); }
 
 /* ---------- Troca obrigatória de senha ---------- */
 // RA sem espaços, pontos e traços, em minúsculas (é assim que o login o procura).
@@ -1327,14 +1327,26 @@ function memoriaIni() {
 const EM_VOO = {};
 const junto = (chave, fn) => EM_VOO[chave] || (EM_VOO[chave] = Promise.resolve(fn()).finally(() => delete EM_VOO[chave]));
 const lerReunioes = () => junto('reunioes', () => sb.rpc('reunioes_lista'));
-// As fotos são o que mais pesa: baixa todas no máximo a cada 10 minutos, não a cada troca de tela.
+// As fotos são o que mais pesa: ficam guardadas no navegador e só são baixadas de novo depois de 24 horas.
+const FOTOS_CHAVE = 'utf-fotos', FOTOS_VALE = 864e5;
 let FOTOS_EM = 0;
 function carregarFotos() {
-  if (Date.now() - FOTOS_EM < 600000) return Promise.resolve();
+  if (Date.now() - FOTOS_EM < FOTOS_VALE) return Promise.resolve();
+  try {
+    const g = JSON.parse(localStorage.getItem(FOTOS_CHAVE));
+    if (g && Date.now() - g.em < FOTOS_VALE) {
+      // a própria foto fica de fora: ela é lida no login e pode ter mudado
+      Object.entries(g.f).forEach(([id, foto]) => { if (id !== EU.id) FOTOS[id] = foto; });
+      FOTOS_EM = g.em;
+      return Promise.resolve();
+    }
+  } catch (e) {}
   return junto('fotos', () => sb.from('fotos').select('membro_id,foto').then(r => {
     if (r.error) return;
-    (r.data || []).forEach(x => { FOTOS[x.membro_id] = x.foto; });
+    const f = Object.fromEntries((r.data || []).map(x => [x.membro_id, x.foto]));
+    Object.assign(FOTOS, f);
     FOTOS_EM = Date.now();
+    try { localStorage.setItem(FOTOS_CHAVE, JSON.stringify({ em: FOTOS_EM, f })); } catch (e) {}   // sem espaço: segue sem guardar
   }));
 }
 let CAL = new Date(), EVT = [], COR = {}, ALVO = '', AGERR = '', PRZ = [], PRZ_VER = true;
