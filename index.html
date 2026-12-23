@@ -1336,18 +1336,32 @@ const meuGrupo = () => ['Capitão', 'Vice-capitão', 'Gerente'].includes(EU.carg
 const lerLocal = k => { try { return JSON.parse(localStorage.getItem(k + ':' + EU.id)) || {}; } catch (e) { return {}; } };
 const gravarLocal = (k, v) => { try { localStorage.setItem(k + ':' + EU.id, JSON.stringify(v)); } catch (e) {} };
 let GRUPOS = {}, GRUPOS_DE = null;
-// Menu: fixo no Início e recolhido nas outras telas. Abrir pelo botão deixa fixo até esconder de novo.
-let MENU_ABA = '', MENU_MANUAL = null, MENU_ANTES = true;
-function ajustarMenu() {
-  const el = document.querySelector('.app'), b = $('mbt'); if (!el || !b) return;
-  if (MENU_ABA !== ABA) { MENU_ABA = ABA; MENU_MANUAL = null; }
-  const aberto = MENU_MANUAL ?? (ABA === 'ini' || !!lerLocal('menu').fixo);
-  if (!el.classList.contains('anima')) { el.classList.toggle('sem-menu', !MENU_ANTES); el.offsetWidth; el.classList.add('anima'); }
-  el.classList.toggle('sem-menu', !aberto); MENU_ANTES = aberto;
-  b.title = aberto ? 'Esconder menu' : 'Mostrar menu';
-  b.setAttribute('aria-label', b.title); b.setAttribute('aria-expanded', aberto);
+// Menu: sempre aberto no Início. Nas outras telas aparece ao entrar e some 4 s depois que o mouse sai dele.
+let MENU_ABA = '', MENU_ABERTO = true, MENU_T = null, MENU_X = 9999, MENU_ANTES = true;
+const pararMenu = () => { clearTimeout(MENU_T); MENU_T = null; };
+function contarMenu() {
+  if (ABA === 'ini' || !MENU_ABERTO || MENU_X <= 252 || MENU_T) return;
+  MENU_T = setTimeout(() => { MENU_T = null; if (!document.querySelector('#sd :focus-visible')) { MENU_ABERTO = false; desenharEstadoMenu(); } }, 4000);
 }
-function alternarMenu() { MENU_MANUAL = !MENU_ANTES; gravarLocal('menu', { fixo: MENU_MANUAL }); ajustarMenu(); }
+function desenharEstadoMenu() {
+  const el = document.querySelector('.app'), b = $('mbt'); if (!el || !b) return;
+  MENU_ANTES = ABA === 'ini' || MENU_ABERTO;
+  el.classList.toggle('sem-menu', !MENU_ANTES);
+  b.hidden = ABA === 'ini';
+  b.title = MENU_ANTES ? 'Esconder menu' : 'Mostrar menu';
+  b.setAttribute('aria-label', b.title); b.setAttribute('aria-expanded', MENU_ANTES);
+}
+function ajustarMenu() {
+  const el = document.querySelector('.app'); if (!el) return;
+  if (MENU_ABA !== ABA) { pararMenu(); MENU_ABA = ABA; MENU_ABERTO = true; }
+  el.classList.toggle('sem-menu', !MENU_ANTES);
+  el.offsetWidth; el.classList.add('anima');
+  desenharEstadoMenu(); contarMenu();
+}
+function alternarMenu() { pararMenu(); MENU_ABERTO = !MENU_ABERTO; desenharEstadoMenu(); contarMenu(); }
+const acompanharMenu = e => { MENU_X = e.clientX; if (!$('mbt')) return; if (MENU_X > 252) contarMenu(); else pararMenu(); };
+addEventListener('mousemove', acompanharMenu);
+addEventListener('pointerdown', acompanharMenu);
 function htmlMenu() {
   if (GRUPOS_DE !== EU.id) { GRUPOS_DE = EU.id; GRUPOS = lerLocal('grupos'); }
   const lista = abas(), atual = (lista.find(a => a[0] === ABA) || [])[3];
@@ -1685,14 +1699,21 @@ const linhaMem = m => `<div class="mw ${m.ativo ? '' : 'off'}"><button class="ml
   <span class="mn">${esc(m.nome)}${m.ativo ? '' : ' <span class="tag x">Inativo</span>'}</span>
   <span class="mc2">${esc(nomeCargo(m))}${grpMem(m) !== 'Gestão' && m.area ? ' · ' + esc(m.area) : ''}</span></button><div id="dm_${m.id}" class="jan"></div></div>`;
 
+// Recolhe ou abre um grupo da lista; a escolha fica guardada neste navegador.
+function alternarMembros(b) {
+  const fechou = b.closest('section').classList.toggle('gfech');
+  b.setAttribute('aria-expanded', !fechou);
+  gravarLocal('memfechados', { ...lerLocal('memfechados'), [b.dataset.g]: fechou });
+}
 function listaMem() {
+  const fechados = lerLocal('memfechados');
   const vis = MEMBROS.filter(passaFiltro);
   const g = {}; vis.forEach(m => (g[grpMem(m)] = g[grpMem(m)] || []).push(m));
   const ordem = ['Gestão', 'Projetos', 'Administrativo', 'Membros conselheiros'];
   const chaves = Object.keys(g).sort((a, b) => (ordem.indexOf(a) + 1 || 99) - (ordem.indexOf(b) + 1 || 99) || a.localeCompare(b, 'pt-BR'));
   const porCargo = (a, b) => (ORD_C.indexOf(a.cargo) - ORD_C.indexOf(b.cargo)) || a.nome.localeCompare(b.nome, 'pt-BR');
   $('mc').textContent = vis.length === MEMBROS.length ? MEMBROS.length + ' membros. Clique em um nome para ver ' + (CG.dados_pessoais ? 'os dados e as ações.' : 'o contato e a trajetória.') : vis.length + ' de ' + MEMBROS.length + ' membros.';
-  $('lista').innerHTML = chaves.map(k => `<section class="cp"><div class="gh"><b>${esc(k)}</b> <span class="meta">${g[k].length}</span></div>${g[k].sort(porCargo).map(linhaMem).join('')}</section>`).join('')
+  $('lista').innerHTML = chaves.map(k => `<section class="cp ${!BUSCA && fechados[k] ? 'gfech' : ''}"><button type="button" class="gh" aria-expanded="${!!BUSCA || !fechados[k]}" data-g="${esc(k)}" onclick="alternarMembros(this)"><b>${esc(k)}</b> <span class="meta">${g[k].length}</span><i class="gseta" aria-hidden="true"></i></button>${g[k].sort(porCargo).map(linhaMem).join('')}</section>`).join('')
     || '<section><p class="meta">Ninguém encontrado com esse filtro.</p></section>';
 }
 
@@ -5176,7 +5197,7 @@ telaMinhas = async function () {
   const kb = $('kbm'); if (!kb) return;
   if (r.error) return nota('gerr', 'Reprovações indisponíveis (rode o reprovar.sql): ' + msg(r.error));
   REPROV = r.data;
-  kb.insertAdjacentHTML('beforeend', `<div class="kcol"><div class="kh"><b class="kn">Reprovadas</b><span class="meta">${REPROV.length}</span></div><div class="kl">${REPROV.map((x, i) => cartaoRep(x, i)).join('') || '<p class="meta">Nada aqui.</p>'}</div></div>`);
+  if (REPROV.length || !semAprovacao()) kb.insertAdjacentHTML('beforeend', `<div class="kcol"><div class="kh"><b class="kn">Reprovadas</b><span class="meta">${REPROV.length}</span></div><div class="kl">${REPROV.map((x, i) => cartaoRep(x, i)).join('') || '<p class="meta">Nada aqui.</p>'}</div></div>`);
 };
 
 const arquivadosManuais = () => QARQ.filter(x => !x.encerrado_reprovado && x.status !== 'concluida');
@@ -6198,8 +6219,9 @@ telaNova = async function (...args) {
 .jan label.plin{display:flex;align-items:center;gap:12px;margin:0;padding:12px 0;font-weight:400;font-size:.95rem;color:var(--ink);cursor:pointer}
 .jan label.plin input{width:20px;height:20px;min-height:0;flex:none;margin:0;accent-color:var(--or);cursor:pointer}
 @media(max-width:620px){.kprogq{width:100%;margin-left:0;height:36px}.kprogq>span:first-child{display:none}.kprogq .kprog{flex:1;width:auto}}
-.mbt{position:fixed;top:14px;left:206px;z-index:20;width:36px;height:36px;min-height:0;padding:0;display:flex;align-items:center;justify-content:center;background:transparent;color:#d1d5db;border:0;border-radius:8px}
+.mbt{position:fixed;top:14px;left:206px;z-index:31;width:36px;height:36px;min-height:0;padding:0;display:flex;align-items:center;justify-content:center;background:transparent;color:#d1d5db;border:0;border-radius:8px}
 .mbt:hover{background:#26282d;color:#fff}
+.mbt[hidden]{display:none}
 @media(min-width:861px){
 .app>.side{width:252px}
 .app.anima{transition:grid-template-columns .32s ease}
@@ -6216,6 +6238,11 @@ telaNova = async function (...args) {
 @media(max-width:860px){.mbt{display:none}}
 @media(prefers-reduced-motion:reduce){.app,.app *{transition:none!important}}
 @media print{.mbt{display:none}}
+.cp button.gh{width:100%;background:transparent;color:var(--ink);border:0;border-radius:6px;padding:8px 6px;text-align:left}
+.cp button.gh:hover{background:#f3f4f6}
+.gseta{margin-left:auto;margin-right:6px;width:8px;height:8px;border:solid var(--mut);border-width:0 2px 2px 0;transform:rotate(45deg);transition:transform .2s}
+.gfech .gseta{transform:rotate(-45deg)}
+.cp.gfech>:not(.gh){display:none}
 </style>
 </body>
 </html>
