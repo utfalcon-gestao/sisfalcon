@@ -1699,9 +1699,7 @@ async function abrirMem(id) {
     <h3 style="margin:16px 0 6px">Trajetória na UTFalcon</h3>
     ${(tr.data || []).length ? tr.data.map(x => `<div class="meta">${esc(x.cargo)} · ${esc(x.local)} · ${mesAno(x.inicio)} – ${x.fim ? mesAno(x.fim) : 'atual'}</div>`).join('') : '<p class="meta" style="margin:0">Nada registrado ainda.</p>'}
     ${hon.length ? `<h3 style="margin:16px 0 8px">Honrarias</h3>${hon.map(x => `<div class="mhon" style="padding:4px 0">${medalha(x.tipo, 30)}<span><b style="font-size:.9rem">${esc(x.titulo)}</b> <span class="meta">· ${dataHon(x)}</span></span>${remBtn(x)}</div>`).join('')}` : ''}
-    <div class="acts">${mexe ? `<button class="sm" onclick="editarMem('${id}')">Editar dados</button><button class="sm sec" onclick="redefinir('${id}')">Nova senha</button>
-      <button class="sm ${m.ativo ? 'bad' : 'sec'}" onclick="alternarAtivo('${id}')">${m.ativo ? 'Desativar' : 'Reativar'}</button>${CG.alcance === 'Todos' ? `<button class="sm bad" onclick="excluirAcesso('${id}')">Excluir</button>` : ''}` : ''}
-      ${CG.trajetoria ? `<button class="sm sec" onclick="abrirHon('${id}')">Conceder honraria</button>` : ''}
+    <div class="acts">${mexe ? `<button class="sm" onclick="editarMem('${id}')">Editar dados</button>` : ''}
       <button class="sm sec" onclick="$('dm_${id}').innerHTML=''">Fechar</button></div>
     <div id="em_${id}" class="jan"></div><div id="hf_${id}" class="jan"></div></div>`;
 }
@@ -5935,6 +5933,72 @@ pacCadastrar = async function (b) {
   CADASTRADOS = [];
   await concluirSemRegistro(b);
   if (CADASTRADOS.length) await registrar([{ id: crypto.randomUUID(), tipo: 'Cadastro', nome: 'Cadastro de membros', quem: EU.nome, detalhes: CADASTRADOS.join(', ') }]);
+};
+</script>
+<script>
+/* ---------- Pacotes enxutos: tipo, individual ou coletivo, pessoas ---------- */
+const PAC_TIPOS = { ele: 'Eleição', cad: 'Cadastro de membros', sen: 'Nova senha', hon: 'Honraria', des: 'Desligamento', rea: 'Reativação', exc: 'Exclusão' };
+let PAC_MODO = '';
+function pacNovo(t) { PAC_NOVO = t; PAC_MODO = ''; desenharPassL(); }
+function pacModo(m) { PAC_MODO = m; desenharPassL(); }
+const botaoPac = (acao, rotulo, on) => `<button class="sm ${on ? '' : 'sec'}" onclick="${acao}">${rotulo}</button>`;
+function pacPessoas() {
+  const l = Object.values(PM).filter(m => PAC_NOVO === 'rea' ? !m.ativo : PAC_NOVO === 'exc' || m.ativo)
+    .filter(m => PAC_NOVO === 'hon' || (m.id !== EU.id && (!['des', 'exc'].includes(PAC_NOVO) || !ehCapitania(m))))
+    .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+  return `<div style="max-height:260px;overflow:auto;margin:10px 0">${l.map(m => `<label class="chk"><input type="${PAC_MODO === 'um' ? 'radio' : 'checkbox'}" name="pp" class="pp" value="${m.id}">${esc(m.nome)}</label>`).join('') || '<p class="meta">Ninguém disponível.</p>'}</div>`;
+}
+function pacForm() {
+  const t = PAC_NOVO, ano = new Date().getFullYear() + 1;
+  if (t === 'ele') return `<label for="pn1">Nome</label><input id="pn1" maxlength="80" value="Gestão ${ano}"><div class="row"><div><label for="pn2">Início</label><input id="pn2" type="date" value="${ano}-01-01"></div><div><label for="pn3">Fim</label><input id="pn3" type="date" value="${ano}-12-31"></div></div><p class="err" id="pne"></p><button class="sm" onclick="criarPass(this)">Criar</button>`;
+  const modo = `<div class="acts">${botaoPac("pacModo('um')", 'Individual', PAC_MODO === 'um')}${botaoPac("pacModo('varios')", 'Coletivo', PAC_MODO === 'varios')}</div>`;
+  if (!PAC_MODO) return modo;
+  if (t === 'cad') return modo + `<div id="pc">${linhaCad()}</div><p class="err" id="pce" style="white-space:pre-line"></p><div class="acts">${PAC_MODO === 'varios' ? `<button class="sm sec" onclick="$('pc').insertAdjacentHTML('beforeend', linhaCad())">+ Outra pessoa</button>` : ''}<button class="sm" onclick="pacCadastrar(this)">Concluir</button></div>`;
+  const hon = t === 'hon' ? `<div class="row"><div><label for="ph_t">Honraria</label><select id="ph_t">${HON_T.map(h => `<option>${esc(h.nome)}</option>`).join('')}</select></div><div><label for="ph_n">Título (opcional)</label><input id="ph_n" maxlength="80"></div><div><label for="ph_d">Data</label><input id="ph_d" type="date" value="${hojeIso()}" max="${hojeIso()}"></div></div>` : '';
+  const dois = t === 'des' || t === 'exc';
+  return modo + pacPessoas() + hon + `<p class="err" id="pde" style="white-space:pre-line"></p><button class="sm" onclick="pacConcluir(this)">${dois ? 'Criar (precisa de 2 aprovações)' : 'Concluir'}</button>`;
+}
+desenharPassL = function () {
+  const item = (nome, status, extra, botoes) => `<div class="pr top"><span><b>${esc(nome)}</b> <span class="tag ${['Aplicada', 'Aplicado'].includes(status) ? '' : 'n1'}">${esc(status)}</span>${extra}</span><span class="acts" style="margin:0">${botoes}</span></div>`;
+  const novo = PAC_NOVO === '' ? '' : `<section><h3>Novo pacote</h3><div class="acts" style="margin:0">${Object.entries(PAC_TIPOS).map(([k, n]) => botaoPac(`pacNovo('${k}')`, n, PAC_NOVO === k)).join('')}</div>${PAC_TIPOS[PAC_NOVO] ? pacForm() : ''}</section>`;
+  const lista = PASSL.map(p => item(p.nome, p.status, '', `<button class="sm sec" onclick="abrirPass('${p.id}')">Abrir</button>`))
+    .concat(PACS.map(p => item(p.nome, p.status, `<br><span class="meta">${p.membros.map(i => esc(nomeP(i))).join(', ')}</span>${p.status === 'Rascunho' ? `<br><span class="meta">${capitaes().map(c => esc(c.nome) + (p.aprovacoes.includes(c.id) ? ': aprovou' : ': aguardando')).join(' · ')}</span>` : ''}`,
+      p.status === 'Rascunho' ? `${p.aprovacoes.includes(EU.id) ? '' : `<button class="sm" onclick="pacAprovar('${p.id}')">Aprovar</button>`}<button class="sm bad" onclick="pacCancelar('${p.id}')">Cancelar</button>` : ''))).join('');
+  $('ct').innerHTML = `<div class="novo"><button class="sm" onclick="pacNovo(PAC_NOVO === '' ? '?' : '')">${PAC_NOVO === '' ? '+ Novo pacote' : 'Fechar'}</button></div>${novo}<section>${lista || '<p class="meta">Nenhum pacote.</p>'}</section>`;
+  if (PAC_NOVO === 'hon') carregarTipos();
+};
+async function pacConcluir(b) {
+  const ids = [...document.querySelectorAll('.pp:checked')].map(x => x.value), t = PAC_NOVO;
+  if (!ids.length) return nota('pde', 'Escolha ao menos uma pessoa.');
+  const nomes = ids.map(nomeP).join(', ');
+  if (t === 'des' || t === 'exc') {
+    b.disabled = true;
+    if (!await pacRpc('pacote_criar', { p_nome: PAC_TIPOS[t], p_membros: ids, p_tipo: PAC_TIPOS[t] }, 'pde')) { b.disabled = false; return; }
+  } else {
+    const titulo = t === 'hon' ? $('ph_n').value.trim() || $('ph_t').value : '';
+    if (t === 'hon' && !$('ph_d').value) return nota('pde', 'Informe a data.');
+    if (!await confirmar(`${PAC_TIPOS[t]} para: ${nomes}?`)) return;
+    b.disabled = true;
+    const erros = [];
+    for (const id of ids) {
+      try {
+        if (t === 'hon') {
+          const r = await sb.rpc('conceder_honraria', { p_membro: id, p_tipo: $('ph_t').value, p_titulo: titulo, p_data: $('ph_d').value, p_obs: '' });
+          if (r.error) throw r.error;
+        } else {
+          const r = await servidor(t === 'sen' ? { acao: 'redefinir', id } : { acao: 'atualizar', id, ativo: true });
+          if (t === 'sen' && !r.emailEnviado) erros.push(nomeP(id) + ': senha trocada, mas o e-mail não saiu.');
+        }
+      } catch (e) { erros.push(nomeP(id) + ': ' + msg(e)); }
+    }
+    if (erros.length) { b.disabled = false; return nota('pde', `${ids.length - erros.length} sem problemas.\n` + erros.join('\n')); }
+  }
+  PAC_NOVO = ''; await telaPass(); nota('gerr', t === 'des' || t === 'exc' ? 'Pacote criado. Agora precisa das aprovações.' : 'Pacote concluído.', true);
+}
+pacAprovar = async function (id) {
+  const p = PACS.find(x => x.id === id);
+  if (!await confirmar(p.tipo === 'Exclusão' ? 'Aprovar esta exclusão? Na segunda aprovação os cadastros são apagados e não voltam.' : 'Aprovar este desligamento? Na segunda aprovação as pessoas perdem o acesso.')) return;
+  if (await pacRpc('pacote_aprovar', { p_id: id })) telaPass();
 };
 </script>
 </body>
