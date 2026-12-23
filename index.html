@@ -7775,43 +7775,46 @@ desenharQuadro = function () {
   }
 
   function cronograma(el) {
-    const cartoes = visiveis().filter(x => x.prazo_em), dias = 90, base = mais(new Date(dia(mes) + 'T00:00'), -14);
-    const pos = d => Math.round((new Date(dia(d) + 'T00:00') - base) / 864e5);
-    el.append(barraTopo('Cronograma', [['‹', () => { mes = mais(mes, -30); }], ['Hoje', () => { mes = new Date(); }], ['›', () => { mes = mais(mes, 30); }], ['Semanas', () => { larg = 34; }, larg === 34], ['Meses', () => { larg = 12; }, larg === 12], ['Por lista', () => { grupo = 'lista'; }, grupo === 'lista'], ['Por membro', () => { grupo = 'membro'; }, grupo === 'membro']]));
-    const t = tcNo('<div class="kxtl"></div>'), linha = nome => { const l = tcNo(`<div class="kxln"><span>${esc(nome)}</span><div class="kxfx" style="width:${dias * larg}px"></div></div>`); t.append(l); return l.lastChild; };
-    const cab = linha('');
-    for (let i = 0; i < dias; i++) { const d = mais(base, i); if (larg > 20 || d.getDate() === 1 || d.getDay() === 1) cab.append(tcNo(`<small style="left:${i * larg + 3}px">${d.getDate() === 1 ? d.toLocaleDateString('pt-BR', { month: 'short' }) : d.getDate()}</small>`)); }
+    const todos = visiveis(), cartoes = todos.filter(x => x.prazo_em), dias = larg === 34 ? 35 : 120;
+    const base = mais(new Date(dia(mes) + 'T00:00'), larg === 34 ? -7 : -14);
+    const pos = d => Math.round((new Date(dia(d) + 'T00:00') - base) / 864e5), pct = n => n / dias * 100 + '%';
+    const passo = larg === 34 ? 14 : 45;
+    el.append(barraTopo(`${base.toLocaleDateString('pt-BR', { day: 'numeric', month: 'short' })} a ${mais(base, dias - 1).toLocaleDateString('pt-BR', { day: 'numeric', month: 'short', year: 'numeric' })}`,
+      [['‹', () => { mes = mais(mes, -passo); }], ['Hoje', () => { mes = new Date(); }], ['›', () => { mes = mais(mes, passo); }], ['5 semanas', () => { larg = 34; }, larg === 34], ['4 meses', () => { larg = 12; }, larg === 12], ['Por lista', () => { grupo = 'lista'; }, grupo === 'lista'], ['Por membro', () => { grupo = 'membro'; }, grupo === 'membro']]));
+    const t = tcNo('<div class="kxg"></div>');
+    const linha = (rot, cls) => { const l = tcNo(`<div class="kxgl ${cls || ''}"><span></span><div class="kxgf"></div></div>`); l.firstChild.append(rot); t.append(l); return l.lastChild; };
+    const cab = linha('Cartão', 'cab');
+    for (let i = 0; i < dias; i++) { const d = mais(base, i); if (larg === 34 || d.getDay() === 1) cab.append(tcNo(`<small style="left:${pct(i)}">${d.getDate()}${d.getDate() === 1 ? ' ' + d.toLocaleDateString('pt-BR', { month: 'short' }) : ''}</small>`)); }
     const grupos = grupo === 'lista' ? QCOL.map(c => [c.nome, cartoes.filter(x => x.coluna_id === c.id)])
       : [...new Set(cartoes.map(x => x.responsavel || ''))].map(id => [id ? nomeDir(id) : 'Sem responsável', cartoes.filter(x => (x.responsavel || '') === id)]);
+    const hoje = pos(new Date());
     grupos.filter(g => g[1].length).forEach(([nome, lista]) => {
-      const f = linha(nome); f.style.height = lista.length * 30 + 6 + 'px';
-      f.style.background = `linear-gradient(90deg,transparent ${pos(new Date()) * larg}px,#E8710A ${pos(new Date()) * larg}px ${pos(new Date()) * larg + 2}px,transparent 0)`;
-      lista.forEach((x, n) => {
-        const fim = pos(x.prazo_em), ini = x.inicio ? Math.min(pos(x.inicio + 'T12:00'), fim) : fim;
-        if (fim < 0 || ini >= dias) return;
-        const b = item(x), de = Math.max(0, ini); let moveu = false;
-        Object.assign(b.style, { left: de * larg + 'px', top: n * 30 + 4 + 'px', width: Math.max(1, Math.min(dias - 1, fim) - de + 1) * larg + 'px' });
-        const abrir = b.onclick; b.onclick = () => { if (!moveu) abrir(); };
-        if (podeMexer()) {
-          b.append(tcNo('<i></i>'));
-          b.onpointerdown = e => {
-            const borda = e.target.tagName === 'I', x0 = e.clientX, w0 = b.offsetWidth, l0 = b.offsetLeft; let n0 = 0; moveu = false;
-            b.setPointerCapture(e.pointerId);
-            b.onpointermove = ev => { n0 = Math.round((ev.clientX - x0) / larg); if (n0) moveu = true; if (borda) b.style.width = Math.max(larg, w0 + n0 * larg) + 'px'; else b.style.left = l0 + n0 * larg + 'px'; };
-            b.onpointerup = () => {
-              b.onpointermove = b.onpointerup = null; if (!n0) return;
-              const novoFim = dia(mais(x.prazo_em, borda ? Math.max(n0, ini - fim) : n0)), dados = { prazo_em: prazoEm(x, novoFim) };
-              if (!borda && x.inicio) dados.inicio = dia(mais(x.inicio + 'T12:00', n0));
-              if (borda && !x.inicio) dados.inicio = dia(x.prazo_em);
-              salvar(x.id, dados);
-            };
+      linha(`${nome} (${lista.length})`, 'grp');
+      lista.sort((a, b) => a.prazo_em.localeCompare(b.prazo_em)).forEach(x => {
+        const titulo = item(x), f = linha(titulo), fim = pos(x.prazo_em), ini = x.inicio ? Math.min(pos(x.inicio + 'T12:00'), fim) : fim;
+        if (hoje >= 0 && hoje < dias) f.append(tcNo(`<em style="left:${pct(hoje + .5)}"></em>`));
+        if (fim < 0) return f.append(tcNo(`<small style="left:4px">‹ ${esc(kanbanPrazoBr(x.prazo_em).slice(0, 10))}</small>`));
+        if (ini >= dias) return f.append(tcNo(`<small style="right:4px">${esc(kanbanPrazoBr(x.prazo_em).slice(0, 10))} ›</small>`));
+        const b = tcNo(`<div class="kxbar${classe(x)}" title="${esc(x.titulo)} · ${esc(kanbanPrazoBr(x.prazo_em))}"></div>`), de = Math.max(0, ini);
+        b.style.left = pct(de); b.style.width = pct(Math.min(dias - 1, fim) - de + 1); f.append(b);
+        if (!podeMexer()) return;
+        b.append(tcNo('<i></i>'));
+        b.onpointerdown = e => {
+          const borda = e.target.tagName === 'I', x0 = e.clientX, w = f.clientWidth / dias, w0 = b.offsetWidth, l0 = b.offsetLeft; let n = 0;
+          b.setPointerCapture(e.pointerId);
+          b.onpointermove = ev => { n = Math.round((ev.clientX - x0) / w); if (borda) b.style.width = Math.max(w, w0 + n * w) + 'px'; else b.style.left = l0 + n * w + 'px'; };
+          b.onpointerup = () => {
+            b.onpointermove = b.onpointerup = null; if (!n) return;
+            const dados = { prazo_em: prazoEm(x, dia(mais(x.prazo_em, borda ? Math.max(n, ini - fim) : n))) };
+            if (!borda && x.inicio) dados.inicio = dia(mais(x.inicio + 'T12:00', n));
+            if (borda && !x.inicio) dados.inicio = dia(x.prazo_em);
+            salvar(x.id, dados);
           };
-        }
-        f.append(b);
+        };
       });
     });
     el.append(t);
-    if (!cartoes.length) el.append(tcNo('<p class="meta">Defina datas nos cartões para vê-los aqui.</p>'));
+    if (todos.length > cartoes.length) el.append(tcNo(`<p class="meta">${todos.length - cartoes.length} cartão(ões) sem data não aparecem aqui.</p>`));
   }
 
   function painel(el) {
@@ -7827,16 +7830,7 @@ desenharQuadro = function () {
     document.head.append(tcNo(`<link rel="stylesheet" href="${u}css">`));
     const j = document.createElement('script'); j.src = u + 'js'; j.onload = ok; j.onerror = () => { j.remove(); erro(); }; document.head.append(j);
   });
-  async function localizar(x) {
-    const onde = await perguntar('Endereço ou nome do local (deixe vazio para remover):', x.local || '');
-    if (onde === null) return;
-    if (!onde.trim()) return salvar(x.id, { local: null, lat: null, lng: null });
-    try {
-      const r = await (await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&q=' + encodeURIComponent(onde.trim()))).json();
-      if (!r[0]) return nota('gerr', 'Não encontrei esse local. Tente incluir a cidade.');
-      await salvar(x.id, { local: onde.trim().slice(0, 200), lat: +r[0].lat, lng: +r[0].lon });
-    } catch (e) { nota('gerr', 'Não consegui buscar o local agora.'); }
-  }
+  const localizar = x => window.kxLocal(x);
   async function verMapa(el) {
     const cartoes = visiveis();
     el.append(barraTopo('Mapa', []));
@@ -7847,6 +7841,7 @@ desenharQuadro = function () {
     if (!g.isConnected) return;
     mapa?.remove();
     mapa = L.map(g.lastChild).setView([-25.095, -50.162], 12);
+    new ResizeObserver(() => mapa?.invalidateSize()).observe(g.lastChild);
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(mapa);
     const pontos = cartoes.filter(x => x.lat != null);
     pontos.forEach(x => L.circleMarker([x.lat, x.lng], { radius: 9, color: '#B85408', fillOpacity: .8 }).addTo(mapa).bindTooltip(esc(x.titulo)).on('click', () => abrirCartao(x.id)));
@@ -7895,6 +7890,96 @@ desenharQuadro = function () {
   desenharQuadro = function () { d(); window.kxCab(); $('ktab')?.classList.remove('koverview-wrap'); };
   const v = visao;
   visao = function () { v(); $('ktab')?.classList.remove('koverview-wrap'); };
+})();
+</script>
+<style>
+#kxmapa{position:relative;z-index:0;isolation:isolate}
+#kxv.cal{display:flex;flex-direction:column;overflow:hidden}
+#kxv.cal .kxcal{flex:1;min-height:0;grid-template-rows:auto;grid-auto-rows:minmax(0,1fr)}
+#kxv.cal .kxdia{min-height:0;overflow-y:auto}#kxv.cal .kxdia>*{flex:none}
+#kxv.cal .kxcal~.kxvb{flex:none;flex-wrap:nowrap;overflow-x:auto;margin:8px 0 0!important;white-space:nowrap}
+.kxg{border:1px solid #eceef2;border-radius:8px;max-height:calc(100vh - 300px);overflow:auto}
+.kxgl{display:flex;min-height:36px;border-bottom:1px solid #eceef2}
+.kxgl>span{width:260px;flex:none;display:flex;align-items:center;padding:2px 8px;border-right:1px solid #eceef2;min-width:0;font-size:.82rem}
+.kxgl>span .kxit{background:none;border:0}
+.kxgl.cab{position:sticky;top:0;z-index:4;background:#fff;font-weight:700}
+.kxgl.grp{background:#f7f8fa;font-weight:700}
+.kxgf{flex:1;position:relative;overflow:hidden}
+.kxgf small{position:absolute;top:10px;font-size:.7rem;color:#5f6878;white-space:nowrap}
+.kxgf em{position:absolute;top:0;bottom:0;width:2px;background:#E8710A;opacity:.6}
+.kxbar{position:absolute;top:8px;height:20px;min-width:14px;border-radius:5px;background:#f29d4b;cursor:grab;touch-action:none}
+.kxbar.ok{background:#4bce97}.kxbar.venc{background:#e2574c}
+.kxbar i{position:absolute;right:0;top:0;bottom:0;width:7px;cursor:ew-resize}
+@media(max-width:700px){.kxgl>span{width:130px}}
+#ktab tbody tr:nth-child(even){background:#fafbfc}
+#ktab tr.venc input[type=date]{color:#c9372c;font-weight:700}
+#ktab td:nth-child(6){white-space:nowrap}#ktab td:nth-child(6)::first-line{font-weight:600}
+@media(min-width:701px){#ktab th:first-child,#ktab td:first-child{position:sticky;left:0;background:#fff;z-index:1}#ktab th:first-child{z-index:2}}
+</style>
+<script>
+(() => {
+  window.kxLocal = x => {
+    const campo = (n, rot, v = '', extra = '') => `<label style="margin:0">${rot}<input name="${n}" value="${esc(v)}" ${extra}></label>`;
+    const d = tcNo(`<dialog class="dlg"><form style="display:grid;gap:10px;padding:20px;width:min(420px,86vw)"><b>Local do cartão</b>${x.local ? `<span class="meta">Atual: ${esc(x.local)}</span>` : ''}
+      ${campo('cep', 'CEP', '', 'inputmode="numeric" maxlength="9" placeholder="00000-000"')}${campo('rua', 'Rua', '', 'required')}
+      <div style="display:grid;grid-template-columns:1fr 2fr;gap:8px">${campo('num', 'Número')}${campo('bairro', 'Bairro')}</div>
+      <div style="display:grid;grid-template-columns:3fr 1fr;gap:8px">${campo('cidade', 'Cidade', 'Ponta Grossa', 'required')}${campo('uf', 'UF', 'PR', 'required maxlength="2"')}</div>
+      <span class="meta" role="status"></span><button>Salvar local</button>${x.local ? '<button type="button" class="sec" data-a="remover">Remover local</button>' : ''}<button type="button" class="sec" data-a="fechar">Cancelar</button></form></dialog>`);
+    const form = d.firstElementChild, v = n => form.elements[n].value.trim(), aviso = d.querySelector('[role=status]');
+    const gravar = async dados => {
+      const r = await sb.from('kanban_cartoes').update(dados).eq('id', x.id).select('id');
+      if (r.error || !r.data.length) { aviso.textContent = r.error ? msg(r.error) : 'Sem permissão para alterar.'; return false; }
+      const noCartao = !!$('kform')?.firstElementChild; d.close(); QF = null; await telaArea();
+      if (noCartao) abrirCartao(x.id);
+      return true;
+    };
+    form.elements.cep.oninput = async () => {
+      const cep = v('cep').replace(/\D/g, ''); if (cep.length !== 8) return;
+      try {
+        const r = await (await fetch(`https://viacep.com.br/ws/${cep}/json/`)).json();
+        if (r.erro) { aviso.textContent = 'CEP não encontrado. Preencha o endereço.'; return; }
+        [['rua', r.logradouro], ['bairro', r.bairro], ['cidade', r.localidade], ['uf', r.uf]].forEach(([n, t]) => { if (t) form.elements[n].value = t; });
+        aviso.textContent = ''; form.elements.num.focus();
+      } catch (e) { aviso.textContent = 'Não consegui consultar o CEP. Preencha o endereço.'; }
+    };
+    form.onsubmit = async e => {
+      e.preventDefault(); const botao = e.submitter; botao.disabled = true; aviso.textContent = 'Procurando o endereço…';
+      const tentar = async street => (await (await fetch('https://nominatim.openstreetmap.org/search?' + new URLSearchParams({ format: 'json', limit: 1, street, city: v('cidade'), state: v('uf'), country: 'Brasil' }))).json())[0];
+      try {
+        let r = await tentar(`${v('num')} ${v('rua')}`.trim());
+        if (!r && v('num')) { await new Promise(ok => setTimeout(ok, 1100)); r = await tentar(v('rua')); }
+        if (!r) aviso.textContent = 'Não encontrei essa rua. Confira o nome, a cidade e a UF.';
+        else await gravar({ local: `${v('rua')}${v('num') ? ', ' + v('num') : ''}${v('bairro') ? ' - ' + v('bairro') : ''}, ${v('cidade')}/${v('uf').toUpperCase()}${v('cep') ? ' · CEP ' + v('cep') : ''}`.slice(0, 200), lat: +r.lat, lng: +r.lon });
+      } catch (err) { aviso.textContent = 'Não consegui buscar o endereço agora.'; }
+      botao.disabled = false;
+    };
+    d.querySelector('[data-a=fechar]').onclick = () => d.close();
+    const rem = d.querySelector('[data-a=remover]'); if (rem) rem.onclick = () => gravar({ local: null, lat: null, lng: null });
+    d.onclose = () => d.remove(); document.body.append(d); d.showModal();
+  };
+  const m0 = tcMontar;
+  tcMontar = function (sec, x) {
+    m0(sec, x);
+    if (!sec.classList.contains('tlcard') || !('lat' in x) || x.tipo === 'anotacoes') return;
+    if (x.local) sec.querySelector('.kdetail-meta')?.append(tcNo(`<span><b>Local:</b> <a target="_blank" rel="noopener" href="https://www.openstreetmap.org/?mlat=${x.lat}&mlon=${x.lng}#map=17/${x.lat}/${x.lng}">${esc(x.local)}</a></span>`));
+    if (podeEditArea(areaAtual()) && QCAR.includes(x)) sec.querySelector('.tc-acoes')?.append(tcBotao('📍 Local', () => window.kxLocal(x), 'tc-contorno'));
+  };
+  function ajustar() {
+    const el = $('kxv'); if (!el) return;
+    const cal = VISAO === 'calendario'; el.classList.toggle('cal', cal);
+    if (!cal) { el.style.height = ''; return; }
+    el.style.height = Math.max(440, innerHeight - (el.getBoundingClientRect().top + scrollY) - 20) + 'px';
+    // tira a última semana quando ela é toda do mês seguinte
+    const dias = [...el.querySelectorAll('.kxdia')];
+    if (dias.length === 42 && dias.slice(35).every(d => d.classList.contains('fora'))) dias.slice(35).forEach(d => d.remove());
+  }
+  addEventListener('resize', ajustar);
+  const depois = () => {
+    ajustar();
+    $('ktab')?.querySelectorAll('tr[data-id]').forEach(tr => { const x = QCAR.find(c => c.id === tr.dataset.id); tr.classList.toggle('venc', !!(x?.prazo_em && kanbanPrazoVencido(x.prazo_em))); });
+  };
+  const v0 = visao; visao = function () { v0(); depois(); };
+  const d0 = desenharQuadro; desenharQuadro = function () { d0(); depois(); };
 })();
 </script>
 </body>
