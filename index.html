@@ -1045,6 +1045,14 @@ let CONV = [], MEUS = new Set();
 let EU = null, CG = null, ABA = 'ini', AREAS = [], CARGOS = [], MEMBROS = [], FOTOS = {};
 let ANALISTAS = new Set();   // membros de TH liberados para analisar justificativas
 
+// Conta técnica reservada: nunca deve aparecer em diretórios, seletores ou relatórios comuns.
+// A identificação usa o número UTFalcon 0 e o cargo, para tolerar os dois campos em consultas distintas.
+const ehContaDesenvolvedor = m => !!m && (
+  String(m.numero ?? '').trim() === '0'
+  || String(m.cargo || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase() === 'desenvolvedor'
+);
+const semContaDesenvolvedor = lista => (lista || []).filter(m => !ehContaDesenvolvedor(m));
+
 
 /* ---------- Encerramento por inatividade ---------- */
 // Sem limite de tempo. Só pede login de novo se a página ficou parada (computador suspenso, aba congelada).
@@ -1111,7 +1119,7 @@ function telaLogin(aviso) {
   document.title = 'Entrar · UTFalcon';
   app.innerHTML = `<div class="lg noite">${passaro('lgp')}<div class="lgc">
     <img class="lgl" src="${LOGO}" alt="UTFalcon">
-    <h1>Acesse sua conta</h1><p class="meta sub">Entre com o seu RA e sua senha. No primeiro acesso, use o e-mail que você recebeu e a senha temporária.</p>
+    <h1>Acesse sua conta</h1><p class="meta sub">Entre com seu RA ou e-mail e sua senha. No primeiro acesso, use o e-mail informado no cadastro e a senha temporária.</p>
     <form id="f"><label for="u">RA</label><input id="u" type="text" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required>
     <label for="p">Senha</label><input id="p" type="password" autocomplete="current-password" required>
     <label class="ver"><input type="checkbox" onchange="$('p').type = this.checked ? 'text' : 'password'">Mostrar senha</label>
@@ -1162,7 +1170,7 @@ async function iniciar() {
   // Tudo de uma vez: cada consulta em fila custava uma ida e volta ao servidor antes de a tela aparecer.
   const uid = s.session.user.id;
   const [{ data: m, error }, an, cg, a, , fo, rr] = await Promise.all([
-    sb.from('membros').select('id,numero,nome,email,cargo,gerencia,area,ativo,entrada,edita_area,deve_trocar_senha').eq('id', uid).maybeSingle(),
+    sb.from('membros').select('id,numero,nome,cargo,gerencia,area,ativo,entrada,edita_area,deve_trocar_senha').eq('id', uid).maybeSingle(),
     sb.from('justificativa_analistas').select('membro_id'),
     sb.from('cargos').select('nome,alcance,cadastrar,dados_pessoais,documentos,presentes,qr,registro,status,trajetoria,criar'),
     sb.from('areas').select('area,gerencia').order('area'),
@@ -1175,7 +1183,7 @@ async function iniciar() {
   ANALISTAS = new Set((an.data || []).map(x => x.membro_id));
   const cargo = (cg.data || []).find(x => x.nome === m.cargo);
   if (!cargo) throw (cg.error || new Error('Cargo não encontrado.'));
-  CG = cargo; AREAS = a.data || []; CARGOS = (cg.data || []).map(x => x.nome);
+  CG = cargo; AREAS = a.data || []; CARGOS = (cg.data || []).map(x => x.nome).filter(nome => String(nome || '').trim().toLowerCase() !== 'desenvolvedor');
   FOTOS = {}; FOTOS_EM = 0; if (fo.data) FOTOS[EU.id] = fo.data.foto;
   EU.ra = rr.data && rr.data.ra ? rr.data.ra : '';
   iniciarControleInatividade();
@@ -1330,8 +1338,6 @@ function irPara(a) {
 }
 
 const souResp = x => x.responsavel === EU.id || (x.participantes || []).includes(EU.id);
-// todo responsável do cartão edita; excluir e trocar responsáveis continua com quem administra o quadro
-const podeEditCartao = x => podeEditArea(areaAtual()) || (!!x && x.tipo !== 'anotacoes' && souResp(x) && x.status !== 'concluida' && !x.arquivado_em);
 const semAprovacao = () => ['Coordenador', 'Capitão', 'Vice-capitão', 'Gerente'].includes(EU.cargo);
 // Mesma regra da função kanban_solicitar_conclusao no banco, para a própria tarefa.
 const concluiDireto = area => ['Capitão', 'Vice-capitão', 'Gerente'].includes(EU.cargo) || (EU.cargo === 'Coordenador' && EU.area === area);
@@ -1629,13 +1635,17 @@ function irDia(iso) {
 const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 
 /* ---------- Membros ---------- */
-let TEL = {}, PRIV = {}, FILTRO = '', BUSCA = '', NOVO = false;
-const WAI = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.4 8.4 0 0 1-12.4 7.4L3 20.5l1.7-5.4A8.4 8.4 0 1 1 21 11.5z"/></svg>';
-const MAI = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>';
-const waLink = t => { let d = String(t || '').replace(/\D/g, ''); if (d.length < 10) return ''; if (d.length <= 11) d = '55' + d; return 'https://wa.me/' + d; };
-const waBtn = id => waLink(TEL[id]) ? `<a class="wa" href="${waLink(TEL[id])}" target="_blank" rel="noopener noreferrer">${WAI}WhatsApp</a>` : '';
+let PRIV = {}, FILTRO = '', BUSCA = '', NOVO = false;
 const mesAno2 = d => { if (!d) return ''; const p = String(d).split('-'); return p[1] + '/' + p[0]; };
 const dataBr2 = d => d ? String(d).split('-').reverse().join('/') : '';
+const aniversarioBr = p => p && p.nascimento_dia && p.nascimento_mes
+  ? String(p.nascimento_dia).padStart(2, '0') + '/' + String(p.nascimento_mes).padStart(2, '0') : '';
+const nascimentoValido = (dia, mes) => {
+  if (dia == null && mes == null) return true;
+  if (!Number.isInteger(dia) || !Number.isInteger(mes) || mes < 1 || mes > 12 || dia < 1) return false;
+  const max = [31,29,31,30,31,30,31,31,30,31,30,31][mes - 1];
+  return dia <= max;
+};
 const sa = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 const podeEditaCons = m => ['Conselheiro', 'Membro'].includes(m.cargo) && (CG.alcance === 'Todos' || (EU.cargo === 'Gerente' && m.gerencia && m.gerencia === EU.gerencia) || (EU.cargo === 'Coordenador' && m.area && m.area === EU.area));
 async function editaArea(id, v) {
@@ -1679,21 +1689,21 @@ const optsFiltro = () => {
 
 async function telaMem() {
   const alvo = $('ct');
-  // Lista aberta a todos (só dados públicos da equipe) + dados completos quando o cargo permite.
-  const [dr, cm, t] = await Promise.all([sb.rpc('diretorio'), sb.from('membros').select('id,numero,nome,email,cargo,gerencia,area,ativo,entrada,edita_area').order('numero'),
-    CG.dados_pessoais ? sb.from('membros_privado').select('membro_id,telefone') : { data: [] }, carregarFotos()]);
+  // O diretório contém apenas dados institucionais; e-mail, RA e aniversário não são públicos.
+  const [dr, cm, fotos] = await Promise.all([sb.rpc('diretorio'),
+    sb.from('membros').select('id,numero,nome,cargo,gerencia,area,ativo,entrada,edita_area').order('numero'), carregarFotos()]);
   if (!alvo.isConnected) return;
   if (dr.error) return nota('gerr', dr.error.message);
-  const cheio = {}; (cm.data || []).forEach(x => { cheio[x.id] = x; });
-  TEL = {};
-  MEMBROS = (dr.data || []).map(d => { if (d.telefone) TEL[d.id] = d.telefone; return Object.assign({ ativo: true, edita_area: false }, d, cheio[d.id] || {}); });
-  (cm.data || []).forEach(x => { if (!MEMBROS.some(m => m.id === x.id)) MEMBROS.push(x); });   // inativos que o cargo enxerga
+  if (cm.error) return nota('gerr', cm.error.message);
+  const diretorioVisivel = semContaDesenvolvedor(dr.data || []), membrosVisiveis = semContaDesenvolvedor(cm.data || []);
+  const cheio = {}; membrosVisiveis.forEach(x => { cheio[x.id] = x; });
+  MEMBROS = diretorioVisivel.map(d => Object.assign({ ativo: true, edita_area: false }, d, cheio[d.id] || {}));
+  membrosVisiveis.forEach(x => { if (!MEMBROS.some(m => m.id === x.id)) MEMBROS.push(x); });   // inativos que o cargo enxerga
   MEMBROS.sort((a, b) => a.numero - b.numero);
-  (t.data || []).forEach(x => { TEL[x.membro_id] = x.telefone; });
   desenharMem();
 }
 
-const optsCargo = sel => CARGOS.filter(c => CG.alcance === 'Todos' || CARGOS_GER.includes(c)).map(c => `<option ${c === sel ? 'selected' : ''}>${esc(c)}</option>`).join('');
+const optsCargo = sel => CARGOS.filter(c => String(c || '').trim().toLowerCase() !== 'desenvolvedor' && (CG.alcance === 'Todos' || CARGOS_GER.includes(c))).map(c => `<option ${c === sel ? 'selected' : ''}>${esc(c)}</option>`).join('');
 const optsArea = (sel, vazio) => (vazio ? `<option value="">${vazio}</option>` : '') + AREAS.filter(a => CG.alcance === 'Todos' || a.gerencia === EU.gerencia).map(a => `<option ${a.area === sel ? 'selected' : ''}>${esc(a.area)}</option>`).join('');
 const setBusca = v => { BUSCA = v; listaMem(); };
 const setFiltro = v => { FILTRO = v; listaMem(); };
@@ -1733,7 +1743,7 @@ function listaMem() {
   const ordem = ['Gestão', 'Projetos', 'Administrativo', 'Membros conselheiros'];
   const chaves = Object.keys(g).sort((a, b) => (ordem.indexOf(a) + 1 || 99) - (ordem.indexOf(b) + 1 || 99) || a.localeCompare(b, 'pt-BR'));
   const porCargo = (a, b) => (ORD_C.indexOf(a.cargo) - ORD_C.indexOf(b.cargo)) || a.nome.localeCompare(b.nome, 'pt-BR');
-  $('mc').textContent = vis.length === MEMBROS.length ? MEMBROS.length + ' membros. Clique em um nome para ver ' + (CG.dados_pessoais ? 'os dados e as ações.' : 'o contato e a trajetória.') : vis.length + ' de ' + MEMBROS.length + ' membros.';
+  $('mc').textContent = vis.length === MEMBROS.length ? MEMBROS.length + ' membros. Clique em um nome para ver ' + (CG.dados_pessoais ? 'os dados e as ações.' : 'as informações institucionais e a trajetória.') : vis.length + ' de ' + MEMBROS.length + ' membros.';
   $('lista').innerHTML = chaves.map(k => `<section class="cp ${!BUSCA && fechados[k] ? 'gfech' : ''}"><button type="button" class="gh" aria-expanded="${!!BUSCA || !fechados[k]}" data-g="${esc(k)}" onclick="alternarMembros(this)"><b>${esc(k)}</b> <span class="meta">${g[k].length}</span><i class="gseta" aria-hidden="true"></i></button>${g[k].sort(porCargo).map(linhaMem).join('')}</section>`).join('')
     || '<section><p class="meta">Ninguém encontrado com esse filtro.</p></section>';
 }
@@ -1741,26 +1751,22 @@ function listaMem() {
 async function abrirMem(id) {
   const el = $('dm_' + id); if (el.innerHTML) { el.innerHTML = ''; return; }
   const m = MEMBROS.find(x => x.id === id);
+  if (!m) return;
   el.innerHTML = '<div class="dp meta">Carregando…</div>';
   const ok = CG.dados_pessoais || id === EU.id;
   const [pv, tr, hn] = await Promise.all([
-    ok ? sb.from('membros_privado').select('nascimento,rg,cpf,ra,telefone,email_inst,endereco,end_rua,end_numero,end_bairro,end_cep,end_cidade,end_uf').eq('membro_id', id).maybeSingle() : Promise.resolve({ data: null }),
+    ok ? sb.from('membros_privado').select('nascimento_dia,nascimento_mes,ra').eq('membro_id', id).maybeSingle() : Promise.resolve({ data: null }),
     sb.rpc('diretorio_trajetoria', { p_membro: id }),
     sb.from('honrarias').select('id,tipo,titulo,data').eq('membro_id', id).eq('status', 'Aprovada').order('data', { ascending: false })]);
-  // quem não vê os dados pessoais enxerga só o contato que a pessoa deixou aberto aos colegas
-  const p = ok ? (pv.data || {}) : { telefone: m.telefone, ra: m.ra, email_inst: m.email_inst };
+  if (pv.error) return el.innerHTML = `<p class="err">Não consegui carregar os dados: ${esc(pv.error.message)}</p>`;
+  const p = ok ? (pv.data || {}) : {};
   const mexe = podeMexer(m), hon = hn.data || [];
   PRIV[id] = p;
   const kv = (r, v) => `<div><small>${r}</small><span>${v ? esc(v) : '—'}</span></div>`;
   const remBtn = x => CG.trajetoria && id !== EU.id ? `<button class="sm bad" onclick="remHon('${x.id}','${id}')">Remover</button>` : '';
-  const mail = p.email_inst ? `<a class="wa" style="background:#374151" href="mailto:${esc(p.email_inst)}">${MAI}E-mail</a>` : '';
-  const contato = (waLink(p.telefone) || mail) ? `<div class="acts" style="margin:12px 0 0">${waLink(p.telefone) ? `<a class="wa" href="${waLink(p.telefone)}" target="_blank" rel="noopener noreferrer">${WAI}WhatsApp</a>` : ''}${mail}</div>` : '';
   el.innerHTML = `<div class="dp"><div class="mem-top">${avatar(m.nome, 44, FOTOS[m.id])}<h3>${esc(m.nome)}</h3></div><div class="kv">${kv('ID UTFalcon', String(m.numero))}${kv('Cargo', nomeCargo(m))}${kv('Gerência', m.gerencia)}${kv('Área', m.area || (lugar(m) === 'Gestão' ? 'Gestão' : ''))}
-    ${kv('Entrada na equipe', mesAno2(m.entrada))}${['Conselheiro', 'Membro'].includes(m.cargo) && m.email !== undefined ? kv('Edição na área', m.edita_area ? 'Permitida' : 'Somente leitura') : ''}
-    ${p.telefone ? kv('Telefone', p.telefone) : ''}${ok || p.ra ? kv('RA', p.ra) : ''}${p.email_inst ? kv('E-mail', p.email_inst) : ''}
-    ${ok ? kv('E-mail de login', m.email) + kv('Nascimento', dataBr2(p.nascimento)) + kv('CPF', p.cpf) + kv('RG', p.rg) + kv('Endereço', endFmt(p)) : ''}</div>
-    ${contato}
-    ${!p.telefone && !p.email_inst && !ok ? '<p class="meta" style="margin:10px 0 0">Esta pessoa não informou contato, ou preferiu não mostrá-lo aos colegas.</p>' : ''}
+    ${kv('Entrada na equipe', mesAno2(m.entrada))}${['Conselheiro', 'Membro'].includes(m.cargo) && m.edita_area !== undefined ? kv('Edição na área', m.edita_area ? 'Permitida' : 'Somente leitura') : ''}
+    ${ok ? kv('RA', p.ra) + kv('Aniversário', aniversarioBr(p)) : ''}</div>
     ${podeEditaCons(m) ? `<label class="chk" style="padding:10px 0 0;font-size:.88rem"><input type="checkbox" ${m.edita_area ? 'checked' : ''} onchange="editaArea('${m.id}', this.checked)">Permitir edição na área</label>` : ''}
     ${gereAnalistas() && m.ativo && ehMembroTH(m) ? `<label class="chk" style="padding:10px 0 0;font-size:.88rem"><input type="checkbox" ${ANALISTAS.has(m.id) ? 'checked' : ''} onchange="definirAnalista('${m.id}', this.checked)">Pode analisar justificativas</label>` : ''}
     <h3 style="margin:16px 0 6px">Trajetória na UTFalcon</h3>
@@ -1775,9 +1781,12 @@ function editarMem(id) {
   const el = $('em_' + id); if (el.innerHTML) { el.innerHTML = ''; return; }
   const m = MEMBROS.find(x => x.id === id), p = PRIV[id] || {};
   const gers = [...new Set(AREAS.map(a => a.gerencia))].filter(g => CG.alcance === 'Todos' || g === EU.gerencia);
-  const cf = (pre, rot, val, tipo, max) => `<div><label for="${pre}_${id}">${rot}</label><input id="${pre}_${id}" type="${tipo || 'text'}" ${max ? `maxlength="${max}"` : ''} value="${esc(val || '')}"></div>`;
-  const pessoais = CG.dados_pessoais ? `<h3 style="margin:18px 0 0">Dados pessoais</h3><div class="grid2">${cf('pn', 'Data de nascimento', p.nascimento, 'date')}${cf('pr', 'RG', p.rg, 'text', 30)}
-    ${cf('pc', 'CPF', p.cpf, 'text', 14)}${cf('pa', 'RA (Registro Acadêmico)', p.ra, 'text', 20)}${cf('pt', 'Telefone (WhatsApp)', p.telefone, 'tel', 17)}${cf('pi', 'E-mail institucional', p.email_inst, 'email', 120)}</div><h3 style="margin:18px 0 0">Endereço</h3>${camposEnd('u', '_' + id, p)}` : '';
+  const cf = (pre, rot, val, tipo, max) => `<div><label for="${pre}_${id}">${rot}</label><input id="${pre}_${id}" type="${tipo || 'text'}" ${max ? `maxlength="${max}"` : ''} ${tipo === 'number' ? `min="1" max="${pre === 'pd' ? 31 : 12}" step="1"` : ''} value="${esc(val ?? '')}"></div>`;
+  const pessoais = CG.dados_pessoais ? `<h3 style="margin:18px 0 0">Dados do cadastro</h3><div class="grid2">
+    ${cf('pa', 'RA (Registro Acadêmico)', p.ra, 'text', 20)}
+    ${cf('pd', 'Dia do nascimento', p.nascimento_dia, 'number', 2)}
+    ${cf('pm', 'Mês do nascimento', p.nascimento_mes, 'number', 2)}
+    </div>` : '';
   el.innerHTML = `<div class="dp"><h3>Editar dados</h3><div class="grid2">${cf('mn', 'Nome completo', m.nome, 'text', 120)}${cf('en', 'Entrada na equipe (mês e ano)', m.entrada ? String(m.entrada).slice(0, 7) : '', 'month')}
     <div><label for="mc_${id}">Cargo</label><select id="mc_${id}">${optsCargo(m.cargo)}</select></div>
     <div><label for="ma_${id}">Área</label><select id="ma_${id}">${optsArea(m.area, 'Gestão')}</select></div>
@@ -1794,11 +1803,11 @@ async function salvarMem(id, b) {
   if (cargo === 'Gerente' && !area && !ger) return er('Escolha a gerência do gerente.');
   let dados = null;
   if (CG.dados_pessoais) {
-    const cpfD = soDig(v('pc')), telD = soDig(v('pt'));
-    if (cpfD && !cpfOk(cpfD)) return er('CPF inválido. Confira os números.');
-    if (telD && telD.length < 10) return er('Telefone incompleto. Use DDD + número.');
-    const en = lerEnd('u', '_' + id); if (en.erro) return er(en.erro);
-    dados = Object.assign({ nascimento: v('pn') || null, rg: v('pr'), cpf: cpfD ? cpfFmt(cpfD) : '', ra: v('pa'), telefone: telD ? foneFmt(telD) : '', email_inst: v('pi') }, en.dados);
+    const ra = v('pa'), diaTxt = v('pd'), mesTxt = v('pm');
+    const dia = diaTxt ? Number(diaTxt) : null, mes = mesTxt ? Number(mesTxt) : null;
+    if (raNorm(ra) && (raNorm(ra).length < 5 || raNorm(ra).length > 20)) return er('Informe um RA válido, com 5 a 20 caracteres.');
+    if (!nascimentoValido(dia, mes)) return er('Confira o dia e o mês do nascimento.');
+    dados = { ra, nascimento_dia: dia, nascimento_mes: mes };
   }
   b.disabled = true;
   try {
@@ -1811,14 +1820,20 @@ async function salvarMem(id, b) {
 async function gerarRelatorio() {
   const b = $('rb'); b.disabled = true; b.textContent = 'Gerando…';
   try {
-    const [pv, ms] = await Promise.all([sb.from('membros_privado').select('membro_id,nascimento,rg,cpf,ra,telefone,email_inst,endereco,end_rua,end_numero,end_bairro,end_cep,end_cidade,end_uf'), sb.from('membros').select('id,numero,nome,email,cargo,gerencia,area,ativo,entrada').order('numero')]);
+    const [pv, ms] = await Promise.all([
+      sb.from('membros_privado').select('membro_id,nascimento_dia,nascimento_mes,ra'),
+      sb.from('membros').select('id,numero,nome,cargo,gerencia,area,ativo,entrada').order('numero')
+    ]);
     if (pv.error) throw pv.error; if (ms.error) throw ms.error;
     const P = {}; (pv.data || []).forEach(x => { P[x.membro_id] = x; });
-    const COLS = ['ID UTFalcon', 'Nome', 'E-mail de login', 'Cargo', 'Gerência', 'Área', 'Entrada na equipe', 'Situação', 'CPF', 'RG', 'RA', 'Data de nascimento', 'Telefone', 'E-mail institucional', 'Rua', 'Número', 'Bairro', 'CEP', 'Cidade', 'Estado'];
-    const linhas = (ms.data || []).filter(passaFiltro).map(m => { const p = P[m.id] || {}; return [m.numero, m.nome, m.email, nomeCargo(m), m.gerencia || '', m.area || (lugar(m) === 'Gestão' ? 'Gestão' : ''), mesAno2(m.entrada), m.ativo ? 'Ativo' : 'Inativo',
-      p.cpf || '', p.rg || '', p.ra || '', dataBr2(p.nascimento), p.telefone || '', p.email_inst || '', p.end_rua || (p.end_cidade ? '' : p.endereco) || '', p.end_numero || '', p.end_bairro || '', p.end_cep || '', p.end_cidade || '', p.end_uf || '']; });
+    const COLS = ['ID UTFalcon', 'Nome', 'Cargo', 'Gerência', 'Área', 'Entrada na equipe', 'Situação', 'RA', 'Aniversário (dia/mês)'];
+    const linhas = semContaDesenvolvedor(ms.data || []).filter(passaFiltro).map(m => {
+      const p = P[m.id] || {};
+      return [m.numero, m.nome, nomeCargo(m), m.gerencia || '', m.area || (lugar(m) === 'Gestão' ? 'Gestão' : ''),
+        mesAno2(m.entrada), m.ativo ? 'Ativo' : 'Inativo', p.ra || '', aniversarioBr(p)];
+    });
     const dia = new Date(Date.now() - 3 * 3600000).toISOString().slice(0, 10), nome = 'UTFalcon-membros-' + dia;
-    await carregarLib('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js').catch(() => {});   // sem ela, sai em CSV
+    await carregarLib('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js').catch(() => {});
     if (window.XLSX) {
       const ws = XLSX.utils.aoa_to_sheet([COLS, ...linhas]);
       ws['!cols'] = COLS.map((c, i) => ({ wch: Math.min(40, Math.max(c.length + 2, ...linhas.map(l => String(l[i]).length + 2))) }));
@@ -1827,7 +1842,7 @@ async function gerarRelatorio() {
       const csv = '\ufeff' + [COLS, ...linhas].map(l => l.map(c => '"' + String(c).replace(/^[=+\-@]/, "'$&").replace(/"/g, '""') + '"').join(';')).join('\r\n');
       const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' })); a.download = nome + '.csv'; a.click();
     }
-    nota('gerr', 'Planilha gerada com ' + linhas.length + ' membro(s)' + (FILTRO || BUSCA ? ' (respeitando o filtro)' : '') + '. Ela contém dados pessoais: não compartilhe fora da gestão.', true);
+    nota('gerr', 'Planilha gerada com ' + linhas.length + ' membro(s)' + (FILTRO || BUSCA ? ' (respeitando o filtro)' : '') + '. Ela contém RA e aniversário; compartilhe somente com quem tem autorização.', true);
   } catch (e) { nota('gerr', 'Não consegui gerar a planilha: ' + msg(e)); }
   b.disabled = false; b.textContent = 'Baixar planilha';
 }
@@ -2338,27 +2353,31 @@ const reduzirFoto = f => new Promise((ok, no) => {
 
 async function telaConta() {
   const alvo = $('ct');
-  const { data: p, error } = await sb.from('membros_privado').select('nascimento,rg,cpf,ra,telefone,email_inst,contato_visivel,endereco,end_rua,end_numero,end_bairro,end_cep,end_cidade,end_uf').eq('membro_id', EU.id).maybeSingle();
+  const [pRet, authRet] = await Promise.all([
+    sb.from('membros_privado').select('nascimento_dia,nascimento_mes,ra').eq('membro_id', EU.id).maybeSingle(),
+    sb.auth.getUser()
+  ]);
   if (!alvo.isConnected) return;
-  if (error) return nota('gerr', error.message);
-  const v = p || {};
-  const campo = (id, rot, val, tipo, max, ac) => `<div><label for="${id}">${rot}</label><input id="${id}" type="${tipo || 'text'}" ${max ? `maxlength="${max}"` : ''} ${ac ? `autocomplete="${ac}"` : ''} value="${esc(val || '')}"></div>`;
+  if (pRet.error) return nota('gerr', pRet.error.message);
+  if (authRet.error || !authRet.data?.user) return nota('gerr', 'Não consegui consultar o e-mail da sua conta. Entre novamente.');
+  const v = pRet.data || {}, usuarioAuth = authRet.data.user;
+  const campo = (id, rot, val, tipo, max, ac, attrs = '') => `<div><label for="${id}">${rot}</label><input id="${id}" type="${tipo || 'text'}" ${max ? `maxlength="${max}"` : ''} ${ac ? `autocomplete="${ac}"` : ''} ${attrs} value="${esc(val ?? '')}"></div>`;
   $('ct').innerHTML = `<section><div class="conta">${avatar(EU.nome, 84, FOTOS[EU.id])}<div><b class="nm">${esc(EU.nome)}</b>
-    <p class="meta" style="margin:2px 0 8px">${esc(nomeCargo(EU))}${lugar(EU) ? ' · ' + esc(lugar(EU)) : ''}<br>ID UTFalcon <span class="num">${EU.numero}</span><br>${esc(EU.email)}</p>
+    <p class="meta" style="margin:2px 0 8px">${esc(nomeCargo(EU))}${lugar(EU) ? ' · ' + esc(lugar(EU)) : ''}<br>ID UTFalcon <span class="num">${EU.numero}</span></p>
     <div class="acts" style="margin:0"><button class="sm sec" onclick="$('pf').click()">${FOTOS[EU.id] ? 'Trocar foto' : 'Adicionar foto'}</button>${FOTOS[EU.id] ? '<button class="sm bad" onclick="tirarFoto()">Remover foto</button>' : ''}</div>
     <input id="pf" type="file" accept="image/*" hidden onchange="enviarFoto(this)"></div></div><p id="fe" class="err"></p></section>
-    <section><h3>Dados pessoais</h3><p class="meta">Visíveis para você e para a gestão (capitão, vice-capitão e gerentes), para uso em cadastros e envios à UTFPR.</p>
-    <div class="grid2">${campo('nas', 'Data de nascimento', v.nascimento, 'date')}${campo('rg', 'RG', v.rg, 'text', 30)}
-    ${campo('cpf', 'CPF', v.cpf, 'text', 14)}${campo('ra', 'RA (Registro Acadêmico) · é o seu login', v.ra, 'text', 20)}
-    ${campo('tel', 'Telefone (WhatsApp)', v.telefone, 'tel', 17, 'tel')}${campo('en', 'Entrada no projeto (mês e ano)', EU.entrada ? String(EU.entrada).slice(0, 7) : '', 'month')}
-    ${campo('ei', 'E-mail institucional', v.email_inst, 'email', 120)}</div>
-    <h3 style="margin:18px 0 0">Endereço</h3>${camposEnd('ec', '', v)}
-    <label class="chk" style="margin-top:10px"><input type="checkbox" id="cv" ${v.contato_visivel === false ? '' : 'checked'}>Mostrar meu telefone, RA e e-mail institucional aos colegas na aba Membros</label>
+    <section><h3>Dados do cadastro</h3><p class="meta">Seu RA e seu aniversário são usados para identificação e calendário. O aniversário é armazenado somente com dia e mês.</p>
+    <div class="grid2">${campo('ra', 'RA (Registro Acadêmico)', v.ra, 'text', 20, 'off', 'autocapitalize="none"')}
+    ${campo('nasDia', 'Dia do nascimento', v.nascimento_dia, 'number', 2, '', 'min="1" max="31" step="1"')}
+    ${campo('nasMes', 'Mês do nascimento', v.nascimento_mes, 'number', 2, '', 'min="1" max="12" step="1"')}
+    ${campo('en', 'Entrada no projeto (mês e ano)', EU.entrada ? String(EU.entrada).slice(0, 7) : '', 'month')}</div>
     <p id="ce" class="err"></p><button class="full" onclick="salvarConta()">Salvar dados</button></section>
+    <section><h3>E-mail</h3><p class="meta">Este é o único e-mail da sua conta. Ele é usado para entrar, recuperar a senha e receber notificações. Alterações podem exigir confirmação pelo Supabase.</p>
+    ${campo('emailConta', 'E-mail', usuarioAuth.email || '', 'email', 120, 'email')}
+    <p id="ee" class="err"></p><button class="full" onclick="alterarEmailConta()">Solicitar alteração de e-mail</button></section>
     <section><h3>Alterar senha</h3><div class="grid2"><div><label for="s1">Nova senha (mínimo 8 caracteres)</label><input id="s1" type="password" autocomplete="new-password"></div>
     <div><label for="s2">Repita a nova senha</label><input id="s2" type="password" autocomplete="new-password"></div></div>
     <p id="se" class="err"></p><button class="full" onclick="trocar()">Alterar senha</button></section>`;
-  $('tel').oninput = e => { e.target.value = foneFmt(e.target.value); };
 }
 
 async function enviarFoto(el) {
@@ -2376,70 +2395,39 @@ async function tirarFoto() {
   delete FOTOS[EU.id]; casca();
 }
 
-function foneFmt(t) {
-  const d = String(t || '').replace(/\D/g, '').slice(0, 11);
-  if (d.length <= 2) return d ? '(' + d : '';
-  const ddd = d.slice(0, 2), r = d.slice(2);
-  if (r[0] === '9') return `(${ddd}) 9` + (r.length > 1 ? ' ' + r.slice(1, 5) : '') + (r.length > 5 ? '-' + r.slice(5, 9) : '');
-  return `(${ddd}) ${r.slice(0, 4)}` + (r.length > 4 ? '-' + r.slice(4, 8) : '');
-}
-const soDig = t => String(t || '').replace(/\D/g, '');
-const UFS = ['AC','AL','AP','AM','BA','CE','DF','ES','GO','MA','MT','MS','MG','PA','PB','PR','PE','PI','RJ','RN','RS','RO','RR','SC','SP','SE','TO'];
-const cepFmt = t => { const d = soDig(t).slice(0, 8); return d.length > 5 ? d.slice(0, 5) + '-' + d.slice(5) : d; };
-// Texto do endereço montado a partir dos campos (ou o texto antigo, se ainda não foi separado).
-const endFmt = p => {
-  const rua = [p.end_rua, p.end_numero].filter(Boolean).join(', '), cid = [p.end_cidade, p.end_uf].filter(Boolean).join('/');
-  const m = [rua, p.end_bairro, cid, p.end_cep ? 'CEP ' + p.end_cep : ''].filter(Boolean).join(' – ');
-  return m || p.endereco || '';
-};
-// Campos de endereço: pre = prefixo dos ids; suf = sufixo (id da pessoa).
-const camposEnd = (pre, suf, p) => {
-  const i = k => pre + k + suf, v = x => esc(x || '');
-  const c = (k, rot, val, extra) => `<div><label for="${i(k)}">${rot}</label><input id="${i(k)}" ${extra} value="${v(val)}"></div>`;
-  return `<div class="grid2">${c('c', 'CEP (preenche o endereço)', p.end_cep, `inputmode="numeric" maxlength="9" oninput="this.value=cepFmt(this.value);buscarCep(this.value,'${pre}','${suf}')"`)}
-    ${c('r', 'Rua', p.end_rua, 'maxlength="120"')}${c('n', 'Número', p.end_numero, 'maxlength="15"')}${c('b', 'Bairro', p.end_bairro, 'maxlength="80"')}${c('d', 'Cidade', p.end_cidade, 'maxlength="80"')}
-    <div><label for="${i('u')}">Estado</label><select id="${i('u')}"><option value="">—</option>${UFS.map(u => `<option ${u === p.end_uf ? 'selected' : ''}>${u}</option>`).join('')}</select></div></div>
-    ${!p.end_rua && !p.end_cidade && p.endereco ? `<p class="meta" style="margin:6px 0 0">Endereço antigo (preencha os campos acima): ${esc(p.endereco)}</p>` : ''}`;
-};
-// Consulta o ViaCEP; se falhar, a pessoa preenche à mão.
-async function buscarCep(valor, pre, suf) {
-  const cep = soDig(valor); if (cep.length !== 8) return;
-  try {
-    const j = await (await fetch(`https://viacep.com.br/ws/${cep}/json/`)).json();
-    const campo = k => $(pre + k + suf);
-    if (j.erro || !campo('c') || soDig(campo('c').value) !== cep) return;
-    [['r', j.logradouro], ['b', j.bairro], ['d', j.localidade], ['u', j.uf]].forEach(([k, val]) => { if (val) campo(k).value = val; });
-  } catch (e) {}
-}
-// Lê os campos; devolve { erro } ou { dados }.
-const lerEnd = (pre, suf) => {
-  const g = k => ($(pre + k + suf).value || '').trim();
-  const cep = soDig(g('c'));
-  if (cep && cep.length !== 8) return { erro: 'CEP incompleto. Use os 8 números.' };
-  const d = { end_rua: g('r'), end_numero: g('n'), end_bairro: g('b'), end_cep: cep ? cepFmt(cep) : '', end_cidade: g('d'), end_uf: g('u') };
-  d.endereco = endFmt(d);
-  return { dados: d };
-};
-function cpfOk(d) {
-  if (d.length !== 11 || /^(\d)\1{10}$/.test(d)) return false;
-  for (const n of [9, 10]) { let t = 0; for (let i = 0; i < n; i++) t += +d[i] * (n + 1 - i); if ((t * 10 % 11) % 10 !== +d[n]) return false; }
-  return true;
-}
-const cpfFmt = d => d.replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, '$1.$2.$3-$4');
 async function salvarConta() {
-  const cpfD = soDig($('cpf').value);
-  if (cpfD && !cpfOk(cpfD)) return nota('ce', 'CPF inválido. Confira os números.');
-  if (raNorm($('ra').value).length < 5) return nota('ce', 'O RA é o seu login: informe o RA completo.');
-  const telD = soDig($('tel').value);
-  if (telD && telD.length < 10) return nota('ce', 'Telefone incompleto. Use DDD + número.');
-  const en = lerEnd('ec', ''); if (en.erro) return nota('ce', en.erro);
-  const e1 = await sb.from('membros_privado').upsert(Object.assign({ membro_id: EU.id, nascimento: $('nas').value || null, rg: $('rg').value.trim(),
-    cpf: cpfD ? cpfFmt(cpfD) : '', ra: $('ra').value.trim(), telefone: telD ? foneFmt(telD) : '', email_inst: $('ei').value.trim(), contato_visivel: $('cv').checked }, en.dados), { onConflict: 'membro_id' });
-  if (e1.error) return nota('ce', e1.error.code === '23505' ? 'Este RA já está cadastrado em outra conta. Confira os números.' : 'Não consegui salvar: ' + e1.error.message);
-  const e2 = await sb.from('membros').update({ entrada: $('en').value ? $('en').value + '-01' : null }).eq('id', EU.id);
-  if (e2.error) return nota('ce', 'Não consegui salvar a entrada: ' + e2.error.message);
-  EU.entrada = $('en').value ? $('en').value + '-01' : null;
+  const ra = $('ra').value.trim(), diaTxt = $('nasDia').value.trim(), mesTxt = $('nasMes').value.trim();
+  const dia = diaTxt ? Number(diaTxt) : null, mes = mesTxt ? Number(mesTxt) : null;
+  if (raNorm(ra).length < 5 || raNorm(ra).length > 20) return nota('ce', 'Informe o RA completo (5 a 20 caracteres).');
+  if (!nascimentoValido(dia, mes)) return nota('ce', 'Informe um dia e mês válidos. O dia 29/02 é aceito.');
+  const { error: e1 } = await sb.from('membros_privado').upsert({
+    membro_id: EU.id, nascimento_dia: dia, nascimento_mes: mes, ra
+  }, { onConflict: 'membro_id' });
+  if (e1) return nota('ce', e1.code === '23505' ? 'Este RA já está cadastrado em outra conta. Confira os números.' : 'Não consegui salvar: ' + e1.message);
+  const entrada = $('en').value ? $('en').value + '-01' : null;
+  const { error: e2 } = await sb.from('membros').update({ entrada }).eq('id', EU.id);
+  if (e2) return nota('ce', 'Não consegui salvar a entrada: ' + e2.message);
+  EU.entrada = entrada;
   nota('ce', 'Dados salvos.', true);
+}
+
+async function alterarEmailConta() {
+  const b = document.querySelector('#emailConta')?.closest('section')?.querySelector('button.full');
+  const novo = String($('emailConta')?.value || '').trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(novo) || novo.length > 120) return nota('ee', 'Informe um e-mail válido.');
+  const { data, error: e0 } = await sb.auth.getUser();
+  if (e0 || !data?.user?.email) return nota('ee', 'Não consegui consultar sua conta. Entre novamente.');
+  if (novo === data.user.email.toLowerCase()) return nota('ee', 'Este já é o e-mail atual da sua conta.', true);
+  if (b) { b.disabled = true; b.textContent = 'Enviando solicitação…'; }
+  const { data: alteracao, error } = await sb.auth.updateUser({ email: novo });
+  if (b) { b.disabled = false; b.textContent = 'Solicitar alteração de e-mail'; }
+  if (error) return nota('ee', 'Não consegui solicitar a alteração: ' + error.message);
+  if ((alteracao?.user?.email || '').toLowerCase() === novo) {
+    $('emailConta').value = novo;
+    return nota('ee', 'E-mail atualizado.', true);
+  }
+  const pendente = alteracao?.user?.new_email || novo;
+  nota('ee', 'Solicitação enviada para ' + pendente + '. Siga as confirmações enviadas pelo Supabase. O endereço atual continua ativo até a conclusão.', true);
 }
 
 async function trocar() {
@@ -2751,7 +2739,7 @@ const GERS = () => [...new Set(AREAS.map(a => a.gerencia))];
 const tagPs = x => x === 'Aplicada' ? '' : x === 'Cancelada' ? 'x' : 'n1';
 async function carregaPM() {
   const r = await sb.from('membros').select('id,numero,nome,cargo,gerencia,area,ativo').order('nome');
-  PM = {}; (r.data || []).forEach(m => { PM[m.id] = m; });
+  PM = {}; semContaDesenvolvedor(r.data || []).forEach(m => { PM[m.id] = m; });
 }
 async function telaPass() {
   const alvo = $('ct');
@@ -3427,7 +3415,7 @@ async function abrirMinha(id, codigo) {
   if (erro) return nota('gerr', msg(erro));
   QCOL = c.data || []; QCAR = k.data || [];
   if (ehConv(a)) QCAR = QCAR.filter(x => MEUS.has(x.id) || x.responsavel === EU.id || (x.participantes || []).includes(EU.id));
-  QDIR = d.data || [];
+  QDIR = semContaDesenvolvedor(d.data || []);
   QMEM = QDIR.filter(m => kanbanResponsavelElegivel(m, a)).sort((x, y) => x.nome.localeCompare(y.nome, 'pt-BR'));
   QETQ = e.data || [];
   QCAR_ETQ = (ce.data || []).filter(x => QCAR.some(y => y.id === x.cartao_id));
@@ -3438,7 +3426,7 @@ async function abrirMinha(id, codigo) {
 /* ---------- Quadro da área (estilo Trello) ---------- */
 let AVISTA = 'quadro', QCOL = [], QCAR = [], QMEM = [], QETQ = [], QCAR_ETQ = [], QF = null;
 const abasAreaBase = () => `<div class="acts" style="margin:0 0 14px"><button class="sm ${AVISTA === 'quadro' ? '' : 'sec'}" onclick="setVista('quadro')">Quadro</button><button class="sm ${AVISTA === 'pasta' ? '' : 'sec'}" onclick="setVista('pasta')">Acessos</button>${areaAtual()?.interno === 'capitania' && ehCapitania(EU) ? `<button class="sm ${AVISTA === 'ferr' ? '' : 'sec'}" onclick="setVista('ferr')">Ferramentas</button>` : ''}</div>`;
-const abasArea = () => ehConv(areaAtual()) ? '<p class="meta" style="margin:0 0 14px">Você vê neste quadro apenas as tarefas atribuídas a você. Abra o cartão para editar, atualizar o andamento e pedir a conclusão.</p>' : abasAreaBase();
+const abasArea = () => ehConv(areaAtual()) ? '<p class="meta" style="margin:0 0 14px">Você vê neste quadro apenas as tarefas atribuídas a você. Abra o cartão para iniciar a tarefa e pedir a conclusão.</p>' : abasAreaBase();
 function setVista(v) { AVISTA = v; telaArea(); }
 const nomeResp = id => (QMEM.find(m => m.id === id) || {}).nome || '';
 const porPos = (a, b) => a.pos - b.pos;
@@ -3484,7 +3472,7 @@ const STATUS_KANBAN = {
 const statusKanban = s => STATUS_KANBAN[s] || STATUS_KANBAN.pendente;
 // O banco também valida essa regra; o filtro aqui só evita oferecer essas pessoas no seletor.
 const kanbanResponsavelElegivel = (m, espaco = areaAtual()) => {
-  if (!m || m.ativo === false) return false;
+  if (!m || m.ativo === false || ehContaDesenvolvedor(m)) return false;
   const cap = ehCapitania(m);
   if (espaco && espaco.interno === 'capitania') return cap;
   if (espaco && espaco.interno === 'gerencia_administrativo')
@@ -3559,13 +3547,13 @@ async function telaQuadro(chave, a) {
   if (c.error || k.error) return nota('gerr', (c.error || k.error).message);
   if (e.error || ce.error) return nota('gerr', 'Não consegui carregar etiquetas: ' + msg(e.error || ce.error));
   QCOL = c.data || []; QCAR = k.data || [];
-  if (ehConv(a)) { QCAR = QCAR.filter(x => MEUS.has(x.id) || x.responsavel === EU.id || (x.participantes || []).includes(EU.id)); if (!QCAR.some(souResp)) QCOL = QCOL.filter(col => QCAR.some(x => x.coluna_id === col.id)); }
+  if (ehConv(a)) { QCAR = QCAR.filter(x => MEUS.has(x.id) || x.responsavel === EU.id || (x.participantes || []).includes(EU.id)); QCOL = QCOL.filter(col => QCAR.some(x => x.coluna_id === col.id)); }
   const idsVisiveis = new Set(QCAR.map(x => x.id));
   QETQ = e.data || [];
   QCAR_ETQ = (ce.data || []).filter(x => idsVisiveis.has(x.cartao_id));
   await chkCarregar();
   if (ABA !== chave || vez !== AREA_VEZ) return;
-  const diretorio = d.data || [];
+  const diretorio = semContaDesenvolvedor(d.data || []);
   QMEM = diretorio.filter(m => kanbanResponsavelElegivel(m, a));
   QMEM.sort((x, y) => x.nome.localeCompare(y.nome, 'pt-BR'));
   desenharQuadro();
@@ -3577,7 +3565,7 @@ function desenharQuadro() {
     const anotacao = x.tipo === 'anotacoes';
     const r = anotacao ? '' : nomeResp(x.responsavel);
     const st = anotacao ? null : statusKanban(x.status);
-    return `<div ${attrCor('kc' + (anotacao ? ' kc-note' : ''), x.cor)} ${podeEditCartao(x) ? 'draggable="true"' : ''} data-id="${x.id}" tabindex="0" onclick="abrirCartao('${x.id}')" onkeydown="if(event.key==='Enter'&&event.target===this)this.click()"><b>${esc(x.titulo)}</b>${x.descricao ? `<div class="meta kd">${esc(x.descricao)}</div>` : ''}
+    return `<div ${attrCor('kc' + (anotacao ? ' kc-note' : ''), x.cor)} ${ed ? 'draggable="true"' : ''} data-id="${x.id}" tabindex="0" onclick="abrirCartao('${x.id}')" onkeydown="if(event.key==='Enter'&&event.target===this)this.click()"><b>${esc(x.titulo)}</b>${x.descricao ? `<div class="meta kd">${esc(x.descricao)}</div>` : ''}
       <div class="kf">${anotacao ? '<span class="ktype note">Anotação</span>' : `<span class="kst ${st[1]}">${st[0]}</span>${htmlPrioridade(x.prioridade)}`}${linkOk(x.link) ? '<span class="tag x">Link</span>' : ''}${r ? `<span class="kr">${avatar(r, 20, FOTOS[x.responsavel])}${esc(r.split(' ')[0])}</span>` : ''}${!anotacao && x.prazo_em ? `<span class="meta ${kanbanPrazoVencido(x.prazo_em) && !['concluida','aguardando_aprovacao'].includes(x.status) ? 'kdeadline-late' : ''}">Prazo ${esc(kanbanPrazoBr(x.prazo_em))}</span>` : ''}</div>${htmlEtiquetas(x.id) ? `<div class="kcard-extra">${htmlEtiquetas(x.id)}</div>` : ''}${anotacao ? '' : resumoChk(x.id)}</div>`;
   };
   const col = c => {
@@ -3592,7 +3580,7 @@ function desenharQuadro() {
     + (!QCOL.length ? `<p class="meta">${ed ? 'O quadro está vazio. Crie uma coluna de Tarefas ou Anotações para começar.' : 'O quadro está vazio.'}</p>` : '')
     + (ed ? '<p class="meta">Arraste cartões entre colunas. Etiquetas e prioridades ajudam a classificar os cartões; a prioridade não altera o fluxo de aprovação.</p>' : '')
     + '<div id="kcolform" class="jan"></div><div id="kform" class="jan"></div>';
-  if (ed || QCAR.some(podeEditCartao)) ligaDrag();
+  if (ed) ligaDrag();
   filtrarQuadro();
 }
 let QFIL = { area: '', q: '', resp: '', prio: '', etq: '', prazo: '' };
@@ -3742,7 +3730,7 @@ function abrirCartao(id, col) {
   const status = anotacao ? null : statusKanban(x.status || 'pendente');
   const coluna = QCOL.find(c => c.id === x.coluna_id);
   const responsavel = anotacao ? '' : nomeResp(x.responsavel);
-  const ed = podeEditCartao(x);
+  const ed = podeEditArea(areaAtual());
   const proprio = !anotacao && souResp(x);
   const conclusaoDireta = proprio && concluiDireto(x.area);
   const coord = !anotacao && podeAprovarTarefaKanban(areaAtual());
@@ -3759,7 +3747,7 @@ function abrirCartao(id, col) {
     && (proprio || (areaAtual()?.interno ? podeGerenciarStatusKanban(areaAtual()) : podeSolicitarEmNome));
   const podeDecidir = coord && x.status === 'aguardando_aprovacao';
   const origem = nomeOrigemKanban(x.area || areaAtual()?.area);
-  const podeReclassificar = (gerenciaStatus && x.status !== 'concluida') || (ed && proprio && ['pendente', 'em_andamento'].includes(x.status || 'pendente'));
+  const podeReclassificar = gerenciaStatus && x.status !== 'concluida';
   QF = { id, col: x.coluna_id };
   $('kform').innerHTML = `<section class="kdetail">
     <div class="top"><h3 style="margin:0">${esc(x.titulo)}</h3>${anotacao ? '<span class="ktype note">Anotação</span>' : `<span class="kst ${status[1]}">${status[0]}</span>`}</div>
@@ -3774,7 +3762,7 @@ function abrirCartao(id, col) {
     ${!anotacao && x.conclusao_observacao ? `<div class="kdetail-note"><b>Orientação ${areaAtual()?.interno ? 'da gestão' : 'do coordenador'}:</b><div>${esc(x.conclusao_observacao)}</div></div>` : ''}
     ${anotacao ? '' : `<div id="kchk">${htmlChecklist(x)}</div>`}
     ${linkOk(x.link) ? `<div class="kdetail-link"><b>Link relacionado</b><a class="btnl sm sec" href="${esc(x.link)}" target="_blank" rel="noopener noreferrer">Abrir link em nova aba</a><div class="meta kdetail-url">${esc(x.link)}</div></div>` : ''}
-    ${(podeIniciar || podeSolicitar || podeDecidir || podeReclassificar) ? `<div class="kactions">${podeIniciar ? `<button class="sm sec" onclick="kanbanIniciarTarefa('${id}')">Iniciar tarefa</button>` : ''}${podeSolicitar ? `<button class="sm" onclick="kanbanSolicitarConclusao('${id}')">${conclusaoDireta ? 'Concluir tarefa' : 'Solicitar conclusão'}</button>` : ''}${podeDecidir ? `<button class="sm" onclick="kanbanDecidirConclusao('${id}',true)">Aprovar conclusão</button><button class="sm bad" onclick="kanbanDecidirConclusao('${id}',false)">Devolver para ajustes</button><button class="sm sec" onclick="kanbanReprovar('${id}')">Reprovar e encerrar</button>` : ''}</div>` : ''}
+    ${(podeIniciar || podeSolicitar || podeDecidir || podeReclassificar) ? `<div class="kactions">${podeIniciar ? `<button class="sm sec" onclick="kanbanIniciarTarefa('${id}')">Iniciar tarefa</button>` : ''}${podeSolicitar ? `<button class="sm" onclick="kanbanSolicitarConclusao('${id}')">${conclusaoDireta ? 'Concluir tarefa' : 'Solicitar conclusão'}</button>` : ''}${podeDecidir ? `<button class="sm" onclick="kanbanDecidirConclusao('${id}',true)">Aprovar conclusão</button><button class="sm bad" onclick="kanbanDecidirConclusao('${id}',false)">Devolver para ajustes</button><button class="sm sec" onclick="kanbanReprovar('${id}')">Reprovar e delegar</button>` : ''}</div>` : ''}
     ${podeReclassificar ? `<div class="kstatus-actions"><span class="meta" style="width:100%">Atualizar status da equipe:</span>${x.status !== 'pendente' ? `<button class="sm sec" onclick="kanbanGerenciarStatus('${id}','pendente')">Marcar A fazer</button>` : ''}${x.status !== 'em_andamento' ? `<button class="sm sec" onclick="kanbanGerenciarStatus('${id}','em_andamento')">Marcar Em andamento</button>` : ''}</div>` : ''}
     ${ed && QCOL.length > 1 ? `<label for="kq_mover">Mover para</label><select id="kq_mover" onchange="moverPara('${id}', this)">${QCOL.map(c => `<option value="${c.id}" ${c.id === x.coluna_id ? 'selected' : ''}>${esc(c.nome)}</option>`).join('')}</select>` : ''}
     <details class="kativ" ontoggle="if(this.open)atvCarregar('${id}')"><summary>Atividades</summary><div id="kativ"></div></details>
@@ -3793,18 +3781,17 @@ async function moverPara(id, sel) {
   await moverCartao(id, destino.id, null);
 }
 function editarCartao(id) {
-  if (!podeEditCartao(QCAR.find(c => c.id === id))) return nota('gerr', 'Você não tem permissão para editar este cartão.');
+  if (!podeEditArea(areaAtual())) return nota('gerr', 'Você não tem permissão para editar este cartão.');
   editarFormularioCartao(id, null);
 }
 
 function editarFormularioCartao(id, col) {
+  const ed = podeEditArea(areaAtual());
   const x = id ? QCAR.find(c => c.id === id) : { coluna_id: col, status: 'pendente' };
-  const ed = id ? podeEditCartao(x) : podeEditArea(areaAtual());
   if (!x) return;
   const tipo = (x.tipo || (QCOL.find(c => c.id === x.coluna_id) || {}).tipo || 'tarefas');
   const anotacao = tipo === 'anotacoes';
   const dis = ed ? '' : 'disabled';
-  const disResp = podeEditArea(areaAtual()) ? '' : 'disabled';
   const responsaveis = QMEM.filter(m => kanbanResponsavelElegivel(m, areaAtual()) || m.id === x.responsavel);
   const responsavelAtual = responsaveis.find(m => m.id === x.responsavel);
   const incluirOutrasAreasInicial = !!(!areaAtual()?.interno && (responsavelAtual ? responsavelAtual.area !== areaAtual()?.area : !!x.atribuicao_externa));
@@ -3819,7 +3806,7 @@ function editarFormularioCartao(id, col) {
   const listaResponsaveisInicial = responsaveis.filter(m => areaAtual()?.interno || QF.incluirOutrasAreas || m.area === areaAtual()?.area);
   const htmlResponsavel = responsavel => anotacao
     ? '<label>Responsável</label><p class="meta">Não se aplica a anotações.</p>'
-    : `${!areaAtual()?.interno ? `<label class="chk" style="font-size:.88rem"><input type="checkbox" ${QF.incluirOutrasAreas ? 'checked' : ''} ${disResp} onchange="kanbanAlternarForaArea(this.checked)"> Permitir responsável de outra área</label>` : ''}<label for="kq_r">Responsável</label><select id="kq_r" ${disResp} onchange="QF.responsavelSelecionado=this.value"><option value="">— ninguém</option>${atualForaDoDiretorio ? `<option value="${x.responsavel}" selected>Responsável atual (fora do diretório)</option>` : ''}${listaResponsaveisInicial.map(m => `<option value="${m.id}" ${m.id === responsavel ? 'selected' : ''}>${esc(rotuloResponsavelKanban(m))}</option>`).join('')}</select><p class="meta">${areaAtual()?.interno ? 'Atribua apenas aos membros autorizados deste espaço.' : QF.incluirOutrasAreas ? 'Mostrando todos os membros ativos elegíveis da equipe. Conselheiros e integrantes da Qualidade não recebem atribuições.' : 'Mostrando somente membros ativos elegíveis desta área. Marque a opção acima para incluir pessoas de outras áreas.'}</p>`;
+    : `${!areaAtual()?.interno ? `<label class="chk" style="font-size:.88rem"><input type="checkbox" ${QF.incluirOutrasAreas ? 'checked' : ''} ${dis} onchange="kanbanAlternarForaArea(this.checked)"> Permitir responsável de outra área</label>` : ''}<label for="kq_r">Responsável</label><select id="kq_r" ${dis} onchange="QF.responsavelSelecionado=this.value"><option value="">— ninguém</option>${atualForaDoDiretorio ? `<option value="${x.responsavel}" selected>Responsável atual (fora do diretório)</option>` : ''}${listaResponsaveisInicial.map(m => `<option value="${m.id}" ${m.id === responsavel ? 'selected' : ''}>${esc(rotuloResponsavelKanban(m))}</option>`).join('')}</select><p class="meta">${areaAtual()?.interno ? 'Atribua apenas aos membros autorizados deste espaço.' : QF.incluirOutrasAreas ? 'Mostrando todos os membros ativos elegíveis da equipe. Conselheiros e integrantes da Qualidade não recebem atribuições.' : 'Mostrando somente membros ativos elegíveis desta área. Marque a opção acima para incluir pessoas de outras áreas.'}</p>`;
   $('kform').innerHTML = `<section>
     <div class="top"><h3>${id ? 'Editar cartão' : (anotacao ? 'Nova anotação' : 'Nova tarefa')}</h3>${id ? `<button class="sm sec" onclick="abrirCartao('${id}')">Voltar aos detalhes</button>` : ''}</div>
     <div class="kdetail-type">${anotacao ? 'Este cartão é uma anotação: não recebe responsável e não entra nas métricas de tarefas.' : 'Esta tarefa terá responsável e acompanhamento de status visível para quem acessa o quadro.'}</div>
@@ -3835,7 +3822,7 @@ function editarFormularioCartao(id, col) {
       <div><label for="kq_c">Coluna</label><select id="kq_c" ${dis} onchange="kanbanAtualizarEditorDestino()">${QCOL.map(c => `<option value="${c.id}" ${c.id === x.coluna_id ? 'selected' : ''}>${esc(c.nome)} · ${c.tipo === 'anotacoes' ? 'Anotações' : 'Tarefas'}</option>`).join('')}</select></div>
     </div>
     ${QETQ.length ? `<label>Etiquetas</label><div id="kq_etiquetas_wrap" style="display:flex;flex-wrap:wrap;gap:4px 14px">${QETQ.map(e => `<label class="chk"><input type="checkbox" value="${e.id}" ${QF.etiquetasSelecionadas.includes(e.id) ? 'checked' : ''} ${dis}> <span class="ketq" style="--ketq-cor:${esc(e.cor)}"><i class="ketq-dot"></i>${esc(e.nome)}</span></label>`).join('')}</div>` : ''}
-    <p class="err" id="kq_e"></p><div class="acts">${ed ? '<button class="sm" onclick="salvarCartao(this)">' + (id ? 'Salvar alterações' : 'Criar') + '</button>' : ''}${podeEditArea(areaAtual()) && id ? '<button class="sm bad" onclick="excluirCartao()">Excluir cartão</button>' : ''}<button class="sm sec" onclick="QF=null;$('kform').innerHTML=''">Cancelar</button></div>
+    <p class="err" id="kq_e"></p><div class="acts">${ed ? '<button class="sm" onclick="salvarCartao(this)">' + (id ? 'Salvar alterações' : 'Criar') + '</button>' : ''}${ed && id ? '<button class="sm bad" onclick="excluirCartao()">Excluir cartão</button>' : ''}<button class="sm sec" onclick="QF=null;$('kform').innerHTML=''">Cancelar</button></div>
   </section>`;
   $('kform').scrollIntoView({ behavior: 'smooth', block: 'center' });
   if (ed) $('kq_t').focus();
@@ -3864,8 +3851,7 @@ function kanbanAtualizarEditorDestino() {
   if (anotacao) { QF.responsavelSelecionado = ''; QF.prazoSelecionado = ''; }
   if ($('kq_obj_wrap')) $('kq_obj_wrap').hidden = anotacao;
   const atual = QF.responsavelSelecionado || '';
-  const admin = podeEditArea(areaAtual());
-  const ed = QF.id ? podeEditCartao(QCAR.find(c => c.id === QF.id)) : admin;
+  const ed = podeEditArea(areaAtual());
   const operacao = !areaAtual()?.interno;
   const responsaveisBase = QMEM.filter(m => kanbanResponsavelElegivel(m, areaAtual()));
   const responsaveis = responsaveisBase.filter(m => !operacao || QF.incluirOutrasAreas || m.area === areaAtual()?.area);
@@ -3878,7 +3864,7 @@ function kanbanAtualizarEditorDestino() {
   };
   $('kq_responsavel_wrap').innerHTML = anotacao
     ? '<label>Responsável</label><p class="meta">Não se aplica a anotações.</p>'
-    : `${operacao ? `<label class="chk" style="font-size:.88rem"><input type="checkbox" ${QF.incluirOutrasAreas ? 'checked' : ''} ${admin ? '' : 'disabled'} onchange="kanbanAlternarForaArea(this.checked)"> Permitir responsável de outra área</label>` : ''}<label for="kq_r">Responsável</label><select id="kq_r" ${admin ? '' : 'disabled'} onchange="QF.responsavelSelecionado=this.value"><option value="">— ninguém</option>${selecionadoForaDaLista ? `<option value="${selecionadoForaDaLista.id}" selected>${esc(rotulo(selecionadoForaDaLista))}</option>` : atual && !QMEM.some(m => m.id === atual) ? `<option value="${esc(atual)}" selected>Responsável atual (fora do diretório)</option>` : ''}${responsaveis.map(m => `<option value="${m.id}" ${m.id === atual ? 'selected' : ''}>${esc(rotulo(m))}</option>`).join('')}</select><p class="meta">${operacao ? (QF.incluirOutrasAreas ? 'Mostrando todos os membros ativos elegíveis da equipe. Conselheiros e integrantes da Qualidade não recebem atribuições.' : 'Mostrando somente membros ativos elegíveis desta área. Marque a opção acima para incluir pessoas de outras áreas.') : 'Atribua apenas aos membros autorizados deste espaço.'}</p>`;
+    : `${operacao ? `<label class="chk" style="font-size:.88rem"><input type="checkbox" ${QF.incluirOutrasAreas ? 'checked' : ''} ${ed ? '' : 'disabled'} onchange="kanbanAlternarForaArea(this.checked)"> Permitir responsável de outra área</label>` : ''}<label for="kq_r">Responsável</label><select id="kq_r" ${ed ? '' : 'disabled'} onchange="QF.responsavelSelecionado=this.value"><option value="">— ninguém</option>${selecionadoForaDaLista ? `<option value="${selecionadoForaDaLista.id}" selected>${esc(rotulo(selecionadoForaDaLista))}</option>` : atual && !QMEM.some(m => m.id === atual) ? `<option value="${esc(atual)}" selected>Responsável atual (fora do diretório)</option>` : ''}${responsaveis.map(m => `<option value="${m.id}" ${m.id === atual ? 'selected' : ''}>${esc(rotulo(m))}</option>`).join('')}</select><p class="meta">${operacao ? (QF.incluirOutrasAreas ? 'Mostrando todos os membros ativos elegíveis da equipe. Conselheiros e integrantes da Qualidade não recebem atribuições.' : 'Mostrando somente membros ativos elegíveis desta área. Marque a opção acima para incluir pessoas de outras áreas.') : 'Atribua apenas aos membros autorizados deste espaço.'}</p>`;
   if ($('kq_prioridade_wrap')) $('kq_prioridade_wrap').innerHTML = anotacao
     ? '<label>Prioridade</label><p class="meta">Não se aplica a anotações.</p>'
     : `<label for="kq_prioridade">Prioridade</label><select id="kq_prioridade" ${ed ? '' : 'disabled'} onchange="QF.prioridadeSelecionada=this.value"><option value="baixa" ${QF.prioridadeSelecionada === 'baixa' ? 'selected' : ''}>Baixa</option><option value="media" ${QF.prioridadeSelecionada === 'media' ? 'selected' : ''}>Média</option><option value="alta" ${QF.prioridadeSelecionada === 'alta' ? 'selected' : ''}>Alta</option><option value="urgente" ${QF.prioridadeSelecionada === 'urgente' ? 'selected' : ''}>Urgente</option></select>`;
@@ -3912,6 +3898,30 @@ async function kanbanSolicitarConclusao(id) {
   QF = null; await telaArea();
   nota('gerr', conclusaoDireta ? 'Tarefa concluída e aprovada automaticamente.' : 'Conclusão enviada para aprovação.', true);
 }
+async function kanbanReprovar(id) {
+  const c = await sb.from('kanban_cartoes').select('responsavel,participantes,reprovados').eq('id', id).single();
+  if (c.error) return nota('gerr', 'Não consegui abrir a reprovação (o reprovar.sql já foi rodado?): ' + msg(c.error));
+  const d = document.createElement('div'); d.className = 'jan';
+  d.innerHTML = `<section><h3>Reprovar e delegar</h3><label for="rp_q">Novo responsável</label><select id="rp_q"><option value="">Escolha…</option>${QMEM.filter(m => m.id !== c.data.responsavel).map(m => `<option value="${m.id}">${esc(m.nome)}</option>`).join('')}</select>
+    <label for="rp_m">Motivo</label><textarea id="rp_m" rows="3"></textarea><p class="err" id="rp_e" role="alert"></p><div class="acts"><button class="bad" id="rp_ok">Reprovar</button><button class="sec" id="rp_x">Cancelar</button></div></section>`;
+  document.body.append(d);
+  $('rp_x').onclick = () => d.remove();
+  $('rp_ok').onclick = async () => {
+    const novo = $('rp_q').value, motivo = $('rp_m').value.trim();
+    if (!novo || !motivo) return nota('rp_e', 'Escolha o novo responsável e escreva o motivo.');
+    $('rp_ok').disabled = true;
+    // a devolução confere a permissão e grava o motivo no histórico; depois a tarefa troca de dono
+    const dv = await sb.rpc('kanban_decidir_conclusao', { p_cartao: id, p_aprovar: false, p_observacao: 'Reprovada: ' + motivo });
+    if (dv.error) { $('rp_ok').disabled = false; return nota('rp_e', msg(dv.error)); }
+    const antigo = c.data.responsavel;
+    const up = await sb.from('kanban_cartoes').update({ responsavel: novo, participantes: (c.data.participantes || []).filter(x => x !== antigo && x !== novo),
+      reprovados: [...new Set([...(c.data.reprovados || []), antigo].filter(Boolean))] }).eq('id', id).select('id');
+    d.remove(); QF = null; await telaArea();
+    const falhou = up.error || !up.data?.length;
+    nota('gerr', falhou ? 'A tarefa foi devolvida, mas não consegui trocar o responsável. Troque pelo cartão.' : 'Tarefa reprovada e delegada.', !falhou);
+  };
+}
+
 async function kanbanDecidirConclusao(id, aprovar) {
   let observacao = '';
   if (aprovar) {
@@ -3952,8 +3962,7 @@ async function salvarCartao(b) {
   const responsavelMembro = responsavel ? QMEM.find(m => m.id === responsavel) : null;
   const atribuicaoExterna = !!(!anotacao && responsavel && !areaAtual()?.interno
     && (responsavelMembro ? responsavelMembro.area !== areaAtual()?.area : !!(anterior && anterior.atribuicao_externa)));
-  const admin = podeEditArea(areaAtual());
-  if (admin && atribuicaoExterna && !QF.incluirOutrasAreas) return nota('kq_e', 'Marque “Permitir responsável de outra área” para atribuir esta tarefa fora da área.');
+  if (atribuicaoExterna && !QF.incluirOutrasAreas) return nota('kq_e', 'Marque “Permitir responsável de outra área” para atribuir esta tarefa fora da área.');
   const prazoLocal = anotacao ? '' : ($('kq_prazo') ? $('kq_prazo').value : (QF.prazoSelecionado || ''));
   const prazoIso = anotacao ? null : kanbanDateTimeIso(prazoLocal);
   if (responsavel && !prazoIso) return nota('kq_e', 'Defina o prazo de conclusão antes de atribuir esta tarefa.');
@@ -3979,7 +3988,7 @@ async function salvarCartao(b) {
     if (mov.error) { b.disabled = false; return nota('kq_e', 'Não consegui converter o cartão: ' + msg(mov.error)); }
     const patch = { objetivo, cor, titulo: t, descricao: $('kq_d').value.trim(), link: link || null, prazo_em: prazoIso,
       prioridade, atribuicao_externa: anotacao ? false : atribuicaoExterna };
-    if (!anotacao && admin) patch.responsavel = responsavel;
+    if (!anotacao) patch.responsavel = responsavel;
     const upd = await sb.from('kanban_cartoes').update(patch).eq('id', QF.id);
     if (upd.error) { QF = null; await telaArea(); return nota('gerr', 'O tipo foi convertido, mas os detalhes não foram atualizados: ' + msg(upd.error)); }
   } else {
@@ -3988,8 +3997,7 @@ async function salvarCartao(b) {
       atribuicao_externa: anotacao ? false : atribuicaoExterna, coluna_id: col };
     if (QF.id && col !== QF.col) dados.pos = proxPos(col);
     if (QF.id) {
-      if (!admin) { delete dados.responsavel; delete dados.atribuicao_externa; }
-      if (admin && $('kq_part')) dados.participantes = parts.filter(p => p !== dados.responsavel);
+      if ($('kq_part')) dados.participantes = parts.filter(p => p !== dados.responsavel);
       const r = await sb.from('kanban_cartoes').update(dados).eq('id', QF.id);
       if (r.error) { b.disabled = false; return nota('kq_e', 'Não consegui salvar: ' + msg(r.error)); }
     } else {
@@ -4049,7 +4057,7 @@ const resumoChkInner = id => {
   return `<div class="kchk-sum" title="Checklist"><span class="meta">☑ ${p.f}/${p.t}</span><span class="kprog"><i style="width:${p.pct}%"></i></span></div>`;
 };
 const resumoChk = id => `<div class="kchk-wrap" data-chk="${id}">${resumoChkInner(id)}</div>`;
-const chkPerm = x => { const ed = podeEditCartao(x), proprio = souResp(x); return { ed, marcar: (ed || proprio) && (ed || x.status !== 'concluida') }; };
+const chkPerm = x => { const ed = podeEditArea(areaAtual()), proprio = souResp(x); return { ed, marcar: (ed || proprio) && (ed || x.status !== 'concluida') }; };
 function htmlChecklist(x) {
   const l = chkDe(x.id), p = chkProg(l), pm = chkPerm(x);
   if (!l.length && !pm.ed) return '';
@@ -4195,8 +4203,8 @@ async function comPerfil() {
   const [a, d] = await Promise.all([sb.from('comunidade_apelidos').select('membro_id,apelido'), sb.rpc('diretorio')]);
   if (a.error) throw a.error;
   APEL = {}; (a.data || []).forEach(x => { APEL[x.membro_id] = x.apelido; });
-  CDIR = {}; (d.data || []).forEach(m => { CDIR[m.id] = m; });
-  if (!CDIR[EU.id]) CDIR[EU.id] = EU;
+  CDIR = {}; semContaDesenvolvedor(d.data || []).forEach(m => { CDIR[m.id] = m; });
+  if (!ehContaDesenvolvedor(EU) && !CDIR[EU.id]) CDIR[EU.id] = EU;
 }
 // Apelido em negrito, depois só o primeiro nome e o cargo em cinza. Se faltar espaço, o cargo some primeiro, depois o nome.
 const comQuem = (id, nome) => {
@@ -4515,7 +4523,7 @@ abrirCartao = function (id, col) {
 };
 async function comsCarregar(id) {
   const [r, d] = await Promise.all([sb.from('kanban_comentarios').select('id,autor,criado_em,texto').eq('cartao_id', id).order('criado_em'), QDIR.length ? { data: QDIR } : sb.rpc('diretorio')]);
-  QDIR = d.data || [];
+  QDIR = semContaDesenvolvedor(d.data || []);
   const el = $('kcom'); if (!el || QF?.id !== id) return;
   if (r.error) return el.textContent = 'Não consegui carregar: ' + r.error.message;
   el.innerHTML = (r.data || []).map(c => `<div class="kcm"><div class="top"><span><b>${esc((QDIR.find(m => m.id === c.autor) || {}).nome || 'Membro')}</b> <span class="meta">· ${esc(kanbanPrazoBr(c.criado_em))}</span></span>${c.autor === EU.id ? `<button class="sm sec" onclick="kcomApagar('${c.id}','${id}')">Apagar</button>` : ''}</div>
@@ -4636,8 +4644,8 @@ abrirCartao = function (id, col) {
   if (!x || !meta) return;
   const atual = x.participantes || [], ed = podeEditArea(areaAtual()) && x.tipo !== 'anotacoes';
   meta.insertAdjacentHTML('afterend', `
-    <h3>Links</h3>${(x.links || []).filter(linkOk).map((u, i) => `<div class="pr top"><a href="${esc(u)}" target="_blank" rel="noopener noreferrer" style="overflow-wrap:anywhere">${esc(u)}</a>${podeEditCartao(x) ? `<button class="sm sec" onclick="linkRemover('${id}',${i})">Remover</button>` : ''}</div>`).join('') || '<p class="meta">Nenhum link.</p>'}
-    ${podeEditCartao(x) ? `<label for="klk">Novo link (https://…)</label><input id="klk" type="url" maxlength="600" onkeydown="if(event.key==='Enter'){event.preventDefault();linkAdicionar('${id}')}"><button class="sm" style="margin-top:8px" onclick="linkAdicionar('${id}')">Adicionar link</button>` : ''}`);
+    <h3>Links</h3>${(x.links || []).filter(linkOk).map((u, i) => `<div class="pr top"><a href="${esc(u)}" target="_blank" rel="noopener noreferrer" style="overflow-wrap:anywhere">${esc(u)}</a>${podeEditArea(areaAtual()) ? `<button class="sm sec" onclick="linkRemover('${id}',${i})">Remover</button>` : ''}</div>`).join('') || '<p class="meta">Nenhum link.</p>'}
+    ${podeEditArea(areaAtual()) ? `<label for="klk">Novo link (https://…)</label><input id="klk" type="url" maxlength="600" onkeydown="if(event.key==='Enter'){event.preventDefault();linkAdicionar('${id}')}"><button class="sm" style="margin-top:8px" onclick="linkAdicionar('${id}')">Adicionar link</button>` : ''}`);
 };
 async function partSalvar(id) {
   const p = [...document.querySelectorAll('#kpart input:checked')].map(i => i.value);
@@ -4729,8 +4737,7 @@ async function cartaoMudar(id, dados) {
 abrirCartao = function (id, col) {
   cartao2(id, col);
   const x = id && QCAR.find(c => c.id === id), pe = document.querySelector('#kform .kdetail-footer');
-  if (!x || !pe || !podeEditCartao(x)) return;
-  if (podeEditArea(areaAtual()))
+  if (!x || !pe || !podeEditArea(areaAtual())) return;
   pe.insertAdjacentHTML('afterbegin', `<button class="sm sec" onclick="copiar(QCAR.find(c => c.id === '${id}'), { modelo: true })">Salvar como modelo</button>`);
   if (x.tipo !== 'anotacoes') document.querySelector('#kform .kdetail-meta').insertAdjacentHTML('afterend', `<label for="kini">Data de início</label><input id="kini" type="date" value="${esc(x.inicio || '')}" onchange="cartaoMudar('${id}', { inicio: this.value || null })">`);
 };
@@ -4773,7 +4780,7 @@ editarFormularioCartao = function (id, col) {
   $('kq_e').insertAdjacentHTML('beforebegin', `<div class="kmais">${anotacao ? '' : grupo('kq_itens', 'Checklist', '+ Adicionar item')}
     ${grupo('kq_ls', 'Links', '+ Adicionar link')}<label for="kq_com">Comentário (opcional)</label><textarea id="kq_com" rows="3" maxlength="1000"></textarea></div>`);
   campoMais('kq_ls', false); campoMais('kq_itens', false);
-  if (!QDIR.length) sb.rpc('diretorio').then(r => { QDIR = r.data || []; });
+  if (!QDIR.length) sb.rpc('diretorio').then(r => { QDIR = semContaDesenvolvedor(r.data || []); });
 };
 function campoMais(g, focar = true) {
   const el = $(g); if (!el) return;
@@ -5108,10 +5115,11 @@ async function conferirAvisos() {
     return;
   }
   APOS_SALVAR = async () => {
-    const end = lerEnd('ec', '');
-    const falta = ['nas', 'rg', 'cpf', 'ra', 'tel', 'en', 'ei'].some(i => $(i) && !$(i).value.trim())
-      || end.erro || Object.entries(end.dados).some(([k, v]) => !/compl/i.test(k) && !v);
-    if (falta) return nota('ave', 'Ainda há campos em branco.');
+    const dia = $('nasDia')?.value.trim(), mes = $('nasMes')?.value.trim();
+    const d = dia ? Number(dia) : null, m = mes ? Number(mes) : null;
+    const falta = !raNorm($('ra')?.value || '') || raNorm($('ra')?.value || '').length < 5
+      || !dia || !mes || !nascimentoValido(d, m) || !$('en')?.value;
+    if (falta) return nota('ave', 'Informe o RA, o dia e mês do nascimento e a entrada no projeto.');
     await confirmarAviso();
   };
   await telaConta();
@@ -5147,10 +5155,10 @@ function maisData(md = '01-01') {
 async function telaFerramentas() {
   const alvo = $('ct');
   const [a, m, o] = await Promise.all([sb.from('comunicados').select(COMUNICADOS_COLUNAS).eq('ativo', true).order('criado_em', { ascending: false }),
-    sb.from('membros').select('id,nome,gerencia,area').eq('ativo', true).order('nome'), sb.from('comunicado_oks').select('comunicado_id,membro_id,ciclo')]);
+    sb.from('membros').select('id,numero,nome,cargo,gerencia,area').eq('ativo', true).order('nome'), sb.from('comunicado_oks').select('comunicado_id,membro_id,ciclo')]);
   if (!alvo.isConnected) return;
   if (a.error) { alvo.innerHTML = abasArea() + '<section><p class="err">Falta rodar o SQL das ferramentas no Supabase.</p></section>'; return; }
-  FMEM = m.data || []; FAVS = a.data || [];
+  FMEM = semContaDesenvolvedor(m.data || []); FAVS = a.data || [];
   const item = c => {
     const ciclo = cicloDe(c), quem = FMEM.filter(x => paraMim(c, x));
     const falta = quem.filter(x => !(o.data || []).some(y => y.comunicado_id === c.id && y.membro_id === x.id && y.ciclo === ciclo));
@@ -5221,23 +5229,23 @@ async function encerrarAviso(id) {
 }
 
 /* ===== Reprovações, Concluídos e arraste com a página rolada ===== */
-async function kanbanReprovar(id) {
-  const c = await sb.from('kanban_cartoes').select('id').eq('id', id).single();
+kanbanReprovar = async function (id) {
+  const c = await sb.from('kanban_cartoes').select('responsavel').eq('id', id).single();
   if (c.error) return nota('gerr', msg(c.error));
   const d = document.createElement('div'); d.className = 'jan';
-  d.innerHTML = `<section><h3>Reprovar tarefa</h3><p class="meta">A atividade será encerrada. Para passar a outra pessoa, use “Devolver para ajustes” e troque o responsável no cartão.</p>
-  <label for="rp_m">Motivo</label><textarea id="rp_m" rows="3" maxlength="489"></textarea><p class="err" id="rp_e" role="alert"></p><div class="acts"><button class="bad" id="rp_ok">Reprovar</button><button class="sec" id="rp_x">Cancelar</button></div></section>`;
+  d.innerHTML = `<section><h3>Reprovar tarefa</h3><label for="rp_q">Depois de reprovar</label><select id="rp_q"><option value="">Encerrar a atividade</option>${QMEM.filter(m => m.id !== c.data.responsavel).map(m => `<option value="${m.id}">Delegar para ${esc(m.nome)}</option>`).join('')}</select>
+    <label for="rp_m">Motivo</label><textarea id="rp_m" rows="3" maxlength="489"></textarea><p class="err" id="rp_e" role="alert"></p><div class="acts"><button class="bad" id="rp_ok">Reprovar</button><button class="sec" id="rp_x">Cancelar</button></div></section>`;
   document.body.append(d);
   $('rp_x').onclick = () => d.remove();
   $('rp_ok').onclick = async () => {
     const motivo = $('rp_m').value.trim();
     if (!motivo) return nota('rp_e', 'Escreva o motivo.');
     $('rp_ok').disabled = true;
-    const r = await sb.rpc('kanban_reprovar', { p_cartao: id, p_motivo: motivo, p_novo: null });
+    const r = await sb.rpc('kanban_reprovar', { p_cartao: id, p_motivo: motivo, p_novo: $('rp_q').value || null });
     if (r.error) { $('rp_ok').disabled = false; return nota('rp_e', msg(r.error)); }
     d.remove(); QF = null; await telaArea(); nota('gerr', 'Tarefa reprovada.', true);
   };
-}
+};
 let REPROV = [];
 const repData = v => new Date(v).toLocaleDateString('pt-BR');
 function verReprovacao(i) {
@@ -5414,11 +5422,11 @@ const linkUrl = x => location.origin + location.pathname + '?cadastro=' + x.codi
 telaFerramentas = async function () {
   const alvo = $('ct');
   const [a, m, o, l, s] = await Promise.all([sb.from('comunicados').select(COMUNICADOS_COLUNAS).order('criado_em', { ascending: false }),
-    sb.from('membros').select('id,nome,gerencia,area').eq('ativo', true).order('nome'), sb.from('comunicado_oks').select('comunicado_id,membro_id,ciclo'),
+    sb.from('membros').select('id,numero,nome,cargo,gerencia,area').eq('ativo', true).order('nome'), sb.from('comunicado_oks').select('comunicado_id,membro_id,ciclo'),
     sb.from('convites_acesso').select('id,codigo,titulo,ativo,expira_em,limite,usos').order('criado_em'), sb.from('solicitacoes_acesso').select('*').eq('status', 'pendente').order('criado_em')]);
   if (!alvo.isConnected) return;
   if (a.error) { alvo.innerHTML = abasArea() + '<section><p class="err">Não consegui carregar as notificações.</p></section>'; return; }
-  FMEM = m.data || []; FAVS = a.data || []; LINKS = l.data || []; SOLIC = s.data || [];
+  FMEM = semContaDesenvolvedor(m.data || []); FAVS = a.data || []; LINKS = l.data || []; SOLIC = s.data || [];
   const aviso = c => {
     const ciclo = cicloDe(c), quem = FMEM.filter(x => paraMim(c, x));
     const falta = quem.filter(x => !(o.data || []).some(y => y.comunicado_id === c.id && y.membro_id === x.id && y.ciclo === ciclo));
@@ -5673,7 +5681,7 @@ async function carregar(t, ordem) {
   const aba = ABA, [r, d] = await Promise.all([sb.from(t).select('*').order(ordem), sb.rpc('diretorio')]);
   if (ABA !== aba) return null;
   if (r.error) { $('ct').innerHTML = erroBanco(r.error); return null; }
-  PESSOAS = d.data || [];
+  PESSOAS = semContaDesenvolvedor(d.data || []);
   const ac = await sb.from('acessos').select('*');
   if (ABA !== aba) return null;
   if (ac.error) { $('ct').innerHTML = erroBanco(ac.error); return null; }
@@ -5719,7 +5727,7 @@ async function telaInv() {
 async function exportar(t) {
   const r = await sb.from(t).select('*');
   if (r.error || !r.data.length) return nota('gerr', r.error ? msg(r.error) : 'Não há dados para exportar.');
-  const d = await sb.rpc('diretorio'); PESSOAS = d.data || [];
+  const d = await sb.rpc('diretorio'); PESSOAS = semContaDesenvolvedor(d.data || []);
   const cols = Object.keys(r.data[0]).filter(c => c !== 'id');
   const cel = v => { let s = String(nomeDe(v) || (v ?? '')); if (/^[=+\-@]/.test(s)) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; };
   const a = document.createElement('a');
@@ -5837,18 +5845,29 @@ function kbAltura() {
 addEventListener('resize', kbAltura);
 document.addEventListener('click', e => document.querySelectorAll('.kmenu[open]').forEach(d => { if (!d.contains(e.target) || e.target.closest('.kmenu button')) d.open = false; }));
 const desenharEnxuto = desenharQuadro, minhasEnxuto = telaMinhas;
-telaMinhas = async function () { await minhasEnxuto(); kbAltura(); };
 /* ---------- Minhas tarefas: pedidos de conclusão para quem aprova ---------- */
-const minhasPedidos = telaMinhas;
+// A coluna é montada junto das demais, antes da consulta ao banco terminar.
+// Assim, o quadro não aparece primeiro com três colunas e depois ganha a quarta.
 telaMinhas = async function () {
-  await minhasPedidos();
+  await minhasEnxuto();
+  const kb = $('kbm');
+  if (!kb) return;
   const espacos = [...AREAS, ...Object.values(ESPACOS_GESTAO)].filter(x => podeAprovarTarefaKanban(x)).map(x => x.area);
-  if (!espacos.length) return;
-  const r = await sb.from('kanban_cartoes').select('id,titulo,area,responsavel,prazo_em,conclusao_solicitada_em').in('area', espacos)
-    .eq('tipo', 'tarefas').eq('status', 'aguardando_aprovacao').eq('modelo', false).is('arquivado_em', null).order('conclusao_solicitada_em');
-  if (!QDIR.length) QDIR = (await sb.rpc('diretorio')).data || [];
-  const kb = $('kbm'); if (!kb || $('kped')) return;
-  if (r.error) return nota('gerr', 'Não consegui carregar os pedidos de conclusão: ' + msg(r.error));
+  if (!espacos.length) { kbAltura(); return; }
+  kb.insertAdjacentHTML('beforeend', `<div class="kcol" id="kped" data-s="aguardando_aprovacao"><div class="kh"><b class="kn">Pedidos de conclusão</b><span class="meta">…</span></div><div class="kl"><p class="meta">Carregando pedidos de conclusão…</p></div></div>`);
+  kbAltura();
+  const [r, d] = await Promise.all([
+    sb.from('kanban_cartoes').select('id,titulo,area,responsavel,prazo_em,conclusao_solicitada_em').in('area', espacos)
+      .eq('tipo', 'tarefas').eq('status', 'aguardando_aprovacao').eq('modelo', false).is('arquivado_em', null).order('conclusao_solicitada_em'),
+    QDIR.length ? Promise.resolve({ data: QDIR }) : sb.rpc('diretorio')
+  ]);
+  if (!kb.isConnected || !$('kped')) return;
+  if (!QDIR.length) QDIR = semContaDesenvolvedor(d.data || []);
+  if (r.error) {
+    document.querySelector('#kped .kl').innerHTML = '<p class="err">Não consegui carregar os pedidos de conclusão.</p>';
+    document.querySelector('#kped .kh .meta').textContent = 'Erro';
+    kbAltura(); return nota('gerr', 'Não consegui carregar os pedidos de conclusão: ' + msg(r.error));
+  }
   const cartao = x => {
     const abrir = `abrirMinha('${x.id}','${esc(encodeURIComponent(x.area).replace(/'/g, '%27'))}')`;
     return `<div class="kc" tabindex="0" onclick="${abrir}" onkeydown="if(event.key==='Enter'&&event.target===this)this.click()">
@@ -5856,8 +5875,8 @@ telaMinhas = async function () {
       <div class="kf"><span class="meta">${x.conclusao_solicitada_em ? 'Pedido em ' + esc(kanbanPrazoBr(x.conclusao_solicitada_em)) : ''}</span></div>
       <div class="kstatus-actions"><button class="sm" onclick="event.stopPropagation();${abrir}">Analisar</button></div></div>`;
   };
-  kb.insertAdjacentHTML('beforeend', `<div class="kcol" id="kped" data-s="aguardando_aprovacao"><div class="kh"><b class="kn">Pedidos de conclusão</b><span class="meta">${r.data.length}</span></div>
-    <div class="kl">${r.data.map(cartao).join('') || '<p class="meta">Nenhum pedido para aprovar.</p>'}</div></div>`);
+  document.querySelector('#kped .kh .meta').textContent = String((r.data || []).length);
+  document.querySelector('#kped .kl').innerHTML = (r.data || []).map(cartao).join('') || '<p class="meta">Nenhum pedido para aprovar.</p>';
   kbAltura();
 };
 desenharQuadro = function () {
@@ -6349,9 +6368,9 @@ filtrarQuadro = function () { filtrarVis(); visao(); };
 const quadrosBase = telaQuadros;
 telaQuadros = async function () {
   await quadrosBase(); const alvo = $('ct');
-  const [r, m] = await Promise.all([sb.from('kanban_cartoes').select('titulo,area,status,prazo_em,responsavel,participantes').eq('tipo', 'tarefas').eq('modelo', false).is('arquivado_em', null).neq('status', 'concluida'), sb.from('membros').select('id,nome')]);
+  const [r, m] = await Promise.all([sb.from('kanban_cartoes').select('titulo,area,status,prazo_em,responsavel,participantes').eq('tipo', 'tarefas').eq('modelo', false).is('arquivado_em', null).neq('status', 'concluida'), sb.from('membros').select('id,numero,nome,cargo')]);
   if (!alvo.isConnected || r.error) return;
-  const nomes = Object.fromEntries((m.data || []).map(p => [p.id, p.nome])), agora = Date.now(), t = r.data;
+  const nomes = Object.fromEntries(semContaDesenvolvedor(m.data || []).map(p => [p.id, p.nome])), agora = Date.now(), t = r.data;
   const aberta = x => x.status !== 'aguardando_aprovacao' && x.prazo_em, venc = x => aberta(x) && Date.parse(x.prazo_em) < agora;
   const grupos = [['Atrasadas', t.filter(venc)], ['Vencem em 48 h', t.filter(x => aberta(x) && !venc(x) && Date.parse(x.prazo_em) - agora < 1728e5)], ['Aguardando aprovação', t.filter(x => x.status === 'aguardando_aprovacao')]];
   const p = {}; t.forEach(x => pessoas(x).forEach(id => { p[id] ||= [0, 0]; p[id][0]++; if (venc(x)) p[id][1]++; }));
