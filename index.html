@@ -1171,6 +1171,10 @@ const abas = () => {
     ['reun', 'Reuniões e eventos', true, 'Equipe'],
     ['mem', 'Membros', true, 'Equipe'],
     ['com', 'Comunidade', true, 'Equipe'],
+    ['cron', 'Cronograma', true, 'Equipe'],
+    ['check', 'Checklist', true, 'Equipe'],
+    ['inv', 'Inventário', true, 'Equipe'],
+    ['hist', 'Histórico', ehCapitania(EU), 'Gestão'],
     ['docs', 'Documentos', true, 'Biblioteca'],
     ['cod', 'Códigos', true, 'Biblioteca'],
     ['quad', 'Visão dos quadros', quadrosDoPainelKanban().length > 0, CG.alcance === 'Todos' || ['Gerente', 'Coordenador'].includes(EU.cargo) ? 'Gestão' : 'Equipe'],
@@ -1205,7 +1209,7 @@ const abas = () => {
   return principais;
 };
 const tituloAba = () => ABA.startsWith('ar:') ? esc((AREAS[+ABA.slice(3)] || {}).area || 'Área') : (ESPACOS_GESTAO[ABA]?.nome || TIT[ABA]);
-const TIT = { tar: 'Minhas tarefas', quad: 'Visão dos quadros', com: 'Comunidade', ini: 'Início', falt: 'Minha frequência', traj: 'Minha trajetória', conta: 'Minha conta', docs: 'Documentos', cod: 'Códigos', reun: 'Reuniões e eventos', nova: 'Novo evento', freq: 'Frequência da equipe', just: 'Justificativas', mem: 'Membros', aprov: 'Trajetórias e honrarias', tick: 'Tickets', pass: 'Passagem de cargos', gcap: 'Capitania', gadm: 'Gerência do Administrativo', gproj: 'Gerência de Projetos' };
+const TIT = { cron: 'Cronograma', check: 'Checklist', inv: 'Inventário', hist: 'Histórico', tar: 'Minhas tarefas', quad: 'Visão dos quadros', com: 'Comunidade', ini: 'Início', falt: 'Minha frequência', traj: 'Minha trajetória', conta: 'Minha conta', docs: 'Documentos', cod: 'Códigos', reun: 'Reuniões e eventos', nova: 'Novo evento', freq: 'Frequência da equipe', just: 'Justificativas', mem: 'Membros', aprov: 'Trajetórias e honrarias', tick: 'Tickets', pass: 'Passagem de cargos', gcap: 'Capitania', gadm: 'Gerência do Administrativo', gproj: 'Gerência de Projetos' };
 
 function gaveta(a) { $('sd').classList.toggle('open', a); $('sc').classList.toggle('on', a); }
 function irPara(a) {
@@ -1246,7 +1250,7 @@ function casca() {
   document.querySelector('#sd nav').scrollTop = rolagem;
   document.title = (ESPACOS_GESTAO[ABA]?.nome || (ABA.startsWith('ar:') ? (AREAS[+ABA.slice(3)] || {}).area : TIT[ABA]) || 'Gestão') + ' · UTFalcon';
   if (ABA.startsWith('ar:') || ESPACOS_GESTAO[ABA]) return telaArea();
-  ({ tar: telaMinhas, ini: telaIni, quad: telaQuadros, com: telaCom, falt: telaFalt, mem: telaMem, conta: telaConta, traj: telaTraj, docs: telaDocs, cod: telaCod, aprov: telaAprov, reun: telaReun, nova: telaNova, freq: telaFreq, just: telaJust, tick: telaTick, pass: telaPass })[ABA]();
+  ({ tar: telaMinhas, ini: telaIni, quad: telaQuadros, com: telaCom, falt: telaFalt, mem: telaMem, conta: telaConta, traj: telaTraj, docs: telaDocs, cod: telaCod, aprov: telaAprov, reun: telaReun, nova: telaNova, freq: telaFreq, just: telaJust, tick: telaTick, pass: telaPass, cron: telaCron, check: telaCheck, inv: telaInv, hist: telaHist })[ABA]();
 }
 
 /* ---------- Início: blocos em posições fixas ---------- */
@@ -5087,17 +5091,6 @@ function telaSolicitar(codigo) {
 let MARCOS = [];
 const lerMarcos = () => sb.from('cronograma').select('*').order('data');
 const diaBr = d => d.split('-').reverse().join('/');
-const ferrSemCron = telaFerramentas;
-telaFerramentas = async function () {
-  await ferrSemCron();
-  const kb = document.querySelector('.ferr-kb'); if (!kb) return;
-  const r = await lerMarcos(); if (!kb.isConnected) return;
-  MARCOS = r.data || [];
-  const lancado = MARCOS.some(x => x.publicado);
-  kb.insertAdjacentHTML('beforeend', colFerr('Cronograma', MARCOS.length,
-    r.error ? '<p class="err">Rode o extras.sql no Supabase.</p>' : `<button class="sm" onclick="editarMarco()">+ Novo marco</button>${MARCOS.length ? `<button class="sm sec" onclick="lancarCron(${!lancado})">${lancado ? 'Tirar do Início' : 'Lançar no Início'}</button>` : ''}`,
-    MARCOS.map((x, i) => fechavel(x.id, esc(x.titulo), `<div class="meta">${diaBr(x.data)} · ${x.publicado ? 'No Início' : 'Rascunho'}</div><div class="acts"><button class="sm sec" onclick="editarMarco(${i})">Editar</button><button class="sm bad" onclick="excluirMarco('${x.id}')">Excluir</button></div>`)).join('')));
-};
 function editarMarco(i) {
   const x = MARCOS[i];
   $('fj').innerHTML = `<section><h3>${x ? 'Editar marco' : 'Novo marco'}</h3><label for="mc_t">Título</label><input id="mc_t" maxlength="60" placeholder="Ex.: Entrega do relatório"><label for="mc_d">Data</label><input id="mc_d" type="date"><p class="err" id="mc_e" role="alert"></p><div class="acts"><button id="mc_ok">Salvar</button><button class="sec" onclick="$('fj').innerHTML=''">Cancelar</button></div></section>`;
@@ -5107,19 +5100,19 @@ function editarMarco(i) {
     if (!dados.titulo || !dados.data) return nota('mc_e', 'Informe título e data.');
     const r = x ? await sb.from('cronograma').update(dados).eq('id', x.id) : await sb.from('cronograma').insert({ ...dados, publicado: MARCOS.some(m => m.publicado) });
     if (r.error) return nota('mc_e', msg(r.error));
-    telaFerramentas();
+    telaCron();
   };
 }
 async function lancarCron(publicado) {
   const r = await sb.from('cronograma').update({ publicado }).in('id', MARCOS.map(x => x.id));
   if (r.error) return nota('gerr', msg(r.error));
-  telaFerramentas();
+  telaCron();
 }
 async function excluirMarco(id) {
   if (!await confirmar('Excluir este marco?')) return;
   const r = await sb.from('cronograma').delete().eq('id', id);
   if (r.error) return nota('gerr', msg(r.error));
-  telaFerramentas();
+  telaCron();
 }
 function verCron() {
   const d = document.createElement('div'); d.className = 'jan';
@@ -5212,6 +5205,118 @@ telaNova = async function (escolhida) {
       sel.add(new Option(nome, nome), sel.options.length - 1);
     }
     sel.value = nome; sel.onchange(); nota('nm', '');
+  };
+};
+/* ===== Cronograma, Checklist, Inventário, Histórico, Modelos e Exportação ===== */
+const semSqlNovo = '<section><p class="err">Falta rodar o arquivo gestao.sql no Supabase.</p></section>';
+const botao = (rot, acao, cls = '') => `<button class="sm ${cls}" onclick="${acao}">${rot}</button>`;
+const novoTopo = (rot, acao) => `<div class="novo">${botao(rot, acao)}</div>`;
+let LISTA = [], PESSOAS = [];
+function formulario(titulo, campos, x, salvar) {
+  $('fj').innerHTML = `<section><h3>${titulo}</h3>${campos.map(([k, rot, tipo]) => `<label for="x_${k}">${rot}</label>${tipo === 'pessoa'
+    ? `<select id="x_${k}"><option value="">Ninguém</option>${PESSOAS.map(p => `<option value="${p.id}">${esc(p.nome)}</option>`).join('')}</select>`
+    : `<input id="x_${k}" type="${tipo || 'text'}" maxlength="120">`}`).join('')}<p class="err" id="x_e" role="alert"></p><div class="acts"><button id="x_ok">Salvar</button><button class="sec" onclick="$('fj').innerHTML=''">Cancelar</button></div></section>`;
+  campos.forEach(([k]) => { $('x_' + k).value = x?.[k] ?? ''; });
+  $('x_ok').onclick = async e => {
+    const d = Object.fromEntries(campos.map(([k]) => [k, $('x_' + k).value.trim() || null]));
+    if (!d[campos[0][0]]) return nota('x_e', 'Preencha o primeiro campo.');
+    e.target.disabled = true;
+    const r = await salvar(d);
+    if (r.error) { e.target.disabled = false; return nota('x_e', msg(r.error)); }
+    $('fj').innerHTML = ''; irPara(ABA);
+  };
+}
+const gravar = (t, x, d) => x ? sb.from(t).update(d).eq('id', x.id) : sb.from(t).insert(d);
+async function apagarReg(t, id) {
+  if (!await confirmar('Excluir este registro?')) return;
+  const r = await sb.from(t).delete().eq('id', id);
+  if (r.error) return nota('gerr', msg(r.error));
+  irPara(ABA);
+}
+const gestor = () => ehCapitania(EU) || EU.cargo === 'Gerente';
+async function carregar(t, ordem) {
+  const aba = ABA, [r, d] = await Promise.all([sb.from(t).select('*').order(ordem), sb.rpc('diretorio')]);
+  if (ABA !== aba) return null;
+  if (r.error) { $('ct').innerHTML = semSqlNovo; return null; }
+  PESSOAS = d.data || [];
+  return (LISTA = r.data || []);
+}
+const nomeDe = id => (PESSOAS.find(p => p.id === id) || {}).nome;
+const caixa = (h, vazio) => `<section>${h || `<p class="meta">${vazio}</p>`}</section><div id="fj" class="jan"></div>`;
+
+async function telaCron() {
+  const r = await lerMarcos(); if (ABA !== 'cron') return;
+  if (r.error) { $('ct').innerHTML = '<section><p class="err">Rode o extras.sql no Supabase.</p></section>'; return; }
+  MARCOS = r.data || [];
+  const cap = ehCapitania(EU), lancado = MARCOS.some(x => x.publicado), hoje = new Date(new Date().toDateString());
+  const falta = d => { const n = Math.round((new Date(d + 'T00:00') - hoje) / 864e5); return n === 0 ? 'É hoje' : n === 1 ? 'Falta 1 dia' : n > 1 ? `Faltam ${n} dias` : 'Já passou'; };
+  const itens = MARCOS.map((x, i) => cap || x.publicado ? `<div class="pr top"><span><b>${esc(x.titulo)}</b><br><span class="meta">${diaBr(x.data)} · ${falta(x.data)}${cap ? ' · ' + (x.publicado ? 'No Início' : 'Rascunho') : ''}</span></span>${cap ? `<span class="acts">${botao('Editar', `editarMarco(${i})`, 'sec')}${botao('Excluir', `excluirMarco('${x.id}')`, 'bad')}</span>` : ''}</div>` : '').join('');
+  $('ct').innerHTML = (cap ? `<div class="novo" style="gap:8px">${MARCOS.length ? botao(lancado ? 'Tirar do Início' : 'Lançar no Início', `lancarCron(${!lancado})`, 'sec') : ''}${botao('+ Novo marco', 'editarMarco()')}</div>` : '') + caixa(itens, 'Nenhum marco publicado.');
+}
+
+const CK = [['titulo', 'Item'], ['responsavel', 'Responsável', 'pessoa'], ['prazo', 'Prazo', 'date']];
+const formCheck = i => formulario(LISTA[i] ? 'Editar item' : 'Novo item', CK, LISTA[i], d => gravar('checklist', LISTA[i], d));
+async function marcarCheck(id, feito) {
+  const r = await sb.rpc('checklist_marcar', { item: id, valor: feito });
+  if (r.error) nota('gerr', msg(r.error));
+  irPara(ABA);
+}
+async function telaCheck() {
+  const l = await carregar('checklist', 'prazo'); if (!l) return;
+  const itens = l.map((x, i) => `<div class="pr top"><label class="chk"><input type="checkbox" ${x.feito ? 'checked' : ''} ${gestor() || x.responsavel === EU.id ? '' : 'disabled'} onchange="marcarCheck('${x.id}', this.checked)"> <span><b>${esc(x.titulo)}</b><br><span class="meta">${esc(nomeDe(x.responsavel) || 'Sem responsável')}${x.prazo ? ' · ' + dataBr(x.prazo) : ''}</span></span></label>${gestor() ? `<span class="acts">${botao('Editar', `formCheck(${i})`, 'sec')}${botao('Excluir', `apagarReg('checklist','${x.id}')`, 'bad')}</span>` : ''}</div>`).join('');
+  const feitos = l.filter(x => x.feito).length;
+  $('ct').innerHTML = (gestor() ? novoTopo('+ Novo item', 'formCheck()') : '') + (l.length ? `<p class="meta">${feitos} de ${l.length} concluídos</p>` : '') + caixa(itens, 'Nenhum item no checklist.');
+}
+
+const IV = [['nome', 'Equipamento ou material'], ['quantidade', 'Quantidade', 'number'], ['local', 'Onde fica'], ['emprestado_para', 'Emprestado para', 'pessoa'], ['devolver_em', 'Devolver até', 'date']];
+const formInv = i => formulario(LISTA[i] ? 'Editar item' : 'Novo item', IV, LISTA[i], d => gravar('inventario', LISTA[i], { ...d, quantidade: Math.max(0, parseInt(d.quantidade ?? 1, 10) || 0) }));
+async function telaInv() {
+  const l = await carregar('inventario', 'nome'); if (!l) return;
+  const itens = l.map((x, i) => `<div class="pr top"><span><b>${esc(x.nome)}</b> <span class="tag">${x.quantidade}</span><br><span class="meta">${esc(x.local || 'Local não informado')} · ${x.emprestado_para ? 'Com ' + esc(nomeDe(x.emprestado_para) || 'membro') + (x.devolver_em ? ' até ' + dataBr(x.devolver_em) : '') : 'Disponível'}</span></span>${gestor() ? `<span class="acts">${botao('Editar', `formInv(${i})`, 'sec')}${botao('Excluir', `apagarReg('inventario','${x.id}')`, 'bad')}</span>` : ''}</div>`).join('');
+  $('ct').innerHTML = (gestor() ? novoTopo('+ Novo item', 'formInv()') : '') + caixa(itens, 'Nenhum item cadastrado.');
+}
+
+async function telaHist() {
+  const [r, d] = await Promise.all([sb.from('historico').select('*').order('criado_em', { ascending: false }).limit(200), sb.rpc('diretorio')]);
+  if (ABA !== 'hist') return;
+  if (r.error) { $('ct').innerHTML = semSqlNovo; return; }
+  PESSOAS = d.data || [];
+  $('ct').innerHTML = caixa((r.data || []).map(x => `<div class="pr"><b>${esc(nomeDe(x.autor) || 'Sistema')}</b> ${esc(x.acao)} em ${esc(x.tabela)}: ${esc(x.alvo || 'registro')}<br><span class="meta">${new Date(x.criado_em).toLocaleString('pt-BR')}${x.campos ? ' · ' + esc(x.campos) : ''}</span></div>`).join(''), 'Nenhuma ação registrada ainda.');
+}
+
+async function exportar(t) {
+  const r = await sb.from(t).select('*');
+  if (r.error || !r.data.length) return nota('gerr', r.error ? msg(r.error) : 'Não há dados para exportar.');
+  const d = await sb.rpc('diretorio'); PESSOAS = d.data || [];
+  const cols = Object.keys(r.data[0]).filter(c => c !== 'id');
+  const cel = v => { let s = String(nomeDe(v) || (v ?? '')); if (/^[=+\-@]/.test(s)) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; };
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob(['\ufeff' + [cols.map(cel), ...r.data.map(x => cols.map(c => cel(x[c])))].map(l => l.join(';')).join('\r\n')], { type: 'text/csv' }));
+  a.download = t + '.csv'; a.click(); URL.revokeObjectURL(a.href);
+}
+const ferrSemCron = telaFerramentas;
+telaFerramentas = async function () {
+  await ferrSemCron();
+  const kb = document.querySelector('.ferr-kb'); if (!kb) return;
+  kb.insertAdjacentHTML('beforeend', colFerr('Exportar dados', 3, ['cronograma', 'checklist', 'inventario'].map(t => botao('Baixar ' + (t === 'inventario' ? 'inventário' : t), `exportar('${t}')`, 'sec')).join(''), '<p class="meta">Arquivos CSV, que abrem no Excel.</p>'));
+};
+
+const avisoSemModelo = novoAviso;
+novoAviso = async function (...args) {
+  await avisoSemModelo(...args);
+  const f = $('fa'); if (!f) return;
+  const r = await sb.from('comunicado_modelos').select('*').order('titulo');
+  if (r.error || !f.isConnected) return;
+  const m = r.data || [];
+  f.insertAdjacentHTML('afterbegin', `<label for="fmod">Usar um modelo</label><select id="fmod"><option value="">Nenhum</option>${m.map((x, i) => `<option value="${i}">${esc(x.titulo)}</option>`).join('')}</select>`);
+  $('fmod').onchange = e => { const x = m[e.target.value]; if (x) { $('f1').value = x.titulo; $('f2').value = x.descricao || ''; } };
+  f.insertAdjacentHTML('beforeend', '<button type="button" class="sm sec" id="fsm" style="margin-top:8px">Salvar texto como modelo</button>');
+  $('fsm').onclick = async e => {
+    const titulo = $('f1').value.trim();
+    if (!titulo) return nota('fe', 'Informe o título antes de salvar o modelo.');
+    const s = await sb.from('comunicado_modelos').upsert({ titulo, descricao: $('f2').value }, { onConflict: 'titulo' });
+    if (s.error) return nota('fe', msg(s.error));
+    e.target.textContent = 'Modelo salvo';
   };
 };
 </script>
