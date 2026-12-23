@@ -7104,5 +7104,47 @@ visao = function () {
   if (MQ.atual && podeEditArea(areaAtual())) barra.append(tcBotao('Renomear', mqRenomear, 'sm sec'), tcBotao('Excluir quadro', mqExcluir, 'sm sec'));
 };
 </script>
+<style>
+/* ---------- Arrastar com os cartões abrindo espaço ---------- */
+#conteudo #kb .kc.cai-antes{box-shadow:0 1px 2px #17203314}#conteudo #kb .kl.cai-fim{box-shadow:none}
+#conteudo #kb .kc.mq-fora{display:none}
+.mq-vaga{flex:none;border:2px dashed #E8710A;border-radius:8px;background:#fff4e8}
+</style>
+<script>
+(() => {
+  const calmo = matchMedia('(prefers-reduced-motion: reduce)');
+  const posicoes = () => new Map([...document.querySelectorAll('#kb .kc[data-id]')].filter(c => c.offsetWidth).map(c => [c.dataset.id, c.getBoundingClientRect()]));
+  const deslizar = antes => {
+    if (calmo.matches) return;
+    document.querySelectorAll('#kb .kc[data-id]').forEach(c => {
+      const a = antes.get(c.dataset.id); if (!a || !c.offsetWidth) return;
+      const d = c.getBoundingClientRect(), x = a.left - d.left, y = a.top - d.top;
+      if (x || y) c.animate([{ transform: `translate(${x}px,${y}px)` }, { transform: 'none' }], { duration: 200, easing: 'cubic-bezier(.2,0,0,1)' });
+    });
+  };
+  let carta = null, vaga = null;
+  const limpar = () => { vaga?.remove(); carta?.classList.remove('mq-fora'); vaga = carta = null; };
+  document.addEventListener('dragstart', e => {
+    const c = e.target.closest?.('#kb .kc'); if (!c) return;
+    carta = c; vaga = document.createElement('div'); vaga.className = 'mq-vaga'; vaga.style.height = c.offsetHeight + 'px';
+    // espera o navegador copiar a imagem do cartão antes de escondê-lo
+    setTimeout(() => { if (carta === c && c.isConnected) { c.after(vaga); c.classList.add('mq-fora'); } });
+  });
+  document.addEventListener('dragover', e => {
+    const lista = carta && e.target.closest?.('#kb .kcol[data-col]')?.querySelector('.kl'); if (!lista) return;
+    const dep = [...lista.querySelectorAll('.kc')].find(c => { if (c === carta || c.hidden) return false; const r = c.getBoundingClientRect(); return e.clientY < r.top + r.height / 2; }) || null;
+    if (vaga.parentNode === lista && (dep ? vaga.nextElementSibling === dep : lista.lastElementChild === vaga)) return;
+    const antes = posicoes(); lista.insertBefore(vaga, dep); deslizar(antes);
+  });
+  document.addEventListener('drop', limpar);
+  document.addEventListener('dragend', limpar, true);
+  const desenhar = desenharQuadro;
+  desenharQuadro = function () {
+    const antes = posicoes();
+    if (carta && vaga?.isConnected) antes.set(carta.dataset.id, vaga.getBoundingClientRect());
+    desenhar(); deslizar(antes);
+  };
+})();
+</script>
 </body>
 </html>
