@@ -6749,5 +6749,218 @@ document.addEventListener('contextmenu', e => { const c = e.target.closest?.('#k
 document.addEventListener('keydown', e => { if (e.key === 'Escape') tlFechar(); });
 window.addEventListener('popstate', tlFechar);
 </script>
+<style>
+/* ---------- Cartão aberto no estilo de quadro de listas (tema escuro) ---------- */
+.jan:not(:empty)>section.kdetail.tlcard{--ink:#dee4ea;--ink2:#c7d1db;--mut:#96a2ae;--line:#3b424a;--ord:#8fb8f6;--bg:#22272b;position:relative;display:flex;flex-direction:column;width:100%;max-width:min(1080px,100%);height:min(720px,calc(100vh - 24px));max-height:none;padding:0;overflow:hidden;background:#282e33;color:var(--ink);border:1px solid #454f59;border-radius:12px;font-size:.86rem;zoom:1!important}
+.tlcard :is(h3,label,b,p,summary){color:var(--ink)}.tlcard .meta{color:var(--mut)}.tlcard a:not(.btnl){color:var(--ord)}
+.jan .tlcard :is(input:not([type=checkbox]),select,textarea){background:#1d2125;color:var(--ink);border:1px solid #454f59;min-height:34px;padding:6px 10px;font-size:.86rem}
+.jan .tlcard :is(button,.btnl){min-height:32px;padding:5px 12px;font-size:.82rem;font-weight:600;background:#38414a;color:#dee4ea;border:1px solid transparent;border-radius:6px;cursor:pointer}
+.jan .tlcard :is(button,.btnl):hover{background:#454f59}
+.jan .tlcard button.tc-azul{background:#579dff;color:#10233f}
+.jan .tlcard button.tc-contorno{background:transparent;border-color:#505a64}
+.jan .tlcard button.bad{background:#5d1f1a;color:#ffd5d2}
+.tc-capa{flex:none;display:flex;align-items:flex-start;gap:8px;padding:12px 56px 12px 16px;background:#22272b;border-bottom:1px solid var(--line)}
+.tc-capa.cor{background:color-mix(in srgb,var(--c) 70%,#000);min-height:96px}
+.jan .tlcard .tc-capa select{width:auto;max-width:240px;background:#38414a;border-color:transparent;font-weight:600}
+.tc-capa .tc-fim{margin-left:auto;display:flex;gap:6px}
+.jan .tlcard>.jx-w{position:absolute;top:12px;right:14px;left:auto}
+.jan .tlcard>.jx-w .jx{position:static;background:#38414a;border-color:transparent;color:#dee4ea}
+.tc-corpo{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr)}
+.tc-corpo>div{min-height:0;overflow-y:auto;padding:16px 20px 24px}
+.tc-corpo>div+div{background:#1d2125;border-left:1px solid var(--line)}
+.tc-titulo{display:flex;align-items:flex-start;gap:12px}.tc-titulo h3{margin:0;font-size:1.45rem;line-height:1.25;overflow-wrap:anywhere;flex:1}
+.jan .tlcard button.tc-bola{flex:none;width:22px;height:22px;min-height:22px;margin-top:5px;padding:0;border-radius:50%;border:2px solid #8c9bab;background:transparent}
+.jan .tlcard button.tc-bola.ok{background:#4bce97;border-color:#4bce97;color:#10301f}
+.tc-recuo{margin-left:34px}
+.tc-acoes{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.tlcard .kdetail-meta{display:flex;flex-wrap:wrap;gap:8px 20px;margin:0 0 10px}
+.tlcard .kdetail-meta span,.tlcard .kdetail-meta b{color:var(--ink2)}
+.tlcard .kdetail-description{margin:0;padding:0;border:0;background:none;color:var(--ink);white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5}
+.tlcard .kdetail-description ul{margin:4px 0;padding-left:20px;white-space:normal}
+.tlcard .kdetail-note{background:#332e1b;color:var(--ink)}
+.tc-sec{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:20px 0 8px}.tc-sec b{font-size:1rem}
+.jan .tlcard .tc-corpo h3{margin:20px 0 8px;font-size:1rem}.jan .tlcard .tc-titulo h3{margin:0;font-size:1.45rem}.jan .tlcard .tc-sec h3{margin:0}
+.tlcard .kchk{margin-top:18px}.tlcard .kchk-item{border-color:var(--line)}.tlcard .kchk-item.feito .chk span{color:var(--mut);text-decoration:line-through}
+.jan .tlcard .kchk{background:none;border:0;padding:0;box-shadow:none}.tlcard .kchk .top b,.tlcard .kchk .chk,.tlcard .kchk .chk span{color:var(--ink)}
+.tlcard .kprio{background:#38414a;color:#dee4ea;border-color:#505a64}
+.tlcard .kprog{background:#3b444c}
+.tlcard .pr{border-color:var(--line)}
+.tlcard .kcm{background:#22272b;border:1px solid var(--line);border-radius:8px;padding:9px 11px;margin-top:8px;color:var(--ink)}
+.tlcard details{background:#22272b;border-color:var(--line);color:var(--ink);margin-top:16px}
+.tlcard .kativ-item{border-color:var(--line)}
+.tc-menu{position:absolute;right:56px;top:52px;z-index:8;width:250px;max-height:70%;overflow-y:auto;display:flex;flex-direction:column;gap:6px;padding:10px;background:#282e33;border:1px solid #505a64;border-radius:10px;box-shadow:0 12px 32px #0009}
+.tc-menu[hidden]{display:none}.tc-menu label{margin:4px 0 0}
+.jan .tlcard .tc-menu .kdetail-footer{display:flex;flex-direction:column;gap:6px;margin:0;padding:0;border:0}
+.tc-menu .tc-etq{display:flex;align-items:center;gap:8px;margin:0}.tc-etq input{width:16px;height:16px}.tc-etq i{width:36px;height:12px;border-radius:3px}
+.tc-barra{display:flex;gap:4px;padding:4px;background:#22272b;border:1px solid #454f59;border-bottom:0;border-radius:8px 8px 0 0}
+.tc-barra+textarea{border-radius:0 0 8px 8px!important;width:100%}
+@media(max-width:800px){.tc-corpo{display:block;overflow-y:auto}.tc-corpo>div{overflow:visible}.tc-corpo>div+div{border:0}.tc-recuo{margin-left:0}}
+/* ---------- Barra inferior do quadro ---------- */
+.tl-barra{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:30;display:flex;gap:4px;padding:6px;background:#1d2125;border:1px solid #454f59;border-radius:12px;box-shadow:0 8px 24px #0007;max-width:calc(100vw - 16px)}
+.tl-barra button{white-space:nowrap;min-height:36px;padding:6px 14px;font-size:.84rem;font-weight:600;background:transparent;color:#c7d1db;border:0;border-radius:8px;cursor:pointer;width:auto;margin:0}
+.tl-barra button:hover{background:#38414a}.tl-barra button[aria-expanded=true]{background:#1c2b41;color:#85b8ff}
+.tl-pop{position:fixed;left:50%;bottom:72px;transform:translateX(-50%);z-index:31;width:280px;max-height:60vh;overflow-y:auto;display:flex;flex-direction:column;gap:4px;padding:10px;background:#282e33;border:1px solid #505a64;border-radius:10px;box-shadow:0 12px 32px #0009;color:#dee4ea}
+.tl-pop[hidden]{display:none}.tl-pop>b{text-align:center;padding:2px 0 6px}
+.tl-pop button{width:100%;margin:0;text-align:left;justify-content:flex-start;min-height:36px;padding:6px 10px;background:transparent;color:#dee4ea;border:0;border-radius:6px;font-size:.86rem;cursor:pointer}
+.tl-pop button:hover{background:#38414a}.tl-pop button.on{background:#1c2b41;color:#85b8ff}
+#kb{padding-bottom:70px}#ktab{margin-bottom:80px}
+.tl-painel{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:18px}
+.tl-painel p{display:grid;grid-template-columns:110px 1fr 28px;gap:8px;align-items:center;margin:6px 0;font-size:.84rem}
+.tl-painel p span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tl-painel p i{height:10px;border-radius:4px;background:var(--or);min-width:2px}
+</style>
+<script>
+/* ---------- Cartão aberto ---------- */
+// Reorganiza a janela já montada: os botões e campos originais continuam os mesmos, com as mesmas permissões.
+const tcTexto = t => esc(t || '').replace(/\[([^\]]+)\]\((https:\/\/[^\s)]+)\)|(https:\/\/[^\s<]+)|\*\*([^*\n]+)\*\*|(?<![\w])_([^_\n]+)_(?![\w])/g,
+  (m, rot, u, solto, neg, ita) => u || solto ? `<a href="${u || solto}" target="_blank" rel="noopener noreferrer">${rot || solto}</a>` : neg ? `<b>${neg}</b>` : `<i>${ita}</i>`)
+  .replace(/(?:^- .*(?:\n|$))+/gm, b => '<ul>' + b.trim().split('\n').map(l => `<li>${l.slice(2)}</li>`).join('') + '</ul>');
+function tcNo(html) { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; }
+const tcBotao = (rot, acao, cls = '') => { const b = tcNo(`<button type="button" class="${cls}">${rot}</button>`); b.onclick = acao; return b; };
+async function tcRecarregar(id) { await telaArea(); if (QCAR.some(c => c.id === id)) abrirCartao(id); }
+async function tcGravar(id, dados) {
+  const r = await sb.from('kanban_cartoes').update(dados).eq('id', id).select('id');
+  if (r.error || !r.data.length) { nota('gerr', r.error ? msg(r.error) : 'Sem permissão para alterar este cartão.'); return false; }
+  QF = null; await tcRecarregar(id); return true;
+}
+function tcDescricao(x, caixa) {
+  const atual = caixa.innerHTML;
+  caixa.innerHTML = `<div class="tc-barra"></div><textarea id="tc_desc" rows="10" maxlength="2000" aria-label="Descrição"></textarea><div class="tc-acoes"></div>`;
+  const a = caixa.querySelector('textarea'); a.value = x.descricao || ''; a.focus();
+  const por = (antes, depois) => { const i = a.selectionStart, f = a.selectionEnd; a.setRangeText(antes + a.value.slice(i, f) + depois, i, f); a.setSelectionRange(i + antes.length, f + antes.length); a.dataset.mexido = '1'; a.focus(); };
+  const barra = caixa.querySelector('.tc-barra');
+  [['<b>B</b>', '**', '**', 'Negrito'], ['<i>I</i>', '_', '_', 'Itálico'], ['• Lista', '\n- ', '', 'Lista'], ['Link', '[', '](https://)', 'Link']].forEach(([r, i, f, n]) => { const b = tcBotao(r, () => por(i, f)); b.title = n; barra.append(b); });
+  caixa.lastElementChild.append(tcBotao('Salvar', () => tcGravar(x.id, { descricao: a.value.trim() }), 'tc-azul'), tcBotao('Cancelar edição', () => { caixa.innerHTML = atual; }));
+}
+function tcMontar(sec, x) {
+  const id = x.id, anot = x.tipo === 'anotacoes', ed = podeEditArea(areaAtual()) && QCAR.includes(x);
+  const pega = s => sec.querySelector(s);
+  const titulo = pega('.top:not(.pr) h3'), topo = titulo?.closest('.top'); if (!topo) return;
+  const todos = s => [...sec.querySelectorAll(s)];
+  const porTitulo = t => todos('h3').find(h => h.textContent === t);
+  // blocos originais, recolhidos antes de desmontar a grade
+  const st = topo.querySelector('.kst, .ktype'), meta = pega('.kdetail-meta'), tags = pega('.kdetail-tags'), note = pega('.kdetail-note');
+  const descs = todos('.kdetail-description'), rotulo = d => d.previousElementSibling?.textContent.trim();
+  const objetivo = descs.find(d => rotulo(d) === 'Objetivo'), chk = pega('#kchk'), link = pega('.kdetail-link'), acoes = pega('.kactions'), status = pega('.kstatus-actions');
+  const mover = pega('#kq_mover'), ativ = pega('details.kativ'), pe = pega('.kdetail-footer'), ini = pega('#kini'), rotIni = pega('label[for=kini]');
+  const links = porTitulo('Links'), linkNos = [];
+  if (links) for (let n = links; n && (n === links || n.matches('.pr, p, label[for=klk], #klk') || n.getAttribute('onclick')?.startsWith('linkAdicionar')); n = n.nextElementSibling) linkNos.push(n);
+  const com = [pega('label[for=kcom_t]'), pega('#kcom_t'), todos('button').find(b => b.getAttribute('onclick')?.startsWith('comentar(')), pega('#kcom')].filter(Boolean);
+
+  const capa = tcNo(`<div ${attrCor('tc-capa', x.cor)}></div>`), fim = tcNo('<div class="tc-fim"></div>'), menu = tcNo('<div class="tc-menu" hidden></div>');
+  const abrirMenu = (tit, nos) => { menu.innerHTML = `<b>${tit}</b>`; menu.append(...nos); menu.hidden = false; };
+  if (mover) { mover.setAttribute('aria-label', 'Coluna do cartão'); capa.append(mover); }
+  else capa.append(tcNo(`<span class="kst">${esc((QCOL.find(c => c.id === x.coluna_id) || {}).nome || 'Cartão')}</span>`));
+  const esq = document.createElement('div'), dir = document.createElement('div'), corpo = tcNo('<div class="tc-corpo"></div>'); corpo.append(esq, dir);
+
+  const solicitar = acoes && [...acoes.children].find(b => b.getAttribute('onclick')?.startsWith('kanbanSolicitarConclusao'));
+  const bola = tcBotao(x.status === 'concluida' ? '✓' : '', () => solicitar?.click(), 'tc-bola' + (x.status === 'concluida' ? ' ok' : ''));
+  bola.setAttribute('aria-label', solicitar ? solicitar.textContent : 'Situação da tarefa'); bola.title = bola.getAttribute('aria-label'); bola.disabled = !solicitar;
+  const linhaT = tcNo('<div class="tc-titulo"></div>'); if (!anot) linhaT.append(bola); linhaT.append(titulo);
+  const d = tcNo('<div class="tc-recuo"></div>'); esq.append(linhaT, d);
+
+  const barra = tcNo('<div class="tc-acoes"></div>');
+  const irChk = () => { const c = $('kchk_novo'); c?.scrollIntoView({ block: 'center' }); c?.focus(); };
+  const irLink = () => { const c = $('klk'); c?.scrollIntoView({ block: 'center' }); c?.focus(); };
+  const etiquetas = () => abrirMenu('Etiquetas', QETQ.length ? QETQ.map(e => {
+    const l = tcNo(`<label class="tc-etq"><input type="checkbox" ${etiquetasDoCartao(id).some(t => t.id === e.id) ? 'checked' : ''}><i style="background:${esc(e.cor)}"></i>${esc(e.nome)}</label>`);
+    l.firstElementChild.onchange = async ev => {
+      const q = sb.from('kanban_cartao_etiquetas');
+      const r = await (ev.target.checked ? q.insert({ cartao_id: id, etiqueta_id: e.id }) : q.delete().eq('cartao_id', id).eq('etiqueta_id', e.id));
+      if (r.error) return nota('gerr', msg(r.error));
+      QF = null; await tcRecarregar(id);
+    };
+    return l;
+  }) : [tcNo('<p class="meta">Este quadro ainda não tem etiquetas.</p>')]);
+  const datas = () => {
+    const i = tcNo(`<input type="date" aria-label="Data de início" value="${esc(x.inicio || '')}">`), p = tcNo(`<input type="datetime-local" aria-label="Prazo" value="${esc(x.prazo_em ? kanbanDateTimeInput(x.prazo_em) : '')}">`);
+    abrirMenu('Datas', [tcNo('<label>Início</label>'), i, tcNo('<label>Prazo</label>'), p, tcBotao('Salvar datas', () => {
+      const prazo = p.value ? kanbanDateTimeIso(p.value) : null;
+      if (x.responsavel && !prazo) return nota('gerr', 'Uma tarefa com responsável precisa de prazo.');
+      tcGravar(id, { inicio: i.value || null, prazo_em: prazo });
+    }, 'tc-azul')]);
+  };
+  if (ed) {
+    if (!anot) barra.append(tcBotao('+ Adicionar', () => abrirMenu('Adicionar ao cartão', [tcBotao('Checklist', () => { menu.hidden = true; irChk(); }), tcBotao('Link', () => { menu.hidden = true; irLink(); }), tcBotao('Etiquetas', etiquetas), tcBotao('Datas', datas)]), 'tc-contorno'));
+    barra.append(tcBotao('🏷 Etiquetas', etiquetas, 'tc-contorno'));
+    if (!anot) barra.append(tcBotao('🕒 Datas', datas, 'tc-contorno'), tcBotao('☑ Checklist', irChk, 'tc-contorno'), tcBotao('👤 Membros', () => editarCartao(id), 'tc-contorno'));
+  }
+  d.append(barra);
+  ini?.remove(); rotIni?.remove();
+  [st, meta, tags, acoes, status, note].forEach(n => n && d.append(n));
+  if (objetivo) d.append(tcNo('<div class="tc-sec"><b>Objetivo</b></div>'), objetivo);
+  const secD = tcNo('<div class="tc-sec"><b>≡ Descrição</b></div>'), caixa = document.createElement('div');
+  caixa.innerHTML = x.descricao ? `<div class="kdetail-description">${tcTexto(x.descricao)}</div>` : '<p class="meta">Este cartão não possui descrição.</p>';
+  if (ed) secD.append(tcBotao('Editar', () => { if (!caixa.querySelector('textarea')) tcDescricao(x, caixa); }));
+  d.append(secD, caixa);
+  [chk, link].forEach(n => n && d.append(n));
+  d.append(...linkNos);
+
+  const cab = tcNo('<div class="tc-sec" style="margin-top:0"><b>💬 Comentários e atividade</b></div>');
+  if (ativ) { const b = tcBotao('Mostrar detalhes', () => { ativ.open = !ativ.open; b.textContent = ativ.open ? 'Ocultar detalhes' : 'Mostrar detalhes'; }); cab.append(b); }
+  dir.append(cab);
+  const [lab, area, enviar, lista] = [pega('label[for=kcom_t]') || com.find(n => n.matches?.('label')), com.find(n => n.id === 'kcom_t'), com.find(n => n.tagName === 'BUTTON'), com.find(n => n.id === 'kcom')];
+  lab?.remove();
+  if (area) { area.placeholder = 'Escrever um comentário…'; area.setAttribute('aria-label', 'Novo comentário'); dir.append(area, enviar); }
+  [lista, ativ].forEach(n => n && dir.append(n));
+
+  if (ed) fim.append(tcBotao('🖼 Capa', () => abrirMenu('Capa', CORES_KANBAN.map(([c, n]) => { const b = tcBotao(n, () => tcGravar(id, { cor: c || null })); if (c) b.style.background = `color-mix(in srgb,${c} 60%,#000)`; return b; }))));
+  if (pe) { pe.hidden = false; if (pe.querySelector('button')) fim.append(tcBotao('⋯', () => { if (!menu.hidden && menu.contains(pe)) menu.hidden = true; else abrirMenu('Ações', [pe]); })); menu.append(pe); }
+  capa.append(fim);
+  sec.querySelector(':scope > .k2')?.remove(); sec.querySelector(':scope > .kpe')?.remove(); topo.remove();
+  [...sec.children].filter(n => !n.matches('.jx-w')).forEach(n => n.remove());
+  sec.classList.remove('klargo', 'ktela'); sec.classList.add('tlcard'); sec.style.zoom = '';
+  sec.append(capa, corpo, menu);
+  sec.addEventListener('click', e => { if (!menu.hidden && e.target.isConnected && !menu.contains(e.target) && !e.target.closest('.tc-fim, .tc-acoes')) menu.hidden = true; });
+}
+const tcAbrirBase = abrirCartao;
+abrirCartao = function (id, col) {
+  tcAbrirBase(id, col);
+  const sec = document.querySelector('#kform > section.kdetail'), x = id && QCAR.concat(QARQ).find(c => c.id === id);
+  if (sec && x) tcMontar(sec, x);
+};
+/* ---------- Barra inferior: power-ups, automações, comentários e visualizações ---------- */
+function tlPainel() {
+  const t = QCAR.filter(x => x.tipo !== 'anotacoes'), conta = (l, chaves) => { const m = {}; l.forEach(x => chaves(x).forEach(k => { m[k] = (m[k] || 0) + 1; })); return Object.entries(m).sort((a, b) => b[1] - a[1]); };
+  const barras = (tit, l) => { const max = Math.max(1, ...l.map(i => i[1])); return `<div><b>${tit}</b>${l.map(([n, q]) => `<p><span title="${esc(n)}">${esc(n)}</span><i style="width:${q / max * 100}%"></i><b>${q}</b></p>`).join('') || '<p class="meta">Sem dados.</p>'}</div>`; };
+  const prazo = x => x.status === 'concluida' ? 'Concluído' : !x.prazo_em ? 'Sem prazo' : x.status !== 'aguardando_aprovacao' && kanbanPrazoVencido(x.prazo_em) ? 'Vencido' : 'No prazo';
+  $('kextra').innerHTML = `<section class="klargo"><h3>Painel do quadro · ${t.length} tarefas</h3><div class="tl-painel">${barras('Cartões por coluna', QCOL.map(c => [c.nome, t.filter(x => x.coluna_id === c.id).length]))}${barras('Por status', conta(t, x => [ST[x.status] || 'A fazer']))}${barras('Por responsável', conta(t, x => pessoas(x).length ? pessoas(x).map(nomeDir) : ['Sem responsável']))}${barras('Por prazo', conta(t, x => [prazo(x)]))}</div><div class="acts"><button class="sm sec" onclick="$('kextra').innerHTML=''">Fechar</button></div></section>`;
+}
+function tlBarra() {
+  const kb = $('kb'); if (!kb) return;
+  const ed = podeEditArea(areaAtual()), pai = kb.parentElement;
+  const antes = [...pai.querySelectorAll(':scope > .tl-pop [data-extra]')];
+  const achados = [...pai.querySelectorAll('button')].filter(b => /^(modAbrir|arqAbrir|tempoAbrir|calAbrir|QMES)/.test(b.getAttribute('onclick') || '') && !b.closest('.tl-pop, .tl-barra'));
+  const extras = [...achados, ...antes.filter(a => !achados.some(n => n.getAttribute('onclick') === a.getAttribute('onclick')))]
+    .filter(b => /^(modAbrir|arqAbrir)/.test(b.getAttribute('onclick')));
+  pai.querySelectorAll(':scope > .tl-barra, :scope > .tl-pop').forEach(n => n.remove());
+  achados.forEach(b => b.remove()); $('kvis')?.remove();
+  const barra = tcNo('<nav class="tl-barra" aria-label="Ferramentas do quadro"></nav>'), pop = tcNo('<div class="tl-pop" hidden></div>');
+  const item = (rot, acao, on) => tcBotao(rot, () => { pop.hidden = true; barra.querySelectorAll('[aria-expanded]').forEach(b => b.setAttribute('aria-expanded', false)); acao(); }, on ? 'on' : '');
+  const menu = (rot, tit, itens) => {
+    const b = tcBotao(rot, () => {
+      const abrir = b.getAttribute('aria-expanded') !== 'true';
+      barra.querySelectorAll('[aria-expanded]').forEach(o => o.setAttribute('aria-expanded', false));
+      b.setAttribute('aria-expanded', abrir); pop.hidden = !abrir;
+      pop.querySelectorAll(':scope > div').forEach(g => { g.hidden = g.dataset.m !== tit; });
+    });
+    b.setAttribute('aria-expanded', false); barra.append(b);
+    const g = tcNo(`<div data-m="${tit}" hidden></div>`); g.append(tcNo(`<b style="display:block;text-align:center;padding:2px 0 8px">${tit}</b>`), ...itens); pop.append(g);
+  };
+  extras.forEach(b => { b.className = ''; b.dataset.extra = '1'; });
+  if (extras.length) menu('🔌 Power-ups', 'Power-ups', extras);
+  if (ed) barra.append(tcBotao('⚡ Automações', () => regrasAbrir()));
+  const ver = v => () => { VISAO = v; visao(); };
+  menu('▦ Visualizações', 'Visualizações', [item('▥ Quadro', ver('quadro'), VISAO === 'quadro'), item('▤ Tabela', ver('tabela'), VISAO === 'tabela'),
+    item('📅 Calendário', () => { QMES = new Date(); calAbrir(); }), item('≡ Cronograma', () => tempoAbrir()), item('◔ Painel', tlPainel)]);
+  pai.append(barra, pop);
+}
+const tlVisaoBase = visao;
+visao = function () { tlVisaoBase(); tlBarra(); };
+document.addEventListener('click', e => {
+  if (e.target.closest('.tl-barra, .tl-pop')) return;
+  document.querySelectorAll('.tl-pop').forEach(p => { p.hidden = true; });
+  document.querySelectorAll('.tl-barra [aria-expanded]').forEach(b => b.setAttribute('aria-expanded', false));
+});
+</script>
 </body>
 </html>
