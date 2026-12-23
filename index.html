@@ -869,6 +869,27 @@ h1,h2,h3{text-wrap:balance}
 .side,.kb,.jan{scrollbar-width:thin;scrollbar-color:#c7ccd4 transparent}
 button:not(:disabled):active,.btnl:active{filter:brightness(.94)}
 </style>
+<style>
+#kextra section.cf{width:96vw!important;max-width:1400px!important;height:92vh;max-height:92vh!important;display:flex;flex-direction:column;overflow:auto;text-align:left}
+.cf-top{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+.cf-top h3{margin:0 auto 0 8px;font-size:1.25rem}
+.cf-top h3::first-letter{text-transform:uppercase}
+.cf-g{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.cf-s{text-align:center;color:var(--mut);font-size:.78rem;font-weight:600}
+.cf-m{flex:1;grid-template-rows:auto;grid-auto-rows:minmax(84px,1fr)}
+.cf-d{border:1px solid var(--line);border-radius:8px;padding:6px;overflow:auto;display:flex;flex-direction:column;gap:4px}
+.cf-d.hj{border-color:var(--or);background:#fff7ed}
+button.cf-e{flex:none;font-size:.78rem;line-height:1.3;padding:4px 6px;text-align:left;background:#fff4e8;color:var(--ord);white-space:normal}
+button.cf-e:hover{background:#fed7aa}
+.cf-ano{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px}
+button.cf-mes{background:#fff;color:var(--ink);border:1px solid var(--line);font-weight:400}
+button.cf-mes:hover{background:#fff7ed}
+.cf-mes>b{display:block;text-transform:capitalize;margin-bottom:6px}
+.cf-n{font-size:.75rem;border-radius:99px;text-align:center;line-height:1.7}
+.cf-n.tem{background:var(--ord);color:#fff;font-weight:700}
+.cf-n.hj{outline:2px solid var(--or)}
+.cf .cf-s:first-child{grid-column:1}
+</style>
 </head>
 <body>
 <div id="app"><div class="boot" role="status">Carregando…</div></div>
@@ -1859,7 +1880,7 @@ async function blocoProdutividadeGerencia() {
 
   const linhas = await Promise.all(quadros.map(async q => {
     const [todos, concluidos] = await Promise.all([
-      sb.from('kanban_cartoes').select('id', { count: 'exact', head: true }).eq('area', q.area).eq('tipo', 'tarefas').eq('modelo', false),
+      sb.from('kanban_cartoes').select('id', { count: 'exact', head: true }).eq('area', q.area).eq('tipo', 'tarefas').eq('modelo', false).or('arquivado_em.is.null,status.eq.concluida'),
       sb.from('kanban_cartoes').select('id', { count: 'exact', head: true }).eq('area', q.area).eq('tipo', 'tarefas').eq('modelo', false).eq('status', 'concluida')
     ]);
     if (todos.error || concluidos.error) throw (todos.error || concluidos.error);
@@ -4363,7 +4384,7 @@ sb.auth.getSession().then(({ data }) => {
 let QARQ = [], QDIR = [], QMES = null, qFiltrado = null;
 const desenharBase = desenharQuadro, cartaoBase = abrirCartao;
 desenharQuadro = function () {
-  if (QCAR !== qFiltrado) { QARQ = QCAR.filter(x => x.arquivado_em); QCAR = qFiltrado = QCAR.filter(x => !x.arquivado_em); }
+  if (QCAR !== qFiltrado) { const fora = x => x.arquivado_em || (x.status === 'concluida' && x.tipo !== 'anotacoes'); QARQ = QCAR.filter(fora); QCAR = qFiltrado = QCAR.filter(x => !fora(x)); }
   desenharBase();
   const ed = podeEditArea(areaAtual());
   if (ed) QCOL.forEach((c, i) => {
@@ -4385,7 +4406,7 @@ abrirCartao = function (id, col) {
   const x = id && QCAR.concat(QARQ).find(c => c.id === id), pe = document.querySelector('#kform .kdetail-footer');
   if (!x || !pe) return;
   if (podeEditArea(areaAtual()) && x.tipo !== 'anotacoes' && x.status === 'concluida') pe.insertAdjacentHTML('afterbegin', `<button class="sm" onclick="reabrir('${id}')">Reabrir tarefa</button>`);
-  if (podeEditArea(areaAtual())) pe.insertAdjacentHTML('afterbegin', `<button class="sm sec" onclick="duplicar('${id}')">Duplicar</button>${x.tipo === 'anotacoes' || x.status === 'concluida' ? `<button class="sm sec" onclick="arquivar('${id}',true)">Arquivar</button>` : ''}`);
+  if (podeEditArea(areaAtual())) pe.insertAdjacentHTML('afterbegin', `<button class="sm sec" onclick="duplicar('${id}')">Duplicar</button>${x.tipo === 'anotacoes' || x.status !== 'concluida' ? `<button class="sm sec" onclick="arquivar('${id}',true)">Arquivar</button>` : ''}`);
   pe.insertAdjacentHTML('beforebegin', `<h3>Comentários</h3><div id="kcom" class="meta">Carregando…</div><label for="kcom_t">Novo comentário (use @nome para citar alguém)</label><textarea id="kcom_t" rows="2" maxlength="1000"></textarea><button class="sm" style="margin-top:8px" onclick="comentar('${id}')">Comentar</button>`);
   comsCarregar(id);
 };
@@ -4434,18 +4455,51 @@ function arqAbrir() {
   const ed = podeEditArea(areaAtual());
   $('kextra').innerHTML = `<section><h3>Arquivados</h3>${QARQ.map(x => `<div class="pr top"><span>${esc(x.titulo)}</span>${ed ? `<span class="acts" style="margin:0">${x.tipo !== 'anotacoes' && x.status === 'concluida' ? `<button class="sm" onclick="reabrir('${x.id}')">Reabrir</button>` : ''}<button class="sm sec" onclick="arquivar('${x.id}',false)">Restaurar</button></span>` : ''}</div>`).join('') || '<p class="meta">Nada arquivado.</p>'}<div class="acts"><button class="sm sec" onclick="$('kextra').innerHTML=''">Fechar</button></div></section>`;
 }
+let CAL_ANO = false;
 function calAbrir(d = 0) {
-  QMES = new Date(QMES.getFullYear(), QMES.getMonth() + d, 1);
-  const a = QMES.getFullYear(), m = QMES.getMonth(), dias = new Date(a, m + 1, 0).getDate();
-  let g = '<span></span>'.repeat(QMES.getDay());
-  const hoje = new Date().toDateString();
-  for (let n = 1; n <= dias; n++) {
-    const dia = new Date(a, m, n).toDateString();
-    g += `<div class="kcal-d ${dia === hoje ? 'hj' : ''}"><b>${n}</b>${QCAR.filter(x => x.prazo_em && new Date(x.prazo_em).toDateString() === dia)
-      .map(x => `<button class="kcal-e" title="${esc(x.titulo)}" onclick="$('kextra').innerHTML='';abrirCartao('${x.id}')">${esc(x.titulo)}</button>`).join('')}</div>`;
-  }
-  $('kextra').innerHTML = `<section><h3>Prazos de ${QMES.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })}</h3><div class="kcal">${['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'].map(s => `<span class="kcal-h">${s}</span>`).join('')}${g}</div>
-    <div class="acts"><button class="sm sec" onclick="calAbrir(-1)">Mês anterior</button><button class="sm sec" onclick="calAbrir(1)">Próximo mês</button><button class="sm sec" onclick="$('kextra').innerHTML=''">Fechar</button></div></section>`;
+  QMES = new Date(QMES.getFullYear() + (CAL_ANO ? d : 0), QMES.getMonth() + (CAL_ANO ? 0 : d), 1);
+  const a = QMES.getFullYear(), hoje = new Date().toDateString(), sem = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
+  const nomeMes = m => new Date(a, m, 1).toLocaleDateString('pt-BR', { month: 'long' });
+  const doDia = (m, n) => QCAR.filter(x => x.prazo_em && new Date(x.prazo_em).toDateString() === new Date(a, m, n).toDateString());
+  const grade = (m, mini) => {
+    let g = sem.map(s => `<span class="cf-s">${mini ? s[0] : s}</span>`).join('') + '<span></span>'.repeat(new Date(a, m, 1).getDay());
+    for (let n = 1, t = new Date(a, m + 1, 0).getDate(); n <= t; n++) {
+      const l = doDia(m, n), c = (new Date(a, m, n).toDateString() === hoje ? ' hj' : '') + (l.length ? ' tem' : '');
+      g += mini ? `<span class="cf-n${c}">${n}</span>` : `<div class="cf-d${c}"><b>${n}</b>${l.map(x => `<button class="cf-e" title="${esc(x.titulo)}" onclick="$('kextra').innerHTML='';abrirCartao('${x.id}')">${esc(x.titulo)}</button>`).join('')}</div>`;
+    }
+    return g;
+  };
+  const corpo = CAL_ANO ? `<div class="cf-ano">${[...Array(12).keys()].map(m => `<button class="cf-mes" onclick="calIr(${m})"><b>${nomeMes(m)}</b><div class="cf-g">${grade(m, true)}</div></button>`).join('')}</div>` : `<div class="cf-g cf-m">${grade(QMES.getMonth())}</div>`;
+  $('kextra').innerHTML = `<section class="cf"><div class="cf-top"><button class="sm sec" onclick="calHoje()">Hoje</button><button class="sm sec" aria-label="Anterior" onclick="calAbrir(-1)">‹</button><button class="sm sec" aria-label="Próximo" onclick="calAbrir(1)">›</button><h3>${CAL_ANO ? a : nomeMes(QMES.getMonth()) + ' de ' + a}</h3><button class="sm ${CAL_ANO ? 'sec' : ''}" onclick="CAL_ANO=false;calAbrir()">Mês</button><button class="sm ${CAL_ANO ? '' : 'sec'}" onclick="CAL_ANO=true;calAbrir()">Ano</button><button class="sm sec" onclick="$('kextra').innerHTML=''">Fechar</button></div>${corpo}</section>`;
+}
+function calIr(m) { QMES = new Date(QMES.getFullYear(), m, 1); CAL_ANO = false; calAbrir(); }
+function calHoje() { QMES = new Date(); calAbrir(); }
+function verRep(i) {
+  const r = REPROV[i];
+  if (r.encerrada && QARQ.some(c => c.id === r.cartao_id)) verCartao(r.cartao_id, r.motivo); else verReprovacao(i);
+}
+function verCartao(id, motivo) {
+  const x = QARQ.concat(QCAR).find(c => c.id === id); if (!x) return;
+  $('kextra').innerHTML = '';
+  const emprestado = !QCAR.includes(x);
+  if (emprestado) QCAR.push(x);
+  try { abrirCartao(id); } finally { if (emprestado) QCAR.pop(); }
+  const sec = document.querySelector('#kform section'); if (!sec) return;
+  const travar = () => {
+    sec.querySelectorAll('input,select,textarea').forEach(e => { e.disabled = true; });
+    sec.querySelectorAll('button:not([data-ok])').forEach(b => { if (!/^(Fechar|×|✕)$/.test(b.textContent.trim())) b.remove(); });
+    sec.querySelectorAll('#kcom_t, label[for=kcom_t]').forEach(e => e.remove());
+  };
+  travar();
+  new MutationObserver(travar).observe(sec, { childList: true, subtree: true });
+  if (motivo) sec.insertAdjacentHTML('afterbegin', `<p class="err">Reprovado: ${esc(motivo)}</p>`);
+  const pe = sec.querySelector('.kdetail-footer');
+  if (!pe || !podeEditArea(areaAtual())) return;
+  const b = document.createElement('button'); b.className = 'sm'; b.dataset.ok = 1;
+  if (x.encerrado_reprovado) { if (!podeAprovarTarefaKanban(areaAtual())) return; b.textContent = 'Reabrir'; b.onclick = () => repReabrir(id); }
+  else if (x.status === 'concluida' && x.tipo !== 'anotacoes') { b.textContent = 'Reabrir'; b.onclick = () => reabrirFechado(id); }
+  else { b.textContent = 'Restaurar'; b.onclick = () => arquivar(id, false); }
+  pe.prepend(b);
 }
 let qEspera;
 sb.channel('quadros')
@@ -5047,7 +5101,7 @@ function verReprovacao(i) {
   d.querySelector('button').onclick = () => d.remove();
   document.body.append(d);
 }
-const cartaoRep = (x, i, extra = '') => `<div class="kc" tabindex="0" onclick="verReprovacao(${i})"><b>${esc(x.titulo)}</b><div class="meta">${repData(x.criado_em)}${extra}</div></div>`;
+const cartaoRep = (x, i, extra = '') => `<div class="kc" tabindex="0" onclick="verRep(${i})"><b>${esc(x.titulo)}</b><div class="meta">${repData(x.criado_em)}${extra}</div></div>`;
 const minhasBase = telaMinhas;
 telaMinhas = async function () {
   await minhasBase();
@@ -5060,7 +5114,7 @@ telaMinhas = async function () {
 
 const arquivadosManuais = () => QARQ.filter(x => !x.encerrado_reprovado && x.status !== 'concluida');
 const fecharExtra = `<div class="acts"><button class="sm sec" onclick="$('kextra').innerHTML=''">Fechar</button></div>`;
-const linhaArq = (x, botoes) => `<div class="pr top"><span>${esc(x.titulo)}</span>${podeEditArea(areaAtual()) ? `<span class="acts" style="margin:0">${botoes}</span>` : ''}</div>`;
+const linhaArq = (x, botoes) => `<div class="pr top"><button class="sm sec" style="flex:1;text-align:left" onclick="verCartao('${x.id}')">${esc(x.titulo)}</button>${podeEditArea(areaAtual()) ? `<span class="acts" style="margin:0">${botoes}</span>` : ''}</div>`;
 arqAbrir = () => {
   $('kextra').innerHTML = `<section><h3>Arquivados</h3>${arquivadosManuais().map(x => linhaArq(x, `<button class="sm sec" onclick="arquivar('${x.id}',false)">Restaurar</button>`)).join('') || '<p class="meta">Nada arquivado.</p>'}${fecharExtra}</section>`;
 };
@@ -5102,6 +5156,23 @@ desenharQuadro = function () {
     abertos.push([strip, false]); strip.hidden = true;
     els.forEach(el => { abertos.push([el, el.hidden]); el.hidden = false; });
   };
+  const fechar = () => { abertos.reverse().forEach(([el, h]) => el.hidden = h); abertos = []; };
+  // fecha o que estava aberto sem deixar o quadro fugir de baixo do mouse
+  const trocar = strip => {
+    const kb = $('kb'), ref = strip || kb.querySelector('.kstrip:not([hidden])') || kb.firstElementChild;
+    let folga = kb.querySelector('.kfolga');
+    if (!folga) { folga = document.createElement('div'); folga.className = 'kfolga'; kb.append(folga); }
+    folga.style.flex = '0 0 100%';
+    const antes = ref.getBoundingClientRect().left;
+    fechar(); kb.style.paddingLeft = '';
+    if (strip) {
+      kb.scrollLeft += ref.getBoundingClientRect().left - antes;
+      const resto = ref.getBoundingClientRect().left - antes;
+      if (resto < -1) kb.style.paddingLeft = -resto + 'px';
+    }
+    if (strip) abrir(strip);
+    folga.style.flex = `0 0 ${Math.max(0, kb.scrollLeft + kb.clientWidth - (kb.scrollWidth - folga.offsetWidth))}px`;
+  };
   const botoes = () => {
     const kb = $('kb'); if (!card || !kb) return;
     const area = kb.getBoundingClientRect();
@@ -5117,7 +5188,7 @@ desenharQuadro = function () {
         const fechado = strip && el.dataset.grupo;
         const corpo = `<div ${attrCor('kcol', fechado ? '' : col?.cor)}>${fechado ? '' : `<div class="kh"><b class="kn">${esc(col?.nome || '')}</b></div>`}<button type="button" class="sm sec">${strip ? 'Segure aqui para abrir' : '+ Mover para cá'}</button></div>`;
         b.innerHTML = g ? `<div ${attrCor('kbox', corGrupo(g))}><div class="kbox-t"><b>▾ ${esc(g)}</b></div>${corpo}</div>` : corpo;
-        b.ondragover = e => { e.preventDefault(); esperar(el, strip ? () => abrir(el) : null); };
+        b.ondragover = e => { e.preventDefault(); esperar(el, strip ? () => trocar(el) : null); };
         b.ondrop = e => {
           e.preventDefault();
           if (!strip) kb.ondrop({ target: el, clientY: 1e9, preventDefault() {} });   // vai para o fim da coluna
@@ -5131,7 +5202,8 @@ desenharQuadro = function () {
     if (!card) return;
     card = null; clearTimeout(timer); sobre = null;
     chips.forEach(b => b.remove()); chips.clear();
-    abertos.reverse().forEach(([el, h]) => el.hidden = h); abertos = [];
+    fechar();
+    const kb = $('kb'); kb?.querySelector('.kfolga')?.remove(); if (kb) kb.style.paddingLeft = '';
   };
   document.addEventListener('dragstart', e => {
     const c = e.target.closest?.('#kb .kc'); if (!c) return;
@@ -5145,13 +5217,15 @@ desenharQuadro = function () {
     if (e.target.closest?.('.mv-painel')) return;
     const strip = e.target.closest?.('.kstrip');
     if (strip) e.preventDefault();
-    esperar(strip, strip ? () => abrir(strip) : null);
+    if (strip) return esperar(strip, () => trocar(strip));
+    const x = e.clientX, dentro = abertos.some(([el]) => { if (el.hidden) return false; const c = el.getBoundingClientRect(); return x >= c.left - 14 && x <= c.right + 14 && e.clientY >= c.top - 50; });
+    if (dentro || !abertos.length) { clearTimeout(timer); sobre = null; } else esperar('fora', () => trocar(null));
   }, true);
   addEventListener('scroll', botoes, true);
   ['drop', 'dragend'].forEach(t => document.addEventListener(t, () => setTimeout(limpar), true));
 })();
 async function reabrirFechado(id) {
-  if (QARQ.some(x => x.id === id)) {
+  if (QARQ.some(x => x.id === id && x.arquivado_em)) {
     const r = await sb.from('kanban_cartoes').update({ arquivado_em: null }).eq('id', id);
     if (r.error) return nota('gerr', msg(r.error));
   }
