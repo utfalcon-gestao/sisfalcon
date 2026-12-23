@@ -11,7 +11,7 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23E8710A'/%3E%3Cpath d='M12 45l15-27 8 14 6-9 11 22z' fill='%23fff'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Barlow+Semi+Condensed:wght@600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
 <link rel="preconnect" href="https://cdn.jsdelivr.net">
 <style>
 :root{--or:#E8710A;--ord:#B85408;--ink:#111827;--ink2:#374151;--mut:#6b7280;--line:#e5e7eb;--bg:#f5f6f8;--ok:#047857;--err:#b91c1c;--r:12px;--sh:0 1px 2px rgba(16,24,40,.05)}
@@ -652,7 +652,7 @@ html{-webkit-text-size-adjust:100%}
 .tpf-tabs button.on::after{content:"";position:absolute;left:25%;right:25%;bottom:0;height:4px;border-radius:99px;background:var(--tw)}
 
 /* ---- Acabamento ---- */
-:root{--disp:"Barlow Semi Condensed",Inter,system-ui,sans-serif;--graf:#17181b}
+:root{--disp:Inter,system-ui,sans-serif;--graf:#17181b}
 h1,.kpi .n,.hi,.lgc h1{font-family:var(--disp);letter-spacing:0}
 h1{font-size:1.75rem}.kpi .n{font-size:2.1rem;font-variant-numeric:tabular-nums}
 h3{font-size:1rem}
@@ -843,6 +843,16 @@ button,.btnl,input,select,textarea,.kc{transition:background-color .15s,border-c
 .nev-duas{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(360px,100%),1fr));gap:0 24px}
 .nev-col>select+div:not([hidden]){margin-top:10px;gap:8px}
 .nev label{margin-top:10px}.nev textarea{min-height:76px}.nev>.full{margin-top:14px}
+.ev{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px;align-items:start}
+.ev-topo{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:14px 36px;padding:20px 24px;border-radius:14px;background:linear-gradient(120deg,#111827,#374151);border-bottom:4px solid var(--or);color:#fff}
+.ev-n b{display:block;font-size:1.7rem;font-weight:800;line-height:1.1}.ev-n span{font-size:.8rem;color:#d1d5db}
+.ev-topo button{margin-left:auto}
+.ev-lista>section{border-left:4px solid var(--or)}.ev-lista>section+section{border-left-color:#9ca3af}
+.ev-m{display:flex;gap:12px;padding:12px 0;border-top:1px solid var(--line)}
+.ev-d{flex:0 0 52px;height:56px;display:flex;flex-direction:column;align-items:center;justify-content:center;border-radius:10px;background:#fff4e8;color:var(--ord)}
+.ev-d b{font-size:1.25rem;line-height:1}.ev-d span{font-size:.72rem;font-weight:600;text-transform:uppercase}
+@media(max-width:900px){.ev{grid-template-columns:minmax(0,1fr)}}
+h1,h2,h3{letter-spacing:-.02em}
 </style>
 </head>
 <body>
@@ -1172,7 +1182,7 @@ const abas = () => {
     ['tar', 'Minhas tarefas', true, 'Meu espaço'],
     ['falt', 'Minha frequência', true, 'Meu espaço'],
     ['traj', 'Minha trajetória', true, 'Meu espaço'],
-    ['reun', 'Reuniões e eventos', true, 'Equipe'],
+    ['reun', 'Eventos', true, 'Equipe'],
     ['mem', 'Membros', true, 'Equipe'],
     ['com', 'Comunidade', true, 'Equipe'],
     ['check', 'Checklist', true, 'Equipe'],
@@ -1211,7 +1221,7 @@ const abas = () => {
   return principais;
 };
 const tituloAba = () => ABA.startsWith('ar:') ? esc((AREAS[+ABA.slice(3)] || {}).area || 'Área') : (ESPACOS_GESTAO[ABA]?.nome || TIT[ABA]);
-const TIT = { check: 'Checklist', inv: 'Inventário', tar: 'Minhas tarefas', quad: 'Visão dos quadros', com: 'Comunidade', ini: 'Início', falt: 'Minha frequência', traj: 'Minha trajetória', conta: 'Minha conta', docs: 'Documentos', cod: 'Códigos', reun: 'Reuniões e eventos', nova: 'Novo evento', freq: 'Frequência da equipe', just: 'Justificativas', mem: 'Membros', aprov: 'Trajetórias e honrarias', tick: 'Tickets', pass: 'Passagem de cargos', gcap: 'Capitania', gadm: 'Gerência do Administrativo', gproj: 'Gerência de Projetos' };
+const TIT = { check: 'Checklist', inv: 'Inventário', tar: 'Minhas tarefas', quad: 'Visão dos quadros', com: 'Comunidade', ini: 'Início', falt: 'Minha frequência', traj: 'Minha trajetória', conta: 'Minha conta', docs: 'Documentos', cod: 'Códigos', reun: 'Eventos', nova: 'Novo evento', freq: 'Frequência da equipe', just: 'Justificativas', mem: 'Membros', aprov: 'Trajetórias e honrarias', tick: 'Tickets', pass: 'Passagem de cargos', gcap: 'Capitania', gadm: 'Gerência do Administrativo', gproj: 'Gerência de Projetos' };
 
 function gaveta(a) { $('sd').classList.toggle('open', a); $('sc').classList.toggle('on', a); }
 function irPara(a) {
@@ -1237,7 +1247,7 @@ function htmlMenu() {
 function alternarGrupo(b) { GRUPOS[b.dataset.g] = b.getAttribute('aria-expanded') !== 'true'; gravarLocal('grupos', GRUPOS); desenharMenu(); }
 function desenharMenu() { const n = document.querySelector('#sd nav'); if (n) { const t = n.scrollTop; n.innerHTML = htmlMenu(); n.scrollTop = t; } }
 
-const SUB = { tar: 'Tudo o que está com você, de todas as áreas.', reun: 'Eventos, presença e QR Code.', mem: 'Quem faz parte da equipe e como falar com cada pessoa.',
+const SUB = { tar: 'Tudo o que está com você, de todas as áreas.', reun: 'Reuniões, eventos e marcos da equipe.', mem: 'Quem faz parte da equipe e como falar com cada pessoa.',
   quad: 'Andamento das tarefas por quadro.', falt: 'Sua presença nas reuniões e as justificativas.', traj: 'Cargos que você exerceu e honrarias recebidas.', conta: 'Seus dados, foto e senha.',
   tick: 'Bugs, sugestões e dúvidas sobre o sistema.', docs: 'Estatuto, regulamentos, atas e outros arquivos da equipe.', cod: 'Repositórios e pastas de código da equipe.', nova: 'Marque reuniões, capacitações e outros eventos.',
   freq: 'Presença dos membros nos últimos 6 e 12 meses.', just: 'Analise as justificativas de falta.', aprov: 'Registros de trajetória e honrarias aguardando decisão.', pass: 'Passagem de cargos para a próxima gestão.' };
@@ -5108,11 +5118,6 @@ function editarMarco(i) {
     irPara(ABA);
   };
 }
-async function lancarCron(publicado) {
-  const r = await sb.from('cronograma').update({ publicado }).in('id', MARCOS.map(x => x.id));
-  if (r.error) return nota('gerr', msg(r.error));
-  irPara(ABA);
-}
 async function excluirMarco(id) {
   if (!await confirmar('Excluir este marco?')) return;
   const r = await sb.from('cronograma').delete().eq('id', id);
@@ -5353,13 +5358,26 @@ async function criarMarco() {
 const reunSemMarco = desenharReun;
 desenharReun = function (...args) {
   reunSemMarco(...args);
-  const alvo = $('ct'), marca = alvo.firstElementChild;
+  const alvo = $('ct'), secoes = [...alvo.querySelectorAll(':scope > section')];
+  if (!secoes.length) return;
+  const abertas = RL.filter(r => r.status === 'Aberta').length, pode = podeNovoEvento();
+  const grade = document.createElement('div'); grade.className = 'ev';
+  grade.innerHTML = `<div class="ev-topo"><div class="ev-n"><b>${abertas}</b><span>${abertas === 1 ? 'aberto' : 'abertos'}</span></div><div class="ev-n"><b>${RL.length - abertas}</b><span>${RL.length - abertas === 1 ? 'encerrado' : 'encerrados'}</span></div><div class="ev-n"><b id="ev_prox">–</b><span id="ev_rot">próximo marco</span></div>${pode ? '<button onclick="irPara(\'nova\')">+ Novo evento</button>' : ''}</div>
+    <div class="ev-lista"></div><aside><section id="marcos"><h3>Próximos marcos</h3><p class="meta">Carregando…</p></section></aside><div id="fj" class="jan"></div>`;
+  grade.querySelector('.ev-lista').append(...secoes);
+  alvo.replaceChildren(grade);
   lerMarcos().then(r => {
-    if (ABA !== 'reun' || r.error || !marca?.isConnected || alvo.querySelector('#marcos')) return;
-    const pode = podeNovoEvento();
+    if (ABA !== 'reun' || !grade.isConnected) return;
+    const caixa = grade.querySelector('#marcos');
+    if (r.error) { caixa.innerHTML = `<h3>Próximos marcos</h3><p class="err">${esc(msg(r.error))}</p>`; return; }
     MARCOS = (r.data || []).filter(x => pode || x.publicado);
-    const itens = MARCOS.map((x, i) => x.data >= hojeLocal() ? `<div class="pr top"><span><b>${esc(x.titulo)}</b><br><span class="meta">${diaBr(x.data)}${x.publicado ? '' : ' · rascunho (salve para publicar)'}</span></span>${pode ? `<span class="acts">${botao('Editar', `editarMarco(${i})`, 'sec')}${botao('Excluir', `excluirMarco('${x.id}')`, 'bad')}</span>` : ''}</div>` : '').join('');
-    alvo.insertAdjacentHTML('beforeend', `<section id="marcos"><h3>Próximos marcos</h3>${itens || '<p class="meta">Nenhum marco futuro.</p>'}</section><div id="fj" class="jan"></div>`);
+    const futuros = MARCOS.map((x, i) => ({ x, i })).filter(o => o.x.data >= hojeLocal());
+    if (futuros.length) {
+      const n = Math.round((new Date(futuros[0].x.data) - new Date(hojeLocal())) / 864e5);
+      grade.querySelector('#ev_prox').textContent = n ? n + (n === 1 ? ' dia' : ' dias') : 'Hoje';
+      grade.querySelector('#ev_rot').textContent = futuros[0].x.titulo;
+    }
+    caixa.innerHTML = '<h3>Próximos marcos</h3>' + (futuros.map(({ x, i }) => `<div class="ev-m"><div class="ev-d"><b>${x.data.slice(8)}</b><span>${new Date(x.data + 'T12:00').toLocaleDateString('pt-BR', { month: 'short' }).replace('.', '')}</span></div><div><b>${esc(x.titulo)}</b><div class="meta">${diaBr(x.data)}${x.publicado ? '' : ' · rascunho'}</div>${pode ? `<div class="acts">${botao('Editar', `editarMarco(${i})`, 'sec')}${botao('Excluir', `excluirMarco('${x.id}')`, 'bad')}</div>` : ''}</div></div>`).join('') || '<p class="meta">Nenhum marco futuro.</p>');
   });
 };
 </script>
