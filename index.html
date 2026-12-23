@@ -4765,7 +4765,12 @@ function tempoAbrir() {
 const formBase = editarFormularioCartao, desenhar3 = desenharQuadro;
 editarFormularioCartao = function (id, col) {
   formBase(id, col);
-  const um = $('kq_l'); if (id || !um) return;
+  if (id) {
+    const x = QCAR.find(c => c.id === id);
+    if (x && x.tipo !== 'anotacoes' && $('kq_e')) $('kq_e').insertAdjacentHTML('beforebegin', `<div class="kmais"><div id="kchk">${htmlChecklist(x)}</div></div>`);
+    return;
+  }
+  const um = $('kq_l'); if (!um) return;
   um.style.display = document.querySelector('label[for="kq_l"]').style.display = 'none';
   const anotacao = (QCOL.find(c => c.id === col) || {}).tipo === 'anotacoes';
   const grupo = (g, titulo, botao) => `<label>${titulo}</label><div id="${g}"></div><button type="button" class="sm sec" onclick="campoMais('${g}')">${botao}</button>`;
@@ -5001,17 +5006,18 @@ abrirCartao = function (id, col) {
   meio.prepend(h); grade.firstElementChild.after(meio); grade.classList.add('k3');
 };
 // Se ainda passar da altura da tela, reduz a janela inteira para caber.
-const verCompacto = abrirCartao;
-abrirCartao = function (id, col) {
-  verCompacto(id, col);
-  const s = document.querySelector('#kform > section.ktela'); if (!s) return;
+function caberNaTela() {
+  const s = document.querySelector('#kform > section:is(.ktela, .kform-tela)'); if (!s) return;
   new ResizeObserver(() => {
     if (!s.isConnected) return;
     s.style.zoom = 1;
     const z = (innerHeight - 24) / s.offsetHeight;
     if (z < 1) s.style.zoom = Math.max(z, .7);
   }).observe(s);
-};
+}
+const verCompacto = abrirCartao, editarCompacto = editarFormularioCartao;
+abrirCartao = function (id, col) { verCompacto(id, col); caberNaTela(); };
+editarFormularioCartao = function (id, col) { editarCompacto(id, col); caberNaTela(); };
 function flutuarBotoes() { return;
   document.querySelectorAll('#kb .kadd').forEach(b => {
     b.style.transform = ''; b.classList.remove('flut');
@@ -6366,34 +6372,41 @@ telaNova = async function (...args) {
 .ktela .top h3{margin:0}
 .jan .ktela textarea#kcom_t{min-height:0;height:74px}
 /* Janela do cartão: painéis iguais, sem rolagem interna */
-.jan:not(:empty)>section.klargo.ktela{max-width:min(1240px,100%);max-height:none;overflow:visible;padding:18px 20px}
-.jan .ktela>.k2{flex:none;grid-template-rows:auto;gap:14px;align-items:stretch;margin-top:12px}
-.jan .ktela>.k2.k3{grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
-.jan .ktela>.k2>div{overflow:visible;padding:14px 16px 16px;border:1px solid var(--line);border-top:3px solid var(--or);border-radius:10px;background:#f9fafb}
-.jan .ktela>.k2>div>:first-child{margin-top:0}
-.jan .ktela>.k2 h3,.jan .ktela>.k2 p>b:only-child{font-size:1rem;color:var(--ink)}
-.jan .ktela .kdetail-description{margin:8px 0 0;padding:0;border:0;background:none;line-height:1.55}
-.jan .ktela>.k2 :is(input,textarea,select,details){background-color:#fff}
-.jan .ktela .kdetail-footer{margin-top:14px}
+.jan:not(:empty)>section.klargo:is(.ktela,.kform-tela){max-width:min(1240px,100%);max-height:none;overflow:visible;padding:18px 20px}
+.jan :is(.ktela,.kform-tela)>.k2{flex:none;grid-template-rows:auto;gap:14px;align-items:stretch;margin-top:12px}
+.jan :is(.ktela,.kform-tela)>.k2.k3{grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.jan :is(.ktela,.kform-tela)>.k2>div{overflow:visible;padding:14px 16px 16px;border:1px solid var(--line);border-top:3px solid var(--or);border-radius:10px;background:#f9fafb}
+.jan :is(.ktela,.kform-tela)>.k2>div>:first-child{margin-top:0}
+.jan :is(.ktela,.kform-tela)>.k2 h3,.jan :is(.ktela,.kform-tela)>.k2 p>b:only-child{font-size:1rem;color:var(--ink)}
+.jan :is(.ktela,.kform-tela) .kdetail-description{margin:8px 0 0;padding:0;border:0;background:none;line-height:1.55}
+.jan :is(.ktela,.kform-tela)>.k2 :is(input,textarea,select,details){background-color:#fff}
+.jan :is(.ktela,.kform-tela) .kdetail-footer{margin-top:14px}
 /* Janela do cartão: compacta */
 @media(min-width:900px){
-.jan:not(:empty):has(.ktela){padding:12px}
-.jan:not(:empty)>section.klargo.ktela{max-width:min(1020px,100%);padding:14px 16px;font-size:.84rem}
-.jan .ktela>.k2{gap:10px;margin-top:8px}
-.jan .ktela>.k2.k3{grid-template-columns:minmax(0,1.35fr) repeat(2,minmax(0,1fr));gap:10px}
-.jan .ktela>.k2>div{padding:10px 12px}
-.jan .ktela>.k2 h3,.jan .ktela>.k2 p>b:only-child{font-size:.9rem;margin:10px 0 6px}
-.jan .ktela>.k2>div>:first-child,.jan .ktela>.k2>div>:first-child b{margin-top:0}
-.jan .ktela .kdetail-description{font-size:.82rem;line-height:1.4;margin:4px 0 0;white-space:pre-line}
-.jan .ktela .kdetail-meta{gap:4px 12px;margin:0;font-size:.76rem}
-.jan .ktela :is(input:not([type=checkbox]),select){min-height:32px;height:32px;padding:4px 9px;font-size:.82rem}
-.jan .ktela textarea,.jan .ktela textarea#kcom_t{min-height:0;height:54px;padding:6px 9px;font-size:.82rem}
-.jan .ktela :is(button,.btnl){min-height:30px;padding:4px 11px;font-size:.8rem}
-.jan .ktela :is(label,p){margin-block:6px 4px}
-.jan .ktela :is(input,textarea)+button{margin-top:6px}
-.jan .ktela details{margin-top:8px;padding:6px 10px}
-.jan .ktela>.k2 a[href^="http"]:not(.btnl),.jan .ktela .kdetail-url{display:block;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.jan .ktela .kdetail-footer{margin-top:10px;padding-top:8px}
+.jan:not(:empty):has(:is(.ktela,.kform-tela)){padding:12px}
+.jan:not(:empty)>section.klargo:is(.ktela,.kform-tela){max-width:min(1020px,100%);padding:14px 16px;font-size:.84rem}
+.jan :is(.ktela,.kform-tela)>.k2{gap:10px;margin-top:8px}
+.jan :is(.ktela,.kform-tela)>.k2.k3{grid-template-columns:minmax(0,1.35fr) repeat(2,minmax(0,1fr));gap:10px}
+.jan :is(.ktela,.kform-tela)>.k2>div{padding:10px 12px}
+.jan :is(.ktela,.kform-tela)>.k2 h3,.jan :is(.ktela,.kform-tela)>.k2 p>b:only-child{font-size:.9rem;margin:10px 0 6px}
+.jan :is(.ktela,.kform-tela)>.k2>div>:first-child,.jan :is(.ktela,.kform-tela)>.k2>div>:first-child b{margin-top:0}
+.jan :is(.ktela,.kform-tela) .kdetail-description{font-size:.82rem;line-height:1.4;margin:4px 0 0;white-space:pre-line}
+.jan :is(.ktela,.kform-tela) .kdetail-meta{gap:4px 12px;margin:0;font-size:.76rem}
+.jan :is(.ktela,.kform-tela) :is(input:not([type=checkbox]),select){min-height:32px;height:32px;padding:4px 9px;font-size:.82rem}
+.jan :is(.ktela,.kform-tela) textarea,.jan :is(.ktela,.kform-tela) textarea#kcom_t{min-height:0;height:54px;padding:6px 9px;font-size:.82rem}
+.jan :is(.ktela,.kform-tela) :is(button,.btnl){min-height:30px;padding:4px 11px;font-size:.8rem}
+.jan :is(.ktela,.kform-tela) :is(label,p){margin-block:6px 4px}
+.jan :is(.ktela,.kform-tela) :is(input,textarea)+button{margin-top:6px}
+.jan :is(.ktela,.kform-tela) details{margin-top:8px;padding:6px 10px}
+.jan :is(.ktela,.kform-tela)>.k2 a[href^="http"]:not(.btnl),.jan :is(.ktela,.kform-tela) .kdetail-url{display:block;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.jan :is(.ktela,.kform-tela) .kdetail-footer{margin-top:10px;padding-top:8px}
+}
+/* Edição: mesmo tamanho da visualização */
+.jan:not(:empty)>section.klargo.kform-tela{height:auto;margin:auto!important}
+@media(min-width:900px){
+.jan .kform-tela textarea#kq_d{height:120px}
+.jan .kform-tela .kchk{margin-top:0}
+.jan .kform-tela>.k2>div:first-child{display:block}
 }
 }
 </style>
