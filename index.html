@@ -3470,6 +3470,7 @@ const kanbanDateTimeIso = v => {
 const kanbanPrazoBr = v => v ? new Date(v).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
 const kanbanPrazoVencido = v => !!v && new Date(v).getTime() < Date.now();
 
+function kxRotulo(x) { return (['pendente', 'em_andamento'].includes(x.status || 'pendente') && x.status_personalizado) || statusKanban(x.status)[0]; }
 const STATUS_KANBAN = {
   pendente: ['A fazer', 'pendente'],
   em_andamento: ['Em andamento', 'em_andamento'],
@@ -3594,20 +3595,21 @@ let QFIL = { area: '', q: '', resp: '', prio: '', etq: '', prazo: '' };
 function barraFiltros() {
   if (QFIL.area !== ARA) QFIL = { area: ARA, q: '', resp: '', prio: '', etq: '', prazo: '' };
   const sel = (k, rotulo, itens) => `<select aria-label="${rotulo}" onchange="QFIL.${k}=this.value;filtrarQuadro()"><option value="">${rotulo}</option>${itens.map(([v, t]) => `<option value="${esc(v)}" ${QFIL[k] === v ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>`;
-  const pessoas = [...new Set(QCAR.map(x => x.responsavel).filter(Boolean))].map(id => [id, nomeResp(id) || 'Fora do diretório']);
+  const pessoas = [...new Set(QCAR.flatMap(x => [x.responsavel, ...(x.participantes || [])]).filter(Boolean))].map(id => [id, nomeResp(id) || 'Fora do diretório']);
   return `<section class="cp"><div class="tb"><input type="search" placeholder="Buscar cartões" aria-label="Buscar cartões" value="${esc(QFIL.q)}" oninput="QFIL.q=this.value;filtrarQuadro()">
-    ${sel('resp', 'Todos os responsáveis', pessoas)}${sel('prio', 'Todas as prioridades', Object.entries(PRIORIDADES_KANBAN))}${sel('etq', 'Todas as etiquetas', QETQ.map(e => [e.id, e.nome]))}${sel('prazo', 'Qualquer prazo', [['vencido', 'Vencidos'], ['breve', 'Vencem em 48 h'], ['sem', 'Sem prazo']])}</div>
+    ${sel('resp', 'Todos os responsáveis', pessoas)}${sel('st', 'Todos os status', [...new Set(QCAR.filter(x => x.tipo !== 'anotacoes').map(kxRotulo))].map(v => [v, v]))}${sel('prio', 'Todas as prioridades', Object.entries(PRIORIDADES_KANBAN))}${sel('etq', 'Todas as etiquetas', QETQ.map(e => [e.id, e.nome]))}${sel('prazo', 'Qualquer prazo', [['vencido', 'Vencidos'], ['breve', 'Vencem em 48 h'], ['sem', 'Sem prazo']])}</div>
     <p class="meta" id="qcont" style="margin:8px 0 0"></p></section>`;
 }
 function filtrarQuadro() {
-  const f = QFIL, ativo = f.q || f.resp || f.prio || f.etq || f.prazo;
+  const f = QFIL, ativo = f.q || f.st || f.resp || f.prio || f.etq || f.prazo;
   let n = 0;
   document.querySelectorAll('#kb .kc').forEach(el => {
     const x = QCAR.find(c => c.id === el.dataset.id); if (!x) return;
     const tarefa = x.tipo !== 'anotacoes', aberta = tarefa && !['concluida', 'aguardando_aprovacao'].includes(x.status);
     const falta = x.prazo_em ? new Date(x.prazo_em) - Date.now() : null;
     const ok = (!f.q || sa(x.titulo + ' ' + (x.objetivo || '') + ' ' + (x.descricao || '')).includes(sa(f.q)))
-      && (!f.resp || x.responsavel === f.resp)
+      && (!f.resp || x.responsavel === f.resp || (x.participantes || []).includes(f.resp))
+      && (!f.st || (tarefa && kxRotulo(x) === f.st))
       && (!f.prio || (tarefa && prioridadeKanban(x.prioridade) === f.prio))
       && (!f.etq || etiquetasDoCartao(x.id).some(e => e.id === f.etq))
       && (!f.prazo || (f.prazo === 'sem' ? tarefa && !x.prazo_em : aberta && falta !== null && (f.prazo === 'vencido' ? falta < 0 : falta >= 0 && falta <= 172800000)));
@@ -5923,7 +5925,7 @@ desenharQuadro = function () {
     b.onclick = () => { kbTags = !kbTags; tags.hidden = !kbTags; kbAltura(); };
     tags.hidden = !kbTags; extras.push(b);
   }
-  menu('Mais', extras);
+  menu('Ferramentas', extras);
   const cont = $('qcont'); if (cont) bar.append(cont);
   filtros?.remove(); ferramentas?.remove();
   ct.prepend(bar);
@@ -6376,7 +6378,7 @@ function visao() {
   kb.insertAdjacentHTML('beforebegin', `<div id="kvis" class="kvis">${[['quadro', 'Quadro'], ['tabela', 'Tabela']].map(([v, n]) => `<button class="sm ${VISAO === v ? '' : 'sec'}" onclick="VISAO='${v}';visao()">${n}</button>`).join('')}${podeEditArea(areaAtual()) ? '<button class="sm sec" onclick="regrasAbrir()">⚡ Automações</button>' : ''}</div>`);
   kb.style.display = VISAO === 'tabela' ? 'none' : '';
   if (VISAO !== 'tabela') return;
-  const val = x => ({ titulo: x.titulo, coluna: (QCOL.find(c => c.id === x.coluna_id) || {}).nome || '', status: ST[x.status] || '', resp: pessoas(x).map(nomeDir).join(', '), prazo: x.prazo_em || '', prio: x.prioridade || '' });
+  const val = x => ({ titulo: x.titulo, coluna: (QCOL.find(c => c.id === x.coluna_id) || {}).nome || '', status: x.tipo === 'anotacoes' ? '' : kxRotulo(x), resp: pessoas(x).map(nomeDir).join(', '), prazo: x.prazo_em || '', prio: x.prioridade || '' });
   const linhas = [...kb.querySelectorAll('.kc[data-id]')].filter(e => !e.hidden && e.style.display !== 'none').map(e => QCAR.find(c => c.id === e.dataset.id)).filter(x => x && x.tipo !== 'anotacoes')
     .map(x => ({ x, v: val(x) })).sort((a, b) => String(a.v[ORDEM] || '~').localeCompare(String(b.v[ORDEM] || '~'), 'pt-BR'));
   kb.insertAdjacentHTML('beforebegin', `<div id="ktab" class="koverview-wrap"><table class="koverview"><thead><tr>${[['titulo', 'Tarefa'], ['coluna', 'Coluna'], ['status', 'Status'], ['resp', 'Responsáveis'], ['prazo', 'Prazo'], ['prio', 'Prioridade']].map(([k, n]) => `<th><button class="kord" onclick="ORDEM='${k}';visao()">${n}${ORDEM === k ? ' ↓' : ''}</button></th>`).join('')}</tr></thead><tbody>${linhas.map(({ x, v }) => `<tr onclick="abrirCartao('${x.id}')"><td><button class="kord">${esc(v.titulo)}</button></td><td>${esc(v.coluna)}</td><td>${v.status}</td><td>${esc(v.resp)}</td><td>${x.prazo_em ? esc(kanbanPrazoBr(x.prazo_em)) : ''}</td><td>${esc(v.prio)}</td></tr>`).join('') || '<tr><td colspan="6">Nenhuma tarefa.</td></tr>'}</tbody></table></div>`);
@@ -6943,7 +6945,7 @@ function tlPainel() {
   const t = QCAR.filter(x => x.tipo !== 'anotacoes'), conta = (l, chaves) => { const m = {}; l.forEach(x => chaves(x).forEach(k => { m[k] = (m[k] || 0) + 1; })); return Object.entries(m).sort((a, b) => b[1] - a[1]); };
   const barras = (tit, l) => { const max = Math.max(1, ...l.map(i => i[1])); return `<div><b>${tit}</b>${l.map(([n, q]) => `<p><span title="${esc(n)}">${esc(n)}</span><i style="width:${q / max * 100}%"></i><b>${q}</b></p>`).join('') || '<p class="meta">Sem dados.</p>'}</div>`; };
   const prazo = x => x.status === 'concluida' ? 'Concluído' : !x.prazo_em ? 'Sem prazo' : x.status !== 'aguardando_aprovacao' && kanbanPrazoVencido(x.prazo_em) ? 'Vencido' : 'No prazo';
-  $('kextra').innerHTML = `<section class="klargo"><h3>Painel do quadro · ${t.length} tarefas</h3><div class="tl-painel">${barras('Cartões por coluna', QCOL.map(c => [c.nome, t.filter(x => x.coluna_id === c.id).length]))}${barras('Por status', conta(t, x => [ST[x.status] || 'A fazer']))}${barras('Por responsável', conta(t, x => pessoas(x).length ? pessoas(x).map(nomeDir) : ['Sem responsável']))}${barras('Por prazo', conta(t, x => [prazo(x)]))}</div><div class="acts"><button class="sm sec" onclick="$('kextra').innerHTML=''">Fechar</button></div></section>`;
+  $('kextra').innerHTML = `<section class="klargo"><h3>Painel do quadro · ${t.length} tarefas</h3><div class="tl-painel">${barras('Cartões por coluna', QCOL.map(c => [c.nome, t.filter(x => x.coluna_id === c.id).length]))}${barras('Por status', conta(t, x => [kxRotulo(x)]))}${barras('Por responsável', conta(t, x => pessoas(x).length ? pessoas(x).map(nomeDir) : ['Sem responsável']))}${barras('Por prazo', conta(t, x => [prazo(x)]))}</div><div class="acts"><button class="sm sec" onclick="$('kextra').innerHTML=''">Fechar</button></div></section>`;
 }
 function tlBarra() {
   const kb = $('kb'); if (!kb) return;
@@ -7017,7 +7019,7 @@ async function mqNovo() {
   const nome = (await perguntar('Nome do novo quadro:') || '').trim().slice(0, 60);
   if (!nome) return;
   if (MQ.col.some(c => sa(c.quadro || 'Principal') === sa(nome)) || sa(nome) === sa('Principal')) return nota('gerr', 'Já existe um quadro com esse nome.');
-  const r = await sb.from('kanban_colunas').insert(['A fazer', 'Em andamento', 'Concluído'].map((n, i) => ({ area: ARA, quadro: nome, nome: n, tipo: 'tarefas', pos: i + 1 })));
+  const r = await sb.from('kanban_colunas').insert(['A fazer', 'Em andamento'].map((n, i) => ({ area: ARA, quadro: nome, nome: n, tipo: 'tarefas', pos: i + 1 })));
   if (r.error) return nota('gerr', 'Não consegui criar o quadro: ' + msg(r.error));
   await mqIr(nome);
 }
@@ -7089,7 +7091,7 @@ desenharQuadro = function () {
 <script>
 /* ---------- Fundo, renomear e excluir quadro ---------- */
 const MQ_FUNDOS = { Cinza: '#f4f5f7', Laranja: '#fde6d0', Azul: '#dbeafe', Verde: '#dcfce7', Roxo: '#ede9fe', Grafite: '#4b5263' };
-const mqFundo = () => $('kb')?.style.setProperty('--mq-fundo', localStorage.getItem(`mqf:${ARA}:${MQ.atual}`) || MQ_FUNDOS.Cinza);
+const mqFundo = () => $('kb')?.style.setProperty('--mq-fundo', kxCfg().fundo || localStorage.getItem(`mqf:${ARA}:${MQ.atual}`) || MQ_FUNDOS.Cinza);
 async function mqRenomear() {
   const de = MQ.atual, nome = (await perguntar('Novo nome do quadro:', de) || '').trim().slice(0, 60);
   if (!nome || nome === de) return;
@@ -7114,12 +7116,12 @@ visao = function () {
   mqVisaoQuadro(); mqFundo();
   const barra = $('mqb'); if (!barra) return;
   Object.entries(MQ_FUNDOS).forEach(([nome, cor], i) => {
-    const b = tcBotao('', () => { localStorage.setItem(`mqf:${ARA}:${MQ.atual}`, cor); mqFundo(); }, 'mq-cor');
+    const b = tcBotao('', () => { localStorage.setItem(`mqf:${ARA}:${MQ.atual}`, cor); kxSalvar({ fundo: cor }); mqFundo(); }, 'mq-cor');
     b.style.background = cor; b.title = 'Fundo ' + nome; b.setAttribute('aria-label', b.title);
     if (!i) b.style.marginLeft = 'auto';
     barra.append(b);
   });
-  if (MQ.atual && podeEditArea(areaAtual())) barra.append(tcBotao('Renomear', mqRenomear, 'sm sec'), tcBotao('Excluir quadro', mqExcluir, 'sm sec'));
+  if (MQ.atual && podeEditArea(areaAtual())) { const m = tcNo('<details class="kmenu"><summary aria-label="Opções do quadro">⋯</summary><div></div></details>'); m.lastChild.append(tcBotao('Renomear quadro', mqRenomear, 'sm sec'), tcBotao('Excluir quadro', mqExcluir, 'sm sec')); barra.append(m); }
 };
 </script>
 <style>
@@ -7215,8 +7217,8 @@ visao = function () {
     fav.filter(a => a !== area).forEach(a => item('★ ' + esc(a), () => abrirQuadroPorCodigo(a)));
     const estrela = tcBotao(fav.includes(area) ? '★' : '☆', () => { por(chave, fav.includes(area) ? fav.filter(a => a !== area) : [...fav, area]); topo(); }, 'sec sm');
     estrela.title = 'Favoritar';
-    box.append(tcBotao('▦ ▾', () => { menu.hidden = !menu.hidden; }, 'sec sm'), estrela);
-    if (podeEditArea(areaAtual()) && MQ.atual && MQ.atual !== 'Principal') box.append(tcBotao('✎ ' + esc(MQ.atual), mqRenomear, 'sec sm'), tcBotao('Excluir quadro', mqExcluir, 'bad sm'));
+    box.append(tcBotao('Visualizar ▾', () => { menu.hidden = !menu.hidden; }, 'sec sm'), estrela);
+    if (podeEditArea(areaAtual()) && MQ.atual && MQ.atual !== 'Principal') {}
     box.append(menu); h.after(box);
   }
   const antes = visao;
@@ -7244,9 +7246,9 @@ visao = function () {
     await kbAtualizar(id);
   }
   function painel(sec, id) {
-    const menu = sec.querySelector('.tc-menu'), chave = 'utfbt:' + EU.id + ':' + ARA, salvos = ler(chave, []);
+    const menu = sec.querySelector('.tc-menu'), chave = 'utfbt:' + EU.id + ':' + ARA, salvos = [...(kxCfg().botoes || ler(chave, []))];
     const mostrar = nos => { menu.replaceChildren(tcNo('<b>Automações</b>'), ...nos); menu.hidden = false; };
-    const salvar = (t, v, n) => { por(chave, [...salvos, { t, v, n }]); painel(sec, id); };
+    const salvar = (t, v, n) => { kxSalvar({ botoes: [...salvos, { t, v, n }] }); painel(sec, id); };
     const modelos = () => mostrar(Object.entries(MODELOS).map(([t, n]) => tcBotao(n, () => {
       const op = opcoesDe(t);
       if (!op) return salvar(t, null, n);
@@ -7254,7 +7256,7 @@ visao = function () {
     })));
     mostrar([...salvos.map((b, i) => {
       const linha = tcNo('<span style="display:flex;gap:4px"></span>');
-      linha.append(tcBotao(esc(b.n), () => rodar(b, id)), tcBotao('✕', () => { salvos.splice(i, 1); por(chave, salvos); painel(sec, id); }));
+      linha.append(tcBotao(esc(b.n), () => rodar(b, id)), tcBotao('✕', () => { salvos.splice(i, 1); kxSalvar({ botoes: salvos }); painel(sec, id); }));
       return linha;
     }), tcBotao('+ Adicionar botão', modelos), tcBotao('Regras automáticas', () => { QF = null; $('kform').innerHTML = ''; regrasAbrir(); })]);
   }
@@ -7502,6 +7504,53 @@ body:has(#kb) .app.sem-menu>.mbt{left:22px;top:26px;background:#fff;color:#17203
     if (quer === 'Membros') setTimeout(() => [...sec.querySelectorAll('.tc-acoes button')].find(b => b.textContent.includes('Membros'))?.click());
   };
 })();
+</script>
+<script>
+const kxCols = () => MQ.col.filter(c => (c.quadro || '') === MQ.atual);
+const kxCfg = () => Object.assign({}, ...kxCols().map(c => c.config || {}));
+async function kxSalvar(novo) {
+  const cols = kxCols(), config = { ...kxCfg(), ...novo };
+  const local = () => { if (novo.botoes) localStorage.setItem('utfbt:' + EU.id + ':' + ARA, JSON.stringify(novo.botoes)); };
+  if (!cols.length || !('config' in cols[0]) || !podeEditArea(areaAtual())) return local();
+  cols.forEach(c => { c.config = config; });
+  const r = await sb.from('kanban_colunas').update({ config }).in('id', cols.map(c => c.id)).select('id');
+  if (r.error || !r.data.length) nota('gerr', 'Não consegui salvar para a equipe: ' + (r.error ? msg(r.error) : 'sem permissão.'));
+}
+// Excluir coluna nunca apaga cartões: antes eles vão para outra coluna do mesmo tipo.
+delCol = async function (id) {
+  const c = QCOL.find(x => x.id === id); if (!c) return;
+  const contar = () => sb.from('kanban_cartoes').select('id', { count: 'exact', head: true }).eq('coluna_id', id);
+  const n = await contar(); if (n.error) return nota('gerr', msg(n.error));
+  let destino = null;
+  if (n.count) {
+    const outras = QCOL.filter(x => x.id !== id && (x.tipo || 'tarefas') === (c.tipo || 'tarefas'));
+    if (!outras.length) return nota('gerr', `Esta coluna tem ${n.count} cartão(ões). Crie outra do mesmo tipo para recebê-los antes de excluir.`);
+    const d = tcNo(`<dialog class="dlg"><form method="dialog" style="display:grid;gap:12px;padding:20px;max-width:360px"><b>Excluir a coluna “${esc(c.nome)}”</b><label>Mover ${n.count} cartão(ões) para<select>${outras.map(o => `<option value="${o.id}">${esc(o.nome)}</option>`).join('')}</select></label><button value="ok">Mover e excluir coluna</button><button value="" class="sec">Cancelar</button></form></dialog>`);
+    document.body.append(d); d.showModal();
+    await new Promise(ok => d.addEventListener('close', ok, { once: true }));
+    if (d.returnValue === 'ok') destino = d.querySelector('select').value;
+    d.remove(); if (!destino) return;
+    const up = await sb.from('kanban_cartoes').update({ coluna_id: destino }).eq('coluna_id', id);
+    if (up.error) return nota('gerr', 'Não consegui mover os cartões: ' + msg(up.error));
+    const resto = await contar();
+    if (resto.error || resto.count) return nota('gerr', 'Alguns cartões não puderam ser movidos. A coluna foi mantida.');
+  } else if (!await confirmar(`Excluir a coluna “${c.nome}”?`)) return;
+  const r = await sb.from('kanban_colunas').delete().eq('id', id);
+  if (r.error) return nota('gerr', msg(r.error));
+  await telaArea();
+};
+// A barra de baixo repetia o menu Ferramentas.
+tlBarra = function () {};
+const kxDesenhar = desenharQuadro;
+desenharQuadro = function () {
+  kxDesenhar();
+  const menu = [...document.querySelectorAll('#ct .kmenu')].find(m => m.firstElementChild.textContent.startsWith('Ferramentas'));
+  if (menu && podeEditArea(areaAtual())) menu.lastElementChild.append(tcBotao('Automações', () => regrasAbrir(), 'sm sec'));
+  const feitas = QARQ.filter(x => x.status === 'concluida' && x.tipo !== 'anotacoes').length;
+  QCOL.filter(c => /^conclu/i.test(c.nome) && !QCAR.some(x => x.coluna_id === c.id)).forEach(c => {
+    document.querySelector(`#kb .kcol[data-col="${c.id}"] .kl`)?.append(tcBotao(`Ver concluídas (${feitas})`, () => arqAbrir(), 'sm sec'));
+  });
+};
 </script>
 </body>
 </html>
