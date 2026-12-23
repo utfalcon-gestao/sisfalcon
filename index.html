@@ -4983,6 +4983,9 @@ let SOLIC = [], LINKS = [];
 const ABERTAS = new Set();
 const fechavel = (k, titulo, corpo) => `<details class="kc fz" ${ABERTAS.has(k) ? 'open' : ''} ontoggle="this.open ? ABERTAS.add('${k}') : ABERTAS.delete('${k}')"><summary><b>${titulo}</b></summary>${corpo}</details>`;
 const colFerr = (titulo, n, topo, corpo) => `<div class="kcol"><div class="kh"><b class="kn">${titulo}</b><span class="meta">${n}</span></div><div class="fa">${topo}</div><div class="kl">${corpo || '<p class="meta">Nada aqui.</p>'}</div></div>`;
+const doLink = (p, l) => Object.values(p).some(v => v != null && (v === l.codigo || (l.id != null && v === l.id)));
+const orfas = () => SOLIC.filter(p => !LINKS.some(l => doLink(p, l)));
+const pedido = p => `<div class="pr"><b>${esc(p.nome)}</b><div class="meta">${esc(p.email)} · RA ${esc(p.ra)}</div><div class="acts"><button class="sm" onclick="aprovarSolic(${SOLIC.indexOf(p)})">Aprovar</button><button class="sm bad" onclick="decidirSolic('${p.id}','recusada')">Recusar</button></div></div>`;
 const linkUrl = x => location.origin + location.pathname + '?cadastro=' + x.codigo;
 telaFerramentas = async function () {
   const alvo = $('ct');
@@ -5002,15 +5005,15 @@ telaFerramentas = async function () {
   };
   const link = (x, i) => {
     const estado = !x.ativo ? 'Desativado' : x.expira_em && new Date(x.expira_em) < new Date() ? 'Prazo encerrado' : x.limite && x.usos >= x.limite ? 'Limite atingido' : 'Ativo';
-    return fechavel(x.codigo, esc(x.titulo || 'Link ' + (i + 1)), `<div class="meta">${estado} · ${x.usos}${x.limite ? ' de ' + x.limite : ''} ${x.usos === 1 && !x.limite ? 'solicitação' : 'solicitações'}</div>
+    const meus = SOLIC.filter(p => doLink(p, x));
+    return fechavel(x.codigo, esc(x.titulo || 'Link ' + (i + 1)) + (meus.length ? ` <span class="tag">${meus.length === 1 ? '1 pedido' : meus.length + ' pedidos'}</span>` : ''), `<div class="meta">${estado} · ${x.usos}${x.limite ? ' de ' + x.limite : ''} ${x.usos === 1 && !x.limite ? 'solicitação' : 'solicitações'}</div>
       <div class="meta">${x.expira_em ? 'Até ' + new Date(x.expira_em).toLocaleString('pt-BR') : 'Sem prazo'}</div>
-      <div class="acts"><button class="sm" onclick="navigator.clipboard.writeText(linkUrl(LINKS[${i}])).then(()=>this.textContent='Copiado')">Copiar link</button><button class="sm sec" onclick="mexerLink('${x.codigo}',{ativo:${!x.ativo}})">${x.ativo ? 'Desativar' : 'Ativar'}</button><button class="sm bad" onclick="mexerLink('${x.codigo}')">Excluir</button></div>`);
+      <div class="acts"><button class="sm" onclick="navigator.clipboard.writeText(linkUrl(LINKS[${i}])).then(()=>this.textContent='Copiado')">Copiar link</button><button class="sm sec" onclick="mexerLink('${x.codigo}',{ativo:${!x.ativo}})">${x.ativo ? 'Desativar' : 'Ativar'}</button><button class="sm bad" onclick="mexerLink('${x.codigo}')">Excluir</button></div>${meus.map(pedido).join('')}`);
   };
   const semSql = l.error || s.error ? '<p class="err">Rode o acesso.sql no Supabase.</p>' : '';
   alvo.innerHTML = abasArea() + `<div class="kb ferr-kb">
     ${colFerr('Notificações', FAVS.length, '<button class="sm" onclick="novoAviso()">+ Nova notificação</button>', FAVS.map(aviso).join(''))}
-    ${colFerr('Links de acesso', LINKS.length, semSql || '<button class="sm" onclick="novoLink()">+ Novo link</button>', LINKS.map(link).join(''))}
-    ${colFerr('Solicitações', SOLIC.length, '', SOLIC.map((x, i) => `<div class="kc"><b>${esc(x.nome)}</b><div class="meta">${esc(x.email)} · RA ${esc(x.ra)}</div><div class="acts"><button class="sm" onclick="aprovarSolic(${i})">Aprovar</button><button class="sm bad" onclick="decidirSolic('${x.id}','recusada')">Recusar</button></div></div>`).join(''))}
+    ${colFerr('Links de acesso', LINKS.length, semSql || '<button class="sm" onclick="novoLink()">+ Novo link</button>', LINKS.map(link).join('') + (orfas().length ? fechavel('orfas', 'Sem link identificado (' + orfas().length + ')', orfas().map(pedido).join('')) : ''))}
     </div><div id="fj" class="jan"></div>`;
 };
 async function ligarAviso(id, ativo) {
@@ -5208,7 +5211,8 @@ telaNova = async function (escolhida) {
   };
 };
 /* ===== Cronograma, Checklist, Inventário, Histórico, Modelos e Exportação ===== */
-const semSqlNovo = '<section><p class="err">Falta rodar o arquivo gestao.sql no Supabase.</p></section>';
+const erroBanco = e => `<section><p class="err">Não consegui carregar: ${esc(msg(e))}</p></section>`;
+let LIBERADOS = [];
 const botao = (rot, acao, cls = '') => `<button class="sm ${cls}" onclick="${acao}">${rot}</button>`;
 const novoTopo = (rot, acao) => `<div class="novo">${botao(rot, acao)}</div>`;
 let LISTA = [], PESSOAS = [];
@@ -5233,12 +5237,16 @@ async function apagarReg(t, id) {
   if (r.error) return nota('gerr', msg(r.error));
   irPara(ABA);
 }
-const gestor = () => ehCapitania(EU) || EU.cargo === 'Gerente';
+const gestor = () => ehCapitania(EU) || EU.cargo === 'Gerente' || LIBERADOS.some(a => a.modulo === ABA && a.membro_id === EU.id);
 async function carregar(t, ordem) {
   const aba = ABA, [r, d] = await Promise.all([sb.from(t).select('*').order(ordem), sb.rpc('diretorio')]);
   if (ABA !== aba) return null;
-  if (r.error) { $('ct').innerHTML = semSqlNovo; return null; }
+  if (r.error) { $('ct').innerHTML = erroBanco(r.error); return null; }
   PESSOAS = d.data || [];
+  const ac = await sb.from('acessos').select('*');
+  if (ABA !== aba) return null;
+  if (ac.error) { $('ct').innerHTML = erroBanco(ac.error); return null; }
+  LIBERADOS = ac.data || [];
   return (LISTA = r.data || []);
 }
 const nomeDe = id => (PESSOAS.find(p => p.id === id) || {}).nome;
@@ -5261,11 +5269,22 @@ async function marcarCheck(id, feito) {
   if (r.error) nota('gerr', msg(r.error));
   irPara(ABA);
 }
+function topoLista(t) {
+  const lib = LIBERADOS.filter(a => a.modulo === ABA);
+  const quem = ehCapitania(EU) ? `<section><details><summary><b>Quem pode editar</b></summary><p class="meta">Capitania e gerentes já podem. Libere outras pessoas aqui.</p>${lib.map(a => `<div class="pr top"><span>${esc(nomeDe(a.membro_id) || 'Membro')}</span>${botao('Remover', `acesso('${a.membro_id}', false)`, 'sec')}</div>`).join('')}<label for="ac_m">Liberar para</label><select id="ac_m" onchange="if (this.value) acesso(this.value, true)"><option value="">Escolha a pessoa</option>${PESSOAS.filter(p => !lib.some(a => a.membro_id === p.id)).map(p => `<option value="${p.id}">${esc(p.nome)}</option>`).join('')}</select></details></section>` : '';
+  return (gestor() ? `<div class="novo" style="gap:8px">${botao('Baixar planilha', `exportar('${t}')`, 'sec')}${botao('+ Novo item', t === 'checklist' ? 'formCheck()' : 'formInv()')}</div>` : '') + quem;
+}
+async function acesso(id, liberar) {
+  const d = { modulo: ABA, membro_id: id };
+  const r = liberar ? await sb.from('acessos').insert(d) : await sb.from('acessos').delete().match(d);
+  if (r.error) return nota('gerr', msg(r.error));
+  irPara(ABA);
+}
 async function telaCheck() {
   const l = await carregar('checklist', 'prazo'); if (!l) return;
   const itens = l.map((x, i) => `<div class="pr top"><label class="chk"><input type="checkbox" ${x.feito ? 'checked' : ''} ${gestor() || x.responsavel === EU.id ? '' : 'disabled'} onchange="marcarCheck('${x.id}', this.checked)"> <span><b>${esc(x.titulo)}</b><br><span class="meta">${esc(nomeDe(x.responsavel) || 'Sem responsável')}${x.prazo ? ' · ' + dataBr(x.prazo) : ''}</span></span></label>${gestor() ? `<span class="acts">${botao('Editar', `formCheck(${i})`, 'sec')}${botao('Excluir', `apagarReg('checklist','${x.id}')`, 'bad')}</span>` : ''}</div>`).join('');
   const feitos = l.filter(x => x.feito).length;
-  $('ct').innerHTML = (gestor() ? novoTopo('+ Novo item', 'formCheck()') : '') + (l.length ? `<p class="meta">${feitos} de ${l.length} concluídos</p>` : '') + caixa(itens, 'Nenhum item no checklist.');
+  $('ct').innerHTML = topoLista('checklist') + (l.length ? `<p class="meta">${feitos} de ${l.length} concluídos</p>` : '') + caixa(itens, 'Nenhum item no checklist.');
 }
 
 const IV = [['nome', 'Equipamento ou material'], ['quantidade', 'Quantidade', 'number'], ['local', 'Onde fica'], ['emprestado_para', 'Emprestado para', 'pessoa'], ['devolver_em', 'Devolver até', 'date']];
@@ -5273,13 +5292,13 @@ const formInv = i => formulario(LISTA[i] ? 'Editar item' : 'Novo item', IV, LIST
 async function telaInv() {
   const l = await carregar('inventario', 'nome'); if (!l) return;
   const itens = l.map((x, i) => `<div class="pr top"><span><b>${esc(x.nome)}</b> <span class="tag">${x.quantidade}</span><br><span class="meta">${esc(x.local || 'Local não informado')} · ${x.emprestado_para ? 'Com ' + esc(nomeDe(x.emprestado_para) || 'membro') + (x.devolver_em ? ' até ' + dataBr(x.devolver_em) : '') : 'Disponível'}</span></span>${gestor() ? `<span class="acts">${botao('Editar', `formInv(${i})`, 'sec')}${botao('Excluir', `apagarReg('inventario','${x.id}')`, 'bad')}</span>` : ''}</div>`).join('');
-  $('ct').innerHTML = (gestor() ? novoTopo('+ Novo item', 'formInv()') : '') + caixa(itens, 'Nenhum item cadastrado.');
+  $('ct').innerHTML = topoLista('inventario') + caixa(itens, 'Nenhum item cadastrado.');
 }
 
 async function telaHist() {
   const [r, d] = await Promise.all([sb.from('historico').select('*').order('criado_em', { ascending: false }).limit(200), sb.rpc('diretorio')]);
   if (ABA !== 'hist') return;
-  if (r.error) { $('ct').innerHTML = semSqlNovo; return; }
+  if (r.error) { $('ct').innerHTML = erroBanco(r.error); return; }
   PESSOAS = d.data || [];
   $('ct').innerHTML = caixa((r.data || []).map(x => `<div class="pr"><b>${esc(nomeDe(x.autor) || 'Sistema')}</b> ${esc(x.acao)} em ${esc(x.tabela)}: ${esc(x.alvo || 'registro')}<br><span class="meta">${new Date(x.criado_em).toLocaleString('pt-BR')}${x.campos ? ' · ' + esc(x.campos) : ''}</span></div>`).join(''), 'Nenhuma ação registrada ainda.');
 }
@@ -5294,13 +5313,6 @@ async function exportar(t) {
   a.href = URL.createObjectURL(new Blob(['\ufeff' + [cols.map(cel), ...r.data.map(x => cols.map(c => cel(x[c])))].map(l => l.join(';')).join('\r\n')], { type: 'text/csv' }));
   a.download = t + '.csv'; a.click(); URL.revokeObjectURL(a.href);
 }
-const ferrSemCron = telaFerramentas;
-telaFerramentas = async function () {
-  await ferrSemCron();
-  const kb = document.querySelector('.ferr-kb'); if (!kb) return;
-  kb.insertAdjacentHTML('beforeend', colFerr('Exportar dados', 3, ['cronograma', 'checklist', 'inventario'].map(t => botao('Baixar ' + (t === 'inventario' ? 'inventário' : t), `exportar('${t}')`, 'sec')).join(''), '<p class="meta">Arquivos CSV, que abrem no Excel.</p>'));
-};
-
 const avisoSemModelo = novoAviso;
 novoAviso = async function (...args) {
   await avisoSemModelo(...args);
