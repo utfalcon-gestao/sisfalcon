@@ -1280,14 +1280,13 @@ const abas = () => {
     ['traj', 'Minha trajetória', true, 'Meu espaço'],
     ['reun', podeNovoEvento() ? 'Novo evento' : 'Eventos', true, 'Equipe'],
     ['mem', 'Membros', true, 'Equipe'],
-    ['freq', 'Frequência da equipe', EU.cargo === 'Coordenador', 'Equipe'],
+    ['freq', 'Frequência da equipe', ['Capitão', 'Vice-capitão', 'Gerente', 'Coordenador'].includes(EU.cargo), 'Equipe'],
     ['com', 'Comunidade', true, 'Equipe'],
     ['check', 'Checklist', CHECK_INV, 'Equipe'],
     ['inv', 'Inventário', CHECK_INV, 'Equipe'],
     ['docs', 'Documentos', true, 'Biblioteca'],
     ['cod', 'Códigos', true, 'Biblioteca'],
     ['quad', 'Visão dos quadros', quadrosDoPainelKanban().length > 0 && !(EU.cargo === 'Coordenador' && CG.alcance !== 'Todos'), CG.alcance === 'Todos' || ['Gerente', 'Coordenador'].includes(EU.cargo) ? 'Gestão' : 'Equipe'],
-    ['freq', 'Frequência da equipe', ['Capitão', 'Vice-capitão', 'Gerente'].includes(EU.cargo), 'Gestão'],
     ['just', 'Justificativas', PJ(), 'Gestão'],
     ['aprov', 'Trajetórias e honrarias', ehCapitania(EU), 'Gestão'],
     ['pass', 'Pacotes', ehCapitania(EU), 'Gestão']
@@ -6101,10 +6100,11 @@ prepararJanelas();
 .jx{position:absolute;right:-6px;top:-6px;width:32px;height:32px;min-height:0;padding:0;display:flex;align-items:center;justify-content:center;border-radius:50%;border:1px solid var(--line);background:#fff;color:var(--ink2);font:600 14px/1 Inter,system-ui,sans-serif;cursor:pointer}
 .jx:hover{background:#fee2e2;border-color:#fecaca;color:var(--err)}
 .tem-x h3:first-of-type,.tem-x>.top,.tem-x>.mem-top,.tem-x>p:first-of-type{padding-right:36px}
-.kprogq{margin-left:auto;display:flex;align-items:center;gap:8px;font-size:.84rem;font-weight:600;white-space:nowrap}
-.kprogq .kprog{width:140px;height:8px;margin:0}
-.kprogq .meta{margin:0;font-weight:400}
-@media(max-width:620px){.kprogq{width:100%;margin-left:0}.kprogq>span:first-child{display:none}.kprogq .kprog{flex:1;width:auto}}
+.kprogq{margin-left:auto;align-self:stretch;display:flex;align-items:center;gap:10px;min-height:34px;padding:0 14px;background:#fff;border:1px solid var(--line);border-radius:8px;box-shadow:var(--sh);font-size:.84rem;font-weight:600;white-space:nowrap}
+.kprogq .kprog{width:150px;height:6px;margin:0;background:var(--line)}
+.kprogq b{color:var(--ord);font-variant-numeric:tabular-nums}
+.kprogq .meta{margin:0;padding-left:10px;border-left:1px solid var(--line);font-weight:400}
+@media(max-width:620px){.kprogq{width:100%;margin-left:0;height:36px}.kprogq>span:first-child{display:none}.kprogq .kprog{flex:1;width:auto}}
 </style>
 </body>
 </html>
