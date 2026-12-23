@@ -1270,7 +1270,9 @@ const podeVerEspacoInterno = a => {
   if (a.interno === 'capitania') return ehCapitania(EU);
   return ehCapitania(EU) || (EU.cargo === 'Gerente' && EU.gerencia === a.gerencia);
 };
-const podeVerArea = a => a && a.interno
+let COMP = [];
+const podeVerArea = a => (!!a && !a.interno && COMP.includes(a.area)) || podeVerAreaPropria(a);
+const podeVerAreaPropria = a => a && a.interno
   ? podeVerEspacoInterno(a)
   : !!a && (CG.alcance === 'Todos' || (CG.alcance === 'Gerência' && !!EU.gerencia && EU.gerencia === a.gerencia) || (!!EU.area && EU.area === a.area));
 // Nos espaços internos, todos os membros autorizados podem organizar arquivos e cartões.
@@ -1308,7 +1310,7 @@ const abas = () => {
     ['gadm', 'Gerência do Administrativo', podeVerEspacoInterno(ESPACOS_GESTAO.gadm), 'Gestão'],
     ['gproj', 'Gerência de Projetos', podeVerEspacoInterno(ESPACOS_GESTAO.gproj), 'Gestão']
   ].filter(a => a[2]);
-  const areasVisiveis = AREAS.map((a, i) => [a, i]).filter(([a]) => podeVerArea(a));
+  const areasVisiveis = AREAS.map((a, i) => [a, i]).filter(([a]) => podeVerArea(a) && !COMP.includes(a.area));
   const porGerencia = gerencia => areasVisiveis
     .filter(([a]) => (a.gerencia || 'Outras áreas') === gerencia)
     .sort(([a], [b]) => a.area.localeCompare(b.area, 'pt-BR'))
@@ -1317,7 +1319,8 @@ const abas = () => {
   // Ordem: Meu espaço → Biblioteca → Administrativo → Gestão → Projetos.
   const blocos = { Administrativo: porGerencia('Administrativo'), 'Gestão': [...gestaoFuncional, ...gestaoInterna, ...porGerencia('Gestão')], Projetos: porGerencia('Projetos') };
   const ordem = { 'Gestão': ['Gestão', 'Administrativo', 'Projetos'], Administrativo: ['Administrativo', 'Gestão', 'Projetos'], Projetos: ['Projetos', 'Administrativo', 'Gestão'] }[meuGrupo()] || ['Administrativo', 'Gestão', 'Projetos'];
-  const principais = [...meuEspaco, ...secretaria, ...ordem.flatMap(g => blocos[g])];
+  const principais = [...meuEspaco, ...secretaria, ...ordem.flatMap(g => blocos[g]),
+    ...AREAS.map((a, i) => [a, i]).filter(([a]) => COMP.includes(a.area)).map(([a, i]) => ['ar:' + i, a.area, true, 'Quadros compartilhados'])];
   const outrasGerencias = [...new Set(areasVisiveis.map(([a]) => a.gerencia || 'Outras áreas'))]
     .filter(g => !['Administrativo', 'Gestão', 'Projetos'].includes(g))
     .sort((a, b) => a.localeCompare(b, 'pt-BR'));
@@ -1391,7 +1394,7 @@ addEventListener('resize', pedirAjuste);
 function htmlMenu() {
   if (GRUPOS_DE !== EU.id) { GRUPOS_DE = EU.id; GRUPOS = lerLocal('grupos'); }
   const lista = abas(), atual = (lista.find(a => a[0] === ABA) || [])[3];
-  const aberto = g => GRUPOS[g] ?? ['Meu espaço', 'Equipe', 'Biblioteca', meuGrupo(), atual].includes(g);
+  const aberto = g => GRUPOS[g] ?? ['Meu espaço', 'Equipe', 'Biblioteca', 'Quadros compartilhados', meuGrupo(), atual].includes(g);
   let g = '';
   return lista.map(a => (a[3] !== g ? (g = a[3], `<button class="grp" aria-expanded="${aberto(g)}" data-g="${esc(g)}" onclick="alternarGrupo(this)">${esc(g)}</button>`) : '')
     + (aberto(a[3]) ? `<button class="nv ${a[0] === ABA ? 'on' : ''}" ${a[0] === ABA ? 'aria-current="page"' : ''} onclick="irPara('${a[0]}');gaveta(false)">${ic(iconeDe(a))}<span>${esc(a[1])}</span></button>` : '')).join('');
@@ -2984,6 +2987,10 @@ let ARA = '', PASTA = null, ITENS = [], AQ = '', AT = '', AFORM = null;
 // Convidado: quadro de outra área onde a pessoa recebeu tarefa (vê só o cartão dela).
 const ehConv = a => !!a && !a.interno && CONV.includes(a.area) && !podeVerArea(a);
 async function carregarConvidado() {
+  const antesComp = COMP.join('|');
+  const c = await sb.from('kanban_compartilhados').select('area').eq('membro_id', EU.id);
+  COMP = (c.data || []).map(x => x.area).filter(n => AREAS.some(a => a.area === n && !a.interno && !podeVerAreaPropria(a)));
+  if (antesComp !== COMP.join('|')) setTimeout(desenharMenu);
   const r = await sb.rpc('kanban_meus');
   MEUS = new Set((r.data || []).map(x => x.id));
   const novo = [...new Set((r.data || []).map(x => x.area))].filter(n => AREAS.some(a => a.area === n && !podeVerArea(a))).sort();
@@ -7609,12 +7616,35 @@ desenharQuadro = function () {
     itens.forEach(([n, f, on]) => m.append(tcBotao(n, () => { m.remove(); f(); }, on ? 'on' : '')));
     h.append(m);
   }
-  function compartilhar() {
-    const a = areaAtual(), link = location.href;
-    const gente = QDIR.concat(QMEM).filter((m, n, l) => m.ativo !== false && l.findIndex(o => o.id === m.id) === n && (m.area === a.area || QMEM.some(q => q.id === m.id && a.interno)));
-    const d = tcNo(`<dialog class="dlg"><form method="dialog" style="display:grid;gap:10px;padding:20px;width:min(380px,86vw)"><b>Compartilhar quadro</b><input readonly aria-label="Link do quadro" value="${esc(link)}"><button type="button">Copiar link</button><b>Pessoas desta área</b><div style="display:grid;gap:6px;max-height:240px;overflow:auto">${gente.map(m => `<span style="display:flex;gap:8px;align-items:center">${avatar(m.nome, 28, FOTOS[m.id])}${esc(m.nome)}</span>`).join('') || '<span class="meta">Ninguém listado.</span>'}</div><p class="meta">O link não libera acesso a quem ainda não pode ver este quadro.</p><button class="sec">Fechar</button></form></dialog>`);
-    d.querySelector('button[type=button]').onclick = async e => { try { await navigator.clipboard.writeText(link); e.target.textContent = 'Link copiado'; } catch (x) { d.querySelector('input').select(); } };
-    d.onclose = () => d.remove(); document.body.append(d); d.showModal();
+  async function compartilhar() {
+    const a = areaAtual();
+    if (a.interno) return nota('gerr', 'Os quadros internos da gestão não podem ser compartilhados.');
+    const [pode, atual] = await Promise.all([sb.rpc('kanban_pode_compartilhar', { p_area: a.area }), sb.from('kanban_compartilhados').select('membro_id').eq('area', a.area)]);
+    if (pode.error || atual.error) return nota('gerr', 'Para compartilhar, rode o compartilhar.sql no Supabase.');
+    if (!pode.data) return nota('gerr', 'Só a capitania, a gerência ou a coordenação da área podem compartilhar este quadro.');
+    if (!QDIR.length) QDIR = semContaDesenvolvedor((await sb.rpc('diretorio')).data || []);
+    const com = new Set(atual.data.map(x => x.membro_id));
+    const d = tcNo(`<dialog class="dlg"><form method="dialog" style="display:grid;gap:10px;padding:20px;width:min(420px,86vw)"><b>Compartilhar ${esc(a.area)}</b><span class="meta">Quem for adicionado vê todos os quadros desta área, sem poder editar.</span><input type="search" placeholder="Buscar pessoa" aria-label="Buscar pessoa"><div style="display:grid;gap:6px;max-height:320px;overflow:auto"></div><button class="sec">Fechar</button></form></dialog>`);
+    const busca = d.querySelector('input'), lista = d.querySelector('div');
+    const desenhar = () => {
+      const q = sa(busca.value);
+      lista.replaceChildren(...QDIR.filter(m => m.ativo !== false && m.id !== EU.id && m.area !== a.area && sa(m.nome).includes(q))
+        .sort((x, y) => com.has(y.id) - com.has(x.id) || x.nome.localeCompare(y.nome, 'pt-BR'))
+        .map(m => {
+          const tem = com.has(m.id), l = tcNo(`<span style="display:flex;gap:8px;align-items:center">${avatar(m.nome, 28, FOTOS[m.id])}<span style="margin-right:auto">${esc(m.nome)}</span></span>`);
+          const b = tcBotao(tem ? 'Remover' : 'Adicionar', async () => {
+            b.disabled = true;
+            const tab = sb.from('kanban_compartilhados');
+            const r = await (tem ? tab.delete().eq('area', a.area).eq('membro_id', m.id) : tab.insert({ area: a.area, membro_id: m.id }));
+            if (r.error) { b.disabled = false; return alerta.replaceChildren('Não consegui salvar: ' + msg(r.error)); }
+            tem ? com.delete(m.id) : com.add(m.id); desenhar();
+          }, tem ? 'sm sec' : 'sm');
+          l.append(b); return l;
+        }));
+    };
+    const alerta = tcNo('<span class="err" role="status"></span>'); lista.after(alerta);
+    busca.oninput = desenhar; busca.onkeydown = e => { if (e.key === 'Enter') e.preventDefault(); };
+    desenhar(); d.onclose = () => d.remove(); document.body.append(d); d.showModal();
   }
   function cabecalho() {
     const ct = $('ct'); if (!ct || !$('kb')) return;
