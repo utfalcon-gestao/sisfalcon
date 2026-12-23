@@ -1330,6 +1330,8 @@ function irPara(a) {
 }
 
 const souResp = x => x.responsavel === EU.id || (x.participantes || []).includes(EU.id);
+// todo responsável do cartão edita; excluir e trocar responsáveis continua com quem administra o quadro
+const podeEditCartao = x => podeEditArea(areaAtual()) || (!!x && x.tipo !== 'anotacoes' && souResp(x) && x.status !== 'concluida' && !x.arquivado_em);
 const semAprovacao = () => ['Coordenador', 'Capitão', 'Vice-capitão', 'Gerente'].includes(EU.cargo);
 // Mesma regra da função kanban_solicitar_conclusao no banco, para a própria tarefa.
 const concluiDireto = area => ['Capitão', 'Vice-capitão', 'Gerente'].includes(EU.cargo) || (EU.cargo === 'Coordenador' && EU.area === area);
@@ -3436,7 +3438,7 @@ async function abrirMinha(id, codigo) {
 /* ---------- Quadro da área (estilo Trello) ---------- */
 let AVISTA = 'quadro', QCOL = [], QCAR = [], QMEM = [], QETQ = [], QCAR_ETQ = [], QF = null;
 const abasAreaBase = () => `<div class="acts" style="margin:0 0 14px"><button class="sm ${AVISTA === 'quadro' ? '' : 'sec'}" onclick="setVista('quadro')">Quadro</button><button class="sm ${AVISTA === 'pasta' ? '' : 'sec'}" onclick="setVista('pasta')">Acessos</button>${areaAtual()?.interno === 'capitania' && ehCapitania(EU) ? `<button class="sm ${AVISTA === 'ferr' ? '' : 'sec'}" onclick="setVista('ferr')">Ferramentas</button>` : ''}</div>`;
-const abasArea = () => ehConv(areaAtual()) ? '<p class="meta" style="margin:0 0 14px">Você vê neste quadro apenas as tarefas atribuídas a você. Abra o cartão para iniciar a tarefa e pedir a conclusão.</p>' : abasAreaBase();
+const abasArea = () => ehConv(areaAtual()) ? '<p class="meta" style="margin:0 0 14px">Você vê neste quadro apenas as tarefas atribuídas a você. Abra o cartão para editar, atualizar o andamento e pedir a conclusão.</p>' : abasAreaBase();
 function setVista(v) { AVISTA = v; telaArea(); }
 const nomeResp = id => (QMEM.find(m => m.id === id) || {}).nome || '';
 const porPos = (a, b) => a.pos - b.pos;
@@ -3557,7 +3559,7 @@ async function telaQuadro(chave, a) {
   if (c.error || k.error) return nota('gerr', (c.error || k.error).message);
   if (e.error || ce.error) return nota('gerr', 'Não consegui carregar etiquetas: ' + msg(e.error || ce.error));
   QCOL = c.data || []; QCAR = k.data || [];
-  if (ehConv(a)) { QCAR = QCAR.filter(x => MEUS.has(x.id) || x.responsavel === EU.id || (x.participantes || []).includes(EU.id)); QCOL = QCOL.filter(col => QCAR.some(x => x.coluna_id === col.id)); }
+  if (ehConv(a)) { QCAR = QCAR.filter(x => MEUS.has(x.id) || x.responsavel === EU.id || (x.participantes || []).includes(EU.id)); if (!QCAR.some(souResp)) QCOL = QCOL.filter(col => QCAR.some(x => x.coluna_id === col.id)); }
   const idsVisiveis = new Set(QCAR.map(x => x.id));
   QETQ = e.data || [];
   QCAR_ETQ = (ce.data || []).filter(x => idsVisiveis.has(x.cartao_id));
@@ -3575,7 +3577,7 @@ function desenharQuadro() {
     const anotacao = x.tipo === 'anotacoes';
     const r = anotacao ? '' : nomeResp(x.responsavel);
     const st = anotacao ? null : statusKanban(x.status);
-    return `<div ${attrCor('kc' + (anotacao ? ' kc-note' : ''), x.cor)} ${ed ? 'draggable="true"' : ''} data-id="${x.id}" tabindex="0" onclick="abrirCartao('${x.id}')" onkeydown="if(event.key==='Enter'&&event.target===this)this.click()"><b>${esc(x.titulo)}</b>${x.descricao ? `<div class="meta kd">${esc(x.descricao)}</div>` : ''}
+    return `<div ${attrCor('kc' + (anotacao ? ' kc-note' : ''), x.cor)} ${podeEditCartao(x) ? 'draggable="true"' : ''} data-id="${x.id}" tabindex="0" onclick="abrirCartao('${x.id}')" onkeydown="if(event.key==='Enter'&&event.target===this)this.click()"><b>${esc(x.titulo)}</b>${x.descricao ? `<div class="meta kd">${esc(x.descricao)}</div>` : ''}
       <div class="kf">${anotacao ? '<span class="ktype note">Anotação</span>' : `<span class="kst ${st[1]}">${st[0]}</span>${htmlPrioridade(x.prioridade)}`}${linkOk(x.link) ? '<span class="tag x">Link</span>' : ''}${r ? `<span class="kr">${avatar(r, 20, FOTOS[x.responsavel])}${esc(r.split(' ')[0])}</span>` : ''}${!anotacao && x.prazo_em ? `<span class="meta ${kanbanPrazoVencido(x.prazo_em) && !['concluida','aguardando_aprovacao'].includes(x.status) ? 'kdeadline-late' : ''}">Prazo ${esc(kanbanPrazoBr(x.prazo_em))}</span>` : ''}</div>${htmlEtiquetas(x.id) ? `<div class="kcard-extra">${htmlEtiquetas(x.id)}</div>` : ''}${anotacao ? '' : resumoChk(x.id)}</div>`;
   };
   const col = c => {
@@ -3590,7 +3592,7 @@ function desenharQuadro() {
     + (!QCOL.length ? `<p class="meta">${ed ? 'O quadro está vazio. Crie uma coluna de Tarefas ou Anotações para começar.' : 'O quadro está vazio.'}</p>` : '')
     + (ed ? '<p class="meta">Arraste cartões entre colunas. Etiquetas e prioridades ajudam a classificar os cartões; a prioridade não altera o fluxo de aprovação.</p>' : '')
     + '<div id="kcolform" class="jan"></div><div id="kform" class="jan"></div>';
-  if (ed) ligaDrag();
+  if (ed || QCAR.some(podeEditCartao)) ligaDrag();
   filtrarQuadro();
 }
 let QFIL = { area: '', q: '', resp: '', prio: '', etq: '', prazo: '' };
@@ -3740,7 +3742,7 @@ function abrirCartao(id, col) {
   const status = anotacao ? null : statusKanban(x.status || 'pendente');
   const coluna = QCOL.find(c => c.id === x.coluna_id);
   const responsavel = anotacao ? '' : nomeResp(x.responsavel);
-  const ed = podeEditArea(areaAtual());
+  const ed = podeEditCartao(x);
   const proprio = !anotacao && souResp(x);
   const conclusaoDireta = proprio && concluiDireto(x.area);
   const coord = !anotacao && podeAprovarTarefaKanban(areaAtual());
@@ -3757,7 +3759,7 @@ function abrirCartao(id, col) {
     && (proprio || (areaAtual()?.interno ? podeGerenciarStatusKanban(areaAtual()) : podeSolicitarEmNome));
   const podeDecidir = coord && x.status === 'aguardando_aprovacao';
   const origem = nomeOrigemKanban(x.area || areaAtual()?.area);
-  const podeReclassificar = gerenciaStatus && x.status !== 'concluida';
+  const podeReclassificar = (gerenciaStatus && x.status !== 'concluida') || (ed && proprio && ['pendente', 'em_andamento'].includes(x.status || 'pendente'));
   QF = { id, col: x.coluna_id };
   $('kform').innerHTML = `<section class="kdetail">
     <div class="top"><h3 style="margin:0">${esc(x.titulo)}</h3>${anotacao ? '<span class="ktype note">Anotação</span>' : `<span class="kst ${status[1]}">${status[0]}</span>`}</div>
@@ -3772,7 +3774,7 @@ function abrirCartao(id, col) {
     ${!anotacao && x.conclusao_observacao ? `<div class="kdetail-note"><b>Orientação ${areaAtual()?.interno ? 'da gestão' : 'do coordenador'}:</b><div>${esc(x.conclusao_observacao)}</div></div>` : ''}
     ${anotacao ? '' : `<div id="kchk">${htmlChecklist(x)}</div>`}
     ${linkOk(x.link) ? `<div class="kdetail-link"><b>Link relacionado</b><a class="btnl sm sec" href="${esc(x.link)}" target="_blank" rel="noopener noreferrer">Abrir link em nova aba</a><div class="meta kdetail-url">${esc(x.link)}</div></div>` : ''}
-    ${(podeIniciar || podeSolicitar || podeDecidir || podeReclassificar) ? `<div class="kactions">${podeIniciar ? `<button class="sm sec" onclick="kanbanIniciarTarefa('${id}')">Iniciar tarefa</button>` : ''}${podeSolicitar ? `<button class="sm" onclick="kanbanSolicitarConclusao('${id}')">${conclusaoDireta ? 'Concluir tarefa' : 'Solicitar conclusão'}</button>` : ''}${podeDecidir ? `<button class="sm" onclick="kanbanDecidirConclusao('${id}',true)">Aprovar conclusão</button><button class="sm bad" onclick="kanbanDecidirConclusao('${id}',false)">Devolver para ajustes</button><button class="sm sec" onclick="kanbanReprovar('${id}')">Reprovar e delegar</button>` : ''}</div>` : ''}
+    ${(podeIniciar || podeSolicitar || podeDecidir || podeReclassificar) ? `<div class="kactions">${podeIniciar ? `<button class="sm sec" onclick="kanbanIniciarTarefa('${id}')">Iniciar tarefa</button>` : ''}${podeSolicitar ? `<button class="sm" onclick="kanbanSolicitarConclusao('${id}')">${conclusaoDireta ? 'Concluir tarefa' : 'Solicitar conclusão'}</button>` : ''}${podeDecidir ? `<button class="sm" onclick="kanbanDecidirConclusao('${id}',true)">Aprovar conclusão</button><button class="sm bad" onclick="kanbanDecidirConclusao('${id}',false)">Devolver para ajustes</button><button class="sm sec" onclick="kanbanReprovar('${id}')">Reprovar e encerrar</button>` : ''}</div>` : ''}
     ${podeReclassificar ? `<div class="kstatus-actions"><span class="meta" style="width:100%">Atualizar status da equipe:</span>${x.status !== 'pendente' ? `<button class="sm sec" onclick="kanbanGerenciarStatus('${id}','pendente')">Marcar A fazer</button>` : ''}${x.status !== 'em_andamento' ? `<button class="sm sec" onclick="kanbanGerenciarStatus('${id}','em_andamento')">Marcar Em andamento</button>` : ''}</div>` : ''}
     ${ed && QCOL.length > 1 ? `<label for="kq_mover">Mover para</label><select id="kq_mover" onchange="moverPara('${id}', this)">${QCOL.map(c => `<option value="${c.id}" ${c.id === x.coluna_id ? 'selected' : ''}>${esc(c.nome)}</option>`).join('')}</select>` : ''}
     <details class="kativ" ontoggle="if(this.open)atvCarregar('${id}')"><summary>Atividades</summary><div id="kativ"></div></details>
@@ -3791,17 +3793,18 @@ async function moverPara(id, sel) {
   await moverCartao(id, destino.id, null);
 }
 function editarCartao(id) {
-  if (!podeEditArea(areaAtual())) return nota('gerr', 'Você não tem permissão para editar este cartão.');
+  if (!podeEditCartao(QCAR.find(c => c.id === id))) return nota('gerr', 'Você não tem permissão para editar este cartão.');
   editarFormularioCartao(id, null);
 }
 
 function editarFormularioCartao(id, col) {
-  const ed = podeEditArea(areaAtual());
   const x = id ? QCAR.find(c => c.id === id) : { coluna_id: col, status: 'pendente' };
+  const ed = id ? podeEditCartao(x) : podeEditArea(areaAtual());
   if (!x) return;
   const tipo = (x.tipo || (QCOL.find(c => c.id === x.coluna_id) || {}).tipo || 'tarefas');
   const anotacao = tipo === 'anotacoes';
   const dis = ed ? '' : 'disabled';
+  const disResp = podeEditArea(areaAtual()) ? '' : 'disabled';
   const responsaveis = QMEM.filter(m => kanbanResponsavelElegivel(m, areaAtual()) || m.id === x.responsavel);
   const responsavelAtual = responsaveis.find(m => m.id === x.responsavel);
   const incluirOutrasAreasInicial = !!(!areaAtual()?.interno && (responsavelAtual ? responsavelAtual.area !== areaAtual()?.area : !!x.atribuicao_externa));
@@ -3816,7 +3819,7 @@ function editarFormularioCartao(id, col) {
   const listaResponsaveisInicial = responsaveis.filter(m => areaAtual()?.interno || QF.incluirOutrasAreas || m.area === areaAtual()?.area);
   const htmlResponsavel = responsavel => anotacao
     ? '<label>Responsável</label><p class="meta">Não se aplica a anotações.</p>'
-    : `${!areaAtual()?.interno ? `<label class="chk" style="font-size:.88rem"><input type="checkbox" ${QF.incluirOutrasAreas ? 'checked' : ''} ${dis} onchange="kanbanAlternarForaArea(this.checked)"> Permitir responsável de outra área</label>` : ''}<label for="kq_r">Responsável</label><select id="kq_r" ${dis} onchange="QF.responsavelSelecionado=this.value"><option value="">— ninguém</option>${atualForaDoDiretorio ? `<option value="${x.responsavel}" selected>Responsável atual (fora do diretório)</option>` : ''}${listaResponsaveisInicial.map(m => `<option value="${m.id}" ${m.id === responsavel ? 'selected' : ''}>${esc(rotuloResponsavelKanban(m))}</option>`).join('')}</select><p class="meta">${areaAtual()?.interno ? 'Atribua apenas aos membros autorizados deste espaço.' : QF.incluirOutrasAreas ? 'Mostrando todos os membros ativos elegíveis da equipe. Conselheiros e integrantes da Qualidade não recebem atribuições.' : 'Mostrando somente membros ativos elegíveis desta área. Marque a opção acima para incluir pessoas de outras áreas.'}</p>`;
+    : `${!areaAtual()?.interno ? `<label class="chk" style="font-size:.88rem"><input type="checkbox" ${QF.incluirOutrasAreas ? 'checked' : ''} ${disResp} onchange="kanbanAlternarForaArea(this.checked)"> Permitir responsável de outra área</label>` : ''}<label for="kq_r">Responsável</label><select id="kq_r" ${disResp} onchange="QF.responsavelSelecionado=this.value"><option value="">— ninguém</option>${atualForaDoDiretorio ? `<option value="${x.responsavel}" selected>Responsável atual (fora do diretório)</option>` : ''}${listaResponsaveisInicial.map(m => `<option value="${m.id}" ${m.id === responsavel ? 'selected' : ''}>${esc(rotuloResponsavelKanban(m))}</option>`).join('')}</select><p class="meta">${areaAtual()?.interno ? 'Atribua apenas aos membros autorizados deste espaço.' : QF.incluirOutrasAreas ? 'Mostrando todos os membros ativos elegíveis da equipe. Conselheiros e integrantes da Qualidade não recebem atribuições.' : 'Mostrando somente membros ativos elegíveis desta área. Marque a opção acima para incluir pessoas de outras áreas.'}</p>`;
   $('kform').innerHTML = `<section>
     <div class="top"><h3>${id ? 'Editar cartão' : (anotacao ? 'Nova anotação' : 'Nova tarefa')}</h3>${id ? `<button class="sm sec" onclick="abrirCartao('${id}')">Voltar aos detalhes</button>` : ''}</div>
     <div class="kdetail-type">${anotacao ? 'Este cartão é uma anotação: não recebe responsável e não entra nas métricas de tarefas.' : 'Esta tarefa terá responsável e acompanhamento de status visível para quem acessa o quadro.'}</div>
@@ -3832,7 +3835,7 @@ function editarFormularioCartao(id, col) {
       <div><label for="kq_c">Coluna</label><select id="kq_c" ${dis} onchange="kanbanAtualizarEditorDestino()">${QCOL.map(c => `<option value="${c.id}" ${c.id === x.coluna_id ? 'selected' : ''}>${esc(c.nome)} · ${c.tipo === 'anotacoes' ? 'Anotações' : 'Tarefas'}</option>`).join('')}</select></div>
     </div>
     ${QETQ.length ? `<label>Etiquetas</label><div id="kq_etiquetas_wrap" style="display:flex;flex-wrap:wrap;gap:4px 14px">${QETQ.map(e => `<label class="chk"><input type="checkbox" value="${e.id}" ${QF.etiquetasSelecionadas.includes(e.id) ? 'checked' : ''} ${dis}> <span class="ketq" style="--ketq-cor:${esc(e.cor)}"><i class="ketq-dot"></i>${esc(e.nome)}</span></label>`).join('')}</div>` : ''}
-    <p class="err" id="kq_e"></p><div class="acts">${ed ? '<button class="sm" onclick="salvarCartao(this)">' + (id ? 'Salvar alterações' : 'Criar') + '</button>' : ''}${ed && id ? '<button class="sm bad" onclick="excluirCartao()">Excluir cartão</button>' : ''}<button class="sm sec" onclick="QF=null;$('kform').innerHTML=''">Cancelar</button></div>
+    <p class="err" id="kq_e"></p><div class="acts">${ed ? '<button class="sm" onclick="salvarCartao(this)">' + (id ? 'Salvar alterações' : 'Criar') + '</button>' : ''}${podeEditArea(areaAtual()) && id ? '<button class="sm bad" onclick="excluirCartao()">Excluir cartão</button>' : ''}<button class="sm sec" onclick="QF=null;$('kform').innerHTML=''">Cancelar</button></div>
   </section>`;
   $('kform').scrollIntoView({ behavior: 'smooth', block: 'center' });
   if (ed) $('kq_t').focus();
@@ -3861,7 +3864,8 @@ function kanbanAtualizarEditorDestino() {
   if (anotacao) { QF.responsavelSelecionado = ''; QF.prazoSelecionado = ''; }
   if ($('kq_obj_wrap')) $('kq_obj_wrap').hidden = anotacao;
   const atual = QF.responsavelSelecionado || '';
-  const ed = podeEditArea(areaAtual());
+  const admin = podeEditArea(areaAtual());
+  const ed = QF.id ? podeEditCartao(QCAR.find(c => c.id === QF.id)) : admin;
   const operacao = !areaAtual()?.interno;
   const responsaveisBase = QMEM.filter(m => kanbanResponsavelElegivel(m, areaAtual()));
   const responsaveis = responsaveisBase.filter(m => !operacao || QF.incluirOutrasAreas || m.area === areaAtual()?.area);
@@ -3874,7 +3878,7 @@ function kanbanAtualizarEditorDestino() {
   };
   $('kq_responsavel_wrap').innerHTML = anotacao
     ? '<label>Responsável</label><p class="meta">Não se aplica a anotações.</p>'
-    : `${operacao ? `<label class="chk" style="font-size:.88rem"><input type="checkbox" ${QF.incluirOutrasAreas ? 'checked' : ''} ${ed ? '' : 'disabled'} onchange="kanbanAlternarForaArea(this.checked)"> Permitir responsável de outra área</label>` : ''}<label for="kq_r">Responsável</label><select id="kq_r" ${ed ? '' : 'disabled'} onchange="QF.responsavelSelecionado=this.value"><option value="">— ninguém</option>${selecionadoForaDaLista ? `<option value="${selecionadoForaDaLista.id}" selected>${esc(rotulo(selecionadoForaDaLista))}</option>` : atual && !QMEM.some(m => m.id === atual) ? `<option value="${esc(atual)}" selected>Responsável atual (fora do diretório)</option>` : ''}${responsaveis.map(m => `<option value="${m.id}" ${m.id === atual ? 'selected' : ''}>${esc(rotulo(m))}</option>`).join('')}</select><p class="meta">${operacao ? (QF.incluirOutrasAreas ? 'Mostrando todos os membros ativos elegíveis da equipe. Conselheiros e integrantes da Qualidade não recebem atribuições.' : 'Mostrando somente membros ativos elegíveis desta área. Marque a opção acima para incluir pessoas de outras áreas.') : 'Atribua apenas aos membros autorizados deste espaço.'}</p>`;
+    : `${operacao ? `<label class="chk" style="font-size:.88rem"><input type="checkbox" ${QF.incluirOutrasAreas ? 'checked' : ''} ${admin ? '' : 'disabled'} onchange="kanbanAlternarForaArea(this.checked)"> Permitir responsável de outra área</label>` : ''}<label for="kq_r">Responsável</label><select id="kq_r" ${admin ? '' : 'disabled'} onchange="QF.responsavelSelecionado=this.value"><option value="">— ninguém</option>${selecionadoForaDaLista ? `<option value="${selecionadoForaDaLista.id}" selected>${esc(rotulo(selecionadoForaDaLista))}</option>` : atual && !QMEM.some(m => m.id === atual) ? `<option value="${esc(atual)}" selected>Responsável atual (fora do diretório)</option>` : ''}${responsaveis.map(m => `<option value="${m.id}" ${m.id === atual ? 'selected' : ''}>${esc(rotulo(m))}</option>`).join('')}</select><p class="meta">${operacao ? (QF.incluirOutrasAreas ? 'Mostrando todos os membros ativos elegíveis da equipe. Conselheiros e integrantes da Qualidade não recebem atribuições.' : 'Mostrando somente membros ativos elegíveis desta área. Marque a opção acima para incluir pessoas de outras áreas.') : 'Atribua apenas aos membros autorizados deste espaço.'}</p>`;
   if ($('kq_prioridade_wrap')) $('kq_prioridade_wrap').innerHTML = anotacao
     ? '<label>Prioridade</label><p class="meta">Não se aplica a anotações.</p>'
     : `<label for="kq_prioridade">Prioridade</label><select id="kq_prioridade" ${ed ? '' : 'disabled'} onchange="QF.prioridadeSelecionada=this.value"><option value="baixa" ${QF.prioridadeSelecionada === 'baixa' ? 'selected' : ''}>Baixa</option><option value="media" ${QF.prioridadeSelecionada === 'media' ? 'selected' : ''}>Média</option><option value="alta" ${QF.prioridadeSelecionada === 'alta' ? 'selected' : ''}>Alta</option><option value="urgente" ${QF.prioridadeSelecionada === 'urgente' ? 'selected' : ''}>Urgente</option></select>`;
@@ -3908,30 +3912,6 @@ async function kanbanSolicitarConclusao(id) {
   QF = null; await telaArea();
   nota('gerr', conclusaoDireta ? 'Tarefa concluída e aprovada automaticamente.' : 'Conclusão enviada para aprovação.', true);
 }
-async function kanbanReprovar(id) {
-  const c = await sb.from('kanban_cartoes').select('responsavel,participantes,reprovados').eq('id', id).single();
-  if (c.error) return nota('gerr', 'Não consegui abrir a reprovação (o reprovar.sql já foi rodado?): ' + msg(c.error));
-  const d = document.createElement('div'); d.className = 'jan';
-  d.innerHTML = `<section><h3>Reprovar e delegar</h3><label for="rp_q">Novo responsável</label><select id="rp_q"><option value="">Escolha…</option>${QMEM.filter(m => m.id !== c.data.responsavel).map(m => `<option value="${m.id}">${esc(m.nome)}</option>`).join('')}</select>
-    <label for="rp_m">Motivo</label><textarea id="rp_m" rows="3"></textarea><p class="err" id="rp_e" role="alert"></p><div class="acts"><button class="bad" id="rp_ok">Reprovar</button><button class="sec" id="rp_x">Cancelar</button></div></section>`;
-  document.body.append(d);
-  $('rp_x').onclick = () => d.remove();
-  $('rp_ok').onclick = async () => {
-    const novo = $('rp_q').value, motivo = $('rp_m').value.trim();
-    if (!novo || !motivo) return nota('rp_e', 'Escolha o novo responsável e escreva o motivo.');
-    $('rp_ok').disabled = true;
-    // a devolução confere a permissão e grava o motivo no histórico; depois a tarefa troca de dono
-    const dv = await sb.rpc('kanban_decidir_conclusao', { p_cartao: id, p_aprovar: false, p_observacao: 'Reprovada: ' + motivo });
-    if (dv.error) { $('rp_ok').disabled = false; return nota('rp_e', msg(dv.error)); }
-    const antigo = c.data.responsavel;
-    const up = await sb.from('kanban_cartoes').update({ responsavel: novo, participantes: (c.data.participantes || []).filter(x => x !== antigo && x !== novo),
-      reprovados: [...new Set([...(c.data.reprovados || []), antigo].filter(Boolean))] }).eq('id', id).select('id');
-    d.remove(); QF = null; await telaArea();
-    const falhou = up.error || !up.data?.length;
-    nota('gerr', falhou ? 'A tarefa foi devolvida, mas não consegui trocar o responsável. Troque pelo cartão.' : 'Tarefa reprovada e delegada.', !falhou);
-  };
-}
-
 async function kanbanDecidirConclusao(id, aprovar) {
   let observacao = '';
   if (aprovar) {
@@ -3972,7 +3952,8 @@ async function salvarCartao(b) {
   const responsavelMembro = responsavel ? QMEM.find(m => m.id === responsavel) : null;
   const atribuicaoExterna = !!(!anotacao && responsavel && !areaAtual()?.interno
     && (responsavelMembro ? responsavelMembro.area !== areaAtual()?.area : !!(anterior && anterior.atribuicao_externa)));
-  if (atribuicaoExterna && !QF.incluirOutrasAreas) return nota('kq_e', 'Marque “Permitir responsável de outra área” para atribuir esta tarefa fora da área.');
+  const admin = podeEditArea(areaAtual());
+  if (admin && atribuicaoExterna && !QF.incluirOutrasAreas) return nota('kq_e', 'Marque “Permitir responsável de outra área” para atribuir esta tarefa fora da área.');
   const prazoLocal = anotacao ? '' : ($('kq_prazo') ? $('kq_prazo').value : (QF.prazoSelecionado || ''));
   const prazoIso = anotacao ? null : kanbanDateTimeIso(prazoLocal);
   if (responsavel && !prazoIso) return nota('kq_e', 'Defina o prazo de conclusão antes de atribuir esta tarefa.');
@@ -3998,7 +3979,7 @@ async function salvarCartao(b) {
     if (mov.error) { b.disabled = false; return nota('kq_e', 'Não consegui converter o cartão: ' + msg(mov.error)); }
     const patch = { objetivo, cor, titulo: t, descricao: $('kq_d').value.trim(), link: link || null, prazo_em: prazoIso,
       prioridade, atribuicao_externa: anotacao ? false : atribuicaoExterna };
-    if (!anotacao) patch.responsavel = responsavel;
+    if (!anotacao && admin) patch.responsavel = responsavel;
     const upd = await sb.from('kanban_cartoes').update(patch).eq('id', QF.id);
     if (upd.error) { QF = null; await telaArea(); return nota('gerr', 'O tipo foi convertido, mas os detalhes não foram atualizados: ' + msg(upd.error)); }
   } else {
@@ -4007,7 +3988,8 @@ async function salvarCartao(b) {
       atribuicao_externa: anotacao ? false : atribuicaoExterna, coluna_id: col };
     if (QF.id && col !== QF.col) dados.pos = proxPos(col);
     if (QF.id) {
-      if ($('kq_part')) dados.participantes = parts.filter(p => p !== dados.responsavel);
+      if (!admin) { delete dados.responsavel; delete dados.atribuicao_externa; }
+      if (admin && $('kq_part')) dados.participantes = parts.filter(p => p !== dados.responsavel);
       const r = await sb.from('kanban_cartoes').update(dados).eq('id', QF.id);
       if (r.error) { b.disabled = false; return nota('kq_e', 'Não consegui salvar: ' + msg(r.error)); }
     } else {
@@ -4067,7 +4049,7 @@ const resumoChkInner = id => {
   return `<div class="kchk-sum" title="Checklist"><span class="meta">☑ ${p.f}/${p.t}</span><span class="kprog"><i style="width:${p.pct}%"></i></span></div>`;
 };
 const resumoChk = id => `<div class="kchk-wrap" data-chk="${id}">${resumoChkInner(id)}</div>`;
-const chkPerm = x => { const ed = podeEditArea(areaAtual()), proprio = souResp(x); return { ed, marcar: (ed || proprio) && (ed || x.status !== 'concluida') }; };
+const chkPerm = x => { const ed = podeEditCartao(x), proprio = souResp(x); return { ed, marcar: (ed || proprio) && (ed || x.status !== 'concluida') }; };
 function htmlChecklist(x) {
   const l = chkDe(x.id), p = chkProg(l), pm = chkPerm(x);
   if (!l.length && !pm.ed) return '';
@@ -4654,8 +4636,8 @@ abrirCartao = function (id, col) {
   if (!x || !meta) return;
   const atual = x.participantes || [], ed = podeEditArea(areaAtual()) && x.tipo !== 'anotacoes';
   meta.insertAdjacentHTML('afterend', `
-    <h3>Links</h3>${(x.links || []).filter(linkOk).map((u, i) => `<div class="pr top"><a href="${esc(u)}" target="_blank" rel="noopener noreferrer" style="overflow-wrap:anywhere">${esc(u)}</a>${podeEditArea(areaAtual()) ? `<button class="sm sec" onclick="linkRemover('${id}',${i})">Remover</button>` : ''}</div>`).join('') || '<p class="meta">Nenhum link.</p>'}
-    ${podeEditArea(areaAtual()) ? `<label for="klk">Novo link (https://…)</label><input id="klk" type="url" maxlength="600" onkeydown="if(event.key==='Enter'){event.preventDefault();linkAdicionar('${id}')}"><button class="sm" style="margin-top:8px" onclick="linkAdicionar('${id}')">Adicionar link</button>` : ''}`);
+    <h3>Links</h3>${(x.links || []).filter(linkOk).map((u, i) => `<div class="pr top"><a href="${esc(u)}" target="_blank" rel="noopener noreferrer" style="overflow-wrap:anywhere">${esc(u)}</a>${podeEditCartao(x) ? `<button class="sm sec" onclick="linkRemover('${id}',${i})">Remover</button>` : ''}</div>`).join('') || '<p class="meta">Nenhum link.</p>'}
+    ${podeEditCartao(x) ? `<label for="klk">Novo link (https://…)</label><input id="klk" type="url" maxlength="600" onkeydown="if(event.key==='Enter'){event.preventDefault();linkAdicionar('${id}')}"><button class="sm" style="margin-top:8px" onclick="linkAdicionar('${id}')">Adicionar link</button>` : ''}`);
 };
 async function partSalvar(id) {
   const p = [...document.querySelectorAll('#kpart input:checked')].map(i => i.value);
@@ -4747,7 +4729,8 @@ async function cartaoMudar(id, dados) {
 abrirCartao = function (id, col) {
   cartao2(id, col);
   const x = id && QCAR.find(c => c.id === id), pe = document.querySelector('#kform .kdetail-footer');
-  if (!x || !pe || !podeEditArea(areaAtual())) return;
+  if (!x || !pe || !podeEditCartao(x)) return;
+  if (podeEditArea(areaAtual()))
   pe.insertAdjacentHTML('afterbegin', `<button class="sm sec" onclick="copiar(QCAR.find(c => c.id === '${id}'), { modelo: true })">Salvar como modelo</button>`);
   if (x.tipo !== 'anotacoes') document.querySelector('#kform .kdetail-meta').insertAdjacentHTML('afterend', `<label for="kini">Data de início</label><input id="kini" type="date" value="${esc(x.inicio || '')}" onchange="cartaoMudar('${id}', { inicio: this.value || null })">`);
 };
@@ -5238,23 +5221,23 @@ async function encerrarAviso(id) {
 }
 
 /* ===== Reprovações, Concluídos e arraste com a página rolada ===== */
-kanbanReprovar = async function (id) {
-  const c = await sb.from('kanban_cartoes').select('responsavel').eq('id', id).single();
+async function kanbanReprovar(id) {
+  const c = await sb.from('kanban_cartoes').select('id').eq('id', id).single();
   if (c.error) return nota('gerr', msg(c.error));
   const d = document.createElement('div'); d.className = 'jan';
-  d.innerHTML = `<section><h3>Reprovar tarefa</h3><label for="rp_q">Depois de reprovar</label><select id="rp_q"><option value="">Encerrar a atividade</option>${QMEM.filter(m => m.id !== c.data.responsavel).map(m => `<option value="${m.id}">Delegar para ${esc(m.nome)}</option>`).join('')}</select>
-    <label for="rp_m">Motivo</label><textarea id="rp_m" rows="3" maxlength="489"></textarea><p class="err" id="rp_e" role="alert"></p><div class="acts"><button class="bad" id="rp_ok">Reprovar</button><button class="sec" id="rp_x">Cancelar</button></div></section>`;
+  d.innerHTML = `<section><h3>Reprovar tarefa</h3><p class="meta">A atividade será encerrada. Para passar a outra pessoa, use “Devolver para ajustes” e troque o responsável no cartão.</p>
+  <label for="rp_m">Motivo</label><textarea id="rp_m" rows="3" maxlength="489"></textarea><p class="err" id="rp_e" role="alert"></p><div class="acts"><button class="bad" id="rp_ok">Reprovar</button><button class="sec" id="rp_x">Cancelar</button></div></section>`;
   document.body.append(d);
   $('rp_x').onclick = () => d.remove();
   $('rp_ok').onclick = async () => {
     const motivo = $('rp_m').value.trim();
     if (!motivo) return nota('rp_e', 'Escreva o motivo.');
     $('rp_ok').disabled = true;
-    const r = await sb.rpc('kanban_reprovar', { p_cartao: id, p_motivo: motivo, p_novo: $('rp_q').value || null });
+    const r = await sb.rpc('kanban_reprovar', { p_cartao: id, p_motivo: motivo, p_novo: null });
     if (r.error) { $('rp_ok').disabled = false; return nota('rp_e', msg(r.error)); }
     d.remove(); QF = null; await telaArea(); nota('gerr', 'Tarefa reprovada.', true);
   };
-};
+}
 let REPROV = [];
 const repData = v => new Date(v).toLocaleDateString('pt-BR');
 function verReprovacao(i) {
