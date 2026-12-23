@@ -843,7 +843,7 @@ button,.btnl,input,select,textarea,.kc{transition:background-color .15s,border-c
 .nev-duas{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(360px,100%),1fr));gap:0 24px}
 .nev-col>select+div:not([hidden]){margin-top:10px;gap:8px}
 .nev label{margin-top:10px}.nev textarea{min-height:76px}.nev>.full{margin-top:14px}
-.ev{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px;align-items:start}
+.evg{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px;align-items:start}
 .ev-topo{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:14px 36px;padding:20px 24px;border-radius:14px;background:linear-gradient(120deg,#111827,#374151);border-bottom:4px solid var(--or);color:#fff}
 .ev-n b{display:block;font-size:1.7rem;font-weight:800;line-height:1.1}.ev-n span{font-size:.8rem;color:#d1d5db}
 .ev-topo button{margin-left:auto}
@@ -851,7 +851,7 @@ button,.btnl,input,select,textarea,.kc{transition:background-color .15s,border-c
 .ev-m{display:flex;gap:12px;padding:12px 0;border-top:1px solid var(--line)}
 .ev-d{flex:0 0 52px;height:56px;display:flex;flex-direction:column;align-items:center;justify-content:center;border-radius:10px;background:#fff4e8;color:var(--ord)}
 .ev-d b{font-size:1.25rem;line-height:1}.ev-d span{font-size:.72rem;font-weight:600;text-transform:uppercase}
-@media(max-width:900px){.ev{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:900px){.evg{grid-template-columns:minmax(0,1fr)}}
 h1,h2,h3{letter-spacing:-.02em}
 .phd-i{display:none}
 .phd:not([data-aba=ini]):not([data-aba=reun]){display:flex;align-items:center;gap:16px;margin-bottom:16px;padding:18px 24px;border-radius:14px;background:linear-gradient(120deg,#111827,#374151);border-bottom:4px solid var(--or);color:#fff}
@@ -893,7 +893,10 @@ button.cf-mes:hover{background:#fff7ed}
 <style>
 .pac{max-width:560px;margin:0 auto}
 .pac-t{text-align:center;margin-bottom:14px}
-.pac section>button,.pac section>.acts>button:last-child{margin-top:14px}
+.pac section>button,.pac section>.acts{margin-top:16px}
+.pac section>label:first-child{margin-top:0}
+.pac .err:empty{display:none}
+.pac .pc-l>*{flex-basis:200px}
 </style>
 </head>
 <body>
@@ -1693,7 +1696,7 @@ async function abrirMem(id) {
   const remBtn = x => CG.trajetoria && id !== EU.id ? `<button class="sm bad" onclick="remHon('${x.id}','${id}')">Remover</button>` : '';
   const mail = p.email_inst ? `<a class="wa" style="background:#374151" href="mailto:${esc(p.email_inst)}">${MAI}E-mail</a>` : '';
   const contato = (waLink(p.telefone) || mail) ? `<div class="acts" style="margin:12px 0 0">${waLink(p.telefone) ? `<a class="wa" href="${waLink(p.telefone)}" target="_blank" rel="noopener noreferrer">${WAI}WhatsApp</a>` : ''}${mail}</div>` : '';
-  el.innerHTML = `<div class="dp"><div class="kv">${kv('ID UTFalcon', String(m.numero))}${kv('Cargo', nomeCargo(m))}${kv('Gerência', m.gerencia)}${kv('Área', m.area || (lugar(m) === 'Gestão' ? 'Gestão' : ''))}
+  el.innerHTML = `<div class="dp"><div class="mem-top">${avatar(m.nome, 44, FOTOS[m.id])}<h3>${esc(m.nome)}</h3></div><div class="kv">${kv('ID UTFalcon', String(m.numero))}${kv('Cargo', nomeCargo(m))}${kv('Gerência', m.gerencia)}${kv('Área', m.area || (lugar(m) === 'Gestão' ? 'Gestão' : ''))}
     ${kv('Entrada na equipe', mesAno2(m.entrada))}${['Conselheiro', 'Membro'].includes(m.cargo) && m.email !== undefined ? kv('Edição na área', m.edita_area ? 'Permitida' : 'Somente leitura') : ''}
     ${p.telefone ? kv('Telefone', p.telefone) : ''}${ok || p.ra ? kv('RA', p.ra) : ''}${p.email_inst ? kv('E-mail', p.email_inst) : ''}
     ${ok ? kv('E-mail de login', m.email) + kv('Nascimento', dataBr2(p.nascimento)) + kv('CPF', p.cpf) + kv('RG', p.rg) + kv('Endereço', endFmt(p)) : ''}</div>
@@ -3726,7 +3729,7 @@ function editarFormularioCartao(id, col) {
       <div id="kq_responsavel_wrap">${htmlResponsavel(x.responsavel)}</div>
       <div><label for="kq_c">Coluna</label><select id="kq_c" ${dis} onchange="kanbanAtualizarEditorDestino()">${QCOL.map(c => `<option value="${c.id}" ${c.id === x.coluna_id ? 'selected' : ''}>${esc(c.nome)} · ${c.tipo === 'anotacoes' ? 'Anotações' : 'Tarefas'}</option>`).join('')}</select></div>
     </div>
-    <p class="err" id="kq_e"></p><div class="acts">${ed ? '<button class="sm" onclick="salvarCartao(this)">Salvar alterações</button>' : ''}${ed && id ? '<button class="sm bad" onclick="excluirCartao()">Excluir cartão</button>' : ''}<button class="sm sec" onclick="QF=null;$('kform').innerHTML=''">Cancelar</button></div>
+    <p class="err" id="kq_e"></p><div class="acts">${ed ? '<button class="sm" onclick="salvarCartao(this)">' + (id ? 'Salvar alterações' : 'Criar') + '</button>' : ''}${ed && id ? '<button class="sm bad" onclick="excluirCartao()">Excluir cartão</button>' : ''}<button class="sm sec" onclick="QF=null;$('kform').innerHTML=''">Cancelar</button></div>
   </section>`;
   $('kform').scrollIntoView({ behavior: 'smooth', block: 'center' });
   if (ed) $('kq_t').focus();
@@ -5642,7 +5645,7 @@ desenharReun = function (...args) {
   const alvo = $('ct'), secoes = [...alvo.querySelectorAll(':scope > section')];
   if (!secoes.length) return;
   const abertas = RL.filter(r => r.status === 'Aberta').length, pode = podeNovoEvento();
-  const grade = document.createElement('div'); grade.className = 'ev';
+  const grade = document.createElement('div'); grade.className = 'evg';
   grade.innerHTML = `<div class="ev-topo"><div class="ev-n"><b>${abertas}</b><span>${abertas === 1 ? 'aberto' : 'abertos'}</span></div><div class="ev-n"><b>${RL.length - abertas}</b><span>${RL.length - abertas === 1 ? 'encerrado' : 'encerrados'}</span></div><div class="ev-n"><b id="ev_prox">–</b><span id="ev_rot">próximo marco</span></div>${pode ? '<button onclick="irPara(\'nova\')">+ Novo evento</button>' : ''}</div>
     <div class="ev-lista"></div><aside><section id="marcos"><h3>Próximos marcos</h3><p class="meta">Carregando…</p></section></aside><div id="fj" class="jan"></div>`;
   grade.querySelector('.ev-lista').append(...secoes);
@@ -5961,7 +5964,7 @@ function pacForm() {
   const modo = pacCaixa('pm', 'Para quem', 'pacModo(this.value)', { um: 'Individual', varios: 'Coletivo' }, PAC_MODO);
   if (!PAC_MODO) return modo;
   if (t === 'cad') return modo + `<div id="pc">${linhaCad()}</div><p class="err" id="pce" style="white-space:pre-line"></p><div class="acts">${PAC_MODO === 'varios' ? `<button class="sm sec" onclick="$('pc').insertAdjacentHTML('beforeend', linhaCad())">+ Outra pessoa</button>` : ''}<button class="sm" onclick="pacCadastrar(this)">Concluir</button></div>`;
-  const hon = t === 'hon' ? `<div class="row"><div><label for="ph_t">Honraria</label><select id="ph_t">${HON_T.map(h => `<option>${esc(h.nome)}</option>`).join('')}</select></div><div><label for="ph_n">Título (opcional)</label><input id="ph_n" maxlength="80"></div><div><label for="ph_d">Data</label><input id="ph_d" type="date" value="${hojeIso()}" max="${hojeIso()}"></div></div>` : '';
+  const hon = t === 'hon' ? `<label for="ph_t">Honraria</label><select id="ph_t">${HON_T.map(h => `<option>${esc(h.nome)}</option>`).join('')}</select><div class="row"><div><label for="ph_n">Título (opcional)</label><input id="ph_n" maxlength="80"></div><div><label for="ph_d">Data</label><input id="ph_d" type="date" value="${hojeIso()}" max="${hojeIso()}"></div></div>` : '';
   const dois = t === 'des' || t === 'exc';
   return modo + pacPessoas() + hon + `<p class="err" id="pde" style="white-space:pre-line"></p><button class="sm" onclick="pacConcluir(this)">${dois ? 'Criar (precisa de 2 aprovações)' : 'Concluir'}</button>`;
 }
@@ -6008,5 +6011,15 @@ pacAprovar = async function (id) {
   if (await pacRpc('pacote_aprovar', { p_id: id })) telaPass();
 };
 </script>
+<style>
+/* ---------- Correções de alinhamento ---------- */
+/* campos lado a lado com a mesma altura (o de data ficava maior que os outros) */
+:is(.row,.grid2) :where(input:not([type=checkbox],[type=radio],[type=file]),select){height:44px}
+.kform-tela :is(.row,.grid2) :where(input:not([type=checkbox],[type=radio],[type=file]),select){height:36px}
+.mem-top{display:flex;align-items:center;gap:12px;margin-bottom:16px}.mem-top h3{margin:0;min-width:0;overflow-wrap:anywhere}
+.twh>:only-child{grid-column:2;justify-self:center}
+.side nav{scrollbar-width:thin;scrollbar-color:#c7ccd4 transparent}
+@media(max-width:620px){.fi>.tag{grid-column:1/-1;justify-self:start}}
+</style>
 </body>
 </html>
