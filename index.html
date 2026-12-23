@@ -6967,7 +6967,7 @@ function tlBarra() {
     const g = tcNo(`<div data-m="${tit}" hidden></div>`); g.append(tcNo(`<b style="display:block;text-align:center;padding:2px 0 8px">${tit}</b>`), ...itens); pop.append(g);
   };
   extras.forEach(b => { b.className = ''; b.dataset.extra = '1'; });
-  if (extras.length) menu('🔌 Power-ups', 'Power-ups', extras);
+  if (extras.length) menu('🗂 Arquivo', 'Arquivo', extras);
   if (ed) barra.append(tcBotao('⚡ Automações', () => regrasAbrir()));
   const ver = v => () => { VISAO = v; visao(); };
   menu('▦ Visualizações', 'Visualizações', [item('▥ Quadro', ver('quadro'), VISAO === 'quadro'), item('▤ Tabela', ver('tabela'), VISAO === 'tabela'),
@@ -7177,5 +7177,98 @@ visao = function () {
 #conteudo #kb .kc.mq-voando{rotate:3deg;box-shadow:0 12px 24px #17203340;transition:none}
 #conteudo #kb .kh .kn{color:#172033}
 </style>
+<style>
+/* ===== Quadro no estilo Trello: tela inteira, hover sem corte, grupos legíveis ===== */
+#conteudo #kb{min-height:320px;align-items:flex-start;box-sizing:border-box}
+#conteudo #kb .kcol,#conteudo #kb .kbox{max-height:100%}
+#conteudo #kb .kl{padding:3px 2px}
+#conteudo #kb .kc:hover{translate:none;box-shadow:0 0 0 2px #E8710A;border-color:#E8710A}
+#conteudo #kb .kbox>:not(.kcol):not(:has(.kcol)),#conteudo #kb .kbox>:not(.kcol):not(:has(.kcol)) *{color:#172033!important;opacity:1}
+#conteudo #kb .kc{animation:kcin .16s ease-out}
+@keyframes kcin{from{opacity:0;transform:translateY(4px)}}
+#kform>section.tlcard{animation:tcin .18s cubic-bezier(.2,.8,.2,1)}
+@keyframes tcin{from{opacity:0;transform:translateY(12px) scale(.97)}}
+.tl-pop:not([hidden]),.tc-menu:not([hidden]),.tt-menu{animation:kcin .14s ease-out}
+#conteudo .phd:has(.tt) h1{display:inline-block;vertical-align:middle}
+.tt{display:inline-flex;gap:6px;margin-left:10px;vertical-align:middle;position:relative}
+.tt-menu{position:absolute;top:110%;left:0;z-index:60;background:#fff;border:1px solid #dde1e8;border-radius:10px;box-shadow:0 10px 30px #0002;padding:8px;min-width:220px;display:grid;gap:4px}
+.tt-menu[hidden]{display:none}
+</style>
+<script>
+(() => {
+  const ler = (k, v) => { try { return JSON.parse(localStorage.getItem(k)) || v; } catch (e) { return v; } };
+  const por = (k, v) => localStorage.setItem(k, JSON.stringify(v));
+  Object.assign(MQ_FUNDOS, { Rosa: '#fce7f3', Vermelho: '#fee2e2', Amarelo: '#fef9c3', Ciano: '#cffafe', Marinho: '#1e3a5f', Vinho: '#5b2333' });
+
+  // O quadro vai até o fim da tela.
+  const altura = () => { const kb = $('kb'); if (kb) kb.style.height = Math.max(320, innerHeight - (kb.getBoundingClientRect().top + scrollY) - 8) + 'px'; };
+  addEventListener('resize', altura);
+
+  // Nome do quadro (clicar renomeia), favorito e visualizações ao lado do título.
+  function topo() {
+    const h = document.querySelector('.phd h1'); if (!h || !$('kb')) return;
+    h.parentElement.querySelector('.tt')?.remove();
+    const chave = 'utffav:' + EU.id, fav = ler(chave, []), area = areaAtual().area;
+    const box = tcNo('<span class="tt"></span>'), menu = tcNo('<div class="tt-menu" hidden></div>');
+    const item = (rot, fn) => menu.append(tcBotao(rot, () => { menu.hidden = true; fn(); }, 'sec sm'));
+    const ver = v => () => { VISAO = v; visao(); };
+    item('▥ Quadro', ver('quadro')); item('▤ Tabela', ver('tabela'));
+    item('📅 Calendário', () => { QMES = new Date(); calAbrir(); }); item('≡ Cronograma', () => tempoAbrir()); item('◔ Painel', tlPainel);
+    fav.filter(a => a !== area).forEach(a => item('★ ' + esc(a), () => abrirQuadroPorCodigo(a)));
+    const estrela = tcBotao(fav.includes(area) ? '★' : '☆', () => { por(chave, fav.includes(area) ? fav.filter(a => a !== area) : [...fav, area]); topo(); }, 'sec sm');
+    estrela.title = 'Favoritar';
+    box.append(tcBotao('▦ ▾', () => { menu.hidden = !menu.hidden; }, 'sec sm'), estrela);
+    if (podeEditArea(areaAtual()) && MQ.atual && MQ.atual !== 'Principal') box.append(tcBotao('✎ ' + esc(MQ.atual), mqRenomear, 'sec sm'), tcBotao('Excluir quadro', mqExcluir, 'bad sm'));
+    box.append(menu); h.after(box);
+  }
+  const antes = visao;
+  visao = function () { antes(); topo(); requestAnimationFrame(altura); };
+
+  // Botões de automação no cartão, como os modelos do Trello. Ficam salvos neste navegador.
+  const MODELOS = { mover: 'Mover cartão para…', copiar: 'Copiar cartão para…', etiqueta: 'Adicionar etiqueta…', entrar: 'Entrar no cartão', data: 'Definir data de entrega…', concluir: 'Marcar como concluído', remover: 'Arquivar cartão', ordenar: 'Ordenar lista…' };
+  const opcoesDe = t => t === 'mover' || t === 'copiar' ? QCOL.map(c => [c.id, c.nome]) : t === 'etiqueta' ? QETQ.map(e => [e.id, e.nome])
+    : t === 'data' ? [['0', 'Hoje'], ['1', 'Amanhã'], ['7', 'Em 7 dias'], ['30', 'Em 30 dias']] : t === 'ordenar' ? [['titulo', 'Por nome'], ['prazo_em', 'Por prazo']] : null;
+  async function rodar(b, id) {
+    const x = QCAR.find(c => c.id === id); if (!x) return;
+    if (b.t === 'concluir') return kanbanSolicitarConclusao(id);
+    if (b.t === 'remover') { if (!await confirmar('Remover este cartão do quadro (arquivar)?')) return; await arquivar(id, true); return; }
+    let r;
+    if (b.t === 'mover') await moverCartao(id, b.v, null);
+    else if (b.t === 'copiar') await copiar(x, { coluna_id: b.v });
+    else if (b.t === 'etiqueta') r = await sb.from('kanban_cartao_etiquetas').upsert({ cartao_id: id, etiqueta_id: b.v });
+    else if (b.t === 'entrar') r = await sb.from('kanban_cartoes').update({ participantes: [...new Set([...(x.participantes || []), EU.id])] }).eq('id', id);
+    else if (b.t === 'data') { const d = new Date(); d.setDate(d.getDate() + +b.v); d.setHours(23, 59, 0, 0); r = await sb.from('kanban_cartoes').update({ prazo_em: d.toISOString() }).eq('id', id); }
+    else if (b.t === 'ordenar') {
+      const l = QCAR.filter(c => c.coluna_id === x.coluna_id).sort((p, q) => String(p[b.v] || '~').localeCompare(String(q[b.v] || '~'), 'pt-BR'));
+      r = (await Promise.all(l.map((c, i) => sb.from('kanban_cartoes').update({ pos: i + 1 }).eq('id', c.id)))).find(y => y.error);
+    }
+    if (r?.error) return nota('gerr', msg(r.error));
+    await kbAtualizar(id);
+  }
+  function painel(sec, id) {
+    const menu = sec.querySelector('.tc-menu'), chave = 'utfbt:' + EU.id + ':' + ARA, salvos = ler(chave, []);
+    const mostrar = nos => { menu.replaceChildren(tcNo('<b>Automações</b>'), ...nos); menu.hidden = false; };
+    const salvar = (t, v, n) => { por(chave, [...salvos, { t, v, n }]); painel(sec, id); };
+    const modelos = () => mostrar(Object.entries(MODELOS).map(([t, n]) => tcBotao(n, () => {
+      const op = opcoesDe(t);
+      if (!op) return salvar(t, null, n);
+      mostrar(op.length ? op.map(([v, r]) => tcBotao(esc(r), () => salvar(t, v, n.replace('…', ' ') + r))) : [tcNo('<p class="meta">Nenhuma opção neste quadro.</p>')]);
+    })));
+    mostrar([...salvos.map((b, i) => {
+      const linha = tcNo('<span style="display:flex;gap:4px"></span>');
+      linha.append(tcBotao(esc(b.n), () => rodar(b, id)), tcBotao('✕', () => { salvos.splice(i, 1); por(chave, salvos); painel(sec, id); }));
+      return linha;
+    }), tcBotao('+ Adicionar botão', modelos), tcBotao('Regras automáticas', () => { QF = null; $('kform').innerHTML = ''; regrasAbrir(); })]);
+  }
+  const montar = tcMontar;
+  tcMontar = function (sec, x) {
+    montar(sec, x);
+    const pe = sec.querySelector('.tc-pe'); if (!pe || !podeEditArea(areaAtual())) return;
+    [...pe.children].filter(b => /Power-ups|Automações/.test(b.textContent)).forEach(b => b.remove());
+    pe.prepend(tcBotao('⚡ Automações', () => setTimeout(() => painel(sec, x.id))));
+  };
+})();
+</script>
+<style>.tl-barra>button:first-child:not(:only-child).pw{display:none}</style>
 </body>
 </html>
