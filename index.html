@@ -7327,5 +7327,181 @@ visao = function () {
   };
 })();
 </script>
+<style>
+/* ---------- Topo organizado, status, membros, datas e fluidez ---------- */
+#kcab{display:grid;gap:12px;margin:4px 0 8px}
+#kcab>*{margin:0!important}
+#kcab .kl2{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between;border-top:1px solid var(--line);padding-top:12px}
+#kcab .kl2>*{margin:0!important;padding:0;border:0;box-shadow:none;background:none}
+#kcab #mqb{display:flex;flex-wrap:wrap;gap:6px;align-items:center;flex:1}
+#kcab #mqb .mq-cor:first-of-type{margin-left:8px!important}
+@media(min-width:861px){
+body:has(#kb) .app:not(.sem-menu) .main{padding-left:20px}
+body:has(#kb) .app:not(.sem-menu) #conteudo #kb{margin-left:-20px}
+body:has(#kb) .app.sem-menu .main{padding-left:68px}
+body:has(#kb) .app.sem-menu #conteudo #kb{margin-left:-68px}
+body:has(#kb) .app.sem-menu>.mbt{left:22px;top:26px;background:#fff;color:#172033;border:1px solid #dde1e8}
+}
+.kxpop{position:absolute;z-index:12;width:290px;max-width:calc(100% - 16px);max-height:min(420px,calc(100% - 16px));overflow:auto;display:flex;flex-direction:column;gap:6px;padding:12px;background:#282e33;border:1px solid #505a64;border-radius:12px;box-shadow:0 16px 40px #000a;animation:kxin .16s ease}
+.jan .tlcard .kxpop button{display:flex;align-items:center;gap:8px;justify-content:flex-start;text-align:left;flex:none}
+.jan .tlcard .kxpop button[aria-pressed=true]{background:#1c2b41;border-color:#579dff}
+.kxpop button small{margin-left:auto;color:#96a2ae}
+.kxpop input{width:100%;color-scheme:dark}
+.kxrow{display:flex;gap:6px}.kxrow>*{flex:1;min-width:0}
+.kxdot{width:10px;height:10px;border-radius:50%;flex:none}
+@keyframes kxin{from{opacity:0;transform:translateY(-6px) scale(.98)}}
+.jan section.kdetail.kxabre{animation:kxin .22s ease}
+.tc-menu:not([hidden]){animation:kxin .16s ease}
+.tlcard button,#kcab button{transition:background-color .15s,border-color .15s,transform .1s}
+.tlcard button:active,#kcab button:active{transform:scale(.97)}
+.kprogq .kprog i{transition:width .5s ease}
+@media(prefers-reduced-motion:reduce){.kxpop,.tc-menu,.jan section.kdetail.kxabre{animation:none!important}}
+</style>
+<script>
+(() => {
+  const PADRAO = ['Em revisão', 'Bloqueado', 'Aguardando retorno'];
+  const COR = { 'A fazer': '#8c9bab', 'Em andamento': '#579dff', 'Em revisão': '#b794f4', 'Bloqueado': '#f87168', 'Aguardando retorno': '#f5cd47' };
+  const aberto = x => ['pendente', 'em_andamento'].includes(x.status || 'pendente');
+  const rotulo = x => (aberto(x) && x.status_personalizado) || statusKanban(x.status)[0];
+  let voltar = null;
+
+  function arrumarTopo() {
+    const ct = $('ct'), abas = ct?.querySelector('[onclick="setVista(\'quadro\')"]')?.parentElement;
+    if (!abas || !$('kb')) return;
+    let cab = $('kcab');
+    if (!cab) { abas.before(tcNo('<div id="kcab"><div class="kl2"></div></div>')); cab = $('kcab'); cab.prepend(abas); }
+    const linha = cab.lastElementChild, busca = ct.querySelector('input[placeholder="Buscar cartões"]');
+    const filtros = busca && (busca.closest('section.cp') || busca.parentElement);
+    if ($('mqb')) linha.prepend($('mqb'));
+    if (filtros && !linha.contains(filtros)) linha.append(filtros);
+  }
+  function nosCartoes() {
+    QCAR.forEach(x => { const s = x.status_personalizado && aberto(x) && document.querySelector(`#kb .kc[data-id="${x.id}"] .kst`); if (s) s.textContent = x.status_personalizado; });
+  }
+  const v0 = visao; visao = function () { v0(); arrumarTopo(); };
+  const d0 = desenharQuadro; desenharQuadro = function () { d0(); arrumarTopo(); nosCartoes(); };
+
+  const fechar = () => document.querySelectorAll('.kxpop').forEach(p => p.remove());
+  function pop(sec, ancora, titulo) {
+    fechar(); sec.querySelector('.tc-menu').hidden = true;
+    const p = tcNo(`<div class="kxpop" role="dialog" aria-label="${titulo}"><b>${titulo}</b></div>`);
+    sec.append(p);
+    setTimeout(() => {
+      const a = ancora.getBoundingClientRect(), s = sec.getBoundingClientRect();
+      p.style.left = Math.max(8, Math.min(a.left - s.left, s.width - p.offsetWidth - 8)) + 'px';
+      p.style.top = Math.max(8, Math.min(a.bottom - s.top + 6, s.height - p.offsetHeight - 8)) + 'px';
+    });
+    return p;
+  }
+  document.addEventListener('pointerdown', e => { if (!e.target.closest('.kxpop')) fechar(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.querySelector('.kxpop')) { e.stopImmediatePropagation(); fechar(); } }, true);
+
+  async function gravar(id, dados, reabrirPop) {
+    voltar = reabrirPop || 'sim';
+    if (!await tcGravar(id, dados)) voltar = null;
+  }
+
+  function status(sec, x, btn, gerencia, podeIniciar, ed) {
+    const p = pop(sec, btn, 'Status'), temColuna = 'status_personalizado' in x;
+    const opcao = (nome, acao, pode) => {
+      const b = tcBotao(`<i class="kxdot" style="background:${COR[nome] || '#4bce97'}"></i>${esc(nome)}`, async () => { p.style.pointerEvents = 'none'; await acao(); fechar(); });
+      b.disabled = !pode; b.setAttribute('aria-pressed', rotulo(x) === nome); p.append(b);
+    };
+    const base = async (s) => {
+      if (temColuna && x.status_personalizado) {
+        const r = await sb.from('kanban_cartoes').update({ status_personalizado: null }).eq('id', x.id);
+        if (r.error) return nota('gerr', msg(r.error));
+      }
+      if ((x.status || 'pendente') !== s) {
+        const r = gerencia ? await sb.rpc('kanban_gerenciar_status', { p_cartao: x.id, p_status: s }) : null;
+        if (!gerencia) { await kanbanIniciarTarefa(x.id); return; }
+        if (r.error) return nota('gerr', 'Não consegui atualizar o status: ' + msg(r.error));
+      }
+      voltar = 'sim'; await kbAtualizar(x.id);
+    };
+    opcao('A fazer', () => base('pendente'), gerencia || (ed && (x.status || 'pendente') === 'pendente'));
+    opcao('Em andamento', () => base('em_andamento'), gerencia || podeIniciar || x.status === 'em_andamento');
+    if (!temColuna) return p.append(tcNo('<p class="meta">Para usar outros status, rode o arquivo status.sql no Supabase.</p>'));
+    if (!ed) return;
+    [...new Set([...PADRAO, ...QCAR.map(c => c.status_personalizado).filter(Boolean)])].forEach(n => opcao(n, () => gravar(x.id, { status_personalizado: n }), true));
+    const linha = tcNo('<div class="kxrow"><input type="search" maxlength="30" placeholder="Novo status" aria-label="Nome do novo status"></div>'), i = linha.firstChild;
+    const criar = () => { const n = i.value.trim(); if (n && !['a fazer', 'em andamento', 'concluída'].includes(n.toLowerCase())) gravar(x.id, { status_personalizado: n }); };
+    i.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); criar(); } };
+    const add = tcBotao('Adicionar', criar, 'tc-azul'); add.style.flex = 'none'; linha.append(add); p.append(linha);
+  }
+
+  function membros(sec, x, btn) {
+    const p = pop(sec, btn, 'Membros'), area = areaAtual();
+    const atuais = [...new Set([x.responsavel, ...(x.participantes || [])].filter(Boolean))];
+    const busca = tcNo('<input type="search" placeholder="Buscar pessoa" aria-label="Buscar pessoa">'), lista = tcNo('<div style="display:grid;gap:4px"></div>');
+    p.append(busca, lista);
+    if (!x.prazo_em && !x.responsavel) p.append(tcNo('<p class="meta">Defina um prazo em Datas antes de escolher o responsável.</p>'));
+    const alternar = id => {
+      const nova = atuais.includes(id) ? atuais.filter(i => i !== id) : [...atuais, id], resp = nova[0] || null;
+      if (resp && !x.prazo_em) return nota('gerr', 'Defina o prazo em Datas antes de atribuir a tarefa.');
+      p.style.pointerEvents = 'none'; p.style.opacity = '.6';
+      const m = QMEM.find(q => q.id === resp);
+      const dados = { responsavel: resp, participantes: nova.slice(1) };
+      if (resp !== x.responsavel) dados.atribuicao_externa = !!(m && !area?.interno && m.area !== area?.area);
+      gravar(x.id, dados, 'Membros');
+    };
+    const desenhar = () => {
+      const q = sa(busca.value);
+      const gente = atuais.map(id => ({ id, nome: nomeDir(id) })).concat(QMEM.filter(m => !atuais.includes(m.id) && (q || area?.interno || m.area === area?.area)))
+        .filter(m => sa(m.nome).includes(q));
+      lista.replaceChildren(...gente.map(m => {
+        const b = tcBotao(`${avatar(m.nome, 26, FOTOS[m.id])}<span>${esc(m.nome)}</span>${m.id === x.responsavel ? '<small>responsável</small>' : atuais.includes(m.id) ? '<small>✓</small>' : ''}`, () => alternar(m.id));
+        b.setAttribute('aria-pressed', atuais.includes(m.id)); return b;
+      }));
+    };
+    busca.oninput = desenhar; desenhar(); setTimeout(() => busca.focus());
+  }
+
+  function datas(sec, x, btn) {
+    const p = pop(sec, btn, 'Datas'), atual = x.prazo_em ? kanbanDateTimeInput(x.prazo_em) : '';
+    const ini = tcNo(`<input type="date" aria-label="Início" value="${esc(x.inicio || '')}">`);
+    const dia = tcNo(`<input type="date" aria-label="Dia do prazo" value="${atual.slice(0, 10)}">`), hora = tcNo(`<input type="time" aria-label="Hora do prazo" value="${atual.slice(11, 16) || '23:59'}">`);
+    const atalhos = tcNo('<div class="kxrow"></div>');
+    [['Hoje', 0], ['Amanhã', 1], ['Em 7 dias', 7]].forEach(([n, d]) => atalhos.append(tcBotao(n, () => { const h = new Date(); h.setDate(h.getDate() + d); dia.value = h.toLocaleDateString('sv'); })));
+    const prazo = tcNo('<div class="kxrow"></div>'); prazo.append(dia, hora);
+    p.append(tcNo('<label>Prazo</label>'), atalhos, prazo, tcNo('<label>Início (opcional)</label>'), ini,
+      tcBotao('Salvar datas', () => {
+        const v = dia.value ? kanbanDateTimeIso(`${dia.value}T${hora.value || '23:59'}`) : null;
+        if (x.responsavel && !v) return nota('gerr', 'Uma tarefa com responsável precisa de prazo.');
+        gravar(x.id, { inicio: ini.value || null, prazo_em: v });
+      }, 'tc-azul'));
+  }
+
+  const m0 = tcMontar;
+  tcMontar = function (sec, x) {
+    const gerencia = !!sec.querySelector('.kstatus-actions');
+    m0(sec, x);
+    if (!sec.classList.contains('tlcard')) return;
+    if (!voltar) sec.classList.add('kxabre');
+    const ed = podeEditArea(areaAtual()) && QCAR.includes(x), anot = x.tipo === 'anotacoes';
+    sec.querySelector('.kstatus-actions')?.remove();
+    const botoes = [...sec.querySelectorAll('.kactions button')];
+    const iniciar = botoes.find(b => b.getAttribute('onclick')?.startsWith('kanbanIniciarTarefa'));
+    botoes.forEach(b => { if (/^kanban(IniciarTarefa|SolicitarConclusao)/.test(b.getAttribute('onclick'))) b.hidden = true; });
+    const caixa = sec.querySelector('.kactions'); if (caixa && botoes.every(b => b.hidden)) caixa.hidden = true;
+    const chip = !anot && sec.querySelector('.tc-recuo .kst');
+    if (chip && aberto(x) && (ed || iniciar)) {
+      const b = tcBotao(`<i class="kxdot" style="display:inline-block;margin-right:8px;background:${COR[rotulo(x)] || '#4bce97'}"></i>${esc(rotulo(x))} ▾`, () => status(sec, x, b, gerencia, !!iniciar, ed), 'tc-contorno');
+      b.setAttribute('aria-label', 'Alterar status: ' + rotulo(x)); b.style.marginTop = '10px'; chip.replaceWith(b);
+    }
+    // Membros e Datas abrem junto do botão clicado, inclusive pelo "+ Adicionar"
+    sec.addEventListener('click', e => {
+      const b = e.target.closest('.tc-acoes button, .tc-menu button'), t = b?.textContent.trim() || '';
+      const qual = /Membros$/.test(t) ? 'Membros' : /Datas$/.test(t) && t !== 'Salvar datas' ? 'Datas' : null;
+      if (!qual || !ed) return;
+      e.stopPropagation(); e.preventDefault();
+      const ancora = b.closest('.tc-menu') ? sec.querySelector('.tc-acoes button') : b;
+      (qual === 'Membros' ? membros : datas)(sec, x, ancora);
+    }, true);
+    const quer = voltar; voltar = null;
+    if (quer === 'Membros') setTimeout(() => [...sec.querySelectorAll('.tc-acoes button')].find(b => b.textContent.includes('Membros'))?.click());
+  };
+})();
+</script>
 </body>
 </html>
