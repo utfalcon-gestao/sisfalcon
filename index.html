@@ -1362,6 +1362,23 @@ function alternarMenu() { pararMenu(); MENU_ABERTO = !MENU_ABERTO; desenharEstad
 const acompanharMenu = e => { MENU_X = e.clientX; if (!$('mbt')) return; if (MENU_X > 252) contarMenu(); else pararMenu(); };
 addEventListener('mousemove', acompanharMenu);
 addEventListener('pointerdown', acompanharMenu);
+// Telas de painel e formulário encolhem um pouco (até 80%) para caber na altura da janela. Listas continuam rolando.
+let OBS_ALTURA = null, QUADRO_ALTURA = 0;
+function caberNaTela() {
+  const m = $('conteudo'); if (!m) return;
+  m.style.zoom = '';
+  if (!['ini', 'conta', 'nova'].includes(ABA) || innerWidth <= 860) return;
+  const h = m.scrollHeight;
+  if (h > innerHeight) m.style.zoom = Math.max(0.8, innerHeight / h).toFixed(3);
+}
+const pedirAjuste = () => { cancelAnimationFrame(QUADRO_ALTURA); QUADRO_ALTURA = requestAnimationFrame(caberNaTela); };
+function vigiarAltura() {
+  OBS_ALTURA?.disconnect();
+  OBS_ALTURA = new MutationObserver(pedirAjuste);
+  OBS_ALTURA.observe($('conteudo'), { childList: true, subtree: true });
+  pedirAjuste();
+}
+addEventListener('resize', pedirAjuste);
 function htmlMenu() {
   if (GRUPOS_DE !== EU.id) { GRUPOS_DE = EU.id; GRUPOS = lerLocal('grupos'); }
   const lista = abas(), atual = (lista.find(a => a[0] === ABA) || [])[3];
@@ -1387,6 +1404,7 @@ function casca() {
     <main class="main" id="conteudo"><div class="phd" data-aba="${esc(ABA)}"><i class="phd-i">${ic(iconeDe([ABA]))}</i><div><h1>${tituloAba()}</h1>${SUB[ABA] ? `<p>${SUB[ABA]}</p>` : ''}</div></div><p class="err" id="gerr" role="alert"></p><div id="ct"><span class="sk"></span><span class="sk alto"></span></div></main></div>`;
   document.querySelector('#sd nav').scrollTop = rolagem;
   ajustarMenu();
+  vigiarAltura();
   document.title = (ESPACOS_GESTAO[ABA]?.nome || (ABA.startsWith('ar:') ? (AREAS[+ABA.slice(3)] || {}).area : TIT[ABA]) || 'Gestão') + ' · UTFalcon';
   if (ABA.startsWith('ar:') || ESPACOS_GESTAO[ABA]) return telaArea();
   ({ tar: telaMinhas, ini: telaIni, quad: telaQuadros, com: telaCom, falt: telaFalt, mem: telaMem, conta: telaConta, traj: telaTraj, docs: telaDocs, cod: telaCod, aprov: telaAprov, reun: telaReun, nova: telaNova, freq: telaFreq, just: telaJust, tick: telaTick, pass: telaPass, check: telaCheck, inv: telaInv })[ABA]();
@@ -6243,6 +6261,24 @@ telaNova = async function (...args) {
 .gseta{margin-left:auto;margin-right:6px;width:8px;height:8px;border:solid var(--mut);border-width:0 2px 2px 0;transform:rotate(45deg);transition:transform .2s}
 .gfech .gseta{transform:rotate(-45deg)}
 .cp.gfech>:not(.gh){display:none}
+@media(min-width:861px){
+.main:has(.conta),.main[id]:has(.hero),.phd[data-aba=nova]~#ct{padding-bottom:16px}
+.main:has(.conta){padding-top:16px}
+.main:has(.conta) .phd{margin-bottom:12px}
+}
+@media(min-width:1100px){
+#ct:has(>section>.conta){display:grid;grid-template-columns:270px minmax(0,1fr);grid-template-rows:auto 1fr;gap:12px;align-items:start}
+#ct:has(>section>.conta)>section{margin:0;padding:16px}
+#ct:has(>section>.conta)>section:nth-of-type(1){grid-area:1/1}
+#ct:has(>section>.conta)>section:nth-of-type(2){grid-area:1/2/3/3}
+#ct:has(>section>.conta)>section:nth-of-type(3){grid-area:2/1}
+#ct:has(>section>.conta) .conta{flex-direction:column;text-align:center;gap:10px}
+#ct:has(>section>.conta) .conta .acts{justify-content:center}
+#ct:has(>section>.conta)>section:nth-of-type(2) .grid2{grid-template-columns:repeat(3,minmax(0,1fr))}
+#ct:has(>section>.conta)>section:nth-of-type(3) .grid2{grid-template-columns:1fr}
+#ct:has(>section>.conta) h3{margin-top:0}
+}
+@media(min-width:1500px){#ct:has(>section>.conta)>section:nth-of-type(2) .grid2{grid-template-columns:repeat(4,minmax(0,1fr))}}
 </style>
 </body>
 </html>
