@@ -4814,7 +4814,7 @@ abrirCartao = function (id, col) {
   duasColunas(sec, el => el.matches('.top:not(.pr)'), el => esquerda.has(el), el => el.matches('.kdetail-footer'));
   sec.scrollTop = 0;
 };
-function flutuarBotoes() {
+function flutuarBotoes() { return;
   document.querySelectorAll('#kb .kadd').forEach(b => {
     b.style.transform = ''; b.classList.remove('flut');
     const coluna = b.closest('.kcol'); if (coluna.hidden || !telaLarga()) return;
@@ -5583,6 +5583,77 @@ desenharReun = function (...args) {
     }
     caixa.innerHTML = '<h3>Próximos marcos</h3>' + (futuros.map(({ x, i }) => `<div class="ev-m"><div class="ev-d"><b>${x.data.slice(8)}</b><span>${new Date(x.data + 'T12:00').toLocaleDateString('pt-BR', { month: 'short' }).replace('.', '')}</span></div><div><b>${esc(x.titulo)}</b><div class="meta">${diaBr(x.data)}${x.publicado ? '' : ' · rascunho'}</div>${pode ? `<div class="acts">${botao('Editar', `editarMarco(${i})`, 'sec')}${botao('Excluir', `excluirMarco('${x.id}')`, 'bad')}</div>` : ''}</div></div>`).join('') || '<p class="meta">Nenhum marco futuro.</p>');
   });
+};
+/* ---------- Visual enxuto e quadro com rolagem por coluna ---------- */
+document.head.insertAdjacentHTML('beforeend', `<style>
+.phd:not([data-aba=ini]):not([data-aba=reun]){background:none;border:0;border-radius:0;padding:0;margin-bottom:10px;color:var(--ink)}
+.phd:not([data-aba=ini]):not([data-aba=reun]) h1{color:var(--ink)}
+.phd h1{font-size:1.2rem}
+.phd p,.phd .phd-i{display:none!important}
+.phd:not([data-aba=ini]):not([data-aba=reun])~#ct>section{border-left:1px solid var(--line)}
+.hero{background:none;color:var(--ink);padding:0;min-height:0;border-radius:0}
+.hero::before,.hero::after{display:none}
+.hero .hi{font-size:1.2rem}
+.hero .meta{color:var(--mut)}
+.hero .ht,.hero .hcron{border:1px solid var(--line);color:var(--ink)}
+.hero .sino{color:var(--ink);border-color:var(--line)}
+h3{font-size:.95rem}
+.kbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:10px}
+.kbar .acts,.kbar .meta{margin:0}
+.kbar input{flex:1 1 150px;width:auto;max-width:300px;padding:6px 12px}
+.kmenu{position:relative}
+.kmenu>summary{list-style:none;cursor:pointer;padding:6px 12px;border:1px solid #d1d5db;border-radius:8px;background:#fff;font-size:.84rem;font-weight:600}
+.kmenu>summary::-webkit-details-marker{display:none}
+.kmenu>div{position:absolute;z-index:30;top:calc(100% + 4px);right:0;display:flex;flex-direction:column;gap:8px;width:230px;max-height:60vh;overflow:auto;padding:10px;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 12px 30px rgba(16,24,40,.16)}
+.kboard-tags[hidden]{display:none}
+.main:has(#kb,#kbm){padding-bottom:0}
+:is(#kb,#kbm){align-items:stretch;padding-bottom:6px}
+:is(#kb,#kbm) .kcol{display:flex;flex-direction:column;align-self:flex-start;max-height:100%;min-height:0}
+:is(#kb,#kbm) .kl{flex:0 1 auto;min-height:40px;overflow-y:auto;scrollbar-width:thin}
+:is(#kb,#kbm) .kl>*,:is(#kb,#kbm) .kh,:is(#kb,#kbm) .kadd{flex:none}
+#kb .kbox{display:flex;flex-direction:column;align-self:flex-start;max-height:100%;min-height:0}
+#kb .kbox-b{flex:0 1 auto;min-height:0;align-items:stretch}
+#kb .kbox-b>.kcol{align-self:stretch;max-height:none}
+</style>`);
+function kbAltura() {
+  const k = $('kb') || $('kbm');
+  if (k) k.style.height = Math.max(320, innerHeight - k.getBoundingClientRect().top - scrollY - 8) + 'px';
+}
+addEventListener('resize', kbAltura);
+document.addEventListener('click', e => document.querySelectorAll('.kmenu[open]').forEach(d => { if (!d.contains(e.target) || e.target.closest('.kmenu button')) d.open = false; }));
+const desenharEnxuto = desenharQuadro, minhasEnxuto = telaMinhas;
+telaMinhas = async function () { await minhasEnxuto(); kbAltura(); };
+desenharQuadro = function () {
+  const rol = [...document.querySelectorAll('#kb .kcol[data-col]')].map(c => [c.dataset.col, c.querySelector('.kl').scrollTop]);
+  desenharEnxuto();
+  const ct = $('ct'), kb = $('kb'); if (!kb) return;
+  const bar = document.createElement('div'); bar.className = 'kbar';
+  const menu = (nome, itens) => {
+    if (!itens.length) return;
+    const d = document.createElement('details'); d.className = 'kmenu';
+    d.innerHTML = `<summary>${nome} ▾</summary><div></div>`;
+    d.lastChild.append(...itens); bar.append(d);
+  };
+  const abas = ct.querySelector('[onclick="setVista(\'quadro\')"]')?.parentElement;
+  const filtros = ct.querySelector('input[type=search]')?.closest('section');
+  const ferramentas = ct.querySelector('[onclick="arqAbrir()"]')?.parentElement;
+  const tags = ct.querySelector('.kboard-tags');
+  if (abas) bar.append(abas);
+  if (filtros) bar.append(filtros.querySelector('input'));
+  if (filtros) menu('Filtros', [...filtros.querySelectorAll('select')]);
+  const extras = ferramentas ? [...ferramentas.children] : [];
+  if (tags) {
+    const b = document.createElement('button'); b.className = 'sm sec'; b.textContent = 'Etiquetas';
+    b.onclick = () => { tags.hidden = !tags.hidden; kbAltura(); };
+    tags.hidden = true; extras.push(b);
+  }
+  menu('Mais', extras);
+  const cont = $('qcont'); if (cont) bar.append(cont);
+  filtros?.remove(); ferramentas?.remove();
+  ct.prepend(bar);
+  ct.querySelectorAll(':scope>p.meta').forEach(p => p.textContent.startsWith('Arraste') ? p.remove() : kb.before(p));
+  kbAltura();
+  rol.forEach(([id, t]) => { const l = kb.querySelector(`.kcol[data-col="${id}"] .kl`); if (l) l.scrollTop = t; });
 };
 </script>
 </body>
