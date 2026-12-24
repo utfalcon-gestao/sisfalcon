@@ -3800,38 +3800,43 @@ function abrirComposicao(html) {
   area.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 }
 function fecharComposicao() {
-  document.querySelectorAll('#kb .kcomp').forEach(c => { c.parentElement.querySelectorAll('.knew').forEach(b => { b.hidden = false; }); c.remove(); });
+  document.querySelectorAll('#kb .kcomp').forEach(c => { c.remove(); });
+  document.querySelectorAll('#kb .knew').forEach(b => { b.hidden = false; });
   if ($('kcolform')) $('kcolform').innerHTML = '';
 }
 // clicar fora fecha só se nada foi digitado, para não perder o que a pessoa escreveu
 document.addEventListener('pointerdown', e => {
   const c = document.querySelector('#kb .kcomp');
-  if (c && !e.target.closest('.kadd-area') && ![...c.querySelectorAll('input:not([type=checkbox]):not([type=radio])')].some(i => i.value.trim())) fecharComposicao();
+  if (c && !e.target.closest('.kadd-area, .kcomp') && ![...c.querySelectorAll('input:not([type=checkbox]):not([type=radio])')].some(i => i.value.trim())) fecharComposicao();
 }, true);
-const gruposDoQuadro = () => [...new Set(QCOL.map(c => c.grupo).filter(Boolean))];
+// Os grupos ficam anotados na configuração do quadro, para continuarem existindo mesmo sem colunas.
+const grRegistrados = () => kxCfg().grupos || [];
+const gruposDoQuadro = () => [...new Set([...QCOL.map(c => c.grupo), ...grRegistrados().map(g => g.n)].filter(Boolean))];
+const grGuarda = () => !!kxCols()[0] && 'config' in kxCols()[0];
+const acoesForm = (rotulo, acao) => `<p class="err" id="kcf_e"></p><div class="acts"><button type="button" class="sm" onclick="${acao}">${rotulo}</button><button type="button" class="sm sec kx-x" aria-label="Cancelar" title="Cancelar" onclick="fecharComposicao()">✕</button></div>`;
 const rodapeForm = (rotulo, acao) => `<p class="err" id="kcf_e"></p><div class="acts"><button type="button" class="sm" onclick="${acao}">${rotulo}</button><button type="button" class="sm sec kfechar" onclick="fecharComposicao()">Cancelar</button></div>`;
-function formColuna(id) {
-  const x = id ? QCOL.find(c => c.id === id) : { nome: '', tipo: 'tarefas' };
+function formColuna(id, noGrupo) {
+  const x = id ? QCOL.find(c => c.id === id) : { nome: '', tipo: 'tarefas', grupo: noGrupo };
   if (!x) return;
   const qtd = id ? QCAR.filter(k => k.coluna_id === id).length : 0, grupos = gruposDoQuadro();
-  const html = `<div class="kcol-form"><div class="top"><b>${id ? 'Editar coluna' : 'Nova coluna'}</b>${id ? `<span class="meta">${qtd} cartão(ões)</span>` : ''}</div>
+  const html = `<div class="kcol-form kx-trello">${id ? `<div class="top"><b>Editar coluna</b><span class="meta">${qtd} cartão(ões)</span></div>` : ''}
     <input id="kcn" maxlength="60" value="${esc(x.nome)}" placeholder="Nome da coluna" aria-label="Nome da coluna">
-    <label for="kct">Tipo</label><select id="kct"><option value="tarefas" ${x.tipo !== 'anotacoes' ? 'selected' : ''}>Tarefas</option><option value="anotacoes" ${x.tipo === 'anotacoes' ? 'selected' : ''}>Anotações</option></select>
-    <label for="kcg">Grupo</label><select id="kcg" ${grupos.length ? '' : 'disabled'}><option value="">${grupos.length ? 'Sem grupo' : 'Nenhum grupo criado'}</option>${grupos.map(g => `<option value="${esc(g)}" ${x.grupo === g ? 'selected' : ''}>${esc(g)}</option>`).join('')}</select>
+    <div class="kx-par"><select id="kct" aria-label="Tipo"><option value="tarefas" ${x.tipo !== 'anotacoes' ? 'selected' : ''}>Tarefas</option><option value="anotacoes" ${x.tipo === 'anotacoes' ? 'selected' : ''}>Anotações</option></select>
+    <select id="kcg" aria-label="Grupo" ${grupos.length ? '' : 'hidden'}><option value="">Sem grupo</option>${grupos.map(g => `<option value="${esc(g)}" ${x.grupo === g ? 'selected' : ''}>${esc(g)}</option>`).join('')}</select></div>
     ${seletorCor('kccor', x.cor)}
     ${qtd ? '<p class="meta">Trocar o tipo converte os cartões: em Anotações, saem responsável e aprovação; em Tarefas, voltam como A fazer e sem responsável.</p>' : ''}
-    ${rodapeForm(id ? 'Salvar coluna' : 'Adicionar coluna', `salvarColuna('${id || ''}',this)`)}</div>`;
+    ${acoesForm(id ? 'Salvar' : 'Adicionar coluna', `salvarColuna('${id || ''}',this)`)}</div>`;
   if (id) { fecharComposicao(); $('kcolform').innerHTML = html; } else abrirComposicao(html);
   $('kcn').focus();
 }
 function novoGrupo() {
   if (!podeEditArea(areaAtual())) return nota('gerr', 'Você não tem permissão para criar grupos.');
-  abrirComposicao(`<div class="kcol-form"><div class="top"><b>Novo grupo</b></div>
+  abrirComposicao(`<div class="kcol-form kx-trello">
     <input id="kgn" maxlength="30" placeholder="Nome do grupo" aria-label="Nome do grupo">
-    ${QCOL.length ? `<label>Colunas do grupo</label><div class="kescolha">${QCOL.map(c => `<label class="chk"><input type="checkbox" name="kgcols" value="${c.id}"><span>${esc(c.nome)}${c.grupo ? ` <small>(em ${esc(c.grupo)})</small>` : ''}</span></label>`).join('')}</div>` : ''}
-    <label for="kgnova">${QCOL.length ? 'Criar uma coluna nova nele (opcional)' : 'Primeira coluna do grupo'}</label><input id="kgnova" maxlength="60" placeholder="Nome da coluna">
+    ${QCOL.length ? '' : '<input id="kgnova" maxlength="60" placeholder="Primeira coluna do grupo" aria-label="Primeira coluna do grupo">'}
     ${seletorCor('kgcor', null)}
-    ${rodapeForm('Adicionar grupo', 'criarGrupo(this)')}</div>`);
+    ${QCOL.length ? `<details><summary>Trazer colunas que já existem</summary><div class="kescolha">${QCOL.map(c => `<label class="chk"><input type="checkbox" name="kgcols" value="${c.id}"><span>${esc(c.nome)}${c.grupo ? ` <small>(em ${esc(c.grupo)})</small>` : ''}</span></label>`).join('')}</div></details>` : ''}
+    ${acoesForm('Adicionar grupo', 'criarGrupo(this)')}</div>`);
   $('kgn').focus();
 }
 // Colunas do mesmo grupo ficam lado a lado; as que entraram agora vão para o fim do grupo.
@@ -3846,13 +3851,14 @@ async function juntarGrupo(grupo, novas = []) {
 const proxPosColuna = () => QCOL.reduce((m, c) => Math.max(m, c.pos), 0) + 1;
 const colunaNova = dados => sb.from('kanban_colunas').insert({ area: ARA, ...(MQ.atual ? { quadro: MQ.atual } : {}), pos: proxPosColuna(), ...dados }).select('id');
 async function criarGrupo(b) {
-  const grupo = $('kgn').value.trim(), cor = corEscolhida('kgcor'), nova = $('kgnova').value.trim();
+  const grupo = $('kgn').value.trim(), cor = corEscolhida('kgcor'), nova = $('kgnova')?.value.trim() || '';
   const escolhidas = [...document.querySelectorAll('input[name="kgcols"]:checked')].map(i => i.value);
   if (!grupo) return nota('kcf_e', 'Informe o nome do grupo.');
   if (gruposDoQuadro().some(g => sa(g) === sa(grupo))) return nota('kcf_e', 'Já existe um grupo com esse nome.');
-  if (!escolhidas.length && !nova) return nota('kcf_e', 'Um grupo precisa de pelo menos uma coluna: marque uma ou crie uma nova.');
-  if (nova && QCOL.some(c => sa(c.nome) === sa(nova))) return nota('kcf_e', 'Já existe uma coluna com esse nome.');
+  if (!QCOL.length && !nova) return nota('kcf_e', 'O quadro está vazio: informe a primeira coluna.');
+  if (!escolhidas.length && !nova && !grGuarda()) return nota('kcf_e', 'Para criar grupo sem colunas, rode o status.sql no Supabase.');
   b.disabled = true;
+  const deixados = [...new Set(QCOL.filter(c => escolhidas.includes(c.id) && c.grupo).map(c => c.grupo))];
   let criadas = [];
   if (nova) {
     const r = await colunaNova({ nome: nova, tipo: 'tarefas', cor: null, grupo, grupo_cor: cor });
@@ -3863,7 +3869,7 @@ async function criarGrupo(b) {
     const r = await sb.from('kanban_colunas').update({ grupo, grupo_cor: cor }).in('id', escolhidas).select('id');
     if (r.error || !r.data.length) { b.disabled = false; return nota('kcf_e', r.error ? msg(r.error) : 'Sem permissão para alterar essas colunas.'); }
   }
-  const deixados = [...new Set(QCOL.filter(c => escolhidas.includes(c.id) && c.grupo).map(c => c.grupo))];
+  if (grGuarda()) await kxSalvar({ grupos: [...grRegistrados(), { c: cor, n: grupo }] });
   fecharComposicao(); await telaArea();
   for (const g of deixados) await juntarGrupo(g);
   await juntarGrupo(grupo, criadas);
@@ -5119,7 +5125,11 @@ function ligaArrastoGrupo() {
     await colOrdenar(resto);
   };
 }
-const corGrupo = g => (g && QCOL.find(c => c.grupo === g && c.grupo_cor)?.grupo_cor) || null;
+const corGrupo = g => {
+  if (!g) return null;
+  const cols = QCOL.filter(c => c.grupo === g);
+  return cols.length ? cols.find(c => c.grupo_cor)?.grupo_cor || null : grRegistrados().find(x => x.n === g)?.c || null;
+};
 function previaGrupo(g) {
   const l = QCOL.filter(c => c.grupo === g);
   return `<em class="kprev">${l.slice(0, 3).map(c => `<i>${esc(c.nome)} (${QCAR.filter(x => x.coluna_id === c.id).length})</i>`).join('')}${l.length > 3 ? `<i>+ ${l.length - 3}</i>` : ''}</em>`;
@@ -5133,11 +5143,16 @@ function formGrupo(codigo) {
   $('kg_n').focus();
 }
 async function salvarGrupo(codigo, b) {
-  const antigo = decodeURIComponent(codigo), nome = $('kg_n').value.trim();
+  const antigo = decodeURIComponent(codigo), nome = $('kg_n').value.trim(), cor = corEscolhida('kgcor');
   if (!nome) return nota('kg_e', 'Informe o nome do grupo.');
+  if (gruposDoQuadro().some(g => g !== antigo && sa(g) === sa(nome))) return nota('kg_e', 'Já existe um grupo com esse nome.');
   b.disabled = true;
-  const r = await sb.from('kanban_colunas').update({ grupo: nome, grupo_cor: corEscolhida('kgcor') }).in('id', QCOL.filter(c => c.grupo === antigo).map(c => c.id)).select('id');
-  if (r.error || !r.data.length) { b.disabled = false; return nota('kg_e', r.error ? msg(r.error) : 'Sem permissão para alterar este grupo.'); }
+  const ids = QCOL.filter(c => c.grupo === antigo).map(c => c.id);
+  if (ids.length) {
+    const r = await sb.from('kanban_colunas').update({ grupo: nome, grupo_cor: cor }).in('id', ids).select('id');
+    if (r.error || !r.data.length) { b.disabled = false; return nota('kg_e', r.error ? msg(r.error) : 'Sem permissão para alterar este grupo.'); }
+  }
+  if (grGuarda()) await kxSalvar({ grupos: grRegistrados().map(g => g.n === antigo ? { c: cor, n: nome } : g) });
   $('kcolform').innerHTML = ''; await telaArea();
 }
 /* ---------- Computador: cartão em duas colunas e botão de adicionar que acompanha a tela ---------- */
@@ -7700,23 +7715,41 @@ async function kxSalvar(novo) {
   const r = await sb.from('kanban_colunas').update({ config }).in('id', cols.map(c => c.id)).select('id');
   if (r.error || !r.data.length) nota('gerr', 'Não consegui salvar para a equipe: ' + (r.error ? msg(r.error) : 'sem permissão.'));
 }
-// Excluir coluna nunca apaga cartões: antes eles vão para outra coluna do mesmo tipo.
+// Excluir coluna: a pessoa escolhe entre mover os cartões ou apagar tudo.
+const contarCartoes = ids => sb.from('kanban_cartoes').select('id', { count: 'exact', head: true }).in('coluna_id', ids);
+const AVISO_TUDO = 'Entram também os arquivados, os modelos e os da Espiral e do Miro que estejam nessas colunas. Não dá para desfazer.';
+async function apagarColunas(ids) {
+  if (!ids.length) return true;
+  const c = await sb.from('kanban_cartoes').delete().in('coluna_id', ids);
+  if (c.error) { nota('gerr', 'Não consegui excluir os cartões: ' + msg(c.error)); return false; }
+  const resto = await contarCartoes(ids);
+  if (resto.error || resto.count) { nota('gerr', 'Alguns cartões não puderam ser excluídos. As colunas foram mantidas.'); return false; }
+  const r = await sb.from('kanban_colunas').delete().in('id', ids).select('id');
+  if (r.error || r.data.length < ids.length) { nota('gerr', r.error ? msg(r.error) : 'O banco não permitiu excluir a coluna.'); return false; }
+  return true;
+}
+// Janela com opções; devolve o botão escolhido ('' se cancelar) e o destino, se houver.
+async function escolher(html) {
+  const d = tcNo(`<dialog class="dlg"><form method="dialog" style="display:grid;gap:8px;padding:20px;max-width:360px">${html}<button value="" class="sec">Cancelar</button></form></dialog>`);
+  document.body.append(d); d.showModal();
+  await new Promise(ok => d.addEventListener('close', ok, { once: true }));
+  const r = { acao: d.returnValue, destino: d.querySelector('select')?.value };
+  d.remove(); return r;
+}
 delCol = async function (id) {
-  const c = QCOL.find(x => x.id === id); if (!c) return;
-  const contar = () => sb.from('kanban_cartoes').select('id', { count: 'exact', head: true }).eq('coluna_id', id);
-  const n = await contar(); if (n.error) return nota('gerr', msg(n.error));
-  let destino = null;
+  const c = QCOL.find(x => x.id === id); if (!c || !podeEditArea(areaAtual())) return;
+  const n = await contarCartoes([id]); if (n.error) return nota('gerr', msg(n.error));
   if (n.count) {
     const outras = QCOL.filter(x => x.id !== id && (x.tipo || 'tarefas') === (c.tipo || 'tarefas'));
-    if (!outras.length) return nota('gerr', `Esta coluna tem ${n.count} cartão(ões). Crie outra do mesmo tipo para recebê-los antes de excluir.`);
-    const d = tcNo(`<dialog class="dlg"><form method="dialog" style="display:grid;gap:12px;padding:20px;max-width:360px"><b>Excluir a coluna “${esc(c.nome)}”</b><label>Mover ${n.count} cartão(ões) para<select>${outras.map(o => `<option value="${o.id}">${esc(o.nome)}</option>`).join('')}</select></label><button value="ok">Mover e excluir coluna</button><button value="" class="sec">Cancelar</button></form></dialog>`);
-    document.body.append(d); d.showModal();
-    await new Promise(ok => d.addEventListener('close', ok, { once: true }));
-    if (d.returnValue === 'ok') destino = d.querySelector('select').value;
-    d.remove(); if (!destino) return;
+    const { acao, destino } = await escolher(`<b>Excluir a coluna “${esc(c.nome)}”</b>${outras.length ? `<label>Mover ${n.count} cartão(ões) para<select>${outras.map(o => `<option value="${o.id}">${esc(o.nome)}</option>`).join('')}</select></label><button value="mover">Mover e excluir coluna</button>` : ''}<button value="tudo" class="bad">Excluir coluna e ${n.count} cartão(ões)</button>`);
+    if (!acao) return;
+    if (acao === 'tudo') {
+      if (!await confirmar(`Excluir a coluna “${c.nome}” e ${n.count} cartão(ões)? ${AVISO_TUDO}`)) return;
+      await apagarColunas([id]); QF = null; return telaArea();
+    }
     const up = await sb.from('kanban_cartoes').update({ coluna_id: destino }).eq('coluna_id', id);
     if (up.error) return nota('gerr', 'Não consegui mover os cartões: ' + msg(up.error));
-    const resto = await contar();
+    const resto = await contarCartoes([id]);
     if (resto.error || resto.count) return nota('gerr', 'Alguns cartões não puderam ser movidos. A coluna foi mantida.');
   } else if (!await confirmar(`Excluir a coluna “${c.nome}”?`)) return;
   const r = await sb.from('kanban_colunas').delete().eq('id', id);
@@ -9874,7 +9907,7 @@ function devPerfil() {
 #conteudo #kb .kc.kdestaque{border-color:var(--err);box-shadow:inset 0 0 0 1px var(--err);background:#fef2f2}
 /* ===== Adicionar grupo / coluna ===== */
 #kb .kadd-area{flex:0 0 272px;align-self:flex-start;display:flex;flex-direction:column;gap:8px;max-height:100%;min-height:0}
-#conteudo #kb .kadd-area .knew{width:100%;margin:0;min-height:40px;padding:8px 12px;text-align:left;justify-content:flex-start;font-size:.86rem;font-weight:600;border-radius:12px}
+#conteudo #kb .kadd-area .knew{flex:none;width:100%;margin:0;height:32px;min-height:32px;padding:4px 12px;text-align:left;justify-content:flex-start;font-size:.86rem;font-weight:600;border-radius:12px}
 #conteudo #kb .kadd-area .knew:hover{background:#fff4e8}
 #kb .kadd-area .knew[hidden]{display:none}
 #kb .kcomp{overflow-y:auto;min-height:0;background:#fff;border:1px solid #dde1e8;border-radius:12px;box-shadow:0 1px 3px #17203314;scrollbar-width:thin}
@@ -9903,5 +9936,91 @@ function devPerfil() {
 /* Celular: progresso e botões do cabeçalho do quadro quebram de linha em vez de passar da tela */
 @media(max-width:620px){#kxh .kxl1,#kxh .kxdir{flex-wrap:wrap;min-width:0;max-width:100%}}
 </style>
+<style>
+/* ===== Nova coluna e novo grupo no padrão do Trello; grupos sem colunas ===== */
+#conteudo .kx-trello input:not([type=checkbox]):not([type=radio]){border:2px solid #E8710A;font-weight:600}
+.kx-trello .kx-par{display:flex;gap:6px;margin-top:6px}
+.kx-trello .kx-par select{flex:1;min-width:0}
+#conteudo .kx-trello input+input{margin-top:6px}
+.kx-trello>label{display:none}
+.kx-trello .kcores,.kx-trello details{margin-top:6px}
+.kx-trello summary{cursor:pointer;font-size:.78rem;color:#5f6878;padding:4px 0}
+#conteudo .kcol-form .acts .kx-x{border:0;background:transparent;padding:5px 10px}
+#conteudo #kb .kbox.kx-vazio{flex:0 0 272px;align-self:flex-start}
+#kb .kbox.kx-vazio .kbox-b{flex-direction:column;align-items:stretch}
+.kx-vazio .kcomp{width:100%}
+#conteudo #kb .kx-vazio .knew{flex:none;width:100%;margin:0;height:32px;min-height:32px;padding:4px 12px}
+</style>
+<script>
+/* ---------- Grupos que continuam sem colunas, e exclusão de grupo ---------- */
+// Anota na configuração do quadro os grupos em uso; só grava quando algo mudou.
+function grSincronizar() {
+  if (!podeEditArea(areaAtual()) || ehConv(areaAtual()) || !grGuarda()) return;
+  const lista = grRegistrados().map(g => ({ c: g.c, n: g.n }));
+  QCOL.forEach(c => {
+    if (!c.grupo) return;
+    const g = lista.find(x => x.n === c.grupo);
+    if (!g) lista.push({ c: c.grupo_cor || null, n: c.grupo }); else if (c.grupo_cor) g.c = c.grupo_cor;
+  });
+  const resumo = l => JSON.stringify((l || []).map(g => [g.n, g.c]));
+  if (lista.length && kxCols().some(c => resumo(c.config?.grupos) !== resumo(lista))) kxSalvar({ grupos: lista });
+}
+async function excluirGrupo(codigo) {
+  const g = decodeURIComponent(codigo); if (!podeEditArea(areaAtual())) return;
+  const ids = QCOL.filter(c => c.grupo === g).map(c => c.id);
+  let n = 0;
+  if (ids.length) { const r = await contarCartoes(ids); if (r.error) return nota('gerr', msg(r.error)); n = r.count; }
+  const tudo = `${ids.length} coluna(s) e ${n} cartão(ões)`;
+  const { acao } = await escolher(`<b>Excluir o grupo “${esc(g)}”</b>${ids.length ? `<button value="soltar">Excluir só o grupo (as colunas ficam)</button><button value="tudo" class="bad">Excluir o grupo, ${tudo}</button>` : '<button value="soltar" class="bad">Excluir grupo</button>'}`);
+  if (!acao) return;
+  if (acao === 'tudo' && !await confirmar(`Excluir o grupo “${g}” com ${tudo}? ${AVISO_TUDO}`)) return;
+  if (acao === 'soltar' && ids.length) {
+    const r = await sb.from('kanban_colunas').update({ grupo: null, grupo_cor: null }).in('id', ids).select('id');
+    if (r.error || !r.data.length) return nota('gerr', r.error ? msg(r.error) : 'Sem permissão para alterar este grupo.');
+    QCOL.forEach(c => { if (ids.includes(c.id)) c.grupo = c.grupo_cor = null; });
+  }
+  // tira da lista antes de apagar as colunas, pois a lista é guardada nelas
+  if (grGuarda()) await kxSalvar({ grupos: grRegistrados().filter(x => x.n !== g) });
+  if (acao === 'tudo' && !await apagarColunas(ids)) return telaArea();
+  QF = null; await telaArea();
+}
+function colunaNoGrupo(codigo, caixa) {
+  formColuna(null, decodeURIComponent(codigo));
+  const c = document.querySelector('#kb .kcomp');
+  if (c && caixa) { caixa.querySelector('.kbox-b').append(c); $('kcn').focus(); }
+}
+// Coluna arrastada até um grupo vazio entra nele.
+let grArrastada = null;
+document.addEventListener('dragstart', e => {
+  const h = e.target.closest?.('#kb .kh'), f = e.target.closest?.('#kb .kstrip:not([data-grupo])');
+  grArrastada = h ? h.closest('.kcol').dataset.col : f ? f.dataset.alvo : null;
+}, true);
+const grDesenhar = desenharQuadro;
+desenharQuadro = function () {
+  grDesenhar();
+  const kb = $('kb'); if (!kb) return;
+  grSincronizar();
+  const ed = podeEditArea(areaAtual()), fim = kb.querySelector(':scope > .kadd-area');
+  if (ed) kb.querySelectorAll('.kbox:not(.kx-vazio)').forEach(cx => {
+    cx.querySelector('.kbox-t').insertAdjacentHTML('beforeend', `<button class="ib del" title="Excluir grupo" aria-label="Excluir grupo" onclick="excluirGrupo('${recCod(cx.dataset.grupo)}')">${icS('del')}</button>`);
+  });
+  if (ehConv(areaAtual())) return;
+  grRegistrados().filter(g => !QCOL.some(c => c.grupo === g.n)).forEach(g => {
+    const cod = recCod(g.n);
+    const cx = tcNo(`<div ${attrCor('kbox kx-vazio', g.c)} data-grupo="${esc(g.n)}"><div class="kbox-t"><span class="kbox-h">${esc(g.n)} <small>0 colunas</small></span>${ed ? `<button class="ib" title="Editar grupo" aria-label="Editar grupo" onclick="formGrupo('${cod}')">${icS('edit')}</button><button class="ib del" title="Excluir grupo" aria-label="Excluir grupo" onclick="excluirGrupo('${cod}')">${icS('del')}</button>` : ''}</div><div class="kbox-b">${ed ? `<button type="button" class="sm sec knew" onclick="colunaNoGrupo('${cod}',this.closest('.kbox'))">+ Adicionar coluna</button>` : ''}</div></div>`);
+    if (ed) {
+      cx.ondragover = e => { if (grArrastada) e.preventDefault(); };
+      cx.ondrop = async e => {
+        const id = grArrastada; if (!id) return;
+        e.preventDefault(); e.stopPropagation(); grArrastada = null; $('kfora')?.remove();
+        const r = await sb.from('kanban_colunas').update({ grupo: g.n, grupo_cor: g.c }).eq('id', id).select('id');
+        if (r.error || !r.data.length) return nota('gerr', r.error ? msg(r.error) : 'O banco não permitiu mudar o grupo.');
+        await telaArea();
+      };
+    }
+    kb.insertBefore(cx, fim);
+  });
+};
+</script>
 </body>
 </html>
