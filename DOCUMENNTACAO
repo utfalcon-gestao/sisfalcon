@@ -14,6 +14,7 @@ Guarde junto do `index.html` e anexe os dois ao pedir ajuda.
 
 - Exceções propositais: quadro compartilhado, tarefa atribuída à pessoa e o resumo da revisão no Início (só data e %, para a equipe inteira).
 - Telas novas usam `podeVerArea`, `podeEditArea` ou `podeVerEspacoInterno`. A mesma regra precisa existir no Supabase.
+- Economizar espaço no Supabase em toda mudança (plano gratuito): ver seção 8.
 - Não limitar a liberdade do Gerente de Projetos de personalizar a espiral.
 
 ## 2. Como funcionam as coisas específicas
@@ -79,6 +80,16 @@ Os registros antigos seguem guardados no banco; apagar só a pedido.
 
 ## 7. SQL já criados (SQL Editor do Supabase)
 `permissoes.sql`, `liberar_leitura.sql`, `espiral.sql`, `desligar_historico.sql`, `resumo_espiral.sql`.
+
+## 8. Economia de espaço (vale para toda mudança)
+Plano gratuito (conferido em dez/2026): 500 MB de banco, 1 GB de arquivos e 5 GB de tráfego (egress).
+- Antes de criar tabela ou coluna, tentar usar o que já existe. Não guardar o que dá para calcular na tela.
+- Não guardar histórico, registro de acesso ou cópia de dados sem pedido.
+- Imagem sempre reduzida no navegador antes de enviar, no menor tamanho que ainda sirva. Nada de arquivo ou imagem dentro do banco além da foto pequena de perfil.
+- Arquivo grande fica fora (Drive, por exemplo): guardar só o link.
+- Ao excluir um registro, excluir também o arquivo ligado a ele.
+- Buscar só as colunas e linhas necessárias, com limite em listas longas.
+- Apagar dados antigos só a pedido.
 
 ## Como registrar
 Coisa pausada vai na seção 4; desligada, na 3; ideia, na 6; regra específica, na 2. Uma linha curta basta.
