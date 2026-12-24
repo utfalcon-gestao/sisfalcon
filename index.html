@@ -8343,8 +8343,8 @@ body:has(.esp) .main{padding-bottom:16px!important}
 .esp-c>svg{display:block;width:100%;height:100%;min-height:320px}
 .esp-c>svg text{font-size:15px;fill:#172033}.esp-c>svg g,.esp-c>svg text{cursor:pointer}
 .esp-lado{background:#eceef2;border-color:transparent}
-.esp-abas{display:flex;gap:2px;overflow-x:auto;border-bottom:1px solid #dde1e8;margin:-6px 0 12px}
-.esp .esp-abas button{width:auto;margin:0;padding:8px 9px;min-height:36px;background:none;border:0;border-bottom:3px solid transparent;border-radius:0;color:#5f6878;font-weight:600;font-size:.85rem;white-space:nowrap}
+.esp-abas{display:flex;flex-wrap:wrap;gap:2px;border-bottom:1px solid #dde1e8;margin:-6px 0 12px}
+.esp .esp-abas button{width:auto;margin:0;padding:8px 4px;flex:1 0 auto;min-height:36px;background:none;border:0;border-bottom:3px solid transparent;border-radius:0;color:#5f6878;font-weight:600;font-size:.8rem;white-space:nowrap}
 .esp .esp-abas button[aria-pressed=true]{color:#B85408;border-bottom-color:#B85408}
 .esp-bloco,.esp-ed{display:grid;gap:8px;background:#fff;border:1px solid #dde1e8;border-radius:8px;padding:10px 12px;margin:0 0 8px;box-shadow:0 1px 2px rgba(23,32,51,.08)}
 .esp-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
@@ -8370,6 +8370,9 @@ body:has(.esp) .main{padding-bottom:16px!important}
 #kxh .kxl2.esp-v .esp-sep{width:1px;align-self:stretch;background:#dde1e8;margin:0 6px}
 @media(min-width:901px){.esp-g{height:var(--alt,70vh);grid-template-rows:minmax(0,1fr)}.esp-c{overflow:auto;min-height:0}}
 @media(max-width:900px){.esp-g{grid-template-columns:minmax(0,1fr)}}
+/* cabeçalho da espiral com a mesma altura do quadro */
+#ct #kxh .kxl1:has(+.esp-v) div.acts{margin:0 0 8px!important}
+@media(max-width:620px){#kxh .kxl1:has(+.esp-v) .kxdir{width:100%;flex-wrap:wrap;margin:0 0 6px}#kxh .kxl1:has(+.esp-v) .kprogq{flex:1 1 100%}#kxh .kxl1:has(+.esp-v) button{white-space:nowrap}#kxh .kxl1:has(+.esp-v) button.comp{flex:1;justify-content:center}}
 </style>
 <script>
 (() => {
@@ -8517,7 +8520,7 @@ body:has(.esp) .main{padding-bottom:16px!important}
       const decidir = async tipo => {
         const obs = t.value.trim();
         if (tipo !== 'aprovada' && !obs) return t.focus();
-        if (tipo === 'refazer') { (v.hist = v.hist || []).push({ por: EU.nome, em: agora(), obs }); v.ok = {}; return salvar(C); }
+        if (tipo === 'refazer') { if (!await confirmar('Refazer a volta? O checklist será desmarcado e o motivo fica registrado.')) return; (v.hist = v.hist || []).push({ por: EU.nome, em: agora(), obs }); v.ok = {}; return salvar(C); }
         if (pend.length && !await confirmar(`Há pendências nesta volta (${pend.join('; ')}). Aprovar mesmo assim?`)) return;
         v.apr = { por: EU.nome, em: agora(), tipo, obs }; salvar(C);
       };
@@ -8711,6 +8714,19 @@ body:has(.esp) .main{padding-bottom:16px!important}
     return (c.data || []).filter(x => !x.responsavel && !(x.participantes || []).length && (!x.arquivado_em || x.status === 'concluida') && !noQuadro(f.data?.[0]?.dados, x));
   };
 
+  // Menu ⋯ do cabeçalho, igual ao do quadro
+  function menuEspiral(dir) {
+    const b = tcBotao('⋯', () => {
+      const h = $('kxh'), aberto = h.querySelector('.kxm');
+      if (aberto) return aberto.remove();
+      const m = tcNo('<div class="kxm" style="right:8px"><b>Menu da espiral</b><small class="kxsec">Cartões no quadro principal</small></div>');
+      const todos = sim => () => { m.remove(); gravaQuadro(d => { d.quadroTudo = sim; d.quadroExc = []; }); };
+      m.append(tcBotao('Mostrar todos', todos(true)), tcBotao('Ocultar todos', todos(false)));
+      h.append(m);
+    });
+    b.setAttribute('aria-label', 'Menu da espiral'); dir.append(b);
+  }
+
   window.veEspiral = () => areaAtual()?.interno === 'gerencia_projetos' && podeVerEspacoInterno(areaAtual());   // ver REGRAS DE ACESSO
 
   function desenhar() {
@@ -8730,7 +8746,7 @@ body:has(.esp) .main{padding-bottom:16px!important}
       if (!await confirmar(`Mover ${atrasadas.length} cartão(ões) em aberto para a volta ${volta + 1}?`)) return;
       const r = await sb.from('kanban_cartoes').update({ espiral_volta: volta }).in('id', atrasadas.map(x => x.id)); if (r.error) return falha(msg(r.error)); await telaArea();
     }));
-    if (!editar && podeEditArea(areaAtual())) aviso.append(bt('Mostrar todos no quadro', () => gravaQuadro(d => { d.quadroTudo = true; d.quadroExc = []; })), bt('Ocultar todos do quadro', () => gravaQuadro(d => { d.quadroTudo = false; d.quadroExc = []; })));
+    if (!editar && podeEditArea(areaAtual())) menuEspiral(dir);
     box.append(aviso); ct.append(box);
     if (!editar) {
       l2.append(cel('<span class="esp-sep"></span>'), botao('Espiral', () => { modo = 'espiral'; desenhar(); }, modo === 'espiral'), botao('Etapas em colunas', () => { modo = 'colunas'; desenhar(); }, modo === 'colunas'));
@@ -8742,6 +8758,9 @@ body:has(.esp) .main{padding-bottom:16px!important}
       const g = cel(`<div class="esp-g"><div class="esp-c">${desenho()}</div><div class="esp-c esp-lado"></div></div>`);
       g.querySelector('svg').onclick = ev => { const n = ev.target.closest('[data-e]'); if (!n) return; sel = +n.dataset.e; if (n.dataset.v) volta = +n.dataset.v; if (!editar) aba = 'etapa'; desenhar(); };
       box.append(g);
+      // Recorta o desenho no conteúdo, para ele e os nomes ficarem o maior possível
+      const svg = g.querySelector('svg'), cx = svg.getBBox();
+      if (cx.width) svg.setAttribute('viewBox', `${cx.x - 12} ${cx.y - 12} ${cx.width + 24} ${cx.height + 24}`);
       const lado = g.querySelector('.esp-lado');
       if (!editar) {
         const t = cel('<div class="esp-abas"></div>'), nr = (C.riscos || []).filter(x => x.volta === volta && !x.ok).length;
