@@ -1,4 +1,11 @@
 <!DOCTYPE html>
+<!--
+  ATENÇÃO, IA OU PESSOA QUE FOR ALTERAR ESTE SITE:
+  Existe uma documentação em DOCUMENTACAO.md, na mesma pasta deste arquivo.
+  Leia antes de qualquer mudança: regras de acesso, funções desligadas e pendências.
+  Se você não recebeu o DOCUMENTACAO.md, peça à pessoa antes de alterar.
+  Depois de cada mudança, atualize o documento.
+-->
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
@@ -1284,7 +1291,7 @@ const ESPACOS_GESTAO = {
   gadm:  { area: '__utfalcon_gestao_administrativo__', nome: 'Gerência do Administrativo', gerencia: 'Administrativo', interno: 'gerencia_administrativo' },
   gproj: { area: '__utfalcon_gestao_projetos__', nome: 'Gerência de Projetos', gerencia: 'Projetos', interno: 'gerencia_projetos' }
 };
-/* ===== REGRAS DE ACESSO (valem para qualquer tela nova) =====
+/* ===== REGRAS DE ACESSO (ver também DOCUMENTACAO.md) =====
    Capitão e Vice-capitão ... veem tudo.
    Gerente .................. vê somente a própria gerência.
    Coordenador .............. vê somente a própria área.
@@ -3836,7 +3843,7 @@ function abrirCartao(id, col) {
     ${(podeIniciar || podeSolicitar || podeDecidir || podeReclassificar) ? `<div class="kactions">${podeIniciar ? `<button class="sm sec" onclick="kanbanIniciarTarefa('${id}')">Iniciar tarefa</button>` : ''}${podeSolicitar ? `<button class="sm" onclick="kanbanSolicitarConclusao('${id}')">${conclusaoDireta ? 'Concluir tarefa' : 'Solicitar conclusão'}</button>` : ''}${podeDecidir ? `<button class="sm" onclick="kanbanDecidirConclusao('${id}',true)">Aprovar conclusão</button><button class="sm bad" onclick="kanbanDecidirConclusao('${id}',false)">Devolver para ajustes</button><button class="sm sec" onclick="kanbanReprovar('${id}')">Reprovar e delegar</button>` : ''}</div>` : ''}
     ${podeReclassificar ? `<div class="kstatus-actions"><span class="meta" style="width:100%">Atualizar status da equipe:</span>${x.status !== 'pendente' ? `<button class="sm sec" onclick="kanbanGerenciarStatus('${id}','pendente')">Marcar A fazer</button>` : ''}${x.status !== 'em_andamento' ? `<button class="sm sec" onclick="kanbanGerenciarStatus('${id}','em_andamento')">Marcar Em andamento</button>` : ''}</div>` : ''}
     ${ed && QCOL.length > 1 ? `<label for="kq_mover">Mover para</label><select id="kq_mover" onchange="moverPara('${id}', this)">${QCOL.map(c => `<option value="${c.id}" ${c.id === x.coluna_id ? 'selected' : ''}>${esc(c.nome)}</option>`).join('')}</select>` : ''}
-    <details class="kativ" ontoggle="if(this.open)atvCarregar('${id}')"><summary>Atividades</summary><div id="kativ"></div></details>
+    ${HISTORICO ? `<details class="kativ" ontoggle="if(this.open)atvCarregar('${id}')"><summary>Atividades</summary><div id="kativ"></div></details>` : ''}
     <div class="acts kdetail-footer">${ed ? `<button class="sm" onclick="editarCartao('${id}')">Editar cartão</button>` : ''}<button class="sm sec" onclick="QF=null;$('kform').innerHTML=''">Fechar</button></div>
   </section>`;
   $('kform').scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -4212,6 +4219,7 @@ async function chkCarregar() {
 }
 
 /* ---------- Histórico de atividades (Etapa 17) ---------- */
+const HISTORICO = false;   // DESLIGADO a pedido (ver DOCUMENTACAO.md). Não religar sem pedir.
 const ATV_ROT = { criado: 'Criação', excluido: 'Exclusão', editado: 'Edição', movido: 'Movimentação', responsavel: 'Responsável', prazo: 'Prazo', prioridade: 'Prioridade',
   etiqueta: 'Etiqueta', checklist: 'Checklist', iniciada: 'Início', conclusao_solicitada: 'Conclusão solicitada', conclusao_aprovada: 'Conclusão aprovada',
   conclusao_devolvida: 'Devolvida', concluida: 'Concluída', reaberta: 'Reaberta', convertido: 'Conversão', status: 'Status' };
@@ -6976,7 +6984,7 @@ function tcMontar(sec, x) {
   [chk, link].forEach(n => n && d.append(n));
   d.append(...linkNos);
 
-  const cab = tcNo('<div class="tc-sec" style="margin-top:0"><b>💬 Comentários e atividade</b></div>');
+  const cab = tcNo('<div class="tc-sec" style="margin-top:0"><b>💬 ' + (HISTORICO ? 'Comentários e atividade' : 'Comentários') + '</b></div>');
   if (ativ) { const b = tcBotao('Mostrar detalhes', () => { ativ.open = !ativ.open; b.textContent = ativ.open ? 'Ocultar detalhes' : 'Mostrar detalhes'; }); cab.append(b); }
   dir.append(cab);
   const [lab, area, enviar, lista] = [pega('label[for=kcom_t]') || com.find(n => n.matches?.('label')), com.find(n => n.id === 'kcom_t'), com.find(n => n.tagName === 'BUTTON'), com.find(n => n.id === 'kcom')];
