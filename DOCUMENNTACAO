@@ -39,6 +39,8 @@ No banco há travas `RESTRICTIVE` de leitura: uma liberação nova só funciona 
 - Configuração, valores, riscos e decisões ficam em um só registro (`espiral_config`): com duas pessoas editando, vale o último salvamento.
 - Base: modelo espiral de Boehm (objetivos, alternativas, riscos, compromisso a cada volta).
 
+**Excluir cartão.** No menu ⋯ do cartão, para quem pode editar a área. Arquivar continua sendo a opção reversível. Excluir coluna nunca apaga cartões.
+
 ## 3. Desligado (não religar sem pedir)
 
 | Função | Motivo | Como religar |
