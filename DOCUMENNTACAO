@@ -1,0 +1,44 @@
+# Documentação do site UTFalcon
+
+Para quem for alterar o site (pessoa ou IA): leia tudo antes e atualize depois de cada mudança.
+Guarde este arquivo junto do `index.html` e anexe os dois ao pedir ajuda.
+
+## Regras sagradas (só mudam a pedido explícito)
+
+| Perfil | O que vê |
+|---|---|
+| Capitão e Vice-capitão | Tudo |
+| Gerente | Somente a própria gerência |
+| Coordenador | Somente a própria área |
+| Desenvolvedor | Tudo, e alterna entre perfis; enquanto alterna, segue a regra do perfil escolhido |
+
+- Exceções propositais: quadro compartilhado (só visualizar ou editar) e tarefa atribuída à pessoa.
+- Telas novas usam `podeVerArea`, `podeEditArea` ou `podeVerEspacoInterno`, e a mesma regra precisa existir no Supabase.
+
+## Desligado (não religar sem pedir)
+
+| Função | Como está desligada | Para religar |
+|---|---|---|
+| Histórico de atividades dos cartões (economia de espaço) | `HISTORICO = false` no site e `desligar_historico.sql` no banco | `HISTORICO = true` e remover o gatilho `kx_sem_historico` |
+| Checklist geral e Inventário (em pausa) | `CHECK_INV = false` | `CHECK_INV = true` |
+
+Efeito do histórico desligado: o contador "devolvidas" do Início não registra novas devoluções.
+Os comentários continuam funcionando.
+
+## O que existe e quem usa
+- Compartilhar quadro: por área, "Só visualizar" ou "Pode editar".
+- Linha do tempo: em Quadro ▾.
+- Espiral de projeto: aba na Gerência de Projetos (Capitania, Gerente de Projetos, Desenvolvedor). Personalizável; configuração na tabela `espiral_config`.
+
+## SQL (SQL Editor do Supabase)
+`permissoes.sql`, `liberar_leitura.sql`, `espiral.sql`, `desligar_historico.sql`.
+
+## Pendências
+- [ ] Testar com "Pode editar": criar, editar e mover cartão (mover usa função do banco).
+- [ ] Testar a espiral: criar demanda, concluir e salvar em Personalizar.
+- [ ] Revisar as permissões do Supabase conforme os níveis de acesso.
+- [ ] Conferir se as funções do banco aceitam o Desenvolvedor.
+- [ ] Ideias: compartilhar um quadro só; anexos nos cartões; notificação no celular.
+
+## Como registrar mudanças
+Anote aqui o que foi implementado, desligado ou ficou pendente, com uma linha curta.
