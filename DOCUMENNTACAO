@@ -65,13 +65,14 @@ No banco há travas `RESTRICTIVE` de leitura: uma liberação nova só funciona 
 
 **Ordem das abas.** Fixa para todos: Trello, Miro, Espiral (quem tem), Acessos e Ferramentas (capitania). Não dá para arrastar nem reordenar.
 
-**Grupos e colunas.** No fim do quadro há "+ Adicionar grupo" e "+ Adicionar coluna". Grupo precisa de pelo menos uma coluna (marcar existentes ou criar uma). Na coluna, o grupo é escolhido entre os que já existem (não há texto livre). Colunas do mesmo grupo ficam lado a lado. Criar abre no próprio quadro (janela no celular); editar abre em janela pequena.
+**Grupos e colunas.** No fim do quadro há "+ Adicionar grupo" e "+ Adicionar coluna" (botões baixos). Grupo pode ficar sem colunas: aparece no fim do quadro, com "+ Adicionar coluna", e aceita coluna arrastada. A lista fica em `kanban_colunas.config.grupos` (precisa da coluna `config`); se o quadro ficar sem nenhuma coluna, a lista se perde.
+Excluir grupo: só o grupo (colunas ficam) ou o grupo com colunas e cartões. Excluir coluna com cartões: mover ou excluir junto. Apagar cartões assim pede uma segunda confirmação.
 
 **Cache do quadro.** Os cartões ficam guardados no navegador e só os alterados são baixados (`atualizado_em`). Sair da conta limpa. Colunas, etiquetas e outras telas continuam baixando tudo.
 
 **Editar cartão.** Tudo na própria janela (título: clicar nele; prioridade, objetivo, datas, membros). O formulário antigo ficou só para criar cartão.
 
-**Excluir cartão.** No menu ⋯ do cartão, para quem pode editar a área. Arquivar continua sendo a opção reversível. Excluir coluna nunca apaga cartões.
+**Excluir cartão.** No menu ⋯ do cartão, para quem pode editar a área. Arquivar continua sendo a opção reversível. Excluir coluna só apaga cartões se a pessoa escolher isso.
 
 ## 3. Desligado (não religar sem pedir)
 
@@ -98,6 +99,7 @@ Os registros antigos seguem guardados no banco; apagar só a pedido.
 - [ ] Permissões do Supabase conforme os níveis de acesso.
 - [ ] Funções do banco aceitam o Desenvolvedor.
 - [ ] Miro em celular de verdade: exportar imagem, selecionar vários, borracha e texto na seta.
+- [ ] Grupo vazio e exclusão de grupo/coluna com cartões no Supabase real e no celular.
 
 ## 6. Futuras implementações (ideias, não aprovadas)
 - Compartilhar um quadro só, em vez da área inteira.
