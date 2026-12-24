@@ -8389,14 +8389,53 @@ body:has(.esp) .main{padding-bottom:16px!important}
     voltas: [{ n: 'Conceitual', r: 'Revisão conceitual', data: '' }, { n: 'Preliminar', r: 'Revisão preliminar (PDR)', data: '' }, { n: 'Detalhado', r: 'Revisão crítica (CDR)', data: '' }],
     revisa: { '0-1': 1, '0-2': 1 }
   });
-  let C, COLS, CARS, sel = 0, volta = 0, editar = false, rascunho = null, texto = '', aba = 'etapa', modo = 'espiral', busca = '';
+  let C, COLS, CARS, sel = 0, volta = 0, editar = false, rascunho = null, texto = '', aba = 'etapa', modo = innerWidth <= 620 ? 'colunas' : 'espiral', busca = '';
   const copia = o => JSON.parse(JSON.stringify(o));
   const dem = (e, v) => CARS.filter(x => x.espiral_etapa === e && (v == null || x.espiral_volta === v) && (!x.arquivado_em || x.status === 'concluida'));
   const prazo = d => { if (!d) return 'sem data'; const n = Math.round((new Date(d + 'T12:00') - new Date().setHours(12, 0, 0, 0)) / 864e5); return new Date(d + 'T12:00').toLocaleDateString('pt-BR') + (n < 0 ? ` (passou há ${-n} d)` : ` (faltam ${n} d)`); };
   const botao = (t, f, on, cls) => { const b = tcBotao(t, f, 'sm ' + (cls === 'pri' || on ? '' : 'sec')); if (on != null) b.setAttribute('aria-pressed', String(on)); return b; };
   const falha = m => nota('gerr', /espiral/.test(m) ? 'Rode o espiral.sql novo no Supabase. Detalhe: ' + m : m);
 
-  const salvar = async D => { const r = await sb.from('espiral_config').upsert({ area: ARA, dados: D }); if (r.error) return falha(msg(r.error)); await telaArea(); };
+  // Duas pessoas editando: antes de salvar, relê o banco e aplica só o que ESTA tela mudou (BASE = como estava ao carregar)
+  let BASE, BASE_RASC, fila = Promise.resolve();
+  const novoId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  const firme = v => JSON.stringify(v, (k, o) => o && typeof o === 'object' && !Array.isArray(o) ? Object.fromEntries(Object.entries(o).sort()) : o);
+  const chaveDe = x => x && typeof x === 'object' ? x.uid ?? x.id ?? (x.t != null ? x.volta + '|' + x.t : x.n != null ? 'n|' + x.n : firme(x)) : firme(x);
+  const objeto = o => !!o && typeof o === 'object' && !Array.isArray(o);
+  function juntar(base, meu, banco, nome) {
+    if (firme(meu) === firme(base)) return banco;
+    if (firme(banco) === firme(base)) return meu;
+    if (Array.isArray(meu) && Array.isArray(banco)) {
+      const porPosicao = nome === 'voltas';
+      const mapa = l => new Map((Array.isArray(l) ? l : []).map((x, i) => [porPosicao ? i : chaveDe(x), x]));
+      const b = mapa(base), m = mapa(meu), n = mapa(banco);
+      const reordenei = firme([...m.keys()].filter(k => b.has(k))) !== firme([...b.keys()].filter(k => m.has(k)));
+      return [...new Set([...(reordenei ? m : n).keys(), ...(reordenei ? n : m).keys()])].map(k => juntar(b.get(k), m.get(k), n.get(k))).filter(x => x !== undefined);
+    }
+    if (objeto(meu) && objeto(banco)) {
+      const b = objeto(base) ? base : {}, r = {};
+      new Set([...Object.keys(banco), ...Object.keys(meu)]).forEach(k => { const v = juntar(b[k], meu[k], banco[k], k); if (v !== undefined) r[k] = v; });
+      return r;
+    }
+    return meu;   // os dois mudaram o mesmo campo: vale quem salvou por último
+  }
+  function normalizar(salvo) {
+    const c = salvo?.etapas ? copia(salvo) : { ...padrao(), ...copia(salvo || {}) };
+    ['params', 'riscos', 'decisoes'].forEach(k => { c[k] = c[k] || []; c[k].forEach(x => { x.uid = x.uid || chaveDe(x); }); });
+    return c;
+  }
+  function gravar(D, base) {
+    const area = ARA, meu = copia(D), antes = copia(base);
+    const vez = fila.then(async () => {
+      const q = await sb.from('espiral_config').select('dados').eq('area', area);
+      if (q.error) return q;
+      const salvo = q.data?.[0]?.dados;
+      return sb.from('espiral_config').upsert({ area, dados: salvo ? juntar(antes, meu, normalizar(salvo)) : meu });
+    });
+    fila = vez.catch(() => {});
+    return vez;
+  }
+  const salvar = async D => { const r = await gravar(D, BASE); if (r.error) return falha(msg(r.error)); await telaArea(); };
   const num = t => { const n = parseFloat(String(t ?? '').replace(',', '.')); return Number.isFinite(n) ? n : null; };
   const fora = (p, v) => { const n = num(p.vals[v]); return n != null && ((num(p.min) != null && n < num(p.min)) || (num(p.max) != null && n > num(p.max))); };
   const marcado = k => (C.rever || {})[k];
@@ -8537,7 +8576,14 @@ body:has(.esp) .main{padding-bottom:16px!important}
     l.forEach(x => {
       const g = nivel(x), d = cel(`<div class="esp-bloco"><span><span class="esp-n ${g.r}">${g.r} ${g.n}</span> ${x.ok ? '✓ ' : ''}<b>${esc(x.t)}</b></span><span class="meta">${esc([x.quem, x.acao].filter(Boolean).join(' · '))}</span><div class="esp-bar"></div></div>`), b = d.lastChild;
       b.append(bt(x.ok ? 'Reabrir' : 'Resolvido', () => { x.ok = !x.ok; salvar(C); }));
-      if (!x.ok && !x.card && podeEditArea(areaAtual())) b.append(bt('Criar cartão para tratar', async () => { if (await novaDemanda('Risco: ' + x.t, C.etapas[sel].id, volta)) { x.card = 1; salvar(C); } }));
+      if (!x.ok && !x.card && podeEditArea(areaAtual())) {
+        const criar = bt('Criar cartão para tratar', () => {
+          const s = cel(`<select aria-label="Em qual etapa criar o cartão"><option value="">Em qual etapa?</option>${C.etapas.map(e => `<option value="${e.id}">${esc(e.n)}</option>`).join('')}</select>`);
+          s.onchange = async () => { if (!s.value) return; s.disabled = true; if (await novaDemanda('Risco: ' + x.t, +s.value, volta)) { x.card = 1; salvar(C); } else s.disabled = false; };
+          criar.replaceWith(s); s.focus();
+        });
+        b.append(criar);
+      }
       b.append(bt('Apagar', async () => { if (!await confirmar('Apagar este registro?')) return; C.riscos.splice(C.riscos.indexOf(x), 1); salvar(C); }));
       cx.append(d);
     });
@@ -8546,7 +8592,7 @@ body:has(.esp) .main{padding-bottom:16px!important}
     const [t, quem, acao] = f.querySelectorAll('input'), [p, i] = f.querySelectorAll('select');
     f.append(bt('Registrar', () => {
       if (!t.value.trim()) return t.focus();
-      const novo = { volta, t: t.value.trim(), p: +p.value, i: +i.value, quem: quem.value.trim(), acao: acao.value.trim() };
+      const novo = { uid: novoId(), volta, t: t.value.trim(), p: +p.value, i: +i.value, quem: quem.value.trim(), acao: acao.value.trim() };
       novo.g = nivel(novo).r; C.riscos.push(novo); salvar(C);
     }, ''));
     cx.append(f);
@@ -8562,7 +8608,7 @@ body:has(.esp) .main{padding-bottom:16px!important}
       cx.append(d);
     });
     const f = cel('<div class="esp-ed"><b>Nova decisão</b><input maxlength="300" placeholder="O que foi decidido" aria-label="O que foi decidido"><input maxlength="300" placeholder="Alternativas descartadas" aria-label="Alternativas descartadas"><input maxlength="300" placeholder="Por quê" aria-label="Por quê"></div>'), [t, alt, pq] = f.querySelectorAll('input');
-    f.append(bt('Registrar', () => { if (!t.value.trim()) return t.focus(); C.decisoes.push({ volta, t: t.value.trim(), alt: alt.value.trim(), pq: pq.value.trim() }); salvar(C); }, ''));
+    f.append(bt('Registrar', () => { if (!t.value.trim()) return t.focus(); C.decisoes.push({ uid: novoId(), volta, t: t.value.trim(), alt: alt.value.trim(), pq: pq.value.trim() }); salvar(C); }, ''));
     cx.append(f);
   }
 
@@ -8620,7 +8666,7 @@ body:has(.esp) .main{padding-bottom:16px!important}
     const campo = (o, k, rot, tipo) => { const i = tcNo(`<input type="${tipo || 'text'}" maxlength="600" aria-label="${rot}" placeholder="${rot}">`); i.value = o[k] || ''; i.oninput = () => { o[k] = i.value; }; return i; };
     const barra = tcNo('<div class="esp-bar" style="margin-bottom:8px"></div>');
     barra.append(botao('Salvar para todos', async () => {
-      const r = await sb.from('espiral_config').upsert({ area: ARA, dados: D });
+      const r = await gravar(D, BASE_RASC);
       if (r.error) return falha(msg(r.error));
       editar = false; await telaArea();
     }, null, 'pri'), botao('Cancelar', () => { editar = false; desenhar(); }), botao('Restaurar padrão', () => {
@@ -8647,7 +8693,7 @@ body:has(.esp) .main{padding-bottom:16px!important}
     if (D.etapas.length < 20) cx.append(botao('+ Etapa', () => { const id = Math.max(...D.etapas.map(e => e.id), ...CARS.map(x => x.espiral_etapa ?? 0)) + 1; D.etapas.push(P(id, 'Nova etapa', '', '', '')); desenhar(); }));
     cx.append(tcNo('<h3>Parâmetros do projeto</h3>'));
     D.params.forEach((p, n) => { const d = tcNo('<div class="esp-ed"></div>'); d.append(campo(p, 'n', 'Nome'), campo(p, 'u', 'Unidade'), campo(p, 'min', 'Limite mínimo (opcional)'), campo(p, 'max', 'Limite máximo (opcional)'), botao('Remover parâmetro', () => { D.params.splice(n, 1); desenhar(); })); cx.append(d); });
-    cx.append(botao('+ Parâmetro', () => { D.params.push({ n: 'Novo parâmetro', u: '', min: '', max: '', vals: {} }); desenhar(); }));
+    cx.append(botao('+ Parâmetro', () => { D.params.push({ uid: novoId(), n: 'Novo parâmetro', u: '', min: '', max: '', vals: {} }); desenhar(); }));
   }
 
   // Cartão da espiral só vai para o quadro principal se for marcado. Regra: quadroTudo (padrão) invertido pelas exceções.
@@ -8737,7 +8783,7 @@ body:has(.esp) .main{padding-bottom:16px!important}
     const todas = C.etapas.flatMap(e => dem(e.id, volta)), ok = todas.filter(x => x.status === 'concluida').length, v = C.voltas[volta], pc = todas.length ? Math.round(ok * 100 / todas.length) : 0;
     const dir = ct.querySelector('.kxdir'), l2 = ct.querySelector('.esp-v');
     dir.append(cel(`<div class="kprogq"><span>Progresso da volta</span><span class="kprog"><i style="width:${pc}%"></i></span><b>${pc}%</b><span class="meta">${ok} de ${todas.length} concluídas</span></div>`));
-    if (!editar) dir.append(tcBotao('✎ Personalizar', () => { editar = true; rascunho = copia(C); desenhar(); }, 'comp'));
+    if (!editar) dir.append(tcBotao('✎ Personalizar', () => { editar = true; rascunho = copia(C); BASE_RASC = copia(C); desenhar(); }, 'comp'));
     C.voltas.forEach((x, j) => l2.append(botao(`${x.apr ? '✓ ' : ''}Volta ${j + 1}: ${esc(x.n)}`, () => { volta = j; desenhar(); }, volta === j)));
     const box = cel('<div class="esp"></div>');
     const aviso = cel(`<div class="esp-aviso"><p class="meta"><b>${esc(v.r)}:</b> ${prazo(v.data)}${C.params.some(p => fora(p, volta)) ? ' · <span class="esp-al">parâmetro fora do limite</span>' : ''}</p></div>`);
@@ -8776,14 +8822,26 @@ body:has(.esp) .main{padding-bottom:16px!important}
     filtrar();
     C = atual;
   }
-  const filtrar = () => document.querySelectorAll('.esp .kc').forEach(el => { el.hidden = !!busca && !el.dataset.t.includes(sa(busca)); });
+  // Buscando, o painel (ou as colunas) dá lugar aos resultados de todas as etapas e voltas
+  function filtrar() {
+    const box = document.querySelector('.esp'); if (!box) return;
+    box.querySelector('.esp-res')?.remove();
+    const lado = box.querySelector('.esp-lado'), alvos = lado ? [...lado.children] : [...box.querySelectorAll(':scope > .kb')];
+    const buscando = !!busca.trim() && !editar;
+    alvos.forEach(el => { el.style.display = buscando ? 'none' : ''; });
+    if (!buscando) return;
+    const achados = C.voltas.flatMap((v, j) => C.etapas.flatMap(e => dem(e.id, j).filter(x => sa(x.titulo).includes(sa(busca.trim()))).map(x => [x, e, j])));
+    const res = cel(`<div class="esp-res"><p class="meta">${achados.length} cartão(ões) encontrado(s) em todas as etapas e voltas.</p></div>`);
+    achados.forEach(([x, e, j]) => res.append(cel(`<p class="meta"><b>${esc(e.n)}</b> · volta ${j + 1}</p>`), cartao(x)));
+    if (lado) { lado.append(res); lado.scrollTop = 0; } else box.querySelector('.kb').before(res);
+  }
   window.telaEspiral = async () => {
     const chave = ABA, area = ARA, a = areaAtual();
     const [c, k, f, d, e] = await Promise.all([sb.from('kanban_colunas').select('*').eq('area', area).order('pos'), sb.from('kanban_cartoes').select('*').eq('area', area).order('pos'), sb.from('espiral_config').select('dados').eq('area', area),
       sb.rpc('diretorio'), sb.from('kanban_etiquetas').select('id,nome,cor').eq('area', area).order('nome')]);
     if (ABA !== chave || AVISTA !== 'esp') return;
     if (c.error || k.error) return falha('Não consegui carregar a espiral.');
-    COLS = c.data || []; CARS = k.data || []; const salvo = (f.data || [])[0]?.dados; C = salvo?.etapas ? salvo : { ...padrao(), ...salvo };
+    COLS = c.data || []; CARS = k.data || []; C = normalizar((f.data || [])[0]?.dados); BASE = copia(C);
     const ids = CARS.map(x => x.id), blocos = [];
     for (let n = 0; n < ids.length; n += 80) blocos.push(sb.from('kanban_cartao_etiquetas').select('cartao_id,etiqueta_id').in('cartao_id', ids.slice(n, n + 80)));
     const ce = (await Promise.all(blocos)).flatMap(r => r.data || []);
@@ -8791,7 +8849,6 @@ body:has(.esp) .main{padding-bottom:16px!important}
     QMEM = semContaDesenvolvedor(d.data || []).filter(m => kanbanResponsavelElegivel(m, a)).sort((x, y) => x.nome.localeCompare(y.nome, 'pt-BR'));
     await chkCarregar();
     if (ABA !== chave || AVISTA !== 'esp') return;
-    C.params = C.params || [];
     if (f.error) falha(msg(f.error));
     if (editar && !rascunho) editar = false;
     desenhar();
