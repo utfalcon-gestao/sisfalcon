@@ -1242,7 +1242,7 @@ window.addEventListener('popstate', () => {
 });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('sd')) gaveta(false); });
 
-async function sair() { const meuId = EU && EU.id; pararControleInatividade(); await sb.auth.signOut(); limparCacheSessao(meuId); EU = null; CG = null; FOTOS = {}; FOTOS_EM = 0; history.replaceState(null, '', location.pathname); telaLogin(); }
+async function sair() { const meuId = EU && EU.id; try { limparSenhasPacote(); } catch (e) {} pararControleInatividade(); await sb.auth.signOut(); limparCacheSessao(meuId); EU = null; CG = null; FOTOS = {}; FOTOS_EM = 0; history.replaceState(null, '', location.pathname); telaLogin(); }
 
 /* ---------- Troca obrigatória de senha ---------- */
 // RA sem espaços, pontos e traços, em minúsculas (é assim que o login o procura).
@@ -1371,6 +1371,7 @@ const TIT = { check: 'Checklist', inv: 'Inventário', tar: 'Minhas tarefas', qua
 
 function gaveta(a) { $('sd').classList.toggle('open', a); $('sc').classList.toggle('on', a); }
 function irPara(a) {
+  if (a !== 'pass') { try { limparSenhasPacote(); } catch (e) {} }
   if (a.startsWith('ar:') || ESPACOS_GESTAO[a]) { AVISTA = 'quadro'; PASTA = null; }
   if (a !== ABA) history.pushState(null, '', location.pathname + '#' + a);
   ABA = a;
@@ -1911,15 +1912,17 @@ async function cadastrar() {
   try {
     const r = await servidor({ acao: 'criar', nome: $('cn').value, email: $('ce').value, cargo: $('cc').value, area: $('ca').value, gerencia: $('cg').value });
     NOVO = false; await telaMem();
-    nota('gerr', r.emailEnviado ? `Cadastrado com o ID UTFalcon ${r.numero}. A senha foi enviada por e-mail.` : `Cadastrado com o ID UTFalcon ${r.numero}, mas o e-mail não foi enviado (${r.aviso}). Para tentar de novo, a capitania usa Pacotes → Nova senha, ou a pessoa usa "Esqueci minha senha".`, r.emailEnviado);
+    nota('gerr', r.emailEnviado ? `Cadastrado com o ID UTFalcon ${r.numero}. A senha foi enviada por e-mail.` : `Cadastrado com o ID UTFalcon ${r.numero}, mas o e-mail não foi enviado (${r.aviso}). A pessoa pode usar "Esqueci minha senha".`, r.emailEnviado);
   } catch (e) { b.disabled = false; b.textContent = 'Cadastrar e enviar senha'; nota('cm', msg(e)); }
 }
 
 async function redefinir(id) {
   const m = MEMBROS.find(x => x.id === id);
-  if (!await confirmar('Gerar uma nova senha para ' + m.nome + ' e enviar por e-mail?')) return;
-  try { const r = await servidor({ acao: 'redefinir', id }); nota('gerr', r.emailEnviado ? 'Nova senha enviada por e-mail para ' + m.nome + '.' : 'Senha redefinida, mas o e-mail falhou: ' + r.aviso, r.emailEnviado); }
-  catch (e) { nota('gerr', msg(e)); }
+  if (!m || !await confirmar('Gerar uma nova senha temporária para ' + m.nome + '? A senha atual deixará de funcionar.')) return;
+  try {
+    const r = await servidor({ acao: 'redefinir', id });
+    nota('gerr', `Senha temporária de ${m.nome}: ${r.senha}. Copie e compartilhe diretamente com a pessoa.`, true);
+  } catch (e) { nota('gerr', msg(e)); }
 }
 async function alternarAtivo(id) {
   const m = MEMBROS.find(x => x.id === id);
@@ -2443,7 +2446,7 @@ async function telaConta() {
     ${campo('nasMes', 'Mês do nascimento', v.nascimento_mes, 'number', 2, '', 'min="1" max="12" step="1"')}
     ${campo('en', 'Entrada no projeto (mês e ano)', EU.entrada ? String(EU.entrada).slice(0, 7) : '', 'month')}</div>
     <p id="ce" class="err"></p><button class="full" onclick="salvarConta()">Salvar dados</button></section>
-    <section><h3>E-mail</h3><p class="meta">Usado para entrar, recuperar a senha e receber notificações.</p>
+    <section><h3>E-mail</h3><p class="meta">Usado para entrar e recuperar a senha.</p>
     ${campo('emailConta', 'E-mail', usuarioAuth.email || '', 'email', 120, 'email')}
     <p id="ee" class="err"></p><button class="full" id="bemail" onclick="alterarEmailConta()">Salvar e-mail</button></section>
     <section><h3>Alterar senha</h3><div class="grid2"><div><label for="s1">Nova senha (mínimo 8 caracteres)</label><input id="s1" type="password" autocomplete="new-password"></div>
@@ -6328,8 +6331,11 @@ pacCadastrar = async function (b) {
 /* ---------- Pacotes enxutos: tipo, individual ou coletivo, pessoas ---------- */
 const PAC_TIPOS = { ele: 'Eleição', cad: 'Cadastro de membros', sen: 'Nova senha', hon: 'Honraria', des: 'Desligamento', rea: 'Reativação', exc: 'Exclusão' };
 let PAC_MODO = '';
-function pacNovo(t) { PAC_NOVO = t; PAC_MODO = ''; desenharPassL(); }
-function pacModo(m) { PAC_MODO = m; desenharPassL(); }
+// Senhas temporárias existem somente na memória desta tela; não são salvas em tabelas nem na planilha de pacotes.
+let PAC_SENHAS = null, PAC_SENHAS_ERROS = [];
+function limparSenhasPacote() { PAC_SENHAS = null; PAC_SENHAS_ERROS = []; }
+function pacNovo(t) { PAC_NOVO = t; PAC_MODO = ''; limparSenhasPacote(); desenharPassL(); }
+function pacModo(m) { PAC_MODO = m; limparSenhasPacote(); desenharPassL(); }
 const botaoPac = (acao, rotulo, on) => `<button class="sm ${on ? '' : 'sec'}" onclick="${acao}">${rotulo}</button>`;
 const pacCaixa = (id, rotulo, acao, opcoes, atual) => `<label for="${id}">${rotulo}</label><select id="${id}" onchange="${acao}"><option value="" disabled ${opcoes[atual] ? '' : 'selected'}>Selecione…</option>${Object.entries(opcoes).map(([v, n]) => `<option value="${v}" ${v === atual ? 'selected' : ''}>${n}</option>`).join('')}</select>`;
 function pacPessoas() {
@@ -6345,6 +6351,11 @@ function pacForm() {
   const modo = pacCaixa('pm', 'Para quem', 'pacModo(this.value)', { um: 'Individual', varios: 'Coletivo' }, PAC_MODO);
   if (!PAC_MODO) return modo;
   if (t === 'cad') return modo + `<div id="pc">${linhaCad()}</div><p class="err" id="pce" style="white-space:pre-line"></p><div class="acts">${PAC_MODO === 'varios' ? `<button class="sm sec" onclick="$('pc').insertAdjacentHTML('beforeend', linhaCad())">+ Outra pessoa</button>` : ''}<button class="sm" onclick="pacCadastrar(this)">Concluir</button></div>`;
+  if (t === 'sen' && PAC_SENHAS !== null) {
+    const linhas = PAC_SENHAS.map((x, i) => `<div class="pr top"><span><b>${esc(x.nome)}</b><br><code style="font-size:1rem;overflow-wrap:anywhere">${esc(x.senha)}</code></span><button class="sm sec" onclick="pacCopiarSenha(${i}, this)">Copiar senha</button></div>`).join('');
+    const falhas = PAC_SENHAS_ERROS.length ? `<p class="err" style="white-space:pre-line">${esc(PAC_SENHAS_ERROS.join('\n'))}</p>` : '';
+    return `<h3>Senhas temporárias geradas</h3><p class="meta">${PAC_SENHAS.length === 1 ? 'A senha abaixo pertence à pessoa selecionada.' : 'Confira a lista antes de compartilhar.'} As senhas serão exigidas no próximo acesso e cada pessoa deverá criar uma senha própria.</p>${linhas || '<p class="meta">Nenhuma senha foi gerada.</p>'}${falhas}<div class="acts">${PAC_SENHAS.length ? `<button class="sm" onclick="pacCopiarSenhas(this)">Copiar ${PAC_SENHAS.length === 1 ? 'credencial' : 'lista'}</button>` : ''}<button class="sm sec" onclick="pacNovo('sen')">Nova geração</button></div><p class="meta">Compartilhe cada credencial diretamente com a pessoa. Não encaminhe a lista em grupos nem a salve em locais compartilhados.</p>`;
+  }
   const hon = t === 'hon' ? `<label for="ph_t">Honraria</label><select id="ph_t">${HON_T.map(h => `<option>${esc(h.nome)}</option>`).join('')}</select><div class="row"><div><label for="ph_n">Título (opcional)</label><input id="ph_n" maxlength="80"></div><div><label for="ph_d">Data</label><input id="ph_d" type="date" value="${hojeIso()}" max="${hojeIso()}"></div></div>` : '';
   const dois = t === 'des' || t === 'exc';
   return modo + pacPessoas() + hon + `<p class="err" id="pde" style="white-space:pre-line"></p><button class="sm" onclick="pacConcluir(this)">${dois ? 'Criar (precisa de 2 aprovações)' : 'Concluir'}</button>`;
@@ -6358,10 +6369,54 @@ desenharPassL = function () {
   $('ct').innerHTML = `<div class="pac"><div class="pac-t"><button class="sm" onclick="pacNovo(PAC_NOVO === '' ? '?' : '')">${PAC_NOVO === '' ? '+ Novo pacote' : 'Fechar'}</button></div>${novo}<section>${lista || '<p class="meta">Nenhum pacote.</p>'}</section></div>`;
   if (PAC_NOVO === 'hon') carregarTipos();
 };
+async function pacCopiarTexto(texto, botao) {
+  const original = botao ? botao.textContent : '';
+  try {
+    let copiado = false;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      try { await navigator.clipboard.writeText(texto); copiado = true; } catch (e) {}
+    }
+    if (!copiado) {
+      const campo = document.createElement('textarea');
+      campo.value = texto; campo.style.position = 'fixed'; campo.style.opacity = '0';
+      document.body.appendChild(campo); campo.select();
+      try { copiado = document.execCommand('copy'); } finally { campo.remove(); }
+    }
+    if (!copiado) throw new Error('O navegador não permitiu copiar automaticamente.');
+    if (botao) { botao.textContent = 'Copiado'; setTimeout(() => { if (botao.isConnected) botao.textContent = original; }, 1800); }
+    else nota('gerr', 'Credencial copiada.', true);
+  } catch (e) { nota('gerr', 'Não consegui copiar automaticamente. Selecione e copie o texto manualmente.'); }
+}
+function pacCopiarSenha(i, b) {
+  const x = PAC_SENHAS && PAC_SENHAS[i];
+  if (x) return pacCopiarTexto(`${x.nome}: ${x.senha}`, b);
+}
+function pacCopiarSenhas(b) {
+  if (!PAC_SENHAS || !PAC_SENHAS.length) return;
+  return pacCopiarTexto(PAC_SENHAS.map(x => `${x.nome}: ${x.senha}`).join('\n'), b);
+}
+
 async function pacConcluir(b) {
   const ids = [...document.querySelectorAll('input.pp:checked, select.pp')].map(x => x.value).filter(Boolean), t = PAC_NOVO;
   if (!ids.length) return nota('pde', 'Escolha ao menos uma pessoa.');
   const nomes = ids.map(nomeP).join(', ');
+  if (t === 'sen') {
+    if (!await confirmar(`Gerar uma nova senha temporária para: ${nomes}? As senhas atuais dessas contas deixarão de funcionar.`)) return;
+    b.disabled = true; b.textContent = 'Gerando…';
+    const credenciais = [], erros = [];
+    for (const id of ids) {
+      try {
+        const r = await servidor({ acao: 'redefinir', id });
+        if (!r.senha) throw new Error('O servidor não devolveu a senha temporária.');
+        credenciais.push({ nome: r.nome || nomeP(id), senha: r.senha });
+      } catch (e) { erros.push(nomeP(id) + ': ' + msg(e)); }
+    }
+    PAC_SENHAS = credenciais; PAC_SENHAS_ERROS = erros;
+    desenharPassL();
+    if (erros.length) nota('gerr', `${credenciais.length} senha(s) gerada(s); ${erros.length} falha(s). Confira a lista exibida.`, credenciais.length > 0);
+    else nota('gerr', `${credenciais.length} senha(s) temporária(s) gerada(s).`, true);
+    return;
+  }
   if (t === 'des' || t === 'exc') {
     b.disabled = true;
     if (!await pacRpc('pacote_criar', { p_nome: PAC_TIPOS[t], p_membros: ids, p_tipo: PAC_TIPOS[t] }, 'pde')) { b.disabled = false; return; }
@@ -6377,8 +6432,7 @@ async function pacConcluir(b) {
           const r = await sb.rpc('conceder_honraria', { p_membro: id, p_tipo: $('ph_t').value, p_titulo: titulo, p_data: $('ph_d').value, p_obs: '' });
           if (r.error) throw r.error;
         } else {
-          const r = await servidor(t === 'sen' ? { acao: 'redefinir', id } : { acao: 'atualizar', id, ativo: true });
-          if (t === 'sen' && !r.emailEnviado) erros.push(nomeP(id) + ': senha trocada, mas o e-mail não saiu.');
+          await servidor({ acao: 'atualizar', id, ativo: true });
         }
       } catch (e) { erros.push(nomeP(id) + ': ' + msg(e)); }
     }
