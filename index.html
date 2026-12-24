@@ -6798,7 +6798,7 @@ function tlMenu(el) {
     const a = botao.dataset.a, v = botao.dataset.v;
     if (a === 'salvar') salvar();
     else if (a === 'abrir') { tlFechar(); abrirCartao(x.id); }
-    else if (a === 'editar') { tlFechar(); editarCartao(x.id); }
+    else if (a === 'editar') { tlFechar(); abrirCartao(x.id); setTimeout(() => [...document.querySelectorAll('#kform .tc-acoes button')].find(b => b.textContent.includes('Membros'))?.click(), 50); }
     else if (a === 'copiar') { tlFechar(); duplicar(x.id); }
     else if (a === 'arq') { tlFechar(); arquivar(x.id, true); }
     else if (a === 'cor') sub(botao, CORES_KANBAN.map(([c, n]) => `<button type="button" data-a="pintar" data-v="${c}" style="${c ? `background:color-mix(in srgb,${c} 62%,#000)` : ''}">${n}</button>`).join(''));
@@ -7628,6 +7628,38 @@ abrirCartao = function (id, col) {
   }, 'sm bad'));
   pe.lastElementChild.style.cssText = 'color:#b91c1c;border-color:#f1b4ae';
 };
+// Título, prioridade e objetivo se editam na própria janela; o formulário antigo saiu do menu.
+const direto = abrirCartao;
+abrirCartao = function (id, col) {
+  direto(id, col);
+  const sec = id && document.querySelector('#kform .tlcard'), x = id && QCAR.find(c => c.id === id);
+  if (!sec || !x || !podeEditArea(areaAtual())) return;
+  [...sec.querySelectorAll('.kdetail-footer button')].filter(b => b.textContent.trim() === 'Editar cartão').forEach(b => b.remove());
+  const h = sec.querySelector('.tc-titulo h3');
+  h.tabIndex = 0; h.title = 'Clique para mudar o título'; h.style.cursor = 'text';
+  h.onclick = () => {
+    const i = tcNo('<input maxlength="120" aria-label="Título do cartão" style="flex:1;margin:0">'); i.value = x.titulo; let fim = false;
+    const sair = salvar => { if (fim) return; fim = true; const v = i.value.trim(); if (salvar && v && v !== x.titulo) return tcGravar(id, { titulo: v }); i.replaceWith(h); };
+    i.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); sair(true); } if (e.key === 'Escape') { e.stopPropagation(); sair(false); } };
+    i.onblur = () => sair(true); h.replaceWith(i); i.focus(); i.select();
+  };
+  h.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); h.click(); } };
+  if (x.tipo === 'anotacoes') return;
+  const selo = sec.querySelector('.kdetail-meta .kprio');
+  if (selo) {
+    const s = tcNo(`<select aria-label="Prioridade" style="width:auto;margin:0">${Object.entries(PRIORIDADES_KANBAN).map(([v, t]) => `<option value="${v}" ${v === prioridadeKanban(x.prioridade) ? 'selected' : ''}>${t}</option>`).join('')}</select>`);
+    s.onchange = () => tcGravar(id, { prioridade: s.value }); selo.replaceWith(s);
+  }
+  let caixa = [...sec.querySelectorAll('.kdetail-description')].find(d => d.previousElementSibling?.textContent.trim() === 'Objetivo');
+  const editar = tcBotao(x.objetivo ? 'Editar objetivo' : '+ Objetivo', () => {
+    const f = tcNo('<div><textarea rows="3" maxlength="1000" aria-label="Objetivo"></textarea><div class="tc-acoes"></div></div>'), t = f.firstChild; t.value = x.objetivo || '';
+    f.lastChild.append(tcBotao('Salvar objetivo', () => tcGravar(id, { objetivo: t.value.trim() || null }), 'tc-azul'), tcBotao('Cancelar edição', () => f.replaceWith(editar)));
+    editar.replaceWith(f); t.focus();
+  }, 'sm sec');
+  editar.style.cssText = 'width:auto;margin:12px 0 0';
+  const antes = caixa || sec.querySelector('.tc-recuo > .tc-sec');
+  if (caixa) caixa.after(editar); else antes?.before(editar);
+};
 // A barra de baixo repetia o menu Ferramentas.
 tlBarra = function () {};
 const kxDesenhar = desenharQuadro;
@@ -8393,6 +8425,7 @@ body:has(.esp) .main{padding-bottom:16px!important}
     const pessoas = [x.responsavel, ...(x.participantes || [])].filter(Boolean);
     const el = cel(`<div ${attrCor('kc', x.cor)} tabindex="0" data-id="${x.id}" data-t="${esc(sa(x.titulo))}">${htmlEtiquetas(x.id)}<b><span class="tlo ${feito ? 'ok' : ''}" ${ed && !feito ? 'role="button" tabindex="0" title="Concluir" aria-label="Concluir tarefa"' : ''}>${feito ? '✓' : ''}</span>${esc(x.titulo)}</b>
       <div class="kpe"><span class="kst ${st[1]}">${kxRotulo(x)}</span>${htmlPrioridade(x.prioridade)}${x.descricao ? '<span title="Tem descrição">≡</span>' : ''}${x.prazo_em ? `<span class="meta ${atrasado ? 'kdeadline-late' : ''}">🕒 ${new Date(x.prazo_em).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}</span>` : ''}${pessoas.length ? `<span class="kav">${pessoas.map(p => `<span title="${esc(nomeResp(p) || r)}">${avatar(nomeResp(p) || '?', 22, FOTOS[p])}</span>`).join('')}</span>` : ''}</div></div>`);
+    if (ed && !x.arquivado_em) el.querySelector('.kpe').after(caixaQuadro(x, noQuadro(C, x)));
     const abrir = () => { if (!x.arquivado_em) abrirCartao(x.id); };
     el.onclick = abrir; el.onkeydown = ev => { if (ev.key === 'Enter' && ev.target === el) abrir(); };
     if (ed) {
@@ -8589,7 +8622,7 @@ body:has(.esp) .main{padding-bottom:16px!important}
     }, null, 'pri'), botao('Cancelar', () => { editar = false; desenhar(); }), botao('Restaurar padrão', () => {
       const p = padrao();
       if (CARS.some(x => x.espiral_etapa != null && (!p.etapas.some(e => e.id === x.espiral_etapa) || x.espiral_volta >= p.voltas.length))) return falha('Há demandas em etapas ou voltas fora do padrão.');
-      rascunho = { ...p, params: D.params, riscos: D.riscos, decisoes: D.decisoes }; desenhar();
+      rascunho = { ...p, params: D.params, riscos: D.riscos, decisoes: D.decisoes, quadroTudo: D.quadroTudo, quadroExc: D.quadroExc }; desenhar();
     }));
     cx.append(barra, tcNo('<h3>Voltas e revisões</h3>'));
     D.voltas.forEach((v, n) => { const d = tcNo(`<div class="esp-ed"><b>Volta ${n + 1}</b></div>`); d.append(campo(v, 'n', 'Nome da volta'), campo(v, 'r', 'Nome da revisão'), campo(v, 'data', 'Data da revisão', 'date'), campo(v, 'itens', 'Checklist da revisão, itens separados por ;')); cx.append(d); });
@@ -8613,6 +8646,61 @@ body:has(.esp) .main{padding-bottom:16px!important}
     cx.append(botao('+ Parâmetro', () => { D.params.push({ n: 'Novo parâmetro', u: '', min: '', max: '', vals: {} }); desenhar(); }));
   }
 
+  // Cartão da espiral só vai para o quadro principal se for marcado. Regra: quadroTudo (padrão) invertido pelas exceções.
+  const noQuadro = (d, x) => !!d?.quadroTudo !== !!d?.quadroExc?.includes(x.id);
+  async function gravaQuadro(mudar) {
+    const area = ARA, q = await sb.from('espiral_config').select('dados').eq('area', area);   // relê para não apagar o que outra pessoa salvou
+    if (q.error) return falha(msg(q.error));
+    const d = q.data?.[0]?.dados || {}; mudar(d);
+    const r = await sb.from('espiral_config').upsert({ area, dados: d });
+    if (r.error) return falha(msg(r.error));
+    await telaArea();
+  }
+  function caixaQuadro(x, marcado, depois) {
+    const l = tcNo('<label class="esp-quadro" style="display:flex;gap:6px;align-items:center;margin:8px 0 0;font-size:.78rem;color:#5f6878;cursor:pointer"><input type="checkbox" style="width:auto;margin:0"><span>Mostrar no quadro principal</span></label>'), i = l.firstChild;
+    i.checked = marcado; l.onclick = l.onkeydown = e => e.stopPropagation();
+    i.onchange = async () => {
+      const quer = i.checked;
+      await gravaQuadro(d => { const exc = (d.quadroExc || []).filter(id => id !== x.id); if (quer !== !!d.quadroTudo) exc.push(x.id); d.quadroExc = exc; });
+      depois?.();
+    };
+    return l;
+  }
+
+  // Quadro principal: carrega a escolha, tira os cartões ocultos e refaz as contagens
+  let VIS = null;
+  const quadroBase = telaQuadro;
+  telaQuadro = async function (chave, a) {
+    VIS = null;
+    if (a.interno === 'gerencia_projetos') {
+      const q = await sb.from('espiral_config').select('dados').eq('area', a.area);
+      if (ABA !== chave) return;
+      if (!q.error) VIS = q.data?.[0]?.dados || {};
+    }
+    return quadroBase(chave, a);
+  };
+  const oculto = x => VIS && x && x.espiral_etapa != null && x.id !== DESTACAR && !noQuadro(VIS, x);
+  const desenharEsp = desenharQuadro;
+  desenharQuadro = function () {
+    desenharEsp();
+    if (!VIS || !QCAR.some(oculto)) return;
+    document.querySelectorAll('#kb .kc[data-id]').forEach(el => { if (oculto(QCAR.find(x => x.id === el.dataset.id))) el.remove(); });
+    document.querySelectorAll('#kb .kcol[data-col]').forEach(col => { const n = col.querySelector('.kh .meta'); if (n) n.textContent = col.querySelectorAll('.kc').length; });
+    const tarefas = QCAR.filter(x => x.tipo !== 'anotacoes' && !oculto(x)), feitas = [...tarefas, ...QARQ.filter(x => x.tipo !== 'anotacoes' && x.status === 'concluida' && !oculto(x))];
+    const ok = feitas.filter(x => x.status === 'concluida').length, pc = feitas.length ? Math.round(ok * 100 / feitas.length) : 0, barra = document.querySelector('#kxh .kprogq');
+    if (barra) { barra.querySelector('b').textContent = pc + '%'; barra.querySelector('i').style.width = pc + '%'; barra.querySelector('.meta').textContent = `${ok} de ${feitas.length} concluídas`; }
+    visao();
+  };
+  // Na janela do cartão da espiral, a mesma opção
+  const janelaEsp = abrirCartao;
+  abrirCartao = function (id, col) {
+    janelaEsp(id, col);
+    const alvo = id && document.querySelector('#kform .tlcard .tc-recuo'), x = id && QCAR.find(c => c.id === id);
+    if (!alvo || !x || x.espiral_etapa == null || !podeEditArea(areaAtual())) return;
+    const d = AVISTA === 'esp' ? C : VIS;
+    if (d) alvo.prepend(caixaQuadro(x, noQuadro(d, x), () => { if (QCAR.some(c => c.id === id)) abrirCartao(id); }));
+  };
+
   window.veEspiral = () => areaAtual()?.interno === 'gerencia_projetos' && podeVerEspacoInterno(areaAtual());   // ver REGRAS DE ACESSO
 
   function desenhar() {
@@ -8632,6 +8720,7 @@ body:has(.esp) .main{padding-bottom:16px!important}
       if (!await confirmar(`Mover ${atrasadas.length} cartão(ões) em aberto para a volta ${volta + 1}?`)) return;
       const r = await sb.from('kanban_cartoes').update({ espiral_volta: volta }).in('id', atrasadas.map(x => x.id)); if (r.error) return falha(msg(r.error)); await telaArea();
     }));
+    if (!editar && podeEditArea(areaAtual())) aviso.append(bt('Mostrar todos no quadro', () => gravaQuadro(d => { d.quadroTudo = true; d.quadroExc = []; })), bt('Ocultar todos do quadro', () => gravaQuadro(d => { d.quadroTudo = false; d.quadroExc = []; })));
     box.append(aviso); ct.append(box);
     if (!editar) {
       l2.append(cel('<span class="esp-sep"></span>'), botao('Espiral', () => { modo = 'espiral'; desenhar(); }, modo === 'espiral'), botao('Etapas em colunas', () => { modo = 'colunas'; desenhar(); }, modo === 'colunas'));
@@ -8665,7 +8754,7 @@ body:has(.esp) .main{padding-bottom:16px!important}
       sb.rpc('diretorio'), sb.from('kanban_etiquetas').select('id,nome,cor').eq('area', area).order('nome')]);
     if (ABA !== chave || AVISTA !== 'esp') return;
     if (c.error || k.error) return falha('Não consegui carregar a espiral.');
-    COLS = c.data || []; CARS = k.data || []; C = (f.data || [])[0]?.dados || padrao();
+    COLS = c.data || []; CARS = k.data || []; const salvo = (f.data || [])[0]?.dados; C = salvo?.etapas ? salvo : { ...padrao(), ...salvo };
     const ids = CARS.map(x => x.id), blocos = [];
     for (let n = 0; n < ids.length; n += 80) blocos.push(sb.from('kanban_cartao_etiquetas').select('cartao_id,etiqueta_id').in('cartao_id', ids.slice(n, n + 80)));
     const ce = (await Promise.all(blocos)).flatMap(r => r.data || []);
