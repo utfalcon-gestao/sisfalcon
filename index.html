@@ -9111,18 +9111,20 @@ function mapaMental(raiz, op) {
     ctx.style.top = Math.max(8, y - ctx.offsetHeight - 24) + 'px';
   }
 
-  // nada vai ao banco sem clicar em Salvar; o rascunho fica só neste navegador
+  // salva sozinho; enquanto não vai ao banco, o rascunho fica neste navegador
   const chave = 'mz-rascunho:' + (op.chave || 'mapa');
   let base = JSON.stringify(dados), recuperado = false;
   try { const x = ed && JSON.parse(localStorage.getItem(chave)); if (x) { dados = x.dados; base = x.base; recuperado = true; } } catch {}
   const pendente = () => JSON.stringify(dados) !== base;
   let relogio = 0;
-  const emUso = () => !!gesto || !!mundo.querySelector('textarea') || !!raiz.querySelector('.mz-renomeia');
+  let ocup = 0;   // ações esperando resposta: trocar os dados agora faria perder o que elas vão gravar
+  const emUso = () => !!gesto || ocup > 0 || !!mundo.querySelector('textarea') || !!raiz.querySelector('.mz-renomeia, dialog[open]');
   function agenda() { clearTimeout(relogio); if (ed) relogio = setTimeout(() => emUso() || gravando ? agenda() : salva(), 3000); }
   function marca(texto) {
     const p = pendente();
-    try { p ? localStorage.setItem(chave, JSON.stringify({ dados, base })) : localStorage.removeItem(chave); } catch { texto ||= 'Sem rascunho: salve antes de sair'; }
-    q('.mz-estado').textContent = texto || (p ? 'Alterações não salvas' : 'Salvo');
+    let semRascunho = false;   // navegador sem espaço ou bloqueado: avisa, mas continua salvando sozinho
+    try { p ? localStorage.setItem(chave, JSON.stringify({ dados, base })) : localStorage.removeItem(chave); } catch { semRascunho = p; }
+    q('.mz-estado').textContent = texto || (semRascunho ? 'Sem rascunho: salve antes de sair' : p ? 'Alterações não salvas' : 'Salvo');
     if (p && !texto) agenda();
     q('[data-a=salva]').disabled = !p;
   }
@@ -9651,6 +9653,7 @@ function mapaMental(raiz, op) {
 
   tela.onkeyup = e => { if (e.key === ' ') espaco = false; };
   tela.addEventListener('focusout', () => { espaco = false; });
+  for (const [k, f] of Object.entries(acoes)) acoes[k] = (...a) => { const r = f(...a); if (!r?.then) return r; ocup++; return r.finally(() => ocup--); };
   atual = dados.mapas[0].id; fixa(); acoes.centro(); desenha(); marca(recuperado ? 'Rascunho recuperado, salvando…' : '');
   if (recuperado) agenda();
   return {
