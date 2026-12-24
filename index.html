@@ -7666,14 +7666,14 @@ desenharQuadro = function () {
     if (!pode.data && !EU.dev) return nota('gerr', 'Só a capitania, a gerência ou a coordenação da área podem compartilhar este quadro.');
     if (!QDIR.length) QDIR = semContaDesenvolvedor((await sb.rpc('diretorio')).data || []);
     const com = new Map(atual.data.map(x => [x.membro_id, !!x.pode_editar]));
-    const d = tcNo(`<dialog class="dlg"><form method="dialog" style="display:grid;gap:10px;padding:20px;width:min(420px,86vw)"><b>Compartilhar ${esc(a.nome || a.area)}</b><span class="meta">Quem for adicionado vê todos os quadros desta área. Escolha se a pessoa só visualiza ou se também pode editar.</span><input type="search" placeholder="Buscar pessoa" aria-label="Buscar pessoa"><div style="display:grid;gap:6px;max-height:320px;overflow:auto;padding-right:4px"></div></form></dialog>`);
+    const d = tcNo(`<dialog class="dlg kxs"><form method="dialog"><b>Compartilhar ${esc(a.nome || a.area)}</b><span class="meta">Quem for adicionado vê todos os quadros desta área. Escolha se a pessoa só visualiza ou se também pode editar.</span><input type="search" placeholder="Buscar pessoa" aria-label="Buscar pessoa"><div class="kxs-l"></div></form></dialog>`);
     const busca = d.querySelector('input'), lista = d.querySelector('div');
     const desenhar = () => {
       const q = sa(busca.value);
       lista.replaceChildren(...QDIR.filter(m => m.ativo !== false && m.id !== EU.id && (a.interno || m.area !== a.area) && sa(m.nome).includes(q))
         .sort((x, y) => com.has(y.id) - com.has(x.id) || x.nome.localeCompare(y.nome, 'pt-BR'))
         .map(m => {
-          const tem = com.has(m.id), l = tcNo(`<span style="display:flex;gap:8px;align-items:center">${avatar(m.nome, 28, FOTOS[m.id])}<span style="margin-right:auto">${esc(m.nome)}</span></span>`);
+          const tem = com.has(m.id), l = tcNo(`<div class="kxs-p${tem ? ' tem' : ''}">${avatar(m.nome, 36, FOTOS[m.id])}<span class="kxs-n">${esc(m.nome)}${tem ? '<small>Tem acesso</small>' : ''}</span></div>`);
           const b = tcBotao(tem ? 'Remover' : 'Adicionar', async () => {
             b.disabled = true;
             const tab = sb.from('kanban_compartilhados');
@@ -7682,13 +7682,13 @@ desenharQuadro = function () {
             if (r.error) { b.disabled = false; return alerta.replaceChildren('Não consegui salvar: ' + msg(r.error)); }
             tem ? com.delete(m.id) : com.set(m.id, editar); desenhar();
           }, tem ? 'sm sec' : 'sm');
-          const sel = tcNo('<select aria-label="Permissão" style="width:auto"><option value="0">Só visualizar</option><option value="1">Pode editar</option></select>');
+          const sel = tcNo('<select aria-label="Permissão"><option value="0">Só visualizar</option><option value="1">Pode editar</option></select>');
           sel.value = com.get(m.id) ? '1' : '0';
           sel.onchange = async () => {
             if (!com.has(m.id)) return;   // ainda não adicionado: vale na hora de adicionar
             sel.disabled = true; alerta.replaceChildren();
             const r = await sb.from('kanban_compartilhados').update({ pode_editar: sel.value === '1' }).eq('area', a.area).eq('membro_id', m.id).select('membro_id');
-            if (r.error || !r.data.length) { sel.value = com.get(m.id) ? '1' : '0'; alerta.replaceChildren('Não consegui mudar a permissão.'); }
+            if (r.error || !r.data.length) { sel.value = com.get(m.id) ? '1' : '0'; alerta.replaceChildren('Não consegui mudar a permissão: ' + (r.error ? r.error.message : 'o banco não autorizou a alteração.')); }
             else com.set(m.id, sel.value === '1');
             sel.disabled = false;
           };
@@ -8117,6 +8117,24 @@ dialog.dlg>form .jx{right:0;top:-4px}
 .sino.perfil-dev{margin-left:8px;border-color:#E8710A}
 .hero .sino{display:inline-block}
 .devf label{display:block;margin:10px 0 4px}.devf select{width:100%}.devf .chk{display:flex;gap:8px;align-items:center}
+</style>
+<style>
+/* Janela de compartilhar */
+dialog.dlg.kxs{width:min(94vw,600px);padding:0;overflow:hidden}
+.kxs form{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;padding:24px}
+.kxs form>b{font-size:1.15rem;padding-right:40px}
+.kxs input[type=search]{margin:0;width:100%}
+.kxs-l{display:grid;grid-template-columns:minmax(0,1fr);align-content:start;height:min(440px,52vh);overflow:hidden auto;border-top:1px solid #8883}
+.kxs-p{display:grid;grid-template-columns:auto minmax(0,1fr) 148px 104px;gap:10px;align-items:center;padding:9px 6px;border-bottom:1px solid #8883}
+.kxs-p.tem{background:#E8710A14}
+.kxs-n small{display:block;opacity:.65;font-size:.75rem}
+.kxs-p select,.kxs-p button{width:100%;margin:0;min-height:38px}
+@media (max-width:520px){
+  .kxs form{padding:16px}
+  .kxs-p{grid-template-columns:auto minmax(0,1fr) minmax(0,1fr)}
+  .kxs-n{grid-column:2/-1}
+  .kxs-p select{grid-column:2}
+}
 </style>
 <script>
 /* ---------- Conta de desenvolvedor: testar o sistema com qualquer perfil ---------- */
