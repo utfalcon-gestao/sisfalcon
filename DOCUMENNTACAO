@@ -1,4 +1,4 @@
-#Documentação do site UTFalcon
+# Documentação do site UTFalcon
 
 Para quem for alterar o site (pessoa ou IA): leia tudo antes e atualize depois de cada mudança.
 Guarde junto do `index.html` e anexe os dois ao pedir ajuda.
@@ -55,9 +55,15 @@ No banco há travas `RESTRICTIVE` de leitura: uma liberação nova só funciona 
 - "Virar cartão" cria na coluna "Mapa mental" e o balão fica ligado ao cartão: "Abrir cartão" edita ali mesmo, "Desvirar" arquiva o cartão. O balão ligado tem o visual do cartão. Tem o mesmo lápis do Trello, com o mesmo menu (inclui "Excluir cartão"; no Miro, o balão sai junto). Excluir o balão (ou o mapa) exclui o cartão do quadro, com confirmação.
 - Ao salvar, junta com o que outra pessoa salvou. Os mapas de cada área ficam em um registro (`mapa_mental`).
 
+**Ferramentas do Miro.**
+- "Exportar imagem" baixa o mapa aberto inteiro em PNG, gerado no navegador (não usa o Supabase). Quem só visualiza também pode.
+- Texto na seta: clicar na seta → "Texto" (ou duplo clique). Até 40 caracteres, guardado no próprio mapa.
+- "Selecionar vários" (S): tocar marca e desmarca; arrastar no vazio cerca os itens. No celular, dois dedos movem a tela.
+- Borracha (E): apaga o risco de caneta inteiro em que passar. Não apaga balões nem itens travados; "Desfazer" traz de volta.
+
 **Cartões do Miro no quadro principal.** Como na espiral: não aparecem, a menos que sejam marcados ("Mostrar no quadro principal", no balão ou na janela). Menu ⋯ do Miro: mostrar ou ocultar todos. "+ Cartão do quadro" traz um já existente, que continua visível no quadro. Oculto e sem responsável não conta nos painéis. A escolha fica em `mapa_mental` (`quadroTudo`, `quadroExc`, `cartoes`).
 
-**Ordem das abas.** Padrão: Trello, Miro, Espiral (quem tem), Acessos e Ferramentas (capitania). Acessos e Ferramentas ficam sempre no fim e não são arrastadas. Segurar uma aba do cabeçalho por 0,75 s e arrastar. Só coordenadores, gerentes e capitães (e vice) podem; membros e conselheiros veem a ordem padrão. Cada pessoa tem a sua, guardada no navegador (não vai para o Supabase, então não acompanha para outro aparelho). Na conta de desenvolvedor, cada perfil testado guarda a sua.
+**Ordem das abas.** Fixa para todos: Trello, Miro, Espiral (quem tem), Acessos e Ferramentas (capitania). Não dá para arrastar nem reordenar.
 
 **Grupos e colunas.** No fim do quadro há "+ Adicionar grupo" e "+ Adicionar coluna". Grupo precisa de pelo menos uma coluna (marcar existentes ou criar uma). Na coluna, o grupo é escolhido entre os que já existem (não há texto livre). Colunas do mesmo grupo ficam lado a lado. Criar abre no próprio quadro (janela no celular); editar abre em janela pequena.
 
@@ -91,6 +97,7 @@ Os registros antigos seguem guardados no banco; apagar só a pedido.
 - [ ] `mapa_mental.sql`: liberar as demais áreas com as mesmas regras de acesso (ainda não conferido).
 - [ ] Permissões do Supabase conforme os níveis de acesso.
 - [ ] Funções do banco aceitam o Desenvolvedor.
+- [ ] Miro em celular de verdade: exportar imagem, selecionar vários, borracha e texto na seta.
 
 ## 6. Futuras implementações (ideias, não aprovadas)
 - Compartilhar um quadro só, em vez da área inteira.
