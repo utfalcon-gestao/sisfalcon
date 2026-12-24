@@ -8342,6 +8342,14 @@ body:has(.esp) .main{padding-bottom:16px!important}
 .esp-c{background:#fff;border:1px solid #dde1e8;border-radius:12px;padding:14px;min-width:0}
 .esp-c>svg{display:block;width:100%;height:100%;min-height:320px}
 .esp-c>svg text{font-size:15px;fill:#172033}.esp-c>svg g,.esp-c>svg text{cursor:pointer}
+.esp-des{display:flex;flex-direction:column}.esp-des>svg{flex:1 0 320px;height:auto}
+.esp-leg{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 14px;padding-top:8px;font-size:.76rem;color:#5f6878}
+.esp-leg span{display:inline-flex;align-items:center;gap:5px}
+.esp-leg i{box-sizing:border-box;width:11px;height:11px;border-radius:50%;background:#111827;border:2px solid #111827;font:700 9px/1 sans-serif;font-style:normal;color:#172033}
+.esp-leg i.volta{width:16px;height:4px;border:0;border-radius:2px;background:#E8710A}
+.esp-leg i.rev{background:#fff}.esp-leg i.feito{background:#2fb67c}
+.esp-leg i.num{display:inline-flex;align-items:center;justify-content:center;width:13px;height:13px;border:0;background:#E8710A}
+.esp-leg i.mud{width:13px;height:13px;background:none;border:2px dashed #b3261e}
 .esp-lado{background:#eceef2;border-color:transparent}
 .esp-abas{display:flex;flex-wrap:wrap;gap:2px;border-bottom:1px solid #dde1e8;margin:-6px 0 12px}
 .esp .esp-abas button{width:auto;margin:0;padding:8px 4px;flex:1 0 auto;min-height:36px;background:none;border:0;border-bottom:3px solid transparent;border-radius:0;color:#5f6878;font-weight:600;font-size:.8rem;white-space:nowrap}
@@ -8612,17 +8620,21 @@ body:has(.esp) .main{padding-bottom:16px!important}
     cx.append(f);
   }
 
+  const LEGENDA = '<div class="esp-leg">' + [['volta', 'Volta escolhida'], ['exec', 'Executa'], ['rev', 'Revisa'], ['feito', 'Cartões concluídos'], ['num', 'Cartões em aberto'], ['mud', 'Algo mudou: rever']]
+    .map(([c, t]) => `<span><i class="${c}">${c === 'num' ? '1' : ''}</i>${t}</span>`).join('') + '</div>';
+
   // Uma linha contínua, de fora (volta 1) para o centro (solução)
   function desenho() {
     const N = C.etapas.length, T = N * C.voltas.length, R = t => 215 - t * 180 / T;
     const xy = (t, r = R(t)) => { const a = (t % N) * 2 * Math.PI / N; return [r * Math.sin(a), -r * Math.cos(a)]; };
-    let h = '', linha = '';
-    for (let t = 0; t <= T - .9; t += .1) linha += (linha ? 'L' : 'M') + xy(t).map(n => n.toFixed(1)).join(' ');
+    let h = '';
+    const trecho = (de, ate) => { let d = ''; for (let i = Math.round(de * 10); i <= Math.round(ate * 10); i++) d += (d ? 'L' : 'M') + xy(i / 10).map(n => n.toFixed(1)).join(' '); return d; };
+    const linha = trecho(0, T - .9), atualV = trecho(volta * N, Math.min((volta + 1) * N, T - .9));
     C.etapas.forEach((e, k) => {
       const [x, y] = xy(k, 232), [tx, ty] = xy(k, 248), lado = tx > 40 ? 'start' : tx < -40 ? 'end' : 'middle';
       h += `<line x1="0" y1="0" x2="${x}" y2="${y}" stroke="${k === sel ? '#E8710A' : '#dde1e8'}"/><text data-e="${k}" x="${tx}" y="${ty + (ty > 60 ? 8 : 0)}" text-anchor="${lado}" style="${k === sel ? 'fill:#B85408;font-weight:700' : ''}">${esc(e.n)}</text>`;
     });
-    h += `<path d="${linha}" fill="none" stroke="#111827" stroke-width="3"/><circle r="6" fill="#E8710A"/>`;
+    h += `<path d="${linha}" fill="none" stroke="#c3c8d2" stroke-width="3"/><path d="${atualV}" fill="none" stroke="#E8710A" stroke-width="4.5" stroke-linecap="round"/><circle r="6" fill="#E8710A"/>`;
     for (let t = 0; t < T; t++) {
       const k = t % N, v = Math.floor(t / N), e = C.etapas[k], l = dem(e.id, v), abertas = l.filter(c => c.status !== 'concluida').length, [x, y] = xy(t);
       h += `<g data-e="${k}" data-v="${v}"><title>${esc(e.n)}, volta ${v + 1}</title>${marcado(e.id + '-' + v) ? `<circle cx="${x}" cy="${y}" r="10" fill="none" stroke="#b3261e" stroke-width="2" stroke-dasharray="3"/>` : ''}<circle cx="${x}" cy="${y}" r="11" fill="transparent"/>${k === sel && v === volta ? `<circle cx="${x}" cy="${y}" r="11" fill="none" stroke="#E8710A" stroke-width="3"/>` : ''}<circle cx="${x}" cy="${y}" r="6.5" stroke="#111827" stroke-width="2" fill="${l.length && !abertas ? '#2fb67c' : C.revisa[e.id + '-' + v] ? '#fff' : '#111827'}"/>${abertas ? `<circle cx="${x + 9}" cy="${y - 9}" r="7" fill="#E8710A"/><text x="${x + 9}" y="${y - 6}" text-anchor="middle" style="font-size:9px;font-weight:700">${abertas}</text>` : ''}</g>`;
@@ -8813,7 +8825,7 @@ body:has(.esp) .main{padding-bottom:16px!important}
     }
     if (modo === 'colunas' && !editar) colunas(box);
     else {
-      const g = cel(`<div class="esp-g"><div class="esp-c">${desenho()}</div><div class="esp-c esp-lado"></div></div>`);
+      const g = cel(`<div class="esp-g"><div class="esp-c esp-des">${desenho()}${LEGENDA}</div><div class="esp-c esp-lado"></div></div>`);
       g.querySelector('svg').onclick = ev => { const n = ev.target.closest('[data-e]'); if (!n) return; sel = +n.dataset.e; if (n.dataset.v) volta = +n.dataset.v; if (!editar) aba = 'etapa'; desenhar(); };
       box.append(g);
       // Recorta o desenho no conteúdo, para ele e os nomes ficarem o maior possível
