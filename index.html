@@ -3504,7 +3504,7 @@ async function abrirMinha(id, codigo) {
 /* ---------- Quadro da área (estilo Trello) ---------- */
 let AVISTA = 'quadro', QCOL = [], QCAR = [], QMEM = [], QETQ = [], QCAR_ETQ = [], QF = null;
 const abasAreaBase = () => `<div class="acts" style="margin:0 0 14px"><button class="sm ${AVISTA === 'quadro' ? '' : 'sec'}" onclick="setVista('quadro')">Trello</button>${COMP.includes(ARA) ? '' : `<button class="sm ${AVISTA === 'pasta' ? '' : 'sec'}" onclick="setVista('pasta')">Acessos</button>`}${areaAtual()?.interno === 'capitania' && ehCapitania(EU) ? `<button class="sm ${AVISTA === 'ferr' ? '' : 'sec'}" onclick="setVista('ferr')">Ferramentas</button>` : ''}${veEspiral() ? `<button class="sm ${AVISTA === 'esp' ? '' : 'sec'}" onclick="setVista('esp')">Espiral</button>` : ''}${veMapa() ? `<button class="sm ${AVISTA === 'mapa' ? '' : 'sec'}" onclick="setVista('mapa')">Miro</button>` : ''}</div>`;
-const abasArea = () => ehConv(areaAtual()) ? '<p class="meta" style="margin:0 0 14px">Você vê neste quadro apenas as tarefas atribuídas a você. Abra o cartão para iniciar a tarefa e pedir a conclusão.</p>' : abasAreaBase();
+const abasArea = () => ehConv(areaAtual()) ? '<p class="meta" style="margin:0 0 14px">Você vê neste quadro apenas as tarefas atribuídas a você. Abra o cartão para iniciar a tarefa e pedir a conclusão.</p>' : ordenarAbas(abasAreaBase());
 function setVista(v) { AVISTA = v; telaArea(); }
 const nomeResp = id => (QMEM.find(m => m.id === id) || {}).nome || '';
 const porPos = (a, b) => a.pos - b.pos;
@@ -9661,6 +9661,52 @@ function devPerfil() {
   };
   d.onclose = () => d.remove(); document.body.append(d); ajustar(); d.showModal();
 }
+</script>
+<script>
+/* Ordem das abas do cabeçalho: segurar 1,5 s e arrastar. Fica só neste navegador (não ocupa o Supabase). */
+const chaveAbas = () => 'ordem-abas:' + (EU?.id || '');
+function ordenarAbas(html) {
+  let ordem = [];
+  try { ordem = JSON.parse(localStorage.getItem(chaveAbas())) || []; } catch {}
+  if (!ordem.length) return html;
+  const d = document.createElement('div'); d.innerHTML = html;
+  const cx = d.firstElementChild, pos = b => { const i = ordem.indexOf(b.getAttribute('onclick')); return i < 0 ? 99 : i; };
+  cx.append(...[...cx.children].sort((a, b) => pos(a) - pos(b)));
+  return d.innerHTML;
+}
+(() => {
+  const ABA_SEL = 'button[onclick^="setVista("]';
+  let alvo = null, relogio = 0, solto = false, x0 = 0, y0 = 0, engolir = false;
+  const fim = () => {
+    clearTimeout(relogio);
+    if (solto) {
+      const ordem = [...alvo.parentElement.children].map(b => b.getAttribute('onclick'));
+      try { localStorage.setItem(chaveAbas(), JSON.stringify(ordem)); } catch {}
+      Object.assign(alvo.style, { cursor: '', opacity: '', transform: '' });
+      engolir = true; setTimeout(() => { engolir = false; }, 50);   // soltar não troca de aba
+    }
+    alvo = null; solto = false;
+  };
+  addEventListener('pointerdown', e => {
+    const b = e.target.closest?.(ABA_SEL); if (!b || e.button) return;
+    fim(); alvo = b; x0 = e.clientX; y0 = e.clientY;
+    relogio = setTimeout(() => { solto = true; Object.assign(b.style, { cursor: 'grabbing', opacity: '.65', transform: 'scale(1.08)' }); }, 1500);
+  }, true);
+  addEventListener('pointermove', e => {
+    if (!alvo) return;
+    if (!solto) { if (Math.hypot(e.clientX - x0, e.clientY - y0) > 8) fim(); return; }
+    const outro = document.elementFromPoint(e.clientX, e.clientY)?.closest(ABA_SEL);
+    if (!outro || outro === alvo || outro.parentElement !== alvo.parentElement) return;
+    const r = outro.getBoundingClientRect();
+    outro[e.clientX > r.left + r.width / 2 ? 'after' : 'before'](alvo);
+  }, true);
+  addEventListener('pointerup', fim, true);
+  addEventListener('pointercancel', fim, true);
+  addEventListener('click', e => { if (engolir) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+  addEventListener('touchmove', e => { if (solto) e.preventDefault(); }, { passive: false });
+  addEventListener('contextmenu', e => { if (e.target.closest?.(ABA_SEL)) e.preventDefault(); }, true);
+  document.head.insertAdjacentHTML('beforeend', `<style>${ABA_SEL}{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}</style>`);
+})();
 </script>
 </body>
 </html>
