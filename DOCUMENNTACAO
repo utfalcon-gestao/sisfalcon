@@ -29,9 +29,15 @@ No banco há travas `RESTRICTIVE` de leitura: uma liberação nova só funciona 
 - Demanda é um cartão com `espiral_etapa` e `espiral_volta`. Sem coluna no quadro, a coluna "Espiral" é criada.
 - "Tirar" remove da espiral, sem apagar o cartão.
 - Personalizar: etapas (2 a 20), voltas (1 a 8), executa/revisa, dependências, parâmetros com limites e checklist de revisão.
-- Abas: Etapa, Parâmetros, Revisão, Riscos e Decisões (as duas últimas são opcionais).
-- Aprovar revisão avisa as pendências, mas permite aprovar.
+- Mesmo desenho do quadro. Duas visões: "Espiral" e "Etapas em colunas" (arrastar muda a etapa; no celular, sem arrastar).
+- Cartões abrem a mesma janela do quadro, sem sair da espiral. Dá para criar ou trazer um cartão que já existe.
+- Abas: Etapa, Plano, Parâmetros, Riscos, Decisões e Revisão (Plano, Riscos e Decisões são opcionais).
+- Plano da volta: objetivos, restrições, alternativas e plano da próxima volta.
+- Risco = chance × gravidade (1 a 9; 6 ou mais é alto). Pode virar cartão.
+- Revisão: aprovar, aprovar com ressalvas ou refazer a volta (limpa o checklist e guarda o motivo). Avisa as pendências, mas permite aprovar.
+- Cartões em aberto da volta anterior podem ser trazidos para a atual.
 - Configuração, valores, riscos e decisões ficam em um só registro (`espiral_config`): com duas pessoas editando, vale o último salvamento.
+- Base: modelo espiral de Boehm (objetivos, alternativas, riscos, compromisso a cada volta).
 
 ## 3. Desligado (não religar sem pedir)
 
@@ -50,7 +56,7 @@ Os registros antigos seguem guardados no banco; apagar só a pedido.
 
 ## 5. Falta testar ou revisar
 - [ ] "Pode editar": criar, editar e mover cartão (mover usa função do banco).
-- [ ] Espiral: demanda, concluir, parâmetro, risco, decisão, aprovar revisão e recarregar.
+- [ ] Espiral no Supabase real (testada só com dados fictícios): cartão, arrastar, trazer pendentes, plano, parâmetro, risco, decisão, revisão e recarregar.
 - [ ] Permissões do Supabase conforme os níveis de acesso.
 - [ ] Funções do banco aceitam o Desenvolvedor.
 
