@@ -3504,7 +3504,7 @@ async function abrirMinha(id, codigo) {
 /* ---------- Quadro da área (estilo Trello) ---------- */
 let AVISTA = 'quadro', QCOL = [], QCAR = [], QMEM = [], QETQ = [], QCAR_ETQ = [], QF = null;
 const abasAreaBase = () => `<div class="acts" style="margin:0 0 14px"><button class="sm ${AVISTA === 'quadro' ? '' : 'sec'}" onclick="setVista('quadro')">Trello</button>${veMapa() ? `<button class="sm ${AVISTA === 'mapa' ? '' : 'sec'}" onclick="setVista('mapa')">Miro</button>` : ''}${veEspiral() ? `<button class="sm ${AVISTA === 'esp' ? '' : 'sec'}" onclick="setVista('esp')">Espiral</button>` : ''}${COMP.includes(ARA) ? '' : `<button class="sm ${AVISTA === 'pasta' ? '' : 'sec'}" onclick="setVista('pasta')">Acessos</button>`}${areaAtual()?.interno === 'capitania' && ehCapitania(EU) ? `<button class="sm ${AVISTA === 'ferr' ? '' : 'sec'}" onclick="setVista('ferr')">Ferramentas</button>` : ''}</div>`;
-const abasArea = () => ehConv(areaAtual()) ? '<p class="meta" style="margin:0 0 14px">Você vê neste quadro apenas as tarefas atribuídas a você. Abra o cartão para iniciar a tarefa e pedir a conclusão.</p>' : ordenarAbas(abasAreaBase());
+const abasArea = () => ehConv(areaAtual()) ? '<p class="meta" style="margin:0 0 14px">Você vê neste quadro apenas as tarefas atribuídas a você. Abra o cartão para iniciar a tarefa e pedir a conclusão.</p>' : abasAreaBase();
 function setVista(v) { AVISTA = v; telaArea(); }
 const nomeResp = id => (QMEM.find(m => m.id === id) || {}).nome || '';
 const porPos = (a, b) => a.pos - b.pos;
@@ -8988,6 +8988,7 @@ html:has(.mz){scrollbar-gutter:auto}
 .mz-laco{position:absolute;border:1px solid #E8710A;background:#E8710A14}
 @media(max-width:640px){.mz-ferr{top:auto;bottom:62px;transform:none;right:10px;flex-direction:row;flex-wrap:wrap}}
 @media(prefers-reduced-motion:reduce){.mz-mundo.suave{transition:none}}
+@media(min-width:641px) and (max-height:700px){.mz-quadro .mz-ferr button{min-height:30px;padding-block:2px}}
 .mz .mz-quadro{background:#f2f2f2}
 .mz-palco{background-image:linear-gradient(#e4e4e4 1px,transparent 1px),linear-gradient(90deg,#e4e4e4 1px,transparent 1px)}
 .mz button svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;vertical-align:middle}
@@ -8997,7 +8998,7 @@ html:has(.mz){scrollbar-gutter:auto}
 .mz .mz-mais:hover{width:26px;height:26px}.mz .mz-mais:hover::after{content:attr(data-seta)}
 .mz-fantasma{opacity:.4;pointer-events:none}
 .mz-guia{position:absolute;background:#E8710A;opacity:.7;pointer-events:none}
-.mz-corta{position:absolute;transform:translate(-50%,-50%);z-index:2}.mz .mz-corta{min-height:28px;border:1px solid #d1d5db;background:#fff;box-shadow:0 2px 8px #17203324}
+.mz-corta{position:absolute;transform:translate(-50%,calc(-100% - 12px));z-index:2;display:flex;gap:4px;white-space:nowrap}.mz .mz-corta button{min-height:32px;border:1px solid #d1d5db;background:#fff;box-shadow:0 2px 8px #17203324}
 .mz dialog{border:1px solid #dde1e8;border-radius:12px;padding:16px;font:500 .9rem Inter,sans-serif}.mz dialog::backdrop{background:#0006}
 .mz dialog button{font:600 .84rem Inter,sans-serif;padding:8px 14px;border:1px solid #d1d5db;border-radius:8px;background:#fff;cursor:pointer}.mz dialog button[value=s]{background:#B85408;color:#fff;border-color:#B85408}
 /* ===== Cabeçalhos no padrão do quadro (quadro, espiral e mapa) ===== */
@@ -9025,9 +9026,9 @@ function mapaMental(raiz, op) {
   const bt = (a, t, v = '', dica = '') => `<button data-a="${a}" data-v="${v}" title="${dica}">${t}</button>`;
   raiz.innerHTML = `<div class="mz" tabindex="0"><div id="kxh"><div class="kxl1">${op.abas || ''}<div class="kxdir"><span class="meta mz-estado" role="status"></span> <button class="comp sm" data-a="salva" title="Ctrl+S">Salvar</button>${ed && op.todos ? '<button class="comp sm sec" data-a="menuQ" aria-label="Menu do Miro">⋯</button>' : ''}</div></div>
     <div class="kxl2"><span class="mz-mapas"></span>
-      <button class="sm sec" data-a="novoMapa">+ Mapa</button>${ed && op.soltos ? '<button class="sm sec" data-a="traz">+ Cartão do quadro</button>' : ''}<span class="mz-sep"></span><button class="sm sec" data-a="organiza">Organizar</button><button class="sm sec" data-a="apagaMapa">Excluir mapa</button><input type="search" class="mz-nome" placeholder="Buscar balões" aria-label="Buscar balões" title="Enter vai para o próximo"></div></div><div class="mz-quadro"><div class="mz-palco"><div class="mz-mundo"></div></div>
-    <div class="mz-flut mz-ferr">${bt('modo',ico('M5 3l14 8-6 2-3 6z'),'sel','Selecionar (V)')}${bt('modo',ico('M12 2v20M2 12h20M9 5l3-3 3 3M9 19l3 3 3-3M5 9l-3 3 3 3M19 9l3 3-3 3'),'mao','Mover tela (H ou espaço)')}
-      ${Object.entries(FORMAS).map(([k, f]) => bt('modo', ico({ b: 'M8 6h8a6 6 0 010 12H8A6 6 0 018 6z', r: 'M4 6h16v12H4z', e: 'M12 5a9 7 0 100 14 9 7 0 100-14', n: 'M4 4h16v10l-6 6H4zM14 20v-6h6', t: 'M5 7V5h14v2M12 5v14M9 19h6' }[k]), 'add:' + k, f[0])).join('')}${bt('modo',ico('M4 20l1-5L16 4l4 4L9 19z'),'caneta','Caneta (P)')}
+      <button class="sm sec" data-a="novoMapa">+ Mapa</button>${ed && op.soltos ? '<button class="sm sec" data-a="traz">+ Cartão do quadro</button>' : ''}<span class="mz-sep"></span><button class="sm sec" data-a="organiza">Organizar</button><button class="sm sec" data-a="exporta">Exportar imagem</button><button class="sm sec" data-a="apagaMapa">Excluir mapa</button><input type="search" class="mz-nome" placeholder="Buscar balões" aria-label="Buscar balões" title="Enter vai para o próximo"></div></div><div class="mz-quadro"><div class="mz-palco"><div class="mz-mundo"></div></div>
+    <div class="mz-flut mz-ferr">${bt('modo',ico('M5 3l14 8-6 2-3 6z'),'sel','Selecionar (V)')}${bt('modo',ico('M4 8V4h4M11 4h2M16 4h4v4M20 11v2M20 16v4h-4M13 20h-2M8 20H4v-4M4 13v-2'),'area','Selecionar vários (S)')}${bt('modo',ico('M12 2v20M2 12h20M9 5l3-3 3 3M9 19l3 3 3-3M5 9l-3 3 3 3M19 9l3 3-3 3'),'mao','Mover tela (H ou espaço)')}
+      ${Object.entries(FORMAS).map(([k, f]) => bt('modo', ico({ b: 'M8 6h8a6 6 0 010 12H8A6 6 0 018 6z', r: 'M4 6h16v12H4z', e: 'M12 5a9 7 0 100 14 9 7 0 100-14', n: 'M4 4h16v10l-6 6H4zM14 20v-6h6', t: 'M5 7V5h14v2M12 5v14M9 19h6' }[k]), 'add:' + k, f[0])).join('')}${bt('modo',ico('M4 20l1-5L16 4l4 4L9 19z'),'caneta','Caneta (P)')}${bt('modo',ico('M20 20H9l-5-5a2 2 0 010-3l8-8a2 2 0 013 0l5 5a2 2 0 010 3l-8 8M8 9l7 7'),'borracha','Borracha (E)')}
       ${bt('desfaz',ico('M9 7L4 12l5 5M4 12h10a6 6 0 016 6'),'','Desfazer (Ctrl+Z)')}${bt('refaz',ico('M15 7l5 5-5 5M20 12H10a6 6 0 00-6 6'),'','Refazer (Ctrl+Shift+Z)')}</div>
     <div class="mz-flut mz-ctx" hidden>${CORES.map((c, i) => `<button class="mz-cor" data-a="cor" data-v="${i}" style="background:${c[0]};border:2px solid ${c[1]}" aria-label="Cor ${i + 1}"></button>`).join('')}
       <select class="mz-forma" aria-label="Converter para">${Object.entries(FORMAS).map(([k, f]) => `<option value="${k}">${f[0]}</option>`).join('')}</select>
@@ -9153,7 +9154,8 @@ function mapaMental(raiz, op) {
     sel = new Set([...sel].filter(no));
     const setas = m.lig.map(l => {
       const a = no(l.de), b = no(l.para); if (!a || !b) return '';
-      return `<path d="${curva(a, b)}" fill="none" stroke="${corte?.id === l.id ? '#E8710A' : '#8993a4'}" stroke-width="2" marker-end="url(#mzs)"/><path data-lig="${l.id}" d="${curva(a, b)}" fill="none" stroke="transparent" stroke-width="14" style="pointer-events:stroke"/>`;
+      const [tx, ty] = meioSeta(curva(a, b)), rotulo = l.t ? `<text data-lig="${l.id}" x="${tx}" y="${ty}" text-anchor="middle" dominant-baseline="central" font-size="12" font-weight="600" fill="${corte?.id === l.id ? '#B85408' : '#3b4559'}" stroke="#f2f2f2" stroke-width="5" stroke-linejoin="round" paint-order="stroke" style="cursor:pointer;user-select:none">${esc(l.t)}</text>` : '';
+      return `<path d="${curva(a, b)}" fill="none" stroke="${corte?.id === l.id ? '#E8710A' : '#8993a4'}" stroke-width="2" marker-end="url(#mzs)"/><path data-lig="${l.id}" d="${curva(a, b)}" fill="none" stroke="transparent" stroke-width="14" style="pointer-events:stroke"/>${rotulo}`;
     }).join('');
     mundo.innerHTML = `<svg><defs><marker id="mzs" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="#8993a4"/></marker></defs>${setas}</svg>`;
     m.nos.forEach(n => {
@@ -9173,7 +9175,7 @@ function mapaMental(raiz, op) {
       if (/^https?:\/\//i.test(n.u || '')) { const l = document.createElement('a'); l.className = 'mz-link'; l.href = n.u; l.target = '_blank'; l.rel = 'noopener'; l.title = n.u; l.textContent = '🔗'; d.append(l); }
       mundo.append(d);
     });
-    if (corte && ed) mundo.insertAdjacentHTML('beforeend', `<button class="mz-corta" data-a="corta" style="left:${corte.x}px;top:${corte.y}px">Apagar seta</button>`);
+    if (corte && ed) mundo.insertAdjacentHTML('beforeend', `<div class="mz-corta" style="left:${corte.x}px;top:${corte.y}px"><button data-a="textoSeta">Texto</button><button data-a="corta">Apagar seta</button></div>`);
     (gesto?.guias || []).forEach(([v, t]) => mundo.insertAdjacentHTML('beforeend', `<div class="mz-guia" style="${v ? `left:${t}px;top:-4000px;width:1px;height:8000px` : `top:${t}px;left:-4000px;height:1px;width:8000px`}"></div>`));
     const um = sel.size === 1 && escolhidos()[0];
     if (ed && um && um.f !== 'd') {
@@ -9191,7 +9193,7 @@ function mapaMental(raiz, op) {
       if (a === 'cartao') b.textContent = typeof um?.card === 'string' ? 'Abrir cartão' : 'Virar cartão';
       if (a === 'desvira') b.hidden = !um?.card;
       if (a === 'modo' || a === 'ligar') b.setAttribute('aria-pressed', modo === (b.dataset.v || a));
-      b.disabled = (!ed && !['menos', 'mais', 'centro'].includes(a))
+      b.disabled = (!ed && !['menos', 'mais', 'centro', 'exporta'].includes(a))
         || (['ligar', 'cartao', 'desvira'].includes(a) && !(um && um.f !== 'd'))
         || (['duplica', 'apaga', 'frente', 'tras', 'cor'].includes(a) && !sel.size)
         || (a === 'cartao' && um?.card === 1) || (a === 'desfaz' && !passado.length) || (a === 'refaz' && !futuro.length)
@@ -9199,6 +9201,80 @@ function mapaMental(raiz, op) {
     });
     camera();
     q('[data-a=salva]').disabled = !pendente(); q('[data-a=salva]').hidden = !ed;
+  }
+
+  const meioSeta = d => { const [x1, y1, a, b, c, e, x2, y2] = d.match(/-?[\d.]+/g).map(Number); return [(x1 + 3 * a + 3 * c + x2) / 8, (y1 + 3 * b + 3 * e + y2) / 8]; };
+  // Desenha o mapa inteiro (não só o que está na tela) e baixa em PNG. Não passa pelo Supabase.
+  async function exporta() {
+    const m = mapa(); if (!m.nos.length) { q('.mz-estado').textContent = 'O mapa está vazio'; return; }
+    await document.fonts?.ready;
+    const M = 40, x0 = Math.min(...m.nos.map(n => n.x)) - M, y0 = Math.min(...m.nos.map(n => n.y)) - M;
+    const W = Math.max(...m.nos.map(n => n.x + tam(n)[0])) + M - x0, H = Math.max(...m.nos.map(n => n.y + tam(n)[1])) + M - y0;
+    const k = Math.min(2, 4096 / W, 4096 / H), tela = document.createElement('canvas'), g = tela.getContext('2d');
+    tela.width = Math.ceil(W * k); tela.height = Math.ceil(H * k);
+    g.scale(k, k); g.fillStyle = '#fff'; g.fillRect(0, 0, W, H); g.translate(-x0, -y0); g.lineJoin = g.lineCap = 'round';
+    const fonte = (s, p) => g.font = `${p} ${s}px Inter, system-ui, sans-serif`;
+    const linhas = (texto, larg, max) => {
+      const l = [];
+      for (const par of String(texto).split('\n')) {
+        let atual = '';
+        for (let pal of par.split(/\s+/)) {
+          const junto = atual ? atual + ' ' + pal : pal;
+          if (g.measureText(junto).width <= larg) { atual = junto; continue; }
+          if (atual) l.push(atual);
+          while (pal.length > 1 && g.measureText(pal).width > larg) {
+            let i = pal.length - 1; while (i > 1 && g.measureText(pal.slice(0, i)).width > larg) i--;
+            l.push(pal.slice(0, i)); pal = pal.slice(i);
+          }
+          atual = pal;
+        }
+        l.push(atual);
+      }
+      if (l.length > max) { l.length = max; l[max - 1] = l[max - 1].replace(/.$/, '…'); }
+      return l;
+    };
+    const caixa = (x, y, w, h, r, fundo, borda) => { g.beginPath(); g.roundRect(x, y, w, h, r); g.fillStyle = fundo; g.fill(); if (borda) { g.strokeStyle = borda; g.lineWidth = 1; g.stroke(); } };
+    const rotulos = [];
+    m.lig.forEach(l => {
+      const a = no(l.de), b = no(l.para); if (!a || !b) return;
+      const d = curva(a, b), [x1, y1, , , cx, cy, x2, y2] = d.match(/-?[\d.]+/g).map(Number);
+      g.strokeStyle = g.fillStyle = '#8993a4'; g.lineWidth = 2; g.stroke(new Path2D(d));
+      g.save(); g.translate(x2, y2); g.rotate(Math.atan2(y2 - cy || (x2 === cx ? y2 - y1 : 0), x2 - cx || (y2 === cy ? x2 - x1 : 0)));
+      g.beginPath(); g.moveTo(1.6, 0); g.lineTo(-14.4, -8); g.lineTo(-14.4, 8); g.fill(); g.restore();
+      if (l.t) rotulos.push([l.t, ...meioSeta(d)]);
+    });
+    m.nos.forEach(n => {
+      const [w, h] = tam(n), c = CORES[n.c || 0], s = n.s || 14;
+      if (n.f === 'd') { g.save(); g.translate(n.x, n.y); g.strokeStyle = n.c ? c[1] : '#172033'; g.lineWidth = 4; g.stroke(new Path2D(suaviza(pares(n.p)))); g.restore(); return; }
+      const x = info(n);
+      g.textBaseline = 'middle';
+      if (x) {
+        caixa(n.x, n.y, w, h, 8, '#fff', '#dde1e8');
+        if (x.cor) { g.save(); g.clip(); g.globalAlpha = .18; g.fillStyle = x.cor; g.fillRect(n.x, n.y, w, h); g.globalAlpha = 1; g.fillRect(n.x, n.y, 4, h); g.restore(); }
+        fonte(s, x.cor ? 700 : 500); g.fillStyle = '#172033'; g.textAlign = 'left';
+        const t = linhas((x.feito ? '✓ ' : '') + x.titulo, w - 20, 2), alt = s * 1.25, resumo = document.createElement('div');
+        resumo.innerHTML = x.pe || '';
+        const pe = [...resumo.children].map(e => e.textContent.trim()).filter(Boolean).join('  ·  ');
+        let y = n.y + (h - t.length * alt - (pe ? 22 : 0)) / 2 + alt / 2;
+        t.forEach(v => { g.fillText(v, n.x + 10, y); y += alt; });
+        if (pe) { fonte(11, 500); g.fillStyle = '#5f6878'; g.fillText(linhas(pe, w - 20, 1)[0], n.x + 10, y + 6); }
+        return;
+      }
+      if (n.f !== 't') {
+        const r = parseFloat(FORMAS[n.f || 'b'][3]);
+        if (n.f === 'e') { g.beginPath(); g.ellipse(n.x + w / 2, n.y + h / 2, w / 2, h / 2, 0, 0, 7); g.fillStyle = c[0]; g.fill(); g.strokeStyle = c[1]; g.lineWidth = 1; g.stroke(); }
+        else caixa(n.x, n.y, w, h, r, c[0], c[1]);
+      }
+      fonte(s, n.b ? 800 : 500); g.fillStyle = '#172033'; g.textAlign = 'center';
+      const alt = s * 1.3, t = linhas(n.t || '', w - 24, Math.max(1, Math.floor((h - 8) / alt)));
+      t.forEach((v, i) => g.fillText(v, n.x + w / 2, n.y + h / 2 + (i - (t.length - 1) / 2) * alt));
+    });
+    fonte(12, 600); g.textAlign = 'center'; g.textBaseline = 'middle';
+    rotulos.forEach(([t, x, y]) => { g.strokeStyle = '#fff'; g.lineWidth = 5; g.strokeText(t, x, y); g.fillStyle = '#3b4559'; g.fillText(t, x, y); });
+    const png = await new Promise(ok => tela.toBlob(ok, 'image/png'));
+    if (!png) { q('.mz-estado').textContent = 'Não consegui gerar a imagem'; return; }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(png); a.download = (m.n.replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'mapa') + '.png';
+    a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 10000);
   }
 
   function cria(f, x, y, pai, extra) {
@@ -9251,7 +9327,7 @@ function mapaMental(raiz, op) {
   }
   const acoes = {
     salva,
-    modo: v => { modo = v; if (v !== 'sel') sel.clear(); }, ligar: () => { modo = modo === 'ligar' ? 'sel' : 'ligar'; },
+    modo: v => { modo = v; if (v !== 'sel' && v !== 'area') sel.clear(); }, ligar: () => { modo = modo === 'ligar' ? 'sel' : 'ligar'; },
     fonte: v => { escolhidos().forEach(n => { const t = Math.min(48, Math.max(10, (n.s || 14) + +v)); t === 14 ? delete n.s : n.s = t; }); grava(); },
     negrito: () => { const liga = escolhidos().some(n => !n.b); escolhidos().forEach(n => liga ? n.b = 1 : delete n.b); grava(); },
     trava: () => { const liga = escolhidos().some(n => !n.k); escolhidos().forEach(n => liga ? n.k = 1 : delete n.k); grava(); },
@@ -9359,6 +9435,19 @@ function mapaMental(raiz, op) {
     };
     raiz.append(d); d.showModal();
   };
+  acoes.textoSeta = () => {
+    const l = mapa().lig.find(x => x.id === corte?.id); if (!l) return;
+    const d = document.createElement('dialog');
+    d.innerHTML = '<form method="dialog"><p>Texto da seta (vazio para tirar)</p><input maxlength="40" placeholder="depende de" style="width:min(320px,70vw);margin:0 0 10px"><br><button value="s">Salvar</button> <button value="">Cancelar</button></form>';
+    const i = d.querySelector('input'); i.value = l.t || ''; i.onkeydown = e => e.stopPropagation();
+    d.onclose = () => {
+      const t = i.value.trim(), ok = d.returnValue === 's'; d.remove(); corte = null;
+      if (!ok) return desenha();
+      if (t) l.t = t; else delete l.t; grava();
+    };
+    raiz.append(d); d.showModal(); i.focus();
+  };
+  acoes.exporta = async () => { await exporta(); };
   acoes.mapa = v => {   // clicar no mapa já aberto renomeia, como no quadro
     if (v !== atual) return troca(v);
     if (!ed) return;
@@ -9387,22 +9476,47 @@ function mapaMental(raiz, op) {
   nome.onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') { pos++; buscar(); } };
   forma.onchange = () => { escolhidos().forEach(n => { n.f = forma.value; delete n.w; delete n.h; }); grava(); tela.focus(); };
 
+  const pincel = document.createElement('canvas').getContext('2d');
+  function apagaRiscos(g, p) {   // passa por todos os pontos entre um movimento e outro, para não pular risco fino
+    const de = g.ult || p, passos = Math.max(1, Math.ceil(Math.hypot(p.x - de.x, p.y - de.y) * cam.z / 6)); g.ult = p;
+    pincel.lineWidth = 20 / cam.z; pincel.lineCap = 'round';
+    const m = mapa(), antes = m.nos.length;
+    m.nos = m.nos.filter(n => {
+      if (n.f !== 'd' || n.k) return true;
+      const risco = new Path2D(suaviza(pares(n.p)));
+      for (let i = 0; i <= passos; i++) if (pincel.isPointInStroke(risco, de.x + (p.x - de.x) * i / passos - n.x, de.y + (p.y - de.y) * i / passos - n.y)) return false;
+      return true;
+    });
+    if (m.nos.length !== antes) pede();
+  }
+  let ultimo = {};
   palco.onpointerdown = e => {
     if (e.target.closest('.mz-link, .mz-card button[data-a]')) return;
     if (e.target.tagName === 'TEXTAREA') return;
     if (e.button === 2 || e.target.closest('.mz-corta')) return;
     e.preventDefault(); tela.focus();
     const lig = e.target.dataset?.lig; corte = null;
+    if (lig && ed) {   // o desenho é refeito no primeiro clique, então o duplo clique é contado aqui
+      const agora = Date.now(), duplo = ultimo.id === lig && agora - ultimo.t < 400; ultimo = { id: lig, t: duplo ? 0 : agora };
+      if (duplo) { corte = { id: lig, ...paraMundo(e) }; sel.clear(); desenha(); return acoes.textoSeta(); }
+    }
     if (lig && ed) { corte = { id: lig, ...paraMundo(e) }; sel.clear(); return desenha(); }
     palco.setPointerCapture(e.pointerId);
     dedos.set(e.pointerId, e);
-    if (dedos.size > 1) { gesto = { tipo: 'pinca' }; return; }
+    if (dedos.size > 1) { if (gesto?.tipo === 'borracha') grava(); gesto = { tipo: 'pinca' }; return; }
     const p = paraMundo(e), id = e.target.closest('[data-id]')?.dataset.id;
     const mover = e.button === 1 || espaco || modo === 'mao' || !ed || (e.pointerType === 'touch' && !id && modo === 'sel');
     if (mover) gesto = { tipo: 'pan', x: e.clientX, y: e.clientY, cx: cam.x, cy: cam.y };
     else if (modo.startsWith('add:')) { const f = modo.slice(4); return cria(f, p.x - FORMAS[f][1] / 2, p.y - FORMAS[f][2] / 2); }
     else if (e.target.classList.contains('mz-mais')) gesto = { tipo: 'conectar', p, de: [...sel][0], lado: +e.target.dataset.lado };
     else if (e.target.classList.contains('mz-alca')) { const n = escolhidos()[0], [w, h] = tam(n); gesto = { tipo: 'tamanho', n, p, canto: +e.target.dataset.lado, o: { x: n.x, y: n.y, w, h } }; }
+    else if (ed && modo === 'borracha') { sel.clear(); gesto = { tipo: 'borracha' }; apagaRiscos(gesto, p); }
+    else if (ed && modo === 'area') {   // toque marca e desmarca; arrastar no vazio cerca vários
+      if (id) {
+        const marcado = sel.has(id); sel.add(id);
+        gesto = { tipo: 'mover', p, id, desmarca: marcado, ini: escolhidos().filter(n => !n.k).map(n => [n, n.x, n.y]) };
+      } else gesto = { tipo: 'laco', p, antes: [...sel] };
+    }
     else if (ed && modo === 'caneta') gesto = { tipo: 'risco', pts: [[p.x, p.y]] };
     else if (id) {
       const um = sel.size === 1 && [...sel][0];
@@ -9434,10 +9548,12 @@ function mapaMental(raiz, op) {
       n.w = Math.max(60, Math.round(o.w + (canto & 1 ? dx : -dx))); n.h = Math.max(32, Math.round(o.h + (canto & 2 ? dy : -dy)));
       n.x = canto & 1 ? o.x : o.x + o.w - n.w; n.y = canto & 2 ? o.y : o.y + o.h - n.h;
     }
+    if (g.tipo === 'borracha') return apagaRiscos(g, p);
     if (g.tipo === 'risco') { const u = g.pts.at(-1); if (Math.hypot(p.x - u[0], p.y - u[1]) > 4) g.pts.push([p.x, p.y]); }
     if (g.tipo === 'laco') {
       g.r = { x: Math.min(p.x, g.p.x), y: Math.min(p.y, g.p.y), w: Math.abs(dx), h: Math.abs(dy) };
       sel = new Set(mapa().nos.filter(n => n.x >= g.r.x && n.y >= g.r.y && n.x + tam(n)[0] <= g.r.x + g.r.w && n.y + tam(n)[1] <= g.r.y + g.r.h).map(n => n.id));
+      g.antes?.forEach(id => sel.add(id));
     }
     if (g.tipo !== 'risco') return pede();
     g.el ||= mundo.appendChild(document.createElementNS('http://www.w3.org/2000/svg', 'svg'));
@@ -9459,12 +9575,15 @@ function mapaMental(raiz, op) {
       const rel = enxuga(g.pts).map(([a, b]) => [Math.round(a - x), Math.round(b - y)]);
       mapa().nos.push({ id: novoId(), f: 'd', x, y, w: Math.max(1, ...rel.map(p => p[0])), h: Math.max(1, ...rel.map(p => p[1])), p: rel.flat().join(' ') });
     }
+    if (g.tipo === 'mover' && !g.andou && g.desmarca) sel.delete(g.id);
+    if (g.tipo === 'laco' && g.antes && !g.r) sel.clear();
     grava();
     if (g.tipo === 'mover' && !g.andou && g.repetido && !e.shiftKey && no(g.id).f !== 'd') edita(g.id);
   };
   palco.ondblclick = e => {
     const p = paraMundo(e);
     // com o ponteiro capturado, o alvo do evento é o palco: procurar pelo ponto
+    if (document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-lig], .mz-corta, dialog')) return;
     if (ed && modo === 'sel' && !document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-id]')) cria('b', p.x - 85, p.y - 24);
   };
   q('.mz-quadro').addEventListener('wheel', e => {
@@ -9479,7 +9598,7 @@ function mapaMental(raiz, op) {
     if (!ed || e.target.matches('input,textarea,select,button')) return;
     const k = e.key.toLowerCase(), ctrl = e.ctrlKey || e.metaKey, um = sel.size === 1 && escolhidos()[0];
     if (k === ' ') { espaco = true; return e.preventDefault(); }
-    const ferr = !ctrl && { v: 'sel', h: 'mao', p: 'caneta', n: 'add:n', r: 'add:r', o: 'add:e', t: 'add:t', b: 'add:b' }[k];
+    const ferr = !ctrl && { v: 'sel', h: 'mao', p: 'caneta', e: 'borracha', s: 'area', n: 'add:n', r: 'add:r', o: 'add:e', t: 'add:t', b: 'add:b' }[k];
     if (ferr) { acoes.modo(ferr); return desenha(); }
     const seta = { arrowleft: [-5, 0], arrowright: [5, 0], arrowup: [0, -5], arrowdown: [0, 5] }[k];
     if (ctrl && k === 'z') acoes[e.shiftKey ? 'refaz' : 'desfaz']();
@@ -9735,57 +9854,6 @@ function devPerfil() {
   d.onclose = () => d.remove(); document.body.append(d); ajustar(); d.showModal();
 }
 </script>
-<script>
-/* Ordem das abas do cabeçalho: segurar 0,75 s e arrastar. Só coordenadores, gerentes e capitania; cada pessoa tem a sua.
-   Fica só neste navegador (não ocupa o Supabase). Na conta de desenvolvedor, cada perfil testado guarda a sua. */
-const podeOrdenarAbas = () => ['Capitão', 'Vice-capitão', 'Gerente', 'Coordenador'].includes(EU?.cargo);
-const chaveAbas = () => 'ordem-abas:' + (EU?.id || '') + (EH_DEV ? `:${EU.dev ? 'Desenvolvedor' : EU.cargo}:${EU.area || EU.gerencia || ''}` : '');
-// Acessos e Ferramentas ficam sempre no fim e não são arrastadas; o resto (Trello, Miro, Espiral) a pessoa ordena.
-const ABAS_FIM = ["setVista('pasta')", "setVista('ferr')"];
-function ordenarAbas(html) {
-  let ordem = [];
-  if (!podeOrdenarAbas()) return html;
-  try { ordem = JSON.parse(localStorage.getItem(chaveAbas())) || []; } catch {}
-  if (!ordem.length) return html;
-  const d = document.createElement('div'); d.innerHTML = html;
-  const cx = d.firstElementChild, pos = b => { const a = b.getAttribute('onclick'), f = ABAS_FIM.indexOf(a), i = ordem.indexOf(a); return f >= 0 ? 100 + f : i < 0 ? 99 : i; };
-  cx.append(...[...cx.children].sort((a, b) => pos(a) - pos(b)));
-  return d.innerHTML;
-}
-(() => {
-  const ABA_SEL = 'button[onclick^="setVista("]';
-  let alvo = null, relogio = 0, solto = false, x0 = 0, y0 = 0, engolir = false;
-  const fim = () => {
-    clearTimeout(relogio);
-    if (solto) {
-      const ordem = [...alvo.parentElement.children].map(b => b.getAttribute('onclick'));
-      try { localStorage.setItem(chaveAbas(), JSON.stringify(ordem)); } catch {}
-      Object.assign(alvo.style, { cursor: '', opacity: '', transform: '' });
-      engolir = true; setTimeout(() => { engolir = false; }, 50);   // soltar não troca de aba
-    }
-    alvo = null; solto = false;
-  };
-  addEventListener('pointerdown', e => {
-    const b = e.target.closest?.(ABA_SEL); if (!b || e.button || !podeOrdenarAbas() || ABAS_FIM.includes(b.getAttribute('onclick'))) return;
-    fim(); alvo = b; x0 = e.clientX; y0 = e.clientY;
-    relogio = setTimeout(() => { solto = true; Object.assign(b.style, { cursor: 'grabbing', opacity: '.65', transform: 'scale(1.08)' }); }, 750);
-  }, true);
-  addEventListener('pointermove', e => {
-    if (!alvo) return;
-    if (!solto) { if (Math.hypot(e.clientX - x0, e.clientY - y0) > 8) fim(); return; }
-    const outro = document.elementFromPoint(e.clientX, e.clientY)?.closest(ABA_SEL);
-    if (!outro || outro === alvo || ABAS_FIM.includes(outro.getAttribute('onclick')) || outro.parentElement !== alvo.parentElement) return;
-    const r = outro.getBoundingClientRect();
-    outro[e.clientX > r.left + r.width / 2 ? 'after' : 'before'](alvo);
-  }, true);
-  addEventListener('pointerup', fim, true);
-  addEventListener('pointercancel', fim, true);
-  addEventListener('click', e => { if (engolir) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
-  addEventListener('touchmove', e => { if (solto) e.preventDefault(); }, { passive: false });
-  addEventListener('contextmenu', e => { if (e.target.closest?.(ABA_SEL)) e.preventDefault(); }, true);
-  document.head.insertAdjacentHTML('beforeend', `<style>${ABA_SEL}{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}</style>`);
-})();
-</script>
 <style>
 /* Acabamento: seletor de coluna do cartão aberto e cantos durante as animações */
 .jan .tlcard .tc-capa select{-webkit-appearance:none;appearance:none;border-radius:10px!important;padding:6px 40px 6px 14px;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%235f6878' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 14px center/12px 8px;transition:border-color .15s}
@@ -9801,6 +9869,8 @@ function ordenarAbas(html) {
 #conteudo :is(#kb .kc,.mz-card):hover{border-color:#E8710A;box-shadow:inset 0 0 0 1px #E8710A}
 #conteudo :is(#kb .kc,.mz-card).cor:hover{border-left-color:var(--c)}
 #conteudo #kb .kc:focus-visible{outline:2px solid #B85408;outline-offset:-3px}
+/* Clique com mouse ou toque deixa o cartão focado: sem o anel de fora. Pelo teclado o contorno continua. */
+#conteudo .kc:focus-within:not(:focus-visible){outline:0}
 #conteudo #kb .kc.kdestaque{border-color:var(--err);box-shadow:inset 0 0 0 1px var(--err);background:#fef2f2}
 /* ===== Adicionar grupo / coluna ===== */
 #kb .kadd-area{flex:0 0 272px;align-self:flex-start;display:flex;flex-direction:column;gap:8px;max-height:100%;min-height:0}
