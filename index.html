@@ -8877,6 +8877,8 @@ body:has(.esp) .main{padding-bottom:16px!important}
 #kxh .kxl2 .esp-sep{align-self:center!important;height:34px}
 .mz-mapas{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 #kxh .mz-sep{width:1px;height:34px;background:#dde1e8;margin:0 6px}
+#kxh input.mz-renomeia{width:160px;height:36px;margin:0;padding:4px 8px}
+.mz .mz-link{position:absolute;top:2px;right:6px;font-size:13px;text-decoration:none;cursor:pointer}
 #kxh input.mz-nome{margin:0 0 0 auto;width:200px;max-width:100%;height:44px;box-sizing:border-box;padding:6px 12px}
 </style>`);
 function mapaMental(raiz, op) {
@@ -8891,14 +8893,14 @@ function mapaMental(raiz, op) {
   const bt = (a, t, v = '', dica = '') => `<button data-a="${a}" data-v="${v}" title="${dica}">${t}</button>`;
   raiz.innerHTML = `<div class="mz" tabindex="0"><div id="kxh"><div class="kxl1">${op.abas || ''}<div class="kxdir"><span class="meta mz-estado" role="status"></span> <button class="comp sm" data-a="salva" title="Ctrl+S">Salvar</button></div></div>
     <div class="kxl2"><span class="mz-mapas"></span>
-      <button class="sm sec" data-a="novoMapa">+ Mapa</button><span class="mz-sep"></span><button class="sm sec" data-a="organiza">Organizar</button><button class="sm sec" data-a="apagaMapa">Excluir mapa</button><input class="mz-nome" maxlength="60" aria-label="Nome do mapa" title="Renomear mapa"></div></div><div class="mz-quadro"><div class="mz-palco"><div class="mz-mundo"></div></div>
-    <div class="mz-flut mz-ferr">${bt('modo',ico('M5 3l14 8-6 2-3 6z'),'sel','Selecionar (V)')}${bt('modo',ico('M8 12V6a2 2 0 014 0v5-6a2 2 0 014 0v8c0 5-2 8-6 8s-5-3-7-8c1-2 3-1 5 1'),'mao','Mover tela (H ou espaço)')}
+      <button class="sm sec" data-a="novoMapa">+ Mapa</button><span class="mz-sep"></span><button class="sm sec" data-a="organiza">Organizar</button><button class="sm sec" data-a="apagaMapa">Excluir mapa</button><input type="search" class="mz-nome" placeholder="Buscar balões" aria-label="Buscar balões" title="Enter vai para o próximo"></div></div><div class="mz-quadro"><div class="mz-palco"><div class="mz-mundo"></div></div>
+    <div class="mz-flut mz-ferr">${bt('modo',ico('M5 3l14 8-6 2-3 6z'),'sel','Selecionar (V)')}${bt('modo',ico('M18 11V6a2 2 0 00-4 0M14 10V4a2 2 0 00-4 0v2M10 10.5V6a2 2 0 00-4 0v8M18 8a2 2 0 114 0v6a8 8 0 01-8 8h-2c-2.8 0-4.5-.9-6-2.3l-3.6-3.6a2 2 0 012.8-2.8L7 15'),'mao','Mover tela (H ou espaço)')}
       ${Object.entries(FORMAS).map(([k, f]) => bt('modo', ico({ b: 'M8 6h8a6 6 0 010 12H8A6 6 0 018 6z', r: 'M4 6h16v12H4z', e: 'M12 5a9 7 0 100 14 9 7 0 100-14', n: 'M4 4h16v10l-6 6H4zM14 20v-6h6', t: 'M5 7V5h14v2M12 5v14M9 19h6' }[k]), 'add:' + k, f[0])).join('')}${bt('modo',ico('M4 20l1-5L16 4l4 4L9 19z'),'caneta','Caneta (P)')}
       ${bt('desfaz',ico('M9 7L4 12l5 5M4 12h10a6 6 0 016 6'),'','Desfazer (Ctrl+Z)')}${bt('refaz',ico('M15 7l5 5-5 5M20 12H10a6 6 0 00-6 6'),'','Refazer (Ctrl+Shift+Z)')}</div>
     <div class="mz-flut mz-ctx" hidden>${CORES.map((c, i) => `<button class="mz-cor" data-a="cor" data-v="${i}" style="background:${c[0]};border:2px solid ${c[1]}" aria-label="Cor ${i + 1}"></button>`).join('')}
       <select class="mz-forma" aria-label="Converter para">${Object.entries(FORMAS).map(([k, f]) => `<option value="${k}">${f[0]}</option>`).join('')}</select>
       ${bt('fonte','A−','-2','Diminuir texto')}${bt('fonte','A+','2','Aumentar texto')}${bt('negrito','<b>N</b>','','Negrito')}${bt('trava',ico('M6 11h12v9H6zM8 11V8a4 4 0 018 0v3'),'','Travar ou destravar')}
-      ${bt('ligar','Ligar')}${bt('duplica','Duplicar','','Ctrl+D')}${bt('frente','Frente')}${bt('tras','Trás')}${op.virarCartao ? bt('cartao','Virar cartão') : ''}${bt('apaga','Excluir','','Delete')}</div>
+      ${bt('ligar','Ligar')}${bt('duplica','Duplicar','','Ctrl+D')}${bt('frente','Frente')}${bt('tras','Trás')}${bt('link','Link')}${op.virarCartao ? bt('cartao','Virar cartão') : ''}${bt('apaga','Excluir','','Delete')}</div>
     <div class="mz-flut mz-zoom">${bt('centro',ico('M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5'),'','Ver tudo')}${bt('menos','−')}<span class="mz-pct"></span>${bt('mais','+')}</div></div></div>`;
   let quadro = 0, espaco = false;
   const pede = () => { quadro ||= requestAnimationFrame(() => { quadro = 0; desenha(); }); };
@@ -8948,10 +8950,14 @@ function mapaMental(raiz, op) {
   let base = JSON.stringify(dados), recuperado = false;
   try { const x = ed && JSON.parse(localStorage.getItem(chave)); if (x) { dados = x.dados; base = x.base; recuperado = true; } } catch {}
   const pendente = () => JSON.stringify(dados) !== base;
+  let relogio = 0;
+  const emUso = () => !!gesto || !!mundo.querySelector('textarea') || !!raiz.querySelector('.mz-renomeia');
+  function agenda() { clearTimeout(relogio); if (ed) relogio = setTimeout(() => emUso() || gravando ? agenda() : salva(), 3000); }
   function marca(texto) {
     const p = pendente();
     try { p ? localStorage.setItem(chave, JSON.stringify({ dados, base })) : localStorage.removeItem(chave); } catch { texto ||= 'Sem rascunho: salve antes de sair'; }
     q('.mz-estado').textContent = texto || (p ? 'Alterações não salvas' : 'Salvo');
+    if (p && !texto) agenda();
     q('[data-a=salva]').disabled = !p;
   }
   let gravando = false;
@@ -8962,14 +8968,14 @@ function mapaMental(raiz, op) {
     try {
       const junto = await op.salvar(JSON.parse(enviado), JSON.parse(base));
       // se mexeram durante o envio, mantém a tela e deixa o resto pendente
-      if (JSON.stringify(dados) === enviado && junto) { dados = junto; base = JSON.stringify(junto); fixa(); } else base = enviado;
-      marca(); desenha(); return true;
+      if (!emUso() && JSON.stringify(dados) === enviado && junto) { dados = junto; base = JSON.stringify(junto); fixa(); } else base = enviado;
+      marca(); if (!emUso()) desenha(); return true;
     } catch (e) { marca('Não salvou: ' + (e.message || e)); return false; }
     finally { gravando = false; }
   }
   async function sair() {
     q('textarea')?.blur();
-    if (!pendente()) return true;
+    if (!pendente() || await salva()) return true;   // só pergunta se não conseguir salvar
     const d = document.createElement('dialog');
     d.innerHTML = '<form method="dialog"><p>Salvar o trabalho no mapa antes de sair?</p><button value="s">Salvar</button> <button value="d">Descartar</button> <button value="">Cancelar</button></form>';
     raiz.append(d); d.showModal();
@@ -8989,6 +8995,10 @@ function mapaMental(raiz, op) {
   const estado = () => JSON.stringify([mapa().nos, mapa().lig]);
   const fixa = () => { foto = estado(); };
   function grava() {                       // registra no desfazer e avisa o site
+    if (mapa().nos.length > 300 && mapa().nos.length > JSON.parse(foto)[0].length) {
+      [mapa().nos, mapa().lig] = JSON.parse(foto); sel.clear(); desenha();
+      q('.mz-estado').textContent = 'Limite de 300 itens neste mapa'; return;
+    }
     const agora = estado();
     if (agora !== foto) { passado.push(foto); passado = passado.slice(-50); futuro = []; foto = agora; marca(); }
     desenha();
@@ -9021,7 +9031,8 @@ function mapaMental(raiz, op) {
       }
       const d = document.createElement('div'); d.className = 'mz-no' + (marcado ? ' sel' : ''); d.dataset.id = n.id;
       d.style.cssText = `left:${n.x}px;top:${n.y}px;width:${w}px;height:${h}px;border-radius:${FORMAS[n.f || 'b'][3]};background:${n.f === 't' ? 'transparent' : c[0]};border-color:${n.f === 't' ? 'transparent' : c[1]};font-size:${n.s || 14}px;font-weight:${n.b ? 800 : 500}`;
-      d.textContent = (n.card ? '✓ ' : '') + (n.t || 'Sem texto'); mundo.append(d);
+      d.textContent = (n.card ? '✓ ' : '') + (n.t || 'Sem texto'); if (/^https?:\/\//i.test(n.u || '')) { const l = document.createElement('a'); l.className = 'mz-link'; l.href = n.u; l.target = '_blank'; l.rel = 'noopener'; l.title = n.u; l.textContent = '🔗'; d.append(l); }
+      mundo.append(d);
     });
     if (corte && ed) mundo.insertAdjacentHTML('beforeend', `<button class="mz-corta" data-a="corta" style="left:${corte.x}px;top:${corte.y}px">Apagar seta</button>`);
     (gesto?.guias || []).forEach(([v, t]) => mundo.insertAdjacentHTML('beforeend', `<div class="mz-guia" style="${v ? `left:${t}px;top:-4000px;width:1px;height:8000px` : `top:${t}px;left:-4000px;height:1px;width:8000px`}"></div>`));
@@ -9034,7 +9045,6 @@ function mapaMental(raiz, op) {
     if (gesto?.tipo === 'conectar' && gesto.fim) { const [w, h] = tam(um); mundo.insertAdjacentHTML('beforeend', `<svg style="pointer-events:none"><line x1="${um.x + w / 2}" y1="${um.y + h / 2}" x2="${gesto.fim.x}" y2="${gesto.fim.y}" stroke="#E8710A" stroke-width="2" stroke-dasharray="6"/></svg>`); }
     if (gesto?.tipo === 'laco' && gesto.r) { const r = gesto.r; mundo.insertAdjacentHTML('beforeend', `<div class="mz-laco" style="left:${r.x}px;top:${r.y}px;width:${r.w}px;height:${r.h}px"></div>`); }
     lista.replaceChildren(...dados.mapas.map(x => { const b = document.createElement('button'); b.className = x.id === m.id ? 'quadro on' : 'quadro'; b.dataset.a = 'mapa'; b.dataset.v = x.id; b.textContent = x.n; return b; }));
-    nome.value = m.n; nome.disabled = !ed;
     if (um) forma.value = um.f || 'b';
     forma.hidden = !um || um.f === 'd';
     raiz.querySelectorAll('button[data-a]').forEach(b => {
@@ -9134,17 +9144,53 @@ function mapaMental(raiz, op) {
         cam = { z, x: (palco.clientWidth - w * z) / 2 - x * z, y: (palco.clientHeight - h * z) / 2 - y * z };
       }
     },
-    novoMapa: () => { const m = { id: novoId(), n: 'Mapa ' + (dados.mapas.length + 1), nos: [], lig: [] }; dados.mapas.push(m); troca(m.id); marca(); },
+    novoMapa: () => { if (dados.mapas.length >= 10) { q('.mz-estado').textContent = 'Limite de 10 mapas'; return; } const m = { id: novoId(), n: 'Mapa ' + (dados.mapas.length + 1), nos: [], lig: [] }; dados.mapas.push(m); troca(m.id); marca(); },
     apagaMapa: async () => { if (await confirma(`Excluir o mapa "${mapa().n}" inteiro?`)) { dados.mapas = dados.mapas.filter(m => m.id !== atual); troca(dados.mapas[0].id); marca(); } }
   };
   function troca(id) { atual = id; sel.clear(); passado = []; futuro = []; fixa(); acoes.centro(); desenha(); }
 
-  tela.onclick = async e => { const b = e.target.closest('button[data-a]'); if (!b) return; mundo.querySelector('textarea')?.blur(); await acoes[b.dataset.a](b.dataset.v); if (!mundo.querySelector('textarea')) tela.focus(); desenha(); };
-  acoes.mapa = troca;
+  tela.onclick = async e => { const b = e.target.closest('button[data-a]'); if (!b) return; mundo.querySelector('textarea')?.blur(); await acoes[b.dataset.a](b.dataset.v); if (lista.querySelector('input')) return; if (!mundo.querySelector('textarea')) tela.focus(); desenha(); };
+  acoes.link = () => {
+    const x = escolhidos()[0]; if (!x) return;
+    const d = document.createElement('dialog');
+    d.innerHTML = '<form method="dialog"><p>Endereço do link (vazio para tirar)</p><input style="width:min(320px,70vw);margin:0 0 10px"><br><button value="s">Salvar</button> <button value="">Cancelar</button></form>';
+    const i = d.querySelector('input'); i.value = x.u || ''; i.onkeydown = e => e.stopPropagation();
+    d.onclose = () => {
+      if (d.returnValue === 's') { const u = i.value.trim(); if (!u) delete x.u; else x.u = /^https?:\/\//i.test(u) ? u : 'https://' + u; grava(); }
+      d.remove();
+    };
+    raiz.append(d); d.showModal();
+  };
+  acoes.mapa = v => {   // clicar no mapa já aberto renomeia, como no quadro
+    if (v !== atual) return troca(v);
+    if (!ed) return;
+    const i = document.createElement('input'); i.value = mapa().n; i.maxLength = 60; i.className = 'mz-renomeia'; i.setAttribute('aria-label', 'Nome do mapa');
+    let feito = false;
+    const fim = ok => { if (feito) return; feito = true; if (ok) mapa().n = i.value.trim() || mapa().n; i.remove(); marca(); desenha(); };
+    i.onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') fim(true); if (e.key === 'Escape') fim(false); };
+    i.onblur = () => fim(true);
+    lista.querySelector(`[data-v="${v}"]`).replaceWith(i); i.focus(); i.select();
+  };
+  // Busca em todos os mapas; Enter passa para o próximo resultado.
+  const liso = t => (t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  let pos = 0;
+  function buscar() {
+    const t = liso(nome.value).trim(); if (!t) { sel.clear(); return desenha(); }
+    const achados = [mapa(), ...dados.mapas.filter(m => m.id !== atual)].flatMap(m => m.nos.filter(x => liso(x.t).includes(t)).map(x => [m.id, x.id]));
+    if (!achados.length) { q('.mz-estado').textContent = 'Nada encontrado'; return; }
+    const ordem = dados.mapas.flatMap(m => achados.filter(a => a[0] === m.id));
+    const [mid, nid] = pos < 0 ? achados[0] : ordem[pos % ordem.length];
+    if (pos < 0) pos = ordem.findIndex(a => a[1] === nid);
+    if (mid !== atual) troca(mid);
+    const x = no(nid), [w, h] = tam(x); sel = new Set([nid]);
+    suave(); cam.x = palco.clientWidth / 2 - (x.x + w / 2) * cam.z; cam.y = palco.clientHeight / 2 - (x.y + h / 2) * cam.z; desenha();
+  }
+  nome.oninput = () => { pos = -1; buscar(); };
+  nome.onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') { pos++; buscar(); } };
   forma.onchange = () => { escolhidos().forEach(n => { n.f = forma.value; delete n.w; delete n.h; }); grava(); tela.focus(); };
-  nome.onchange = () => { mapa().n = nome.value.trim() || mapa().n; marca(); desenha(); };
 
   palco.onpointerdown = e => {
+    if (e.target.closest('.mz-link')) return;
     if (e.target.tagName === 'TEXTAREA') return;
     if (e.button === 2 || e.target.closest('.mz-corta')) return;
     e.preventDefault(); tela.focus();
@@ -9253,7 +9299,8 @@ function mapaMental(raiz, op) {
 
   tela.onkeyup = e => { if (e.key === ' ') espaco = false; };
   tela.addEventListener('focusout', () => { espaco = false; });
-  atual = dados.mapas[0].id; fixa(); acoes.centro(); desenha(); marca(recuperado ? 'Rascunho recuperado, ainda não salvo' : '');
+  atual = dados.mapas[0].id; fixa(); acoes.centro(); desenha(); marca(recuperado ? 'Rascunho recuperado, salvando…' : '');
+  if (recuperado) agenda();
   return {
     sair, pendente, destruir: () => removeEventListener('beforeunload', aoFechar),
     ocupado: () => !!gesto || !!mundo.querySelector('textarea'),
