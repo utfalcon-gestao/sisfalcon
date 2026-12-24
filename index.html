@@ -1297,7 +1297,7 @@ const podeVerAreaPropria = a => a && a.interno
   : !!a && (CG.alcance === 'Todos' || (CG.alcance === 'Gerência' && !!EU.gerencia && EU.gerencia === a.gerencia) || (!!EU.area && EU.area === a.area));
 // Nos espaços internos, todos os membros autorizados podem organizar arquivos e cartões.
 const podeEditArea = a => a && a.interno
-  ? podeVerEspacoInterno(a)
+  ? COMP_ED.includes(a.area) || podeVerEspacoInterno(a)
   : !!a && (COMP_ED.includes(a.area) || ehCapitania(EU) || CG.alcance === 'Todos' || (CG.alcance === 'Gerência' && !!EU.gerencia && EU.gerencia === a.gerencia)
     || (!!EU.area && EU.area === a.area && (EU.cargo === 'Coordenador' || !!EU.edita_area)));
 // Checklist e Inventário estão em pausa. Para voltar a usar, troque para true.
