@@ -28,7 +28,7 @@ Os comentários continuam funcionando.
 ## O que existe e quem usa
 - Compartilhar quadro: por área, "Só visualizar" ou "Pode editar".
 - Linha do tempo: em Quadro ▾.
-- Espiral de projeto: aba na Gerência de Projetos (Capitania, Gerente de Projetos, Desenvolvedor). Personalizável; configuração na tabela `espiral_config`. Tem parâmetros com limites e gráfico, checklist e aprovação de revisão, e aviso de etapas dependentes. O gerente personaliza tudo pela tela; não travar essa liberdade. Cabeçalho no mesmo padrão do quadro.
+- Espiral de projeto: aba na Gerência de Projetos (Capitania, Gerente de Projetos, Desenvolvedor). Personalizável; configuração na tabela `espiral_config`. Tem parâmetros com limites e gráfico, checklist e aprovação de revisão, e aviso de etapas dependentes. O gerente personaliza tudo pela tela; não travar essa liberdade. Cabeçalho no mesmo padrão do quadro. Riscos e decisões por volta são opcionais.
 
 ## SQL (SQL Editor do Supabase)
 `permissoes.sql`, `liberar_leitura.sql`, `espiral.sql`, `desligar_historico.sql`.
