@@ -46,7 +46,9 @@ No banco há travas `RESTRICTIVE` de leitura: uma liberação nova só funciona 
 - Base: modelo espiral de Boehm (objetivos, alternativas, riscos, compromisso a cada volta).
 
 **Mapa mental.** Aba na Gerência de Projetos, com o mesmo acesso da espiral. Componente `mapaMental` (folha livre, formas, cores, caneta, desfazer).
-- Só grava no botão Salvar; ao sair com alterações, pergunta. O rascunho fica no navegador.
+- Salva sozinho 3 s depois da última mudança (teste de 1 mês a partir de 24/12/2026: olhar Usage → Egress). Se falhar, o rascunho fica no navegador.
+- Limite: 300 itens por mapa e 10 mapas. Cada risco de caneta conta como um item.
+- Clicar no mapa aberto renomeia. Busca de balões à direita (Enter: próximo). Balão pode ter link (botão "Link").
 - Ao salvar, junta com o que outra pessoa salvou. Todos os mapas ficam em um registro (`mapa_mental`).
 
 **Cache do quadro.** Os cartões ficam guardados no navegador e só os alterados são baixados (`atualizado_em`). Sair da conta limpa. Colunas, etiquetas e outras telas continuam baixando tudo.
