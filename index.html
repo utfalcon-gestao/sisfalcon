@@ -6765,7 +6765,9 @@ document.head.insertAdjacentHTML('beforeend', '<style>.kvis{display:flex;gap:6px
 .tlq-c,.tlq-m,.tlq-s{position:fixed}
 .tlq-c textarea{width:100%;min-height:96px;background:#fff;color:#172033;border:2px solid #E8710A;border-radius:8px;padding:8px 10px;resize:vertical;font:inherit}
 .tlq-c button{margin-top:8px;background:#E8710A;color:#fff;border:0}
-.tlq-m{display:flex;flex-direction:column;align-items:flex-start;gap:4px}
+.tlq-m{display:flex;flex-direction:column;align-items:stretch;gap:2px;width:236px;padding:6px;background:#fff;border:1px solid #dde1e8}
+.tlq .tlq-m button[data-a=excluir]{color:#b91c1c}.tlq .tlq-m button[data-a=excluir]:hover{background:#fee2e2}
+.tlq .tlq-m button{width:100%;margin:0;text-align:left;justify-content:flex-start;min-height:36px;padding:6px 10px}
 .tlq-m button,.tlq-s button{background:#fff;color:#172033;border:0;border-radius:6px;min-height:32px;padding:5px 12px;font-size:.85rem;font-weight:500}
 .tlq-m button:hover,.tlq-s button:hover{background:#fff4e8;color:#172033}
 .tlq-s{width:240px;max-height:min(360px,80vh);overflow:auto;background:#fff;color:#172033;border-radius:8px;padding:10px;display:flex;flex-direction:column;gap:6px;box-shadow:0 8px 24px rgba(0,0,0,.5)}
@@ -6798,13 +6800,13 @@ async function tlGravar(id, dados) {
   if (r.error || !r.data?.length) return nota('gerr', r.error ? 'Não consegui salvar: ' + msg(r.error) : 'Sem permissão para alterar este cartão.');
   tlFechar(); await telaArea();
 }
-function tlMenu(el) {
+function tlMenu(el, aoExcluir) {
   const x = QCAR.find(c => c.id === el.dataset.id); if (!x || !podeEditArea(areaAtual())) return;
   tlFechar();
   const r = el.getBoundingClientRect(), larg = Math.max(r.width, 256);
-  const left = Math.max(8, Math.min(r.left, innerWidth - larg - 200)), top = Math.max(8, Math.min(r.top, innerHeight - 380));
+  const left = Math.max(8, Math.min(r.left, innerWidth - larg - 252)), top = Math.max(8, Math.min(r.top, innerHeight - 420));
   const lado = left + larg + 8, tarefa = x.tipo !== 'anotacoes';
-  const op = [['abrir', 'Abrir cartão'], ['etq', 'Editar etiquetas'], tarefa && ['editar', 'Alterar responsáveis e prazo'], ['cor', 'Alterar capa'], ['mover', 'Mover'], ['copiar', 'Copiar cartão'], x.status !== 'concluida' && ['arq', 'Arquivar']].filter(Boolean);
+  const op = [['abrir', 'Abrir cartão'], ['etq', 'Editar etiquetas'], tarefa && ['editar', 'Alterar responsáveis e prazo'], ['cor', 'Alterar capa'], ['mover', 'Mover'], ['copiar', 'Copiar cartão'], x.status !== 'concluida' && ['arq', 'Arquivar'], ['excluir', 'Excluir cartão']].filter(Boolean);
   const d = document.createElement('div'); d.className = 'tlq';
   d.innerHTML = `<div class="tlq-c" style="left:${left}px;top:${top}px;width:${larg}px"><textarea maxlength="120" aria-label="Título do cartão"></textarea><button type="button" data-a="salvar">Salvar</button></div>
     <div class="tlq-m" style="left:${lado}px;top:${top}px">${op.map(([a, n]) => `<button type="button" data-a="${a}">${n}</button>`).join('')}</div>`;
@@ -6829,7 +6831,14 @@ function tlMenu(el) {
     else if (a === 'editar') { tlFechar(); abrirCartao(x.id); setTimeout(() => [...document.querySelectorAll('#kform .tc-acoes button')].find(b => b.textContent.includes('Membros'))?.click(), 50); }
     else if (a === 'copiar') { tlFechar(); duplicar(x.id); }
     else if (a === 'arq') { tlFechar(); arquivar(x.id, true); }
-    else if (a === 'cor') sub(botao, CORES_KANBAN.map(([c, n]) => `<button type="button" data-a="pintar" data-v="${c}" style="${c ? `background:color-mix(in srgb,${c} 62%,#000)` : ''}">${n}</button>`).join(''));
+    else if (a === 'excluir') {
+      tlFechar();
+      if (!await confirmar(`Excluir o cartão "${x.titulo}"? Não dá para desfazer. Para só tirar do quadro, use Arquivar.`)) return;
+      const r = await sb.from('kanban_cartoes').delete().eq('id', x.id).select('id');
+      if (r.error || !r.data.length) return nota('gerr', r.error ? msg(r.error) : 'Sem permissão para excluir este cartão.');
+      aoExcluir?.(x.id); QF = null; await telaArea();
+    }
+    else if (a === 'cor') sub(botao, CORES_KANBAN.map(([c, n]) => `<button type="button" data-a="pintar" data-v="${c}" style="${c ? `background:color-mix(in srgb,${c} 30%,#fff)` : ''}">${n}</button>`).join(''));
     else if (a === 'pintar') tlGravar(x.id, { cor: v || null });
     else if (a === 'mover') sub(botao, QCOL.filter(c => c.id !== x.coluna_id).map(c => `<button type="button" data-a="ir" data-v="${c.id}">${esc(c.nome)}</button>`).join('') || 'Não há outra coluna.');
     else if (a === 'ir') { tlFechar(); moverPara(x.id, { value: v }); }
@@ -6879,6 +6888,8 @@ window.addEventListener('popstate', tlFechar);
 .tc-capa.cor{background:color-mix(in srgb,var(--c) 45%,#fff);min-height:96px}
 .jan .tlcard .tc-capa select{width:auto;max-width:240px;background:#f4f5f7;border-color:transparent;font-weight:600}
 .tc-capa .tc-fim{margin-left:auto;display:flex;gap:6px}
+.jan .tlcard .tc-capa select,.tc-capa>.kst{min-height:38px;min-width:180px;padding:6px 14px;font-size:.95rem;font-weight:600;border:1px solid #dde1e8!important;border-radius:6px}
+.tc-capa>.kst{display:inline-flex;align-items:center}
 .jan .tlcard>.jx-w{position:absolute;top:12px;right:14px;left:auto}
 .jan .tlcard>.jx-w .jx{position:static;background:#f4f5f7;border-color:transparent;color:#172033}
 .tc-corpo{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr)}
@@ -8753,12 +8764,29 @@ body:has(.esp) .main{padding-bottom:16px!important}
     if (r.error) return falha(msg(r.error));
     await telaArea();
   }
-  function caixaQuadro(x, marcado, depois) {
+  const marcar = (id, quer) => d => { const exc = (d.quadroExc || []).filter(i => i !== id); if (quer !== !!d.quadroTudo) exc.push(id); d.quadroExc = exc; };
+  // Miro: mesma escolha da espiral, guardada junto dos mapas. `cartoes` evita baixar o desenho no quadro.
+  let MIRO = null;
+  const MIRO_CAMPOS = 'quadroTudo:dados->quadroTudo,quadroExc:dados->quadroExc,cartoes:dados->cartoes';
+  const ligados = d => [...new Set((d.mapas || []).flatMap(m => m.nos.map(n => n.card).filter(c => typeof c === 'string')))];
+  const doMiro = x => x.espiral_etapa == null && !!MIRO && MIRO.area === x.area && !!MIRO.cartoes?.includes(x.id);
+  async function gravaMiro(mudar) {
+    const area = ARA;
+    if (MZ?.area === area && MZ.el.isConnected && MZ.api.pendente() && !await MZ.api.salvar()) return;
+    await fila;
+    const q = await sb.from('mapa_mental').select('dados').eq('area', area);
+    if (q.error) return falha(msg(q.error));
+    const d = mmNorm(q.data?.[0]?.dados); mudar(d); d.cartoes = ligados(d);
+    const r = await sb.from('mapa_mental').upsert({ area, dados: d });
+    if (r.error) return falha(msg(r.error));
+    await telaArea();
+  }
+  function caixaQuadro(x, marcado, depois, gravar = gravaQuadro) {
     const l = tcNo('<label class="esp-quadro" style="display:flex;gap:6px;align-items:center;margin:8px 0 0;font-size:.78rem;color:#5f6878;cursor:pointer"><input type="checkbox" style="width:auto;margin:0"><span>Mostrar no quadro principal</span></label>'), i = l.firstChild;
     i.checked = marcado; l.onclick = l.onkeydown = e => e.stopPropagation();
     i.onchange = async () => {
       const quer = i.checked;
-      await gravaQuadro(d => { const exc = (d.quadroExc || []).filter(id => id !== x.id); if (quer !== !!d.quadroTudo) exc.push(x.id); d.quadroExc = exc; });
+      await gravar(marcar(x.id, quer));
       depois?.();
     };
     return l;
@@ -8768,7 +8796,10 @@ body:has(.esp) .main{padding-bottom:16px!important}
   let VIS = null;
   const quadroBase = telaQuadro;
   telaQuadro = async function (chave, a) {
-    VIS = null;
+    VIS = null; MIRO = null;
+    const m = await sb.from('mapa_mental').select(MIRO_CAMPOS).eq('area', a.area);
+    if (ABA !== chave) return;
+    if (!m.error && m.data?.[0]) MIRO = { area: a.area, ...m.data[0] };
     if (a.interno === 'gerencia_projetos') {
       const q = await sb.from('espiral_config').select('dados').eq('area', a.area);
       if (ABA !== chave) return;
@@ -8776,11 +8807,11 @@ body:has(.esp) .main{padding-bottom:16px!important}
     }
     return quadroBase(chave, a);
   };
-  const oculto = x => VIS && x && x.espiral_etapa != null && x.id !== DESTACAR && !noQuadro(VIS, x);
+  const oculto = x => !!x && x.id !== DESTACAR && ((!!VIS && x.espiral_etapa != null && !noQuadro(VIS, x)) || (doMiro(x) && !noQuadro(MIRO, x)));
   const desenharEsp = desenharQuadro;
   desenharQuadro = function () {
     desenharEsp();
-    if (!VIS || !QCAR.some(oculto)) return;
+    if (!QCAR.some(oculto)) return;
     document.querySelectorAll('#kb .kc[data-id]').forEach(el => { if (oculto(QCAR.find(x => x.id === el.dataset.id))) el.remove(); });
     document.querySelectorAll('#kb .kcol[data-col]').forEach(col => { const n = col.querySelector('.kh .meta'); if (n) n.textContent = col.querySelectorAll('.kc').length; });
     const tarefas = QCAR.filter(x => x.tipo !== 'anotacoes' && !oculto(x)), feitas = [...tarefas, ...QARQ.filter(x => x.tipo !== 'anotacoes' && x.status === 'concluida' && !oculto(x))];
@@ -8793,18 +8824,27 @@ body:has(.esp) .main{padding-bottom:16px!important}
   abrirCartao = function (id, col) {
     janelaEsp(id, col);
     const alvo = id && document.querySelector('#kform .tlcard .tc-recuo'), x = id && QCAR.find(c => c.id === id);
-    if (!alvo || !x || x.espiral_etapa == null || !podeEditArea(areaAtual())) return;
+    if (!alvo || !x || !podeEditArea(areaAtual())) return;
+    const reabrir = () => { if (QCAR.some(c => c.id === id)) abrirCartao(id); };
+    if (x.espiral_etapa == null) { if (doMiro(x)) alvo.prepend(caixaQuadro(x, noQuadro(MIRO, x), reabrir, gravaMiro)); return; }
     const d = AVISTA === 'esp' ? C : VIS;
-    if (d) alvo.prepend(caixaQuadro(x, noQuadro(d, x), () => { if (QCAR.some(c => c.id === id)) abrirCartao(id); }));
+    if (d) alvo.prepend(caixaQuadro(x, noQuadro(d, x), reabrir));
   };
 
   // Cartão da espiral oculto e sem responsável é só organização: não conta nos painéis
   window.foraDaContagem = async area => {
-    if (area !== Object.values(ESPACOS_GESTAO).find(a => a.interno === 'gerencia_projetos')?.area) return [];
-    const [c, f] = await Promise.all([sb.from('kanban_cartoes').select('id,status,responsavel,participantes,arquivado_em,espiral_etapa').eq('area', area).eq('tipo', 'tarefas').eq('modelo', false).not('espiral_etapa', 'is', null),
-      sb.from('espiral_config').select('dados').eq('area', area)]);
-    if (c.error || f.error) return [];
-    return (c.data || []).filter(x => !x.responsavel && !(x.participantes || []).length && (!x.arquivado_em || x.status === 'concluida') && !noQuadro(f.data?.[0]?.dados, x));
+    const esp = area === Object.values(ESPACOS_GESTAO).find(a => a.interno === 'gerencia_projetos')?.area;
+    const cards = () => sb.from('kanban_cartoes').select('id,status,responsavel,participantes,arquivado_em,espiral_etapa').eq('area', area).eq('tipo', 'tarefas').eq('modelo', false);
+    const solto = x => !x.responsavel && !(x.participantes || []).length && (!x.arquivado_em || x.status === 'concluida');
+    let fora = [];
+    if (esp) {
+      const [c, f] = await Promise.all([cards().not('espiral_etapa', 'is', null), sb.from('espiral_config').select('dados').eq('area', area)]);
+      if (!c.error && !f.error) fora = (c.data || []).filter(x => solto(x) && !noQuadro(f.data?.[0]?.dados, x));
+    }
+    const m = await sb.from('mapa_mental').select(MIRO_CAMPOS).eq('area', area), d = m.data?.[0];
+    const ids = (d?.cartoes || []).filter(id => !noQuadro(d, { id }));
+    if (ids.length) { const c = await cards().is('espiral_etapa', null).in('id', ids); fora = fora.concat((c.data || []).filter(solto)); }
+    return fora;
   };
 
   // Menu ⋯ do cabeçalho, igual ao do quadro
@@ -8834,7 +8874,11 @@ body:has(.esp) .main{padding-bottom:16px!important}
 
   /* ---------- Mapa mental (folha livre com balões e setas), mesmo acesso da espiral ---------- */
   let MZ = null, mzPergunta = false;
-  const mmNorm = d => ({ mapas: copia(d?.mapas?.length ? d.mapas : [{ id: 'm1', n: 'Mapa 1', nos: [], lig: [] }]) });
+  const mmNorm = d => {
+    const r = { mapas: copia(d?.mapas?.length ? d.mapas : [{ id: 'm1', n: 'Mapa 1', nos: [], lig: [] }]) };
+    ['quadroTudo', 'quadroExc', 'cartoes'].forEach(k => { if (d?.[k] !== undefined) r[k] = copia(d[k]); });
+    return r;
+  };
   document.head.insertAdjacentHTML('beforeend', `<style>
 html:has(.mz){scrollbar-gutter:auto}
 .mz{height:100%;min-height:420px;outline:0;display:flex;flex-direction:column}
@@ -8858,8 +8902,11 @@ html:has(.mz){scrollbar-gutter:auto}
 .mz-quadro .mz-card button.tlo{display:inline-block;width:0;height:14px;min-height:0;padding:0;overflow:hidden;vertical-align:-2px;border:0 solid #172033;border-radius:50%;background:none;font-size:9px;line-height:11px;transition:width .12s,margin .12s}
 .mz-quadro .mz-card:hover button.tlo,.mz-quadro .mz-card.sel button.tlo,.mz-quadro .mz-card button.tlo.ok{width:14px;margin-right:7px;border-width:1.5px}
 .mz-quadro .mz-card button.tlo:hover,.mz-quadro .mz-card button.tlo.ok{background:#4bce97}
-.mz-quadro .mz-card button.tll{position:absolute;top:4px;right:4px;display:none;align-items:center;justify-content:center;width:30px;height:30px;min-height:0;padding:0;border-radius:50%;background:#f4f5f7;color:#3b4559}
+.mz-quadro .mz-card button.tll{position:absolute;top:8px;right:4px;display:none;align-items:center;justify-content:center;width:30px;height:30px;min-height:0;padding:0;border-radius:50%;background:#f4f5f7;color:#3b4559}
 .mz-quadro .mz-card:hover button.tll,.mz-quadro .mz-card.sel button.tll{display:flex}
+.mz-quadro .mz-card button.mz-qp,.mz-quadro .mz-card button.mz-qp:hover{align-self:flex-start;min-height:0;padding:0;background:none;color:#5f6878;font:500 .72rem Inter,system-ui,sans-serif}
+.mz-quadro .mz-card button.mz-qp{white-space:nowrap}
+#kxh .kxm[data-t]{z-index:40;background:#fff}
 .mz-card-pe:empty{display:none}
 .mz-card-pe{display:flex;gap:6px;align-items:center;flex-wrap:wrap;height:20px;overflow:hidden;font-size:.72rem;font-weight:500}
 .mz-no textarea{width:100%;height:100%;border:0;background:none;resize:none;text-align:center;font:inherit;outline:0;user-select:text}
@@ -8903,9 +8950,9 @@ function mapaMental(raiz, op) {
 
   const ico = d => `<svg viewBox="0 0 24 24"><path d="${d}"/></svg>`;
   const bt = (a, t, v = '', dica = '') => `<button data-a="${a}" data-v="${v}" title="${dica}">${t}</button>`;
-  raiz.innerHTML = `<div class="mz" tabindex="0"><div id="kxh"><div class="kxl1">${op.abas || ''}<div class="kxdir"><span class="meta mz-estado" role="status"></span> <button class="comp sm" data-a="salva" title="Ctrl+S">Salvar</button></div></div>
+  raiz.innerHTML = `<div class="mz" tabindex="0"><div id="kxh"><div class="kxl1">${op.abas || ''}<div class="kxdir"><span class="meta mz-estado" role="status"></span> <button class="comp sm" data-a="salva" title="Ctrl+S">Salvar</button>${ed && op.todos ? '<button class="comp sm sec" data-a="menuQ" aria-label="Menu do Miro">⋯</button>' : ''}</div></div>
     <div class="kxl2"><span class="mz-mapas"></span>
-      <button class="sm sec" data-a="novoMapa">+ Mapa</button><span class="mz-sep"></span><button class="sm sec" data-a="organiza">Organizar</button><button class="sm sec" data-a="apagaMapa">Excluir mapa</button><input type="search" class="mz-nome" placeholder="Buscar balões" aria-label="Buscar balões" title="Enter vai para o próximo"></div></div><div class="mz-quadro"><div class="mz-palco"><div class="mz-mundo"></div></div>
+      <button class="sm sec" data-a="novoMapa">+ Mapa</button>${ed && op.soltos ? '<button class="sm sec" data-a="traz">+ Cartão do quadro</button>' : ''}<span class="mz-sep"></span><button class="sm sec" data-a="organiza">Organizar</button><button class="sm sec" data-a="apagaMapa">Excluir mapa</button><input type="search" class="mz-nome" placeholder="Buscar balões" aria-label="Buscar balões" title="Enter vai para o próximo"></div></div><div class="mz-quadro"><div class="mz-palco"><div class="mz-mundo"></div></div>
     <div class="mz-flut mz-ferr">${bt('modo',ico('M5 3l14 8-6 2-3 6z'),'sel','Selecionar (V)')}${bt('modo',ico('M12 2v20M2 12h20M9 5l3-3 3 3M9 19l3 3 3-3M5 9l-3 3 3 3M19 9l3 3-3 3'),'mao','Mover tela (H ou espaço)')}
       ${Object.entries(FORMAS).map(([k, f]) => bt('modo', ico({ b: 'M8 6h8a6 6 0 010 12H8A6 6 0 018 6z', r: 'M4 6h16v12H4z', e: 'M12 5a9 7 0 100 14 9 7 0 100-14', n: 'M4 4h16v10l-6 6H4zM14 20v-6h6', t: 'M5 7V5h14v2M12 5v14M9 19h6' }[k]), 'add:' + k, f[0])).join('')}${bt('modo',ico('M4 20l1-5L16 4l4 4L9 19z'),'caneta','Caneta (P)')}
       ${bt('desfaz',ico('M9 7L4 12l5 5M4 12h10a6 6 0 016 6'),'','Desfazer (Ctrl+Z)')}${bt('refaz',ico('M15 7l5 5-5 5M20 12H10a6 6 0 00-6 6'),'','Refazer (Ctrl+Shift+Z)')}</div>
@@ -9002,7 +9049,7 @@ function mapaMental(raiz, op) {
 
   const mapa = () => dados.mapas.find(m => m.id === atual) || dados.mapas[0];
   const no = id => mapa().nos.find(n => n.id === id);
-  const tam = n => [n.w || FORMAS[n.f || 'b'][1], Math.max(n.card ? 64 : 0, n.h || FORMAS[n.f || 'b'][2])];
+  const tam = n => [Math.max(n.card ? 200 : 0, n.w || FORMAS[n.f || 'b'][1]), Math.max(n.card ? (info(n)?.pe ? 86 : 66) : 0, n.h || FORMAS[n.f || 'b'][2])];
   const info = n => typeof n.card === 'string' ? op.info?.(n.card) : null;
   const escolhidos = () => mapa().nos.filter(n => sel.has(n.id));
   const estado = () => JSON.stringify([mapa().nos, mapa().lig]);
@@ -9048,7 +9095,7 @@ function mapaMental(raiz, op) {
       if (x) {
         d.className += ' mz-card' + (x.cor ? ' cor' : '') + (x.pe ? '' : ' mz-so-titulo'); d.style.cssText = `left:${n.x}px;top:${n.y}px;width:${w}px;height:${h}px;font-size:${n.s || 14}px`;
         if (x.cor) d.style.setProperty('--c', x.cor);
-        d.innerHTML = `<b>${ed || x.feito ? `<button type="button" class="tlo${x.feito ? ' ok' : ''}" ${ed && !x.feito ? `data-a="conclui" data-v="${n.card}"` : ''} aria-label="${x.feito ? 'Concluída' : 'Concluir tarefa'}">${x.feito ? '✓' : ''}</button>` : ''}${esc(x.titulo)}</b><div class="mz-card-pe">${x.pe}</div>${ed ? `<button type="button" class="tll" data-a="abre" data-v="${n.card}" title="Abrir cartão" aria-label="Abrir cartão">✎</button>` : ''}`;
+        d.innerHTML = `<b>${ed || x.feito ? `<button type="button" class="tlo${x.feito ? ' ok' : ''}" ${ed && !x.feito ? `data-a="conclui" data-v="${n.card}"` : ''} aria-label="${x.feito ? 'Concluída' : 'Concluir tarefa'}">${x.feito ? '✓' : ''}</button>` : ''}${esc(x.titulo)}</b><div class="mz-card-pe">${x.pe}</div>${ed && x.noQuadro !== undefined ? `<button type="button" class="mz-qp" data-a="quadro" data-v="${n.card}" aria-pressed="${x.noQuadro}">${x.noQuadro ? '☑' : '☐'} Mostrar no quadro principal</button>` : ''}${ed ? `<button type="button" class="tll" data-a="menu" data-v="${n.card}" title="Editar cartão" aria-label="Edição rápida">${TL_LAPIS}</button>` : ''}`;
       } else d.textContent = n.t || 'Sem texto';
       if (/^https?:\/\//i.test(n.u || '')) { const l = document.createElement('a'); l.className = 'mz-link'; l.href = n.u; l.target = '_blank'; l.rel = 'noopener'; l.title = n.u; l.textContent = '🔗'; d.append(l); }
       mundo.append(d);
@@ -9176,7 +9223,26 @@ function mapaMental(raiz, op) {
     },
     desfaz: () => volta(passado, futuro), refaz: () => volta(futuro, passado),
     conclui: async id => { await op.concluirCartao(id); },
-    abre: async id => { if (await op.abrirCartao(id) === false) q('.mz-estado').textContent = 'O cartão foi excluído'; },
+    menu: async id => { const el = mundo.querySelector(`.mz-card [data-a=menu][data-v="${id}"]`)?.parentElement; if (el) await op.menuCartao(id, el); },
+    quadro: async id => { await op.mostrar(id, !op.info(id)?.noQuadro); },
+    menuQ: () => {
+      const m = menu('Cartões no quadro principal'); if (!m) return;
+      [['Mostrar todos', true], ['Ocultar todos', false]].forEach(([n, sim]) => { const b = document.createElement('button'); b.textContent = n; b.onclick = () => { m.remove(); op.todos(sim); }; m.append(b); });
+    },
+    traz: () => {
+      const m = menu('Trazer cartão do quadro'); if (!m) return;
+      const usados = new Set(dados.mapas.flatMap(x => x.nos.map(n => n.card))), soltos = op.soltos().filter(x => !usados.has(x.id));
+      if (!soltos.length) { m.append(Object.assign(document.createElement('small'), { textContent: 'Não há cartão disponível no quadro.' })); return; }
+      const s = document.createElement('select'); s.setAttribute('aria-label', 'Cartão do quadro');
+      s.append(new Option('Escolha um cartão…', ''), ...soltos.map(x => new Option(x.titulo, x.id)));
+      s.onchange = async () => {
+        const id = s.value, x = soltos.find(c => c.id === id); if (!x) return; m.remove();
+        const c = meio(), novo = { id: novoId(), f: 'b', t: x.titulo.slice(0, 120), card: id, x: Math.round(c.x - 85), y: Math.round(c.y - 33) };
+        mapa().nos.push(novo); sel = new Set([novo.id]); grava();
+        if (mapa().nos.includes(novo) && await salva()) await op.mostrar(id, true);   // o que veio do quadro continua lá
+      };
+      m.append(s);
+    },
     mais: () => { suave(); zoom(1.25); }, menos: () => { suave(); zoom(.8); },
     centro: () => {
       suave(); const l = mapa().nos; cam = { x: 40, y: 40, z: 1 };
@@ -9195,6 +9261,12 @@ function mapaMental(raiz, op) {
       dados.mapas = dados.mapas.filter(m => m.id !== atual); troca(dados.mapas[0].id); marca();
     }
   };
+  function menu(titulo) {   // um clique abre, outro fecha
+    const h = raiz.querySelector('#kxh'), aberto = h.querySelector('.kxm'), mesmo = aberto?.dataset.t === titulo;
+    aberto?.remove(); if (mesmo) return null;
+    const m = document.createElement('div'); m.className = 'kxm'; m.dataset.t = titulo; m.style.right = '8px';
+    m.append(Object.assign(document.createElement('b'), { textContent: titulo })); h.append(m); return m;
+  }
   async function excluiCartoes(nos, pergunta) {
     const ids = nos.map(n => n.card).filter(c => typeof c === 'string');
     if (!ids.length) return new Set();
@@ -9357,7 +9429,11 @@ function mapaMental(raiz, op) {
   atual = dados.mapas[0].id; fixa(); acoes.centro(); desenha(); marca(recuperado ? 'Rascunho recuperado, salvando…' : '');
   if (recuperado) agenda();
   return {
-    sair, pendente, redesenha: () => desenha(), destruir: () => removeEventListener('beforeunload', aoFechar),
+    sair, pendente, salvar: salva, redesenha: () => desenha(),
+    removeCartao: id => {
+      dados.mapas.forEach(m => { const fora = new Set(m.nos.filter(n => n.card === id).map(n => n.id)); m.nos = m.nos.filter(n => !fora.has(n.id)); m.lig = m.lig.filter(l => !fora.has(l.de) && !fora.has(l.para)); });
+      passado = []; futuro = []; fixa(); marca(); desenha(); salva();
+    }, destruir: () => removeEventListener('beforeunload', aoFechar),
     ocupado: () => !!gesto || !!mundo.querySelector('textarea'),
     atualizar: novos => { if (pendente()) return; dados = novos; base = JSON.stringify(novos); passado = []; futuro = []; sel.clear(); fixa(); desenha(); }
   };
@@ -9369,6 +9445,7 @@ function mapaMental(raiz, op) {
       const q = await sb.from('mapa_mental').select('dados').eq('area', area);
       if (q.error) throw new Error(msg(q.error));
       const banco = q.data?.[0]?.dados, junto = banco ? juntar(base, meu, mmNorm(banco)) : meu;
+      junto.cartoes = ligados(junto);
       const r = await sb.from('mapa_mental').upsert({ area, dados: junto });
       if (r.error) throw new Error(msg(r.error));
       return junto;
@@ -9380,7 +9457,7 @@ function mapaMental(raiz, op) {
   document.addEventListener('click', async e => {
     if (!MZ || mzPergunta || !MZ.el.isConnected || !MZ.api.pendente()) return;
     const alvo = e.target.closest('button, a, [onclick]');
-    if (!alvo || alvo.closest('dialog, .jan') || (MZ.el.contains(alvo) && !alvo.closest('.acts'))) return;
+    if (!alvo || alvo.closest('dialog, .jan, .tlq') || (MZ.el.contains(alvo) && !alvo.closest('.acts'))) return;
     e.preventDefault(); e.stopImmediatePropagation();
     if (await MZ.api.sair()) alvo.click();
   }, true);
@@ -9394,7 +9471,7 @@ function mapaMental(raiz, op) {
   };
   addEventListener('resize', mzAjustar);
   const mzOlho = new ResizeObserver(mzAjustar);
-  async function mzAbrirCartao(id) {
+  async function mzAbrirCartao(id, noMenu) {
     const area = ARA, a = areaAtual();
     const [c, k, d, e, ce] = await Promise.all([sb.from('kanban_colunas').select('*').eq('area', area).order('pos'), sb.from('kanban_cartoes').select('*').eq('area', area).order('pos'),
       sb.rpc('diretorio'), sb.from('kanban_etiquetas').select('id,nome,cor').eq('area', area).order('nome'), sb.from('kanban_cartao_etiquetas').select('cartao_id,etiqueta_id').eq('cartao_id', id)]);
@@ -9406,13 +9483,14 @@ function mapaMental(raiz, op) {
     QMEM = semContaDesenvolvedor(d.data || []).filter(m => kanbanResponsavelElegivel(m, a)).sort((x, y) => x.nome.localeCompare(y.nome, 'pt-BR'));
     QDIR = semContaDesenvolvedor(d.data || []);
     await chkCarregar();
+    if (noMenu) return tlMenu(noMenu, c => MZ.api.removeCartao(c));
     abrirCartao(id);
   }
   let mzCars = new Map(), mzNomes = {};
   const mzInfo = id => {
     const x = mzCars.get(id); if (!x) return null;
     const r = mzNomes[x.responsavel];
-    return { titulo: x.titulo, cor: corOk(x.cor) ? x.cor : null, feito: x.status === 'concluida',
+    return { noQuadro: x.espiral_etapa == null ? noQuadro(MIRO, x) : undefined, titulo: x.titulo, cor: corOk(x.cor) ? x.cor : null, feito: x.status === 'concluida',
       pe: `${(x.status || 'pendente') === 'pendente' && !x.status_personalizado ? '' : `<span class="kst ${statusKanban(x.status)[1]}">${esc(kxRotulo(x))}</span>`}${x.prazo_em ? `<span>🕒 ${new Date(x.prazo_em).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}</span>` : ''}${r ? avatar(r, 20, FOTOS[x.responsavel]) : ''}` };
   };
   async function mzExcluir(ids) {
@@ -9439,13 +9517,16 @@ function mapaMental(raiz, op) {
     if (q.error) { $('ct').innerHTML = abasArea() + '<section><p class="err">Para usar o Miro, rode o mapa_mental.sql no Supabase.</p></section>'; return; }
     COLS = c.data || []; CARS = k.data || [];
     const dados = mmNorm(q.data?.[0]?.dados);
-    mzCars = new Map(CARS.map(x => [x.id, x])); mzNomes = Object.fromEntries((d.data || []).map(m => [m.id, m.nome]));
+    mzCars = new Map(CARS.map(x => [x.id, x])); MIRO = { area, ...dados, cartoes: ligados(dados) }; mzNomes = Object.fromEntries((d.data || []).map(m => [m.id, m.nome]));
     if (aberto()) { if (!MZ.api.ocupado()) { MZ.api.atualizar(dados); MZ.api.redesenha(); } return; }
     MZ?.api.destruir();
     $('ct').innerHTML = '<div></div><div id="kform" class="jan"></div>';
     const el = $('ct').firstChild;
     MZ = { area, el, api: mapaMental(el, { dados, editar: podeEditArea(areaAtual()), abas: abasArea(), chave: EU.id + ':' + area,
-      salvar: mzGravar(area), confirmar: t => mzAguarda(() => confirmar(t)), info: mzInfo, excluirCartoes: mzExcluir, concluirCartao: async id => {
+      salvar: mzGravar(area), confirmar: t => mzAguarda(() => confirmar(t)), info: mzInfo, excluirCartoes: mzExcluir,
+      soltos: () => [...mzCars.values()].filter(x => x.espiral_etapa == null && !x.arquivado_em && x.tipo !== 'anotacoes'),
+      mostrar: (id, sim) => mzAguarda(() => gravaMiro(marcar(id, sim))),
+      todos: sim => mzAguarda(() => gravaMiro(d => { d.quadroTudo = sim; d.quadroExc = []; })), concluirCartao: async id => {
         const r = await sb.rpc('kanban_gerenciar_status', { p_cartao: id, p_status: 'concluida' });
         if (r.error) return nota('gerr', msg(r.error));
         const x = mzCars.get(id); if (x) { x.status = 'concluida'; MZ.api.redesenha(); }
@@ -9455,7 +9536,7 @@ function mapaMental(raiz, op) {
         return id;
       }),
       colorirCartao: async (id, cor) => { const r = await sb.from('kanban_cartoes').update({ cor }).eq('id', id); if (r.error) return nota('gerr', msg(r.error)); const x = mzCars.get(id); if (x) { x.cor = cor; MZ.api.redesenha(); } },
-      abrirCartao: id => mzAguarda(() => mzAbrirCartao(id)), arquivarCartao: mzArquivar }) };
+      abrirCartao: id => mzAguarda(() => mzAbrirCartao(id)), menuCartao: (id, el) => mzAguarda(async () => { el.dataset.id = id; if (await mzAbrirCartao(id, el) === false) MZ.api.redesenha(); }), arquivarCartao: mzArquivar }) };
     mzAjustar(); mzOlho.disconnect(); mzOlho.observe(el.closest('main') || document.body);
   };
 
