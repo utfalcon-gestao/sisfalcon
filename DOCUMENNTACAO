@@ -50,6 +50,8 @@ No banco há travas `RESTRICTIVE` de leitura: uma liberação nova só funciona 
 - "Virar cartão" cria um cartão no quadro (sem vínculo depois). Sem edição ao vivo: ao salvar, junta com o que outra pessoa salvou.
 - Todos os mapas ficam em um registro (`mapa_mental`). É código próprio, sem biblioteca.
 
+**Cache do quadro.** Os cartões ficam guardados no navegador e só os alterados são baixados (`atualizado_em`). Sair da conta limpa. Colunas, etiquetas e outras telas continuam baixando tudo.
+
 **Editar cartão.** Tudo na própria janela (título: clicar nele; prioridade, objetivo, datas, membros). O formulário antigo ficou só para criar cartão.
 
 **Excluir cartão.** No menu ⋯ do cartão, para quem pode editar a área. Arquivar continua sendo a opção reversível. Excluir coluna nunca apaga cartões.
@@ -70,6 +72,7 @@ Os registros antigos seguem guardados no banco; apagar só a pedido.
 | Checklist geral (Pendências gerais) e Inventário | `CHECK_INV = true` |
 
 ## 5. Falta testar ou revisar
+- [ ] Cache do quadro, depois do `cache_cartoes.sql`: editar, mover, excluir e recarregar com duas pessoas.
 - [ ] "Pode editar": criar, editar e mover cartão (mover usa função do banco).
 - [ ] Espiral no Supabase real (testada só com dados fictícios): cartão, arrastar, trazer pendentes, plano, parâmetro, risco, decisão, revisão, recarregar e duas pessoas salvando.
 - [ ] Mapa mental no Supabase real e no celular (arrastar, ligar, virar cartão, recarregar), depois de rodar o `mapa_mental.sql`.
@@ -85,7 +88,7 @@ Os registros antigos seguem guardados no banco; apagar só a pedido.
 - Demandas padrão da espiral, para reaproveitar no ano seguinte.
 
 ## 7. SQL já criados (SQL Editor do Supabase)
-`permissoes.sql`, `liberar_leitura.sql`, `espiral.sql`, `desligar_historico.sql`, `resumo_espiral.sql`, `mapa_mental.sql`.
+`permissoes.sql`, `liberar_leitura.sql`, `espiral.sql`, `desligar_historico.sql`, `resumo_espiral.sql`, `mapa_mental.sql`, `cache_cartoes.sql`.
 
 ## 8. Economia de espaço (vale para toda mudança)
 Plano gratuito (conferido em dez/2026): 500 MB de banco, 1 GB de arquivos e 5 GB de tráfego (egress).
