@@ -52,8 +52,12 @@ No banco há travas `RESTRICTIVE` de leitura: uma liberação nova só funciona 
 - Salva sozinho 3 s depois da última mudança (teste de 1 mês a partir de 24/12/2026: olhar Usage → Egress). Se falhar, o rascunho fica no navegador.
 - Limite: 300 itens por mapa e 10 mapas por área. Cada risco de caneta conta como um item.
 - Clicar no mapa aberto renomeia. Busca de balões à direita (Enter: próximo). Balão pode ter link (botão "Link").
-- "Virar cartão" cria na coluna "Mapa mental" e o balão fica ligado ao cartão: "Abrir cartão" edita ali mesmo, "Desvirar" arquiva o cartão. O balão ligado tem o visual do cartão. Excluir o balão (ou o mapa) exclui o cartão do quadro, com confirmação.
+- "Virar cartão" cria na coluna "Mapa mental" e o balão fica ligado ao cartão: "Abrir cartão" edita ali mesmo, "Desvirar" arquiva o cartão. O balão ligado tem o visual do cartão. Tem o mesmo lápis do Trello, com o mesmo menu (inclui "Excluir cartão"; no Miro, o balão sai junto). Excluir o balão (ou o mapa) exclui o cartão do quadro, com confirmação.
 - Ao salvar, junta com o que outra pessoa salvou. Os mapas de cada área ficam em um registro (`mapa_mental`).
+
+**Cartões do Miro no quadro principal.** Como na espiral: não aparecem, a menos que sejam marcados ("Mostrar no quadro principal", no balão ou na janela). Menu ⋯ do Miro: mostrar ou ocultar todos. "+ Cartão do quadro" traz um já existente, que continua visível no quadro. Oculto e sem responsável não conta nos painéis. A escolha fica em `mapa_mental` (`quadroTudo`, `quadroExc`, `cartoes`).
+
+**Ordem das abas.** Segurar uma aba do cabeçalho por 1,5 s e arrastar. Cada pessoa tem a sua ordem, guardada no navegador (não vai para o Supabase).
 
 **Cache do quadro.** Os cartões ficam guardados no navegador e só os alterados são baixados (`atualizado_em`). Sair da conta limpa. Colunas, etiquetas e outras telas continuam baixando tudo.
 
