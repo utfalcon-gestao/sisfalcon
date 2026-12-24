@@ -37,7 +37,8 @@ No banco há travas `RESTRICTIVE` de leitura: uma liberação nova só funciona 
 - Revisão: aprovar, aprovar com ressalvas ou refazer a volta (limpa o checklist e guarda o motivo). Avisa as pendências, mas permite aprovar.
 - Cartões em aberto da volta anterior podem ser trazidos para a atual.
 - Configuração, valores, riscos e decisões ficam em um só registro (`espiral_config`): com duas pessoas editando, vale o último salvamento.
-- Cartão da espiral não aparece no quadro principal, a menos que seja marcado ("Mostrar no quadro principal"). Na espiral há "Mostrar todos" e "Ocultar todos". Com responsável, continua em "Minhas tarefas". Nos painéis do Início e da Visão dos quadros, só não conta o cartão oculto e sem responsável.
+- Cartão da espiral não aparece no quadro principal, a menos que seja marcado ("Mostrar no quadro principal"). No menu ⋯ da espiral há "Mostrar todos" e "Ocultar todos". Com responsável, continua em "Minhas tarefas". Nos painéis do Início e da Visão dos quadros, só não conta o cartão oculto e sem responsável.
+- O cabeçalho da espiral tem a mesma altura do cabeçalho do quadro. "Refazer a volta" pede confirmação.
 - Base: modelo espiral de Boehm (objetivos, alternativas, riscos, compromisso a cada volta).
 
 **Editar cartão.** Tudo na própria janela (título: clicar nele; prioridade, objetivo, datas, membros). O formulário antigo ficou só para criar cartão.
@@ -71,6 +72,9 @@ Os registros antigos seguem guardados no banco; apagar só a pedido.
 - Notificação no celular.
 - Atualização ao vivo de colunas e checklists.
 - Demandas padrão da espiral, para reaproveitar no ano seguinte.
+- Espiral: busca que mostra cartões de todas as etapas; escolher a etapa ao criar cartão de um risco.
+- Espiral: salvar sem apagar o que outra pessoa mudou ao mesmo tempo.
+- Resumo da espiral, só leitura, para a equipe (muda as regras de acesso).
 
 ## 7. SQL já criados (SQL Editor do Supabase)
 `permissoes.sql`, `liberar_leitura.sql`, `espiral.sql`, `desligar_historico.sql`.
