@@ -8293,6 +8293,8 @@ body:has(.esp) .main{padding-bottom:16px!important}
 .esp-c svg{display:block;width:100%;height:100%;min-height:320px}
 .esp svg text{font-size:12px;fill:#172033;cursor:pointer}.esp svg g{cursor:pointer}
 .esp-it{display:flex;gap:6px;align-items:center;border-top:1px solid #eef0f4;padding:6px 0}.esp-it span{flex:1;overflow-wrap:anywhere}
+.esp-al{color:#b3261e;font-weight:700}.esp-c .spark{height:90px;min-height:0;background:#f7f8fa;border-radius:8px}
+.esp{margin-top:8px}.esp-it input[type=checkbox]{width:auto}
 .esp-ed{display:grid;gap:8px;border-top:1px solid #dde1e8;padding:10px 0}
 @media(min-width:901px){.esp-g{height:var(--alt,70vh);grid-template-rows:minmax(0,1fr)}.esp-c{overflow:auto;min-height:0}}
 @media(max-width:900px){.esp-g{grid-template-columns:minmax(0,1fr)}}
@@ -8312,12 +8314,49 @@ body:has(.esp) .main{padding-bottom:16px!important}
     voltas: [{ n: 'Conceitual', r: 'Revisão conceitual', data: '' }, { n: 'Preliminar', r: 'Revisão preliminar (PDR)', data: '' }, { n: 'Detalhado', r: 'Revisão crítica (CDR)', data: '' }],
     revisa: { '0-1': 1, '0-2': 1 }
   });
-  let C, COLS, CARS, sel = 0, volta = 0, editar = false, rascunho = null, texto = '';
+  let C, COLS, CARS, sel = 0, volta = 0, editar = false, rascunho = null, texto = '', aba = 'etapa';
   const copia = o => JSON.parse(JSON.stringify(o));
   const dem = (e, v) => CARS.filter(x => x.espiral_etapa === e && (v == null || x.espiral_volta === v) && (!x.arquivado_em || x.status === 'concluida'));
   const prazo = d => { if (!d) return 'sem data'; const n = Math.round((new Date(d + 'T12:00') - new Date().setHours(12, 0, 0, 0)) / 864e5); return new Date(d + 'T12:00').toLocaleDateString('pt-BR') + (n < 0 ? ` (passou há ${-n} d)` : ` (faltam ${n} d)`); };
   const botao = (t, f, on, cls) => { const b = tcBotao(t, f, cls || ''); if (on != null) b.setAttribute('aria-pressed', String(on)); return b; };
   const falha = m => nota('gerr', /espiral/.test(m) ? 'Rode o espiral.sql novo no Supabase. Detalhe: ' + m : m);
+
+  const salvar = async D => { const r = await sb.from('espiral_config').upsert({ area: ARA, dados: D }); if (r.error) return falha(msg(r.error)); await telaArea(); };
+  const num = t => { const n = parseFloat(String(t ?? '').replace(',', '.')); return Number.isFinite(n) ? n : null; };
+  const fora = (p, v) => { const n = num(p.vals[v]); return n != null && ((num(p.min) != null && n < num(p.min)) || (num(p.max) != null && n > num(p.max))); };
+  const marcado = k => (C.rever || {})[k];
+
+  function parametros(cx) {
+    cx.append(tcNo(`<p class="meta">Valores da volta ${volta + 1}. Crie e limite parâmetros em Personalizar.</p>`));
+    C.params.forEach(p => {
+      const d = tcNo(`<div class="esp-ed"><b>${esc(p.n)} ${p.u ? '(' + esc(p.u) + ')' : ''}</b><input inputmode="decimal" placeholder="Valor" aria-label="${esc(p.n)}"></div>`), i = d.querySelector('input');
+      i.value = p.vals[volta] ?? ''; i.onchange = () => { p.vals[volta] = i.value.trim(); salvar(C); };
+      const pts = C.voltas.map((_, j) => [j, num(p.vals[j])]).filter(x => x[1] != null), lim = [num(p.min), num(p.max)].filter(x => x != null);
+      if (fora(p, volta)) d.append(tcNo(`<span class="esp-al">Fora do limite (${p.min || '…'} a ${p.max || '…'})</span>`));
+      if (pts.length) {
+        const todos = pts.map(x => x[1]).concat(lim), a = Math.min(...todos), z = Math.max(...todos), X = j => 20 + j * 260 / Math.max(1, C.voltas.length - 1), Y = n => z === a ? 45 : 75 - (n - a) * 58 / (z - a);
+        d.append(tcNo(`<svg class="spark" viewBox="0 0 300 90">${lim.map(n => `<line x1="10" x2="290" y1="${Y(n)}" y2="${Y(n)}" stroke="#b3261e" stroke-dasharray="4"/>`).join('')}<polyline fill="none" stroke="#B85408" stroke-width="2" points="${pts.map(x => X(x[0]) + ',' + Y(x[1])).join(' ')}"/>${pts.map(x => `<circle cx="${X(x[0])}" cy="${Y(x[1])}" r="3.5" fill="#B85408"/><text x="${X(x[0])}" y="${Y(x[1]) - 7}" text-anchor="middle">${x[1]}</text>`).join('')}</svg>`));
+      }
+      cx.append(d);
+    });
+    if (!C.params.length) cx.append(tcNo('<p class="meta">Nenhum parâmetro ainda.</p>'));
+  }
+
+  function revisao(cx) {
+    const v = C.voltas[volta], itens = (v.itens || '').split(';').map(s => s.trim()).filter(Boolean); v.ok = v.ok || {};
+    cx.append(tcNo(`<div><h3>${esc(v.r)}</h3><p class="meta">${prazo(v.data)}${v.apr ? `<br><b>Aprovada</b> por ${esc(v.apr.por)} em ${esc(v.apr.em)}` : ''}</p></div>`));
+    itens.forEach(t => { const l = tcNo(`<label class="esp-it"><input type="checkbox"><span>${esc(t)}</span></label>`), c = l.firstChild; c.checked = !!v.ok[t]; c.disabled = !!v.apr; c.onchange = () => { v.ok[t] = c.checked; salvar(C); }; cx.append(l); });
+    if (!itens.length) cx.append(tcNo('<p class="meta">Sem checklist. Adicione itens em Personalizar.</p>'));
+    cx.append(botao(v.apr ? 'Reabrir revisão' : 'Aprovar revisão', async () => {
+      if (v.apr) delete v.apr;
+      else {
+        const pend = itens.filter(t => !v.ok[t]).length + C.etapas.flatMap(x => dem(x.id, volta)).filter(x => x.status !== 'concluida').length + C.params.filter(p => fora(p, volta)).length + C.etapas.filter(x => marcado(x.id + '-' + volta)).length;
+        if (pend && !await confirmar(`Há ${pend} pendência(s) nesta volta. Aprovar mesmo assim?`)) return;
+        v.apr = { por: EU.nome, em: new Date().toLocaleDateString('pt-BR') };
+      }
+      await salvar(C);
+    }, null, 'pri'));
+  }
 
   // Uma linha contínua, de fora (volta 1) para o centro (solução)
   function desenho() {
@@ -8332,7 +8371,7 @@ body:has(.esp) .main{padding-bottom:16px!important}
     h += `<path d="${linha}" fill="none" stroke="#111827" stroke-width="3"/><circle r="6" fill="#E8710A"/>`;
     for (let t = 0; t < T; t++) {
       const k = t % N, v = Math.floor(t / N), e = C.etapas[k], l = dem(e.id, v), abertas = l.filter(c => c.status !== 'concluida').length, [x, y] = xy(t);
-      h += `<g data-e="${k}" data-v="${v}"><title>${esc(e.n)}, volta ${v + 1}</title><circle cx="${x}" cy="${y}" r="11" fill="transparent"/>${k === sel && v === volta ? `<circle cx="${x}" cy="${y}" r="11" fill="none" stroke="#E8710A" stroke-width="3"/>` : ''}<circle cx="${x}" cy="${y}" r="6.5" stroke="#111827" stroke-width="2" fill="${l.length && !abertas ? '#2fb67c' : C.revisa[e.id + '-' + v] ? '#fff' : '#111827'}"/>${abertas ? `<circle cx="${x + 9}" cy="${y - 9}" r="7" fill="#E8710A"/><text x="${x + 9}" y="${y - 6}" text-anchor="middle" style="font-size:9px;font-weight:700">${abertas}</text>` : ''}</g>`;
+      h += `<g data-e="${k}" data-v="${v}"><title>${esc(e.n)}, volta ${v + 1}</title>${marcado(e.id + '-' + v) ? `<circle cx="${x}" cy="${y}" r="10" fill="none" stroke="#b3261e" stroke-width="2" stroke-dasharray="3"/>` : ''}<circle cx="${x}" cy="${y}" r="11" fill="transparent"/>${k === sel && v === volta ? `<circle cx="${x}" cy="${y}" r="11" fill="none" stroke="#E8710A" stroke-width="3"/>` : ''}<circle cx="${x}" cy="${y}" r="6.5" stroke="#111827" stroke-width="2" fill="${l.length && !abertas ? '#2fb67c' : C.revisa[e.id + '-' + v] ? '#fff' : '#111827'}"/>${abertas ? `<circle cx="${x + 9}" cy="${y - 9}" r="7" fill="#E8710A"/><text x="${x + 9}" y="${y - 6}" text-anchor="middle" style="font-size:9px;font-weight:700">${abertas}</text>` : ''}</g>`;
     }
     return `<svg viewBox="-420 -275 840 550">${h}</svg>`;
   }
@@ -8340,6 +8379,9 @@ body:has(.esp) .main{padding-bottom:16px!important}
   function painel(cx) {
     const e = C.etapas[sel], v = C.voltas[volta], lista = dem(e.id, volta), k = e.id + '-' + volta;
     cx.append(tcNo(`<div><h3>${esc(e.n)}</h3><p class="meta">${esc(e.d)}</p><p class="meta"><b>Entra:</b> ${esc(e.e)}<br><b>Sai:</b> ${esc(e.s)}</p><h3>Volta ${volta + 1}: ${esc(v.n)} (${C.revisa[k] ? 'revisa' : 'executa'})</h3></div>`));
+    if (marcado(k)) cx.append(botao('⚠ Rever: algo mudou. Marcar como revisto', () => { delete C.rever[k]; salvar(C); }, null, 'esp-al'));
+    const afeta = (e.afeta || []).filter(id => C.etapas.some(x => x.id === id));
+    if (afeta.length) cx.append(botao('Esta etapa mudou: avisar dependentes', () => { C.rever = C.rever || {}; afeta.forEach(id => { C.rever[id + '-' + volta] = 1; }); salvar(C); }));
     lista.forEach(x => {
       const feito = x.status === 'concluida', li = tcNo(`<div class="esp-it"><span>${feito ? '✓ ' : ''}${esc(x.titulo)}</span></div>`);
       if (!feito) li.append(botao('Concluir', async () => { const r = await sb.rpc('kanban_gerenciar_status', { p_cartao: x.id, p_status: 'concluida' }); if (r.error) return falha(msg(r.error)); await telaArea(); }));
@@ -8364,7 +8406,7 @@ body:has(.esp) .main{padding-bottom:16px!important}
 
   function editor(cx) {
     const D = rascunho;
-    const campo = (o, k, rot, tipo) => { const i = tcNo(`<input type="${tipo || 'text'}" maxlength="160" aria-label="${rot}" placeholder="${rot}">`); i.value = o[k]; i.oninput = () => { o[k] = i.value; }; return i; };
+    const campo = (o, k, rot, tipo) => { const i = tcNo(`<input type="${tipo || 'text'}" maxlength="600" aria-label="${rot}" placeholder="${rot}">`); i.value = o[k]; i.oninput = () => { o[k] = i.value; }; return i; };
     const barra = tcNo('<div class="esp-bar"></div>');
     barra.append(botao('Salvar para todos', async () => {
       const r = await sb.from('espiral_config').upsert({ area: ARA, dados: D });
@@ -8376,9 +8418,9 @@ body:has(.esp) .main{padding-bottom:16px!important}
       rascunho = p; desenhar();
     }));
     cx.append(barra, tcNo('<h3>Voltas e revisões</h3>'));
-    D.voltas.forEach((v, n) => { const d = tcNo(`<div class="esp-ed"><b>Volta ${n + 1}</b></div>`); d.append(campo(v, 'n', 'Nome da volta'), campo(v, 'r', 'Nome da revisão'), campo(v, 'data', 'Data da revisão', 'date')); cx.append(d); });
+    D.voltas.forEach((v, n) => { const d = tcNo(`<div class="esp-ed"><b>Volta ${n + 1}</b></div>`); d.append(campo(v, 'n', 'Nome da volta'), campo(v, 'r', 'Nome da revisão'), campo(v, 'data', 'Data da revisão', 'date'), campo(v, 'itens', 'Checklist da revisão, itens separados por ;')); cx.append(d); });
     const vb = tcNo('<div class="esp-bar"></div>');
-    if (D.voltas.length < 5) vb.append(botao('+ Volta', () => { D.voltas.push({ n: 'Nova volta', r: 'Revisão', data: '' }); desenhar(); }));
+    if (D.voltas.length < 8) vb.append(botao('+ Volta', () => { D.voltas.push({ n: 'Nova volta', r: 'Revisão', data: '' }); desenhar(); }));
     if (D.voltas.length > 1) vb.append(botao('Remover última volta', () => { if (CARS.some(x => x.espiral_etapa != null && x.espiral_volta === D.voltas.length - 1)) return falha('Essa volta tem demandas.'); D.voltas.pop(); desenhar(); }));
     cx.append(vb, tcNo('<h3>Etapas</h3>'));
     D.etapas.forEach((e, n) => {
@@ -8386,26 +8428,32 @@ body:has(.esp) .main{padding-bottom:16px!important}
       d.append(campo(e, 'n', 'Nome'), campo(e, 'd', 'Descrição'), campo(e, 'e', 'Entra'), campo(e, 's', 'Sai'));
       D.voltas.forEach((v, j) => { const k = e.id + '-' + j; rv.append(botao(`V${j + 1}: ${D.revisa[k] ? 'revisa' : 'executa'}`, () => { if (D.revisa[k]) delete D.revisa[k]; else D.revisa[k] = 1; desenhar(); })); });
       if (n) b.append(botao('↑ Subir', () => { [D.etapas[n - 1], D.etapas[n]] = [e, D.etapas[n - 1]]; desenhar(); }));
-      if (D.etapas.length > 3) b.append(botao('Remover etapa', () => { if (CARS.some(x => x.espiral_etapa === e.id)) return falha('Essa etapa tem demandas.'); D.etapas.splice(n, 1); desenhar(); }));
-      d.append(rv, b); cx.append(d);
+      if (D.etapas.length > 2) b.append(botao('Remover etapa', () => { if (CARS.some(x => x.espiral_etapa === e.id)) return falha('Essa etapa tem demandas.'); D.etapas.splice(n, 1); desenhar(); }));
+      const dp = tcNo('<div class="esp-bar"><small>Ao mudar, rever:</small></div>');
+      D.etapas.forEach(o => { if (o === e) return; const on = (e.afeta || []).includes(o.id); dp.append(botao(esc(o.n), () => { e.afeta = on ? e.afeta.filter(i => i !== o.id) : [...(e.afeta || []), o.id]; desenhar(); }, on)); });
+      d.append(rv, dp, b); cx.append(d);
     });
-    if (D.etapas.length < 12) cx.append(botao('+ Etapa', () => { const id = Math.max(...D.etapas.map(e => e.id), ...CARS.map(x => x.espiral_etapa ?? 0)) + 1; D.etapas.push(P(id, 'Nova etapa', '', '', '')); desenhar(); }));
+    if (D.etapas.length < 20) cx.append(tcNo('<h3>Parâmetros do projeto</h3>'));
+    D.params.forEach((p, n) => { const d = tcNo('<div class="esp-ed"></div>'); d.append(campo(p, 'n', 'Nome'), campo(p, 'u', 'Unidade'), campo(p, 'min', 'Limite mínimo (opcional)'), campo(p, 'max', 'Limite máximo (opcional)'), botao('Remover parâmetro', () => { D.params.splice(n, 1); desenhar(); })); cx.append(d); });
+    cx.append(botao('+ Parâmetro', () => { D.params.push({ n: 'Novo parâmetro', u: '', min: '', max: '', vals: {} }); desenhar(); }));
+    cx.append(botao('+ Etapa', () => { const id = Math.max(...D.etapas.map(e => e.id), ...CARS.map(x => x.espiral_etapa ?? 0)) + 1; D.etapas.push(P(id, 'Nova etapa', '', '', '')); desenhar(); }));
   }
 
   window.veEspiral = () => areaAtual()?.interno === 'gerencia_projetos' && podeVerEspacoInterno(areaAtual());   // ver REGRAS DE ACESSO
 
   function desenhar() {
     const ct = $('ct'), rolagem = ct.querySelector('.esp-lado')?.scrollTop || 0;
-    ct.innerHTML = abasArea();
+    ct.innerHTML = '<div id="kxh"><div class="kxl1">' + abasArea() + '</div><div class="kxl2 esp-v"></div></div>';
     const M = editar ? rascunho : C, atual = C; C = M;
     sel = Math.min(sel, C.etapas.length - 1); volta = Math.min(volta, C.voltas.length - 1);
     const todas = C.etapas.flatMap(e => dem(e.id)).filter(x => x.espiral_volta === volta), ok = todas.filter(x => x.status === 'concluida').length, v = C.voltas[volta];
-    const box = tcNo(`<div class="esp"><div class="esp-bar esp-v"></div><p class="meta"><b>${esc(v.r)}:</b> ${prazo(v.data)} · ${ok} de ${todas.length} demandas da volta concluídas</p><div class="esp-g"><div class="esp-c">${desenho()}</div><div class="esp-c esp-lado"></div></div></div>`);
-    C.voltas.forEach((x, j) => box.querySelector('.esp-v').append(botao(`Volta ${j + 1}: ${esc(x.n)}`, () => { volta = j; desenhar(); }, volta === j)));
-    if (!editar) box.querySelector('.esp-v').append(botao('✎ Personalizar', () => { editar = true; rascunho = copia(C); desenhar(); }));
+    const box = tcNo(`<div class="esp"><p class="meta"><b>${esc(v.r)}:</b> ${prazo(v.data)} · ${ok} de ${todas.length} demandas da volta concluídas${C.params.some(p => fora(p, volta)) ? ' · <span class="esp-al">parâmetro fora do limite</span>' : ''}</p><div class="esp-g"><div class="esp-c">${desenho()}</div><div class="esp-c esp-lado"></div></div></div>`);
+    C.voltas.forEach((x, j) => ct.querySelector('.esp-v').append(botao(`${x.apr ? '✓ ' : ''}Volta ${j + 1}: ${esc(x.n)}`, () => { volta = j; desenhar(); }, volta === j)));
+    if (!editar) { const dir = tcNo('<div class="kxdir"></div>'); dir.append(botao('✎ Personalizar', () => { editar = true; rascunho = copia(C); desenhar(); })); ct.querySelector('.esp-v').append(dir); }
     box.querySelector('svg').onclick = ev => { const n = ev.target.closest('[data-e]'); if (!n) return; sel = +n.dataset.e; if (n.dataset.v) volta = +n.dataset.v; desenhar(); };
     ct.append(box);
-    const lado = box.querySelector('.esp-lado'); (editar ? editor : painel)(lado); lado.scrollTop = rolagem;
+    const lado = box.querySelector('.esp-lado'); if (!editar) { const t = tcNo('<div class="esp-bar"></div>'); [['etapa', 'Etapa'], ['par', 'Parâmetros'], ['rev', 'Revisão']].forEach(([id, n]) => t.append(botao(n, () => { aba = id; desenhar(); }, aba === id))); lado.append(t); }
+    (editar ? editor : aba === 'par' ? parametros : aba === 'rev' ? revisao : painel)(lado); lado.scrollTop = rolagem;
     const g = box.querySelector('.esp-g'); g.style.setProperty('--alt', Math.max(420, innerHeight - g.getBoundingClientRect().top - scrollY - 18) + 'px');
     C = atual;
   }
@@ -8415,6 +8463,7 @@ body:has(.esp) .main{padding-bottom:16px!important}
     if (ABA !== chave || AVISTA !== 'esp') return;
     if (c.error || k.error) return falha('Não consegui carregar a espiral.');
     COLS = c.data || []; CARS = k.data || []; C = (f.data || [])[0]?.dados || padrao();
+    C.params = C.params || [];
     if (f.error) falha(msg(f.error));
     if (editar && !rascunho) editar = false;
     desenhar();
