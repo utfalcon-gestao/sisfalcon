@@ -1114,7 +1114,7 @@ document.addEventListener('input', registrarAtividade, true);
 const iniciais = n => String(n).split(/\s+/).filter(w => w.length > 2).slice(0, 2).map(w => w[0]).join('').toUpperCase() || '?';
 const avatar = (n, px, foto) => foto ? `<img class="bdg ft" src="${esc(foto)}" width="${px}" height="${px}" alt="">` : `<span class="bdg fb" style="width:${px}px;height:${px}px;font-size:${Math.round(px * .36)}px">${esc(iniciais(n))}</span>`;
 const lugar = m => ['Capitão', 'Vice-capitão', 'Gerente'].includes(m.cargo) ? 'Gestão' : (m.area || (m.gerencia ? 'Gerência ' + m.gerencia : ''));
-const nomeCargo = m => m.cargo === 'Gerente' ? (m.gerencia === 'Projetos' ? 'Gerente de Projetos' : m.gerencia === 'Administrativo' ? 'Gerente do Administrativo' : 'Gerente') : m.cargo;
+const nomeCargo = m => m.dev ? 'Desenvolvedor' : m.cargo === 'Gerente' ? (m.gerencia === 'Projetos' ? 'Gerente de Projetos' : m.gerencia === 'Administrativo' ? 'Gerente do Administrativo' : 'Gerente') : m.cargo;
 
 // Chama a função do servidor e traduz as respostas de erro.
 async function servidor(corpo) {
@@ -1197,6 +1197,9 @@ async function iniciar() {
   EH_DEV = DEVS.some(d => d.id === uid);
   if (!m || !m.ativo) { await sb.auth.signOut(); limparCacheSessao(uid); FOTOS = {}; FOTOS_EM = 0; return telaLogin('Seu acesso não está ativo. Fale com a capitania.'); }
   EU = m;
+  // Conta de desenvolvedor: mesmas permissões do capitão (o nome do perfil continua 'Desenvolvedor').
+  const ehDev = String(m.cargo || '').trim().toLowerCase() === 'desenvolvedor';
+  if (ehDev) { m.dev = true; m.cargo = 'Capitão'; }
   ANALISTAS = new Set((an.data || []).map(x => x.membro_id));
   const cargo = (cg.data || []).find(x => x.nome === m.cargo);
   if (!cargo) throw (cg.error || new Error('Cargo não encontrado.'));
@@ -1287,7 +1290,7 @@ const podeVerEspacoInterno = a => {
   if (a.interno === 'capitania') return ehCapitania(EU);
   return ehCapitania(EU) || (EU.cargo === 'Gerente' && EU.gerencia === a.gerencia);
 };
-let COMP = [];
+let COMP = [], COMP_ED = [];   // quadros compartilhados comigo; COMP_ED = com permissão de editar
 const podeVerArea = a => (!!a && COMP.includes(a.area)) || podeVerAreaPropria(a);
 const podeVerAreaPropria = a => a && a.interno
   ? podeVerEspacoInterno(a)
@@ -1295,7 +1298,7 @@ const podeVerAreaPropria = a => a && a.interno
 // Nos espaços internos, todos os membros autorizados podem organizar arquivos e cartões.
 const podeEditArea = a => a && a.interno
   ? podeVerEspacoInterno(a)
-  : !!a && (ehCapitania(EU) || CG.alcance === 'Todos' || (CG.alcance === 'Gerência' && !!EU.gerencia && EU.gerencia === a.gerencia)
+  : !!a && (COMP_ED.includes(a.area) || ehCapitania(EU) || CG.alcance === 'Todos' || (CG.alcance === 'Gerência' && !!EU.gerencia && EU.gerencia === a.gerencia)
     || (!!EU.area && EU.area === a.area && (EU.cargo === 'Coordenador' || !!EU.edita_area)));
 // Checklist e Inventário estão em pausa. Para voltar a usar, troque para true.
 const CHECK_INV = false;
@@ -3024,10 +3027,11 @@ let ARA = '', PASTA = null, ITENS = [], AQ = '', AT = '', AFORM = null;
 // Convidado: quadro de outra área onde a pessoa recebeu tarefa (vê só o cartão dela).
 const ehConv = a => !!a && !a.interno && CONV.includes(a.area) && !podeVerArea(a);
 async function carregarConvidado() {
-  const antesComp = COMP.join('|');
-  const c = await sb.from('kanban_compartilhados').select('area').eq('membro_id', EU.id);
+  const antesComp = COMP.join('|') + '#' + COMP_ED.join('|');
+  const c = await sb.from('kanban_compartilhados').select('*').eq('membro_id', EU.id);
+  COMP_ED = (c.data || []).filter(x => x.pode_editar).map(x => x.area);
   COMP = (c.data || []).map(x => x.area).filter(n => AREAS.concat(Object.values(ESPACOS_GESTAO)).some(a => a.area === n && !podeVerAreaPropria(a)));
-  if (antesComp !== COMP.join('|')) setTimeout(desenharMenu);
+  if (antesComp !== COMP.join('|') + '#' + COMP_ED.join('|')) setTimeout(desenharMenu);
   const r = await sb.rpc('kanban_meus');
   MEUS = new Set((r.data || []).map(x => x.id));
   const novo = [...new Set((r.data || []).map(x => x.area))].filter(n => AREAS.some(a => a.area === n && !podeVerArea(a))).sort();
@@ -7657,12 +7661,12 @@ desenharQuadro = function () {
   async function compartilhar() {
     document.querySelector('.kxm')?.remove();
     const a = areaAtual();
-    const [pode, atual] = await Promise.all([sb.rpc('kanban_pode_compartilhar', { p_area: a.area }), sb.from('kanban_compartilhados').select('membro_id').eq('area', a.area)]);
+    const [pode, atual] = await Promise.all([sb.rpc('kanban_pode_compartilhar', { p_area: a.area }), sb.from('kanban_compartilhados').select('membro_id,pode_editar').eq('area', a.area)]);
     if (pode.error || atual.error) return nota('gerr', 'Para compartilhar, rode o compartilhar.sql no Supabase.');
-    if (!pode.data) return nota('gerr', 'Só a capitania, a gerência ou a coordenação da área podem compartilhar este quadro.');
+    if (!pode.data && !EU.dev) return nota('gerr', 'Só a capitania, a gerência ou a coordenação da área podem compartilhar este quadro.');
     if (!QDIR.length) QDIR = semContaDesenvolvedor((await sb.rpc('diretorio')).data || []);
-    const com = new Set(atual.data.map(x => x.membro_id));
-    const d = tcNo(`<dialog class="dlg"><form method="dialog" style="display:grid;gap:10px;padding:20px;width:min(420px,86vw)"><b>Compartilhar ${esc(a.nome || a.area)}</b><span class="meta">Quem for adicionado vê todos os quadros desta área, sem poder editar.</span><input type="search" placeholder="Buscar pessoa" aria-label="Buscar pessoa"><div style="display:grid;gap:6px;max-height:320px;overflow:auto;padding-right:4px"></div></form></dialog>`);
+    const com = new Map(atual.data.map(x => [x.membro_id, !!x.pode_editar]));
+    const d = tcNo(`<dialog class="dlg"><form method="dialog" style="display:grid;gap:10px;padding:20px;width:min(420px,86vw)"><b>Compartilhar ${esc(a.nome || a.area)}</b><span class="meta">Quem for adicionado vê todos os quadros desta área. Escolha se a pessoa só visualiza ou se também pode editar.</span><input type="search" placeholder="Buscar pessoa" aria-label="Buscar pessoa"><div style="display:grid;gap:6px;max-height:320px;overflow:auto;padding-right:4px"></div></form></dialog>`);
     const busca = d.querySelector('input'), lista = d.querySelector('div');
     const desenhar = () => {
       const q = sa(busca.value);
@@ -7673,11 +7677,22 @@ desenharQuadro = function () {
           const b = tcBotao(tem ? 'Remover' : 'Adicionar', async () => {
             b.disabled = true;
             const tab = sb.from('kanban_compartilhados');
-            const r = await (tem ? tab.delete().eq('area', a.area).eq('membro_id', m.id) : tab.insert({ area: a.area, membro_id: m.id }));
+            const editar = sel.value === '1';
+            const r = await (tem ? tab.delete().eq('area', a.area).eq('membro_id', m.id) : tab.insert({ area: a.area, membro_id: m.id, pode_editar: editar }));
             if (r.error) { b.disabled = false; return alerta.replaceChildren('Não consegui salvar: ' + msg(r.error)); }
-            tem ? com.delete(m.id) : com.add(m.id); desenhar();
+            tem ? com.delete(m.id) : com.set(m.id, editar); desenhar();
           }, tem ? 'sm sec' : 'sm');
-          l.append(b); return l;
+          const sel = tcNo('<select aria-label="Permissão" style="width:auto"><option value="0">Só visualizar</option><option value="1">Pode editar</option></select>');
+          sel.value = com.get(m.id) ? '1' : '0';
+          sel.onchange = async () => {
+            if (!com.has(m.id)) return;   // ainda não adicionado: vale na hora de adicionar
+            sel.disabled = true; alerta.replaceChildren();
+            const r = await sb.from('kanban_compartilhados').update({ pode_editar: sel.value === '1' }).eq('area', a.area).eq('membro_id', m.id).select('membro_id');
+            if (r.error || !r.data.length) { sel.value = com.get(m.id) ? '1' : '0'; alerta.replaceChildren('Não consegui mudar a permissão.'); }
+            else com.set(m.id, sel.value === '1');
+            sel.disabled = false;
+          };
+          l.append(sel, b); return l;
         }));
     };
     const alerta = tcNo('<span class="err" role="status"></span>'); lista.after(alerta);
@@ -7713,7 +7728,7 @@ desenharQuadro = function () {
     [...new Set(QCAR.flatMap(x => [x.responsavel, ...(x.participantes || [])]).filter(Boolean))].forEach((id, n, l) => { if (n < 3) fim.append(tcNo(`<span class="kxav" title="${esc(nomeDir(id))}">${avatar(nomeDir(id), 30, FOTOS[id])}</span>`)); else if (n === 3) fim.append(tcNo(`<span class="kxmais" title="${esc(l.slice(3).map(nomeDir).join(', '))}">+${l.length - 3}</span>`)); });
     const cima = tcNo('<div class="kxl1"></div>'), direita = tcNo('<div class="kxdir"></div>');
     if (prog) direita.append(prog);
-    if (ed) direita.append(tcBotao('Compartilhar', compartilhar, 'comp'));
+    if (ed && !COMP.includes(ARA)) direita.append(tcBotao('Compartilhar', compartilhar, 'comp'));
     const pontos = tcBotao('⋯', () => {
       const botoes = ferr ? [...ferr.lastElementChild.children] : [];
       const doMenu = re => botoes.filter(b => re.test(b.textContent)).map(b => [esc(b.textContent), () => b.click()]);
@@ -8115,7 +8130,7 @@ function devPerfil() {
     ...['Coordenador', 'Membro', 'Conselheiro'].map(c => [c === 'Coordenador' ? 'Coordenadores' : c + 's', areas.map(a => [c, a.gerencia, a.area, c + ' · ' + a.area])]),
     ['Minha conta', [['Desenvolvedor', null, null, 'Desenvolvedor']]]];
   const perfis = grupos.flatMap(g => g[1]);
-  const atual = Math.max(0, perfis.findIndex(p => p[0] === EU.cargo && (p[2] || null) === (EU.area || null) && (EU.cargo !== 'Gerente' || p[1] === EU.gerencia)));
+  const atual = Math.max(0, perfis.findIndex(p => p[0] === (EU.dev ? 'Desenvolvedor' : EU.cargo) && (p[2] || null) === (EU.area || null) && (EU.cargo !== 'Gerente' || p[1] === EU.gerencia)));
   let n = 0;
   const opcoes = grupos.map(([g, l]) => `<optgroup label="${esc(g)}">${l.map(p => `<option value="${n}" ${n++ === atual ? 'selected' : ''}>${esc(p[3])}</option>`).join('')}</optgroup>`).join('');
   const d = tcNo(`<dialog class="dlg"><form class="devf" style="display:grid"><b>Alternar perfil</b>
