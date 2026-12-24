@@ -1038,7 +1038,7 @@ try { Object.keys(localStorage).filter(k => /^sb-.*-auth-token/.test(k)).forEach
 // Fotos ficam no navegador por até 24 horas, mas nunca atravessam o fim desta sessão.
 // A sentinela sobrevive a recarregamentos da mesma aba e some quando a aba/navegador é fechado.
 const FOTOS_CHAVE = 'utf-fotos', FOTOS_SESSAO = 'utf-fotos-sessao', FOTOS_VALE = 864e5;
-const limparCacheSessao = id => { try { if (id) localStorage.removeItem('agenda:' + id); localStorage.removeItem(FOTOS_CHAVE); sessionStorage.removeItem(FOTOS_SESSAO); } catch (e) {} };
+const limparCacheSessao = id => { try { Object.keys(localStorage).filter(k => k.startsWith('kc:')).forEach(k => localStorage.removeItem(k)); if (id) localStorage.removeItem('agenda:' + id); localStorage.removeItem(FOTOS_CHAVE); sessionStorage.removeItem(FOTOS_SESSAO); } catch (e) {} };
 try {
   if (sessionStorage.getItem(FOTOS_SESSAO) !== ABA_ID) localStorage.removeItem(FOTOS_CHAVE);
   sessionStorage.setItem(FOTOS_SESSAO, ABA_ID);
@@ -3608,12 +3608,38 @@ function abrirQuadroDaMinhaArea() {
   abrirQuadroDaArea(EU.area);
 }
 
+// Cartões guardados no navegador: só baixa de novo os que mudaram (precisa do cache_cartoes.sql; sem ele, baixa tudo).
+async function lerCartoes(area) {
+  const tab = () => sb.from('kanban_cartoes');
+  const tudo = () => tab().select('*').eq('area', area).order('pos');
+  const chave = 'kc:' + EU.id + ':' + area;
+  const guardar = d => { try { localStorage.setItem(chave, JSON.stringify(d)); } catch (e) {} };
+  let velho = [];
+  try { velho = JSON.parse(localStorage.getItem(chave)) || []; } catch (e) {}
+  if (velho.length) {
+    const v = await tab().select('id,atualizado_em').eq('area', area).order('pos');
+    if (!v.error) {
+      const m = new Map(velho.map(x => [x.id, x]));
+      const faltam = v.data.filter(x => !x.atualizado_em || m.get(x.id)?.atualizado_em !== x.atualizado_em).map(x => x.id);
+      let falhou = false;
+      for (let n = 0; n < faltam.length && !falhou; n += 80) {
+        const r = await tab().select('*').in('id', faltam.slice(n, n + 80));
+        if (r.error) falhou = true; else r.data.forEach(x => m.set(x.id, x));
+      }
+      if (!falhou) { const data = v.data.map(x => m.get(x.id)).filter(Boolean); guardar(data); return { data, error: null }; }
+    }
+  }
+  const r = await tudo();
+  if (!r.error) guardar(r.data);
+  return r;
+}
+
 let AREA_VEZ = 0;
 async function telaQuadro(chave, a) {
   const vez = ++AREA_VEZ;
   const [c, k, d, e] = await Promise.all([
     sb.from('kanban_colunas').select('*').eq('area', a.area).order('pos'),
-    sb.from('kanban_cartoes').select('*').eq('area', a.area).order('pos'),
+    lerCartoes(a.area),
     sb.rpc('diretorio'),
     sb.from('kanban_etiquetas').select('id,nome,cor').eq('area', a.area).order('nome'),
   ]);
@@ -8807,155 +8833,462 @@ body:has(.esp) .main{padding-bottom:16px!important}
   };
 
   /* ---------- Mapa mental (folha livre com balões e setas), mesmo acesso da espiral ---------- */
-  let MM, MM_BASE, MM_AREA, mmAtual = null, mmSel = null, mmLigar = false, mmTempo = null, mmVersao = 0, mmRol = [0, 0];
+  let MZ = null, mzPergunta = false;
   const mmNorm = d => ({ mapas: copia(d?.mapas?.length ? d.mapas : [{ id: 'm1', n: 'Mapa 1', nos: [], lig: [] }]) });
-  const mmMapa = () => MM.mapas.find(m => m.id === mmAtual) || MM.mapas[0];
-  const mmEstado = t => { const e = document.querySelector('.mm-estado'); if (e) e.textContent = t; };
-  function mmSalvar() {
-    mmVersao++; mmEstado('Salvando…'); clearTimeout(mmTempo);
-    const area = MM_AREA;
-    mmTempo = setTimeout(() => {
-      fila = fila.then(async () => {
-        const versao = mmVersao, meu = copia(MM);
-        const q = await sb.from('mapa_mental').select('dados').eq('area', area);
-        if (q.error) return mmEstado('Não salvou: ' + msg(q.error));
-        const banco = q.data?.[0]?.dados, junto = banco ? juntar(MM_BASE, meu, mmNorm(banco)) : meu;
-        const r = await sb.from('mapa_mental').upsert({ area, dados: junto });
-        if (r.error) return mmEstado('Não salvou: ' + msg(r.error));
-        // só troca o que está na tela se ninguém mexeu enquanto salvava
-        const trouxe = firme(junto) !== firme(meu);
-        const livre = versao === mmVersao && !document.querySelector('.mm-no input, .mm-no.movendo');
-        // os botões da tela apontam para os objetos de MM: só troca o MM se for redesenhar junto
-        if (trouxe && livre) { MM = junto; MM_BASE = copia(junto); if (AVISTA === 'mapa') mmDesenhar(); }
-        else MM_BASE = meu;
-        if (versao === mmVersao) mmEstado('Salvo');
-      }).catch(e => mmEstado('Não salvou: ' + msg(e)));
-    }, 500);
+  document.head.insertAdjacentHTML('beforeend', `<style>
+.mz{height:100%;min-height:420px;outline:0;display:flex;flex-direction:column}
+.mz-quadro{position:relative;flex:1;min-height:0;overflow:hidden;border:1px solid #dde1e8;border-radius:8px;background:#fff}
+.mz-quadro button,.mz-quadro select{font:600 .82rem Inter,system-ui,sans-serif;min-height:36px;padding:4px 10px;border:0;border-radius:8px;background:none;color:#172033;margin:0;width:auto}
+.mz-quadro button{cursor:pointer}.mz-quadro button:hover{background:#f1f2f5}
+.mz-quadro button[aria-pressed=true]{background:#fff4e8;color:#B85408}
+.mz-quadro button:disabled{opacity:.35;cursor:default}
+.mz .mz-cor{width:24px;min-height:24px;padding:0;border-radius:50%}
+.mz-flut{position:absolute;display:flex;flex-wrap:wrap;gap:2px;align-items:center;padding:4px;background:#fff;border-radius:12px;box-shadow:0 2px 12px #17203324}
+.mz-ferr{left:10px;top:50%;transform:translateY(-50%);flex-direction:column;flex-wrap:nowrap;align-items:stretch}
+.mz-ctx{width:max-content;max-width:calc(100% - 20px)}.mz-ctx[hidden]{display:none}
+.mz-zoom{right:10px;bottom:10px}
+.mz-palco{position:absolute;inset:0;background:radial-gradient(#d5d9e2 1px,transparent 1px);touch-action:none;user-select:none}
+.mz-mundo{position:absolute;left:0;top:0;transform-origin:0 0}.mz-mundo.suave{transition:transform .2s ease-out}
+.mz-mundo>svg{position:absolute;overflow:visible;width:1px;height:1px}
+.mz-no{position:absolute;box-sizing:border-box;display:flex;align-items:center;justify-content:center;text-align:center;padding:6px 12px;border:1px solid;font-size:14px;font-weight:600;white-space:pre-wrap;overflow-wrap:anywhere;overflow:hidden;cursor:grab;box-shadow:0 1px 4px #17203318}
+.mz-no.sel{outline:2px solid #E8710A;outline-offset:3px}
+.mz-no textarea{width:100%;height:100%;border:0;background:none;resize:none;text-align:center;font:inherit;outline:0;user-select:text}
+.mz-alca,.mz-mais{position:absolute;width:12px;height:12px;background:#fff;border:2px solid #E8710A;border-radius:3px;cursor:nwse-resize}
+.mz-mais{width:14px;height:14px;border-radius:50%;background:#E8710A;cursor:crosshair}
+.mz-laco{position:absolute;border:1px solid #E8710A;background:#E8710A14}
+@media(max-width:640px){.mz-ferr{top:auto;bottom:62px;transform:none;right:10px;flex-direction:row;flex-wrap:wrap}}
+@media(prefers-reduced-motion:reduce){.mz-mundo.suave{transition:none}}
+.mz .mz-quadro{background:#f2f2f2}
+.mz-palco{background-image:linear-gradient(#e4e4e4 1px,transparent 1px),linear-gradient(90deg,#e4e4e4 1px,transparent 1px)}
+.mz button svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;vertical-align:middle}
+.mz .mz-ferr button[aria-pressed=true]{background:#fff4e8}
+.mz .mz-alca{width:11px;height:11px;border:2px solid #8a90a0;border-radius:50%;transform:translate(-50%,-50%)}
+.mz .mz-mais{display:flex;align-items:center;justify-content:center;width:10px;height:10px;border:0;background:#E8710A;transform:translate(-50%,-50%);color:#fff;font:700 15px sans-serif;cursor:pointer}
+.mz .mz-mais:hover{width:26px;height:26px}.mz .mz-mais:hover::after{content:attr(data-seta)}
+.mz-fantasma{opacity:.4;pointer-events:none}
+.mz-guia{position:absolute;background:#E8710A;opacity:.7;pointer-events:none}
+.mz-corta{position:absolute;transform:translate(-50%,-50%);z-index:2}.mz .mz-corta{min-height:28px;border:1px solid #d1d5db;background:#fff;box-shadow:0 2px 8px #17203324}
+.mz dialog{border:1px solid #dde1e8;border-radius:12px;padding:16px;font:500 .9rem Inter,sans-serif}.mz dialog::backdrop{background:#0006}
+.mz dialog button{font:600 .84rem Inter,sans-serif;padding:8px 14px;border:1px solid #d1d5db;border-radius:8px;background:#fff;cursor:pointer}.mz dialog button[value=s]{background:#B85408;color:#fff;border-color:#B85408}
+</style>`);
+function mapaMental(raiz, op) {
+  const CORES = [['#fff','#dde1e8'],['#fff1b8','#e0b400'],['#ffe3cc','#E8710A'],['#d6ecff','#2f80d1'],['#d9f4df','#2e9e57'],['#ecdfff','#8456d6']];
+  const FORMAS = { b: ['Balão',170,48,'8px'], r: ['Retângulo',170,80,'2px'], e: ['Elipse',150,100,'50%'], n: ['Nota',150,150,'2px'], t: ['Texto',160,40,'6px'] };
+  const ed = op.editar !== false, novoId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  const confirma = op.confirmar || (async t => confirm(t));
+  let dados = op.dados, atual, sel = new Set(), modo = 'sel', cam = { x: 40, y: 40, z: 1 }, gesto = null, passado = [], futuro = [], foto, corte = null, copiado = null;
+  const dedos = new Map();
+
+  const ico = d => `<svg viewBox="0 0 24 24"><path d="${d}"/></svg>`;
+  const bt = (a, t, v = '', dica = '') => `<button data-a="${a}" data-v="${v}" title="${dica}">${t}</button>`;
+  raiz.innerHTML = `<div class="mz" tabindex="0"><div id="kxh"><div class="kxl1">${op.abas || ''}<div class="kxdir"><span class="meta mz-estado" role="status"></span> <button class="sm" data-a="salva" title="Ctrl+S">Salvar</button></div></div>
+    <div class="kxl2"><select aria-label="Mapa"></select><input maxlength="60" aria-label="Nome do mapa">
+      <button class="sm sec" data-a="novoMapa">+ Mapa</button><button class="sm sec" data-a="organiza">Organizar</button><button class="sm sec" data-a="apagaMapa">Excluir mapa</button></div></div><div class="mz-quadro"><div class="mz-palco"><div class="mz-mundo"></div></div>
+    <div class="mz-flut mz-ferr">${bt('modo',ico('M5 3l14 8-6 2-3 6z'),'sel','Selecionar (V)')}${bt('modo',ico('M8 12V6a2 2 0 014 0v5-6a2 2 0 014 0v8c0 5-2 8-6 8s-5-3-7-8c1-2 3-1 5 1'),'mao','Mover tela (H ou espaço)')}
+      ${Object.entries(FORMAS).map(([k, f]) => bt('modo', ico({ b: 'M8 6h8a6 6 0 010 12H8A6 6 0 018 6z', r: 'M4 6h16v12H4z', e: 'M12 5a9 7 0 100 14 9 7 0 100-14', n: 'M4 4h16v10l-6 6H4zM14 20v-6h6', t: 'M5 7V5h14v2M12 5v14M9 19h6' }[k]), 'add:' + k, f[0])).join('')}${bt('modo',ico('M4 20l1-5L16 4l4 4L9 19z'),'caneta','Caneta (P)')}
+      ${bt('desfaz',ico('M9 7L4 12l5 5M4 12h10a6 6 0 016 6'),'','Desfazer (Ctrl+Z)')}${bt('refaz',ico('M15 7l5 5-5 5M20 12H10a6 6 0 00-6 6'),'','Refazer (Ctrl+Shift+Z)')}</div>
+    <div class="mz-flut mz-ctx" hidden>${CORES.map((c, i) => `<button class="mz-cor" data-a="cor" data-v="${i}" style="background:${c[0]};border:2px solid ${c[1]}" aria-label="Cor ${i + 1}"></button>`).join('')}
+      <select class="mz-forma" aria-label="Converter para">${Object.entries(FORMAS).map(([k, f]) => `<option value="${k}">${f[0]}</option>`).join('')}</select>
+      ${bt('fonte','A−','-2','Diminuir texto')}${bt('fonte','A+','2','Aumentar texto')}${bt('negrito','<b>N</b>','','Negrito')}${bt('trava',ico('M6 11h12v9H6zM8 11V8a4 4 0 018 0v3'),'','Travar ou destravar')}
+      ${bt('ligar','Ligar')}${bt('duplica','Duplicar','','Ctrl+D')}${bt('frente','Frente')}${bt('tras','Trás')}${op.virarCartao ? bt('cartao','Virar cartão') : ''}${bt('apaga','Excluir','','Delete')}</div>
+    <div class="mz-flut mz-zoom">${bt('centro',ico('M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5'),'','Ver tudo')}${bt('menos','−')}<span class="mz-pct"></span>${bt('mais','+')}</div></div></div>`;
+  let quadro = 0, espaco = false;
+  const pede = () => { quadro ||= requestAnimationFrame(() => { quadro = 0; desenha(); }); };
+  const suave = () => { mundo.classList.add('suave'); setTimeout(() => mundo.classList.remove('suave'), 220); };
+  const curva = (a, b) => {   // sai e chega pelos lados mais próximos
+    const [aw, ah] = tam(a), [bw, bh] = tam(b), dx = b.x + bw / 2 - a.x - aw / 2, dy = b.y + bh / 2 - a.y - ah / 2;
+    if (Math.abs(dx) > Math.abs(dy)) { const s = Math.sign(dx), x1 = a.x + aw / 2 + s * aw / 2, y1 = a.y + ah / 2, x2 = b.x + bw / 2 - s * (bw / 2 + 4), y2 = b.y + bh / 2, m = (x1 + x2) / 2; return `M${x1} ${y1}C${m} ${y1} ${m} ${y2} ${x2} ${y2}`; }
+    const s = Math.sign(dy) || 1, x1 = a.x + aw / 2, y1 = a.y + ah / 2 + s * ah / 2, x2 = b.x + bw / 2, y2 = b.y + bh / 2 - s * (bh / 2 + 4), m = (y1 + y2) / 2;
+    return `M${x1} ${y1}C${x1} ${m} ${x2} ${m} ${x2} ${y2}`;
+  };
+  const suaviza = p => p.length < 2 ? '' : 'M' + p[0] + p.slice(1, -1).map((a, i) => `Q${a} ${[(a[0] + p[i + 2][0]) / 2, (a[1] + p[i + 2][1]) / 2]}`).join('') + 'L' + p.at(-1);
+  const pares = t => t.split(' ').map(Number).reduce((l, v, i, a) => (i % 2 || l.push([v, a[i + 1]]), l), []);
+  function enxuga(p, tol = 1.5) {
+    if (p.length < 3) return p;
+    const [ax, ay] = p[0], [bx, by] = p.at(-1), d = Math.hypot(bx - ax, by - ay);
+    let maior = 0, k = 0;
+    for (let i = 1; i < p.length - 1; i++) {
+      const [x, y] = p[i], v = d ? Math.abs((bx - ax) * (ay - y) - (ax - x) * (by - ay)) / d : Math.hypot(x - ax, y - ay);
+      if (v > maior) { maior = v; k = i; }
+    }
+    return maior > tol ? [...enxuga(p.slice(0, k + 1), tol).slice(0, -1), ...enxuga(p.slice(k), tol)] : [p[0], p.at(-1)];
   }
-  // Organizar: quem não recebe seta vira centro; os ramos vão para a direita
-  function mmOrganizar(m) {
-    const visto = new Set(), filhos = id => m.lig.filter(l => l.de === id).map(l => m.nos.find(n => n.id === l.para)).filter(Boolean);
-    let linha = 0;
-    const por = (n, nivel) => {
-      visto.add(n.id);
-      const ys = filhos(n.id).filter(f => !visto.has(f.id)).map(f => visto.has(f.id) ? null : por(f, nivel + 1)).filter(y => y != null);
-      n.x = 30 + nivel * 230; n.y = ys.length ? Math.round((ys[0] + ys[ys.length - 1]) / 2) : 30 + linha++ * 76;
+  function alinha(g) {   // encosta nas bordas e no centro dos vizinhos; não grava nada a mais
+    g.guias = [];
+    const a = g.ini[0]?.[0]; if (!a || a.f === 'd') return;
+    const movidos = new Set(g.ini.map(([n]) => n)), outros = mapa().nos.filter(n => !movidos.has(n) && n.f !== 'd');
+    [['x', 0, 1], ['y', 1, 0]].forEach(([eixo, i, vertical]) => {
+      for (const o of outros) for (const f of [.5, 0, 1]) {
+        const alvo = o[eixo] + tam(o)[i] * f, dif = alvo - (a[eixo] + tam(a)[i] * f);
+        if (Math.abs(dif) <= 6 / cam.z) { g.ini.forEach(([n]) => n[eixo] = Math.round(n[eixo] + dif)); g.guias.push([vertical, alvo]); return; }
+      }
+    });
+  }
+  function camera() {
+    mundo.style.transform = `translate(${cam.x}px,${cam.y}px) scale(${cam.z})`;
+    palco.style.backgroundSize = `${32 * cam.z}px ${32 * cam.z}px`; palco.style.backgroundPosition = `${cam.x}px ${cam.y}px`;
+    q('.mz-pct').textContent = Math.round(cam.z * 100) + '%';
+    const ctx = q('.mz-ctx'), l = escolhidos(); ctx.hidden = !ed || !l.length || !!gesto?.andou;
+    if (ctx.hidden) return;
+    const x = (Math.min(...l.map(n => n.x)) + Math.max(...l.map(n => n.x + tam(n)[0]))) / 2 * cam.z + cam.x, y = Math.min(...l.map(n => n.y)) * cam.z + cam.y;
+    ctx.style.left = Math.max(10, Math.min(palco.clientWidth - ctx.offsetWidth - 10, x - ctx.offsetWidth / 2)) + 'px';
+    ctx.style.top = Math.max(8, y - ctx.offsetHeight - 24) + 'px';
+  }
+
+  // nada vai ao banco sem clicar em Salvar; o rascunho fica só neste navegador
+  const chave = 'mz-rascunho:' + (op.chave || 'mapa');
+  let base = JSON.stringify(dados), recuperado = false;
+  try { const x = ed && JSON.parse(localStorage.getItem(chave)); if (x) { dados = x.dados; base = x.base; recuperado = true; } } catch {}
+  const pendente = () => JSON.stringify(dados) !== base;
+  function marca(texto) {
+    const p = pendente();
+    try { p ? localStorage.setItem(chave, JSON.stringify({ dados, base })) : localStorage.removeItem(chave); } catch { texto ||= 'Sem rascunho: salve antes de sair'; }
+    q('.mz-estado').textContent = texto || (p ? 'Alterações não salvas' : 'Salvo');
+    q('[data-a=salva]').disabled = !p;
+  }
+  let gravando = false;
+  async function salva() {
+    if (gravando || !pendente()) return !gravando;
+    gravando = true; q('.mz-estado').textContent = 'Salvando…';
+    const enviado = JSON.stringify(dados);
+    try {
+      const junto = await op.salvar(JSON.parse(enviado), JSON.parse(base));
+      // se mexeram durante o envio, mantém a tela e deixa o resto pendente
+      if (JSON.stringify(dados) === enviado && junto) { dados = junto; base = JSON.stringify(junto); fixa(); } else base = enviado;
+      marca(); desenha(); return true;
+    } catch (e) { marca('Não salvou: ' + (e.message || e)); return false; }
+    finally { gravando = false; }
+  }
+  async function sair() {
+    q('textarea')?.blur();
+    if (!pendente()) return true;
+    const d = document.createElement('dialog');
+    d.innerHTML = '<form method="dialog"><p>Salvar o trabalho no mapa antes de sair?</p><button value="s">Salvar</button> <button value="d">Descartar</button> <button value="">Cancelar</button></form>';
+    raiz.append(d); d.showModal();
+    const v = await new Promise(ok => d.onclose = () => ok(d.returnValue)); d.remove();
+    if (v === 's') return salva();
+    if (v !== 'd') return false;
+    dados = JSON.parse(base); sel.clear(); passado = []; futuro = []; fixa(); marca(); desenha(); return true;
+  }
+  const aoFechar = e => { q('textarea')?.blur(); if (pendente()) { e.preventDefault(); e.returnValue = ''; } };
+  addEventListener('beforeunload', aoFechar);
+  const q = s => raiz.querySelector(s), tela = q('.mz'), palco = q('.mz-palco'), mundo = q('.mz-mundo'), lista = q('select'), nome = q('input'), forma = q('.mz-forma');
+
+  const mapa = () => dados.mapas.find(m => m.id === atual) || dados.mapas[0];
+  const no = id => mapa().nos.find(n => n.id === id);
+  const tam = n => [n.w || FORMAS[n.f || 'b'][1], n.h || FORMAS[n.f || 'b'][2]];
+  const escolhidos = () => mapa().nos.filter(n => sel.has(n.id));
+  const estado = () => JSON.stringify([mapa().nos, mapa().lig]);
+  const fixa = () => { foto = estado(); };
+  function grava() {                       // registra no desfazer e avisa o site
+    const agora = estado();
+    if (agora !== foto) { passado.push(foto); passado = passado.slice(-50); futuro = []; foto = agora; marca(); }
+    desenha();
+  }
+  function volta(de, para) {
+    if (!de.length) return;
+    para.push(foto); foto = de.pop(); [mapa().nos, mapa().lig] = JSON.parse(foto); sel.clear(); marca(); desenha();
+  }
+  const paraMundo = e => { const r = palco.getBoundingClientRect(); return { x: (e.clientX - r.left - cam.x) / cam.z, y: (e.clientY - r.top - cam.y) / cam.z }; };
+  const meio = () => ({ x: (palco.clientWidth / 2 - cam.x) / cam.z, y: (palco.clientHeight / 2 - cam.y) / cam.z });
+  function zoom(f, px = palco.clientWidth / 2, py = palco.clientHeight / 2) {
+    const z = Math.min(2.5, Math.max(.2, cam.z * f)), k = z / cam.z;
+    cam = { x: px - (px - cam.x) * k, y: py - (py - cam.y) * k, z }; camera();
+  }
+
+  function desenha() {
+    if (mundo.querySelector('textarea')) return;   // não apaga o texto que está sendo digitado
+    const m = mapa(); atual = m.id;
+    sel = new Set([...sel].filter(no));
+    const setas = m.lig.map(l => {
+      const a = no(l.de), b = no(l.para); if (!a || !b) return '';
+      return `<path d="${curva(a, b)}" fill="none" stroke="${corte?.id === l.id ? '#E8710A' : '#8993a4'}" stroke-width="2" marker-end="url(#mzs)"/><path data-lig="${l.id}" d="${curva(a, b)}" fill="none" stroke="transparent" stroke-width="14" style="pointer-events:stroke"/>`;
+    }).join('');
+    mundo.innerHTML = `<svg><defs><marker id="mzs" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="#8993a4"/></marker></defs>${setas}</svg>`;
+    m.nos.forEach(n => {
+      const [w, h] = tam(n), c = CORES[n.c || 0], marcado = sel.has(n.id);
+      if (n.f === 'd') {
+        mundo.insertAdjacentHTML('beforeend', `<svg style="left:${n.x}px;top:${n.y}px"><path data-id="${n.id}" d="${suaviza(pares(n.p))}" fill="none" stroke="${marcado ? '#E8710A' : n.c ? c[1] : '#172033'}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" style="pointer-events:stroke"/></svg>`);
+        return;
+      }
+      const d = document.createElement('div'); d.className = 'mz-no' + (marcado ? ' sel' : ''); d.dataset.id = n.id;
+      d.style.cssText = `left:${n.x}px;top:${n.y}px;width:${w}px;height:${h}px;border-radius:${FORMAS[n.f || 'b'][3]};background:${n.f === 't' ? 'transparent' : c[0]};border-color:${n.f === 't' ? 'transparent' : c[1]};font-size:${n.s || 14}px;font-weight:${n.b ? 800 : 500}`;
+      d.textContent = (n.card ? '✓ ' : '') + (n.t || 'Sem texto'); mundo.append(d);
+    });
+    if (corte && ed) mundo.insertAdjacentHTML('beforeend', `<button class="mz-corta" data-a="corta" style="left:${corte.x}px;top:${corte.y}px">Apagar seta</button>`);
+    (gesto?.guias || []).forEach(([v, t]) => mundo.insertAdjacentHTML('beforeend', `<div class="mz-guia" style="${v ? `left:${t}px;top:-4000px;width:1px;height:8000px` : `top:${t}px;left:-4000px;height:1px;width:8000px`}"></div>`));
+    const um = sel.size === 1 && escolhidos()[0];
+    if (ed && um && um.f !== 'd') {
+      const [w, h] = tam(um), ponto = (cls, x, y, l, seta = '') => `<div class="${cls}" data-lado="${l}" data-seta="${seta}" style="left:${um.x + x}px;top:${um.y + y}px"></div>`;
+      if (!um.k) mundo.insertAdjacentHTML('beforeend', [[0, 0], [w, 0], [0, h], [w, h]].map(([x, y], i) => ponto('mz-alca', x, y, i)).join(''));
+      mundo.insertAdjacentHTML('beforeend', [[w + 24, h / 2], [-24, h / 2], [w / 2, h + 24], [w / 2, -24]].map(([x, y], i) => ponto('mz-mais', x, y, i, '→←↓↑'[i])).join(''));
+    }
+    if (gesto?.tipo === 'conectar' && gesto.fim) { const [w, h] = tam(um); mundo.insertAdjacentHTML('beforeend', `<svg style="pointer-events:none"><line x1="${um.x + w / 2}" y1="${um.y + h / 2}" x2="${gesto.fim.x}" y2="${gesto.fim.y}" stroke="#E8710A" stroke-width="2" stroke-dasharray="6"/></svg>`); }
+    if (gesto?.tipo === 'laco' && gesto.r) { const r = gesto.r; mundo.insertAdjacentHTML('beforeend', `<div class="mz-laco" style="left:${r.x}px;top:${r.y}px;width:${r.w}px;height:${r.h}px"></div>`); }
+    lista.replaceChildren(...dados.mapas.map(x => new Option(x.n, x.id, false, x.id === m.id)));
+    nome.value = m.n; nome.disabled = !ed;
+    if (um) forma.value = um.f || 'b';
+    forma.hidden = !um || um.f === 'd';
+    raiz.querySelectorAll('button[data-a]').forEach(b => {
+      const a = b.dataset.a;
+      if (a === 'modo' || a === 'ligar') b.setAttribute('aria-pressed', modo === (b.dataset.v || a));
+      b.disabled = (!ed && !['menos', 'mais', 'centro'].includes(a))
+        || (['ligar', 'cartao'].includes(a) && !(um && um.f !== 'd'))
+        || (['duplica', 'apaga', 'frente', 'tras', 'cor'].includes(a) && !sel.size)
+        || (a === 'cartao' && !!um?.card) || (a === 'desfaz' && !passado.length) || (a === 'refaz' && !futuro.length)
+        || (a === 'apagaMapa' && dados.mapas.length < 2);
+    });
+    camera();
+    q('[data-a=salva]').disabled = !pendente(); q('[data-a=salva]').hidden = !ed;
+  }
+
+  function cria(f, x, y, pai, extra) {
+    const n = { id: novoId(), t: '', f, x: Math.round(x), y: Math.round(y) };
+    if (f === 'n') n.c = 1;
+    Object.entries(extra || {}).forEach(([k, v]) => { if (v != null) n[k] = v; });
+    mapa().nos.push(n); if (pai) mapa().lig.push({ id: pai + '>' + n.id, de: pai, para: n.id });
+    sel = new Set([n.id]); modo = 'sel'; grava(); edita(n.id);
+  }
+  function destino(o, lado) {
+    const [w, h] = tam(o); let x = o.x + [w + 70, -w - 70, 0, 0][lado], y = o.y + [0, 0, h + 70, -h - 70][lado];
+    while (mapa().nos.some(n => Math.abs(n.x - x) < w * .8 && Math.abs(n.y - y) < h * .8)) lado < 2 ? y += h + 24 : x += w + 24;
+    return { x, y };
+  }
+  function ramo(o, pai, lado = 0) {
+    const { x, y } = destino(o, lado), { f, w, h, c, s, b } = o;
+    cria(f || 'b', x, y, pai, { w, h, c, s, b });
+  }
+  palco.addEventListener('pointerover', e => {
+    if (gesto || !e.target.classList.contains('mz-mais')) return;
+    const o = escolhidos()[0], p = destino(o, +e.target.dataset.lado), [w, h] = tam(o);
+    mundo.insertAdjacentHTML('beforeend', `<svg class="mz-fantasma"><path d="${curva(o, { ...o, ...p })}" fill="none" stroke="#555" stroke-width="2"/></svg><div class="mz-no mz-fantasma" style="left:${p.x}px;top:${p.y}px;width:${w}px;height:${h}px;border-radius:${FORMAS[o.f || 'b'][3]};background:#fff;border-color:#888"></div>`);
+  });
+  palco.addEventListener('pointerout', e => { if (e.target.classList.contains('mz-mais')) mundo.querySelectorAll('.mz-fantasma').forEach(x => x.remove()); });
+  function edita(id) {
+    const d = mundo.querySelector(`.mz-no[data-id="${id}"]`), n = no(id); if (!ed || !d) return;
+    const t = document.createElement('textarea'); t.value = n.t; t.maxLength = 120; d.replaceChildren(t); t.focus(); t.select();
+    t.oninput = () => { q('[data-a=salva]').disabled = false; };
+    let cancelado = false;
+    t.onblur = () => { if (!cancelado && t.value.trim() !== n.t) { n.t = t.value.trim(); delete n.card; } t.remove(); grava(); };
+    t.onkeydown = e => {
+      e.stopPropagation();
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); t.blur(); salva(); return; }
+      if (e.key === 'Escape') cancelado = true;
+      if (e.key === 'Escape' || (e.key === 'Enter' && !e.shiftKey)) { e.preventDefault(); tela.focus(); }
+    };
+  }
+  function organiza() {
+    const m = mapa(), visto = new Set(); let base = 0;
+    const por = (n, x) => {
+      visto.add(n.id); const ys = [];
+      m.lig.filter(l => l.de === n.id).forEach(l => { const f = no(l.para); if (f && !visto.has(f.id)) ys.push(por(f, x + tam(n)[0] + 70)); });
+      n.x = x; n.y = ys.length ? Math.round((ys[0] + ys[ys.length - 1]) / 2) : base;
+      if (!ys.length) base += tam(n)[1] + 24;
       return n.y;
     };
-    m.nos.filter(n => !m.lig.some(l => l.para === n.id)).forEach(n => { if (!visto.has(n.id)) por(n, 0); });
-    m.nos.forEach(n => { if (!visto.has(n.id)) por(n, 0); });
+    const nos = m.nos.filter(n => n.f !== 'd');
+    [...nos.filter(n => !m.lig.some(l => l.para === n.id)), ...nos].forEach(n => { if (!visto.has(n.id)) por(n, 0); });
   }
-  function mmDesenhar() {
-    const ct = $('ct'), ed = podeEditArea(areaAtual()), velho = ct.querySelector('.mm-folha');
-    if (velho) mmRol = [velho.scrollLeft, velho.scrollTop];
-    ct.innerHTML = '<div id="kxh"><div class="kxl1">' + abasArea() + '<div class="kxdir"><span class="meta mm-estado" role="status"></span></div></div><div class="kxl2 esp-v"></div></div><div class="esp"><div class="mm-folha"><div class="mm-area"><svg><defs><marker id="mmseta" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="#8993a4"/></marker></defs><g></g></svg></div></div></div>';
-    const m = mmMapa(), barra = ct.querySelector('.esp-v'), folha = ct.querySelector('.mm-folha'), area = folha.firstChild, linhas = area.querySelector('g');
-    mmAtual = m.id;
-    if (!m.nos.some(n => n.id === mmSel)) { mmSel = null; mmLigar = false; }
-    const escolha = tcNo(`<select class="mm-lista" aria-label="Mapa">${MM.mapas.map(x => `<option value="${x.id}" ${x.id === m.id ? 'selected' : ''}>${esc(x.n)}</option>`).join('')}</select>`);
-    escolha.onchange = () => { mmAtual = escolha.value; mmSel = null; mmRol = [0, 0]; folha.scrollTo(0, 0); mmDesenhar(); };
-    barra.append(escolha);
-    const centro = () => ({ x: folha.scrollLeft + Math.max(30, folha.clientWidth / 2 - 80), y: folha.scrollTop + Math.max(30, folha.clientHeight / 2 - 30) });
-    const muda = () => { mmSalvar(); mmDesenhar(); };
-    const novoNo = (x, y, pai) => {
-      const n = { id: novoId(), t: '', x: Math.round(x), y: Math.round(y) };
-      m.nos.push(n); if (pai) m.lig.push({ id: pai + '>' + n.id, de: pai, para: n.id });
-      mmSel = n.id; mmSalvar(); mmDesenhar(); mmEditar(n.id);
-    };
-    const bt2 = (t, f, on) => { const b = botao(t, f, on); barra.append(b); return b; };
-    if (ed) {
-      const no = m.nos.find(n => n.id === mmSel);
-      bt2('+ Balão', () => { const c = centro(); while (m.nos.some(n => Math.abs(n.x - c.x) < 40 && Math.abs(n.y - c.y) < 40)) c.y += 76; novoNo(c.x, c.y); });
-      if (no) {
-        bt2('+ Ramo', () => { let y = no.y; const x = no.x + 230; while (m.nos.some(n => Math.abs(n.x - x) < 180 && Math.abs(n.y - y) < 64)) y += 76; novoNo(x, y, no.id); });
-        bt2(mmLigar ? 'Toque no outro balão…' : 'Ligar', () => { mmLigar = !mmLigar; mmDesenhar(); }, mmLigar);
-        bt2('Editar texto', () => mmEditar(no.id));
-        const virar = bt2(no.card ? '✓ Já virou cartão' : 'Virar cartão', async () => {
-          if (!no.t) return mmEditar(no.id);
-          virar.disabled = true;
-          if (await novaDemanda(no.t, null, null)) { no.card = 1; muda(); } else virar.disabled = false;
-        });
-        virar.disabled = !!no.card;
-        bt2('Excluir balão', async () => {
-          if (!await confirmar('Excluir este balão e as setas dele?')) return;
-          m.nos = m.nos.filter(n => n.id !== no.id); m.lig = m.lig.filter(l => l.de !== no.id && l.para !== no.id); mmSel = null; muda();
-        });
+  const acoes = {
+    salva,
+    modo: v => { modo = v; if (v !== 'sel') sel.clear(); }, ligar: () => { modo = modo === 'ligar' ? 'sel' : 'ligar'; },
+    fonte: v => { escolhidos().forEach(n => { const t = Math.min(48, Math.max(10, (n.s || 14) + +v)); t === 14 ? delete n.s : n.s = t; }); grava(); },
+    negrito: () => { const liga = escolhidos().some(n => !n.b); escolhidos().forEach(n => liga ? n.b = 1 : delete n.b); grava(); },
+    trava: () => { const liga = escolhidos().some(n => !n.k); escolhidos().forEach(n => liga ? n.k = 1 : delete n.k); grava(); },
+    corta: () => { mapa().lig = mapa().lig.filter(l => l.id !== corte?.id); corte = null; grava(); },
+    copia: () => { if (!sel.size) return; const l = escolhidos(); copiado = JSON.stringify({ n: l, l: mapa().lig.filter(x => sel.has(x.de) && sel.has(x.para)) }); },
+    cola: () => {
+      if (!copiado) return; const c = JSON.parse(copiado), novo = new Map(c.n.map(n => [n.id, novoId()]));
+      const x0 = Math.min(...c.n.map(n => n.x)), y0 = Math.min(...c.n.map(n => n.y)), m = meio();
+      c.n.forEach(n => { delete n.card; mapa().nos.push({ ...n, id: novo.get(n.id), x: Math.round(m.x + n.x - x0), y: Math.round(m.y + n.y - y0) }); });
+      c.l.forEach(x => { const de = novo.get(x.de), para = novo.get(x.para); mapa().lig.push({ id: de + '>' + para, de, para }); });
+      sel = new Set(novo.values()); grava();
+    },
+    cor: v => { escolhidos().forEach(n => n.c = +v); grava(); },
+    duplica: () => {
+      const par = new Map(escolhidos().map(n => [n.id, { ...n, id: novoId(), x: n.x + 24, y: n.y + 24, card: undefined }]));
+      mapa().nos.push(...par.values());
+      mapa().lig.filter(l => par.has(l.de) && par.has(l.para)).forEach(l => { const de = par.get(l.de).id, para = par.get(l.para).id; mapa().lig.push({ id: de + '>' + para, de, para }); });
+      sel = new Set([...par.values()].map(n => n.id)); grava();
+    },
+    apaga: () => { const m = mapa(), alvo = new Set(escolhidos().filter(n => !n.k).map(n => n.id)); if (!alvo.size) return; m.nos = m.nos.filter(n => !alvo.has(n.id)); m.lig = m.lig.filter(l => !alvo.has(l.de) && !alvo.has(l.para)); alvo.forEach(id => sel.delete(id)); grava(); },
+    frente: () => { const m = mapa(); m.nos = [...m.nos.filter(n => !sel.has(n.id)), ...escolhidos()]; grava(); },
+    tras: () => { const m = mapa(); m.nos = [...escolhidos(), ...m.nos.filter(n => !sel.has(n.id))]; grava(); },
+    organiza: async () => { if (await confirma('Reorganizar em ramos? As posições atuais mudam.')) { organiza(); grava(); acoes.centro(); } },
+    cartao: async () => { const n = escolhidos()[0]; if (!n.t) return edita(n.id); if (await op.virarCartao(n.t)) { n.card = 1; grava(); } },
+    desfaz: () => volta(passado, futuro), refaz: () => volta(futuro, passado),
+    mais: () => { suave(); zoom(1.25); }, menos: () => { suave(); zoom(.8); },
+    centro: () => {
+      suave(); const l = mapa().nos; cam = { x: 40, y: 40, z: 1 };
+      if (l.length) {
+        const x = Math.min(...l.map(n => n.x)), y = Math.min(...l.map(n => n.y)), w = Math.max(...l.map(n => n.x + tam(n)[0])) - x, h = Math.max(...l.map(n => n.y + tam(n)[1])) - y;
+        const z = Math.max(.2, Math.min(1, (palco.clientWidth - 40) / w, (palco.clientHeight - 40) / h));
+        cam = { z, x: (palco.clientWidth - w * z) / 2 - x * z, y: (palco.clientHeight - h * z) / 2 - y * z };
       }
-      if (m.nos.length > 1) bt2('Organizar', async () => { if (await confirmar('Reorganizar os balões em ramos? As posições atuais mudam.')) { mmOrganizar(m); mmRol = [0, 0]; folha.scrollTo(0, 0); muda(); } });
-      bt2('+ Mapa', () => { const x = { id: novoId(), n: 'Mapa ' + (MM.mapas.length + 1), nos: [], lig: [] }; MM.mapas.push(x); mmAtual = x.id; muda(); });
-      const nome = tcNo('<input class="mm-nome" maxlength="60" aria-label="Nome do mapa">'); nome.value = m.n;
-      nome.onchange = () => { m.n = nome.value.trim() || m.n; muda(); }; barra.append(nome);
-      if (MM.mapas.length > 1) bt2('Excluir mapa', async () => { if (!await confirmar('Excluir o mapa "' + m.n + '" inteiro?')) return; MM.mapas = MM.mapas.filter(x => x.id !== m.id); mmAtual = null; muda(); });
+    },
+    novoMapa: () => { const m = { id: novoId(), n: 'Mapa ' + (dados.mapas.length + 1), nos: [], lig: [] }; dados.mapas.push(m); troca(m.id); marca(); },
+    apagaMapa: async () => { if (await confirma(`Excluir o mapa "${mapa().n}" inteiro?`)) { dados.mapas = dados.mapas.filter(m => m.id !== atual); troca(dados.mapas[0].id); marca(); } }
+  };
+  function troca(id) { atual = id; sel.clear(); passado = []; futuro = []; fixa(); acoes.centro(); desenha(); }
+
+  tela.onclick = async e => { const b = e.target.closest('button[data-a]'); if (!b) return; mundo.querySelector('textarea')?.blur(); await acoes[b.dataset.a](b.dataset.v); if (!mundo.querySelector('textarea')) tela.focus(); desenha(); };
+  lista.onchange = () => troca(lista.value);
+  forma.onchange = () => { escolhidos().forEach(n => { n.f = forma.value; delete n.w; delete n.h; }); grava(); tela.focus(); };
+  nome.onchange = () => { mapa().n = nome.value.trim() || mapa().n; marca(); desenha(); };
+
+  palco.onpointerdown = e => {
+    if (e.target.tagName === 'TEXTAREA') return;
+    if (e.button === 2 || e.target.closest('.mz-corta')) return;
+    e.preventDefault(); tela.focus();
+    const lig = e.target.dataset?.lig; corte = null;
+    if (lig && ed) { corte = { id: lig, ...paraMundo(e) }; sel.clear(); return desenha(); }
+    palco.setPointerCapture(e.pointerId);
+    dedos.set(e.pointerId, e);
+    if (dedos.size > 1) { gesto = { tipo: 'pinca' }; return; }
+    const p = paraMundo(e), id = e.target.closest('[data-id]')?.dataset.id;
+    const mover = e.button === 1 || espaco || modo === 'mao' || !ed || (e.pointerType === 'touch' && !id && modo === 'sel');
+    if (mover) gesto = { tipo: 'pan', x: e.clientX, y: e.clientY, cx: cam.x, cy: cam.y };
+    else if (modo.startsWith('add:')) { const f = modo.slice(4); return cria(f, p.x - FORMAS[f][1] / 2, p.y - FORMAS[f][2] / 2); }
+    else if (e.target.classList.contains('mz-mais')) gesto = { tipo: 'conectar', p, de: [...sel][0], lado: +e.target.dataset.lado };
+    else if (e.target.classList.contains('mz-alca')) { const n = escolhidos()[0], [w, h] = tam(n); gesto = { tipo: 'tamanho', n, p, canto: +e.target.dataset.lado, o: { x: n.x, y: n.y, w, h } }; }
+    else if (ed && modo === 'caneta') gesto = { tipo: 'risco', pts: [[p.x, p.y]] };
+    else if (id) {
+      const um = sel.size === 1 && [...sel][0];
+      if (ed && modo === 'ligar' && um && um !== id && no(id).f !== 'd') {   // ligar o mesmo par de novo apaga a seta
+        const m = mapa(), i = m.lig.findIndex(l => (l.de === um && l.para === id) || (l.de === id && l.para === um));
+        if (i >= 0) m.lig.splice(i, 1); else m.lig.push({ id: um + '>' + id, de: um, para: id });
+        modo = 'sel'; return grava();
+      }
+      const repetido = um === id;
+      if (e.shiftKey) sel.has(id) ? sel.delete(id) : sel.add(id); else if (!sel.has(id)) sel = new Set([id]);
+      gesto = { tipo: 'mover', p, repetido, id, ini: escolhidos().filter(n => !n.k).map(n => [n, n.x, n.y]) };
+    } else { if (!e.shiftKey) sel.clear(); gesto = { tipo: 'laco', p }; }
+    desenha();
+  };
+  palco.onpointermove = e => {
+    const antes = dedos.get(e.pointerId); if (!antes || !gesto) return;
+    if (gesto.tipo === 'pinca') {
+      const outro = [...dedos.entries()].find(([k]) => k !== e.pointerId)?.[1]; dedos.set(e.pointerId, e); if (!outro) return;
+      const r = palco.getBoundingClientRect(), d = v => Math.hypot(v.clientX - outro.clientX, v.clientY - outro.clientY);
+      cam.x += (e.clientX - antes.clientX) / 2; cam.y += (e.clientY - antes.clientY) / 2;
+      return zoom(d(e) / (d(antes) || 1), (e.clientX + outro.clientX) / 2 - r.left, (e.clientY + outro.clientY) / 2 - r.top);
     }
-    const els = new Map();
-    const setas = () => {
-      let larg = 0, alt = 0;
-      m.nos.forEach(n => { larg = Math.max(larg, n.x + 500); alt = Math.max(alt, n.y + 300); });
-      area.style.width = larg + 'px'; area.style.height = alt + 'px';
-      linhas.innerHTML = m.lig.map(l => {
-        const a = els.get(l.de), b = els.get(l.para); if (!a || !b) return '';
-        const ax = a.offsetLeft + a.offsetWidth / 2, ay = a.offsetTop + a.offsetHeight / 2, bx = b.offsetLeft + b.offsetWidth / 2, by = b.offsetTop + b.offsetHeight / 2;
-        // a seta termina na borda do balão de destino
-        const dx = bx - ax, dy = by - ay, k = Math.min(1, Math.min((b.offsetWidth / 2 + 3) / Math.abs(dx || 1e-9), (b.offsetHeight / 2 + 3) / Math.abs(dy || 1e-9)));
-        return `<line x1="${ax}" y1="${ay}" x2="${bx - dx * k}" y2="${by - dy * k}" stroke="#8993a4" stroke-width="2" marker-end="url(#mmseta)"/>`;
-      }).join('');
-    };
-    m.nos.forEach(n => {
-      const el = tcNo(`<div class="mm-no${n.id === mmSel ? ' sel' : ''}" tabindex="0" data-id="${n.id}">${esc(n.t || 'Sem texto')}</div>`);
-      el.style.left = n.x + 'px'; el.style.top = n.y + 'px'; els.set(n.id, el); area.append(el);
-      el.onkeydown = e => { if (e.key === 'Enter' && e.target === el) { mmSel = n.id; mmDesenhar(); if (ed) mmEditar(n.id); } };
-      el.onpointerdown = e => {
-        if (e.target.tagName === 'INPUT') return;
-        e.preventDefault();
-        const x0 = e.clientX, y0 = e.clientY, px = n.x, py = n.y; let andou = false;
-        el.setPointerCapture(e.pointerId);
-        el.onpointermove = v => {
-          if (!ed || (!andou && Math.hypot(v.clientX - x0, v.clientY - y0) < 5)) return;
-          andou = true; el.classList.add('movendo'); n.x = Math.max(0, Math.round(px + v.clientX - x0)); n.y = Math.max(0, Math.round(py + v.clientY - y0));
-          el.style.left = n.x + 'px'; el.style.top = n.y + 'px'; setas();
-        };
-        el.onpointerup = () => {
-          el.onpointermove = el.onpointerup = null; el.classList.remove('movendo');
-          if (andou) return mmSalvar();
-          if (mmLigar && mmSel && mmSel !== n.id) {   // ligar de novo o mesmo par apaga a seta
-            const i = m.lig.findIndex(l => (l.de === mmSel && l.para === n.id) || (l.de === n.id && l.para === mmSel));
-            if (i >= 0) m.lig.splice(i, 1); else m.lig.push({ id: mmSel + '>' + n.id, de: mmSel, para: n.id });
-            mmLigar = false; return muda();
-          }
-          if (mmSel === n.id && ed) return mmEditar(n.id);
-          mmSel = n.id; mmDesenhar();
-        };
-      };
+    const p = paraMundo(e), g = gesto, dx = g.p ? p.x - g.p.x : 0, dy = g.p ? p.y - g.p.y : 0;
+    if (g.tipo === 'pan') { cam.x = g.cx + e.clientX - g.x; cam.y = g.cy + e.clientY - g.y; g.andou = true; return camera(); }
+    if (g.tipo === 'conectar' && (g.andou || Math.hypot(dx, dy) * cam.z > 4)) { g.andou = true; g.fim = p; }
+    if (g.tipo === 'mover' && ed && (g.andou || Math.hypot(dx, dy) * cam.z > 4)) { g.andou = true; g.ini.forEach(([n, x, y]) => { n.x = Math.round(x + dx); n.y = Math.round(y + dy); }); alinha(g); }
+    if (g.tipo === 'tamanho') {
+      const { o, canto, n } = g;
+      n.w = Math.max(60, Math.round(o.w + (canto & 1 ? dx : -dx))); n.h = Math.max(32, Math.round(o.h + (canto & 2 ? dy : -dy)));
+      n.x = canto & 1 ? o.x : o.x + o.w - n.w; n.y = canto & 2 ? o.y : o.y + o.h - n.h;
+    }
+    if (g.tipo === 'risco') { const u = g.pts.at(-1); if (Math.hypot(p.x - u[0], p.y - u[1]) > 4) g.pts.push([p.x, p.y]); }
+    if (g.tipo === 'laco') {
+      g.r = { x: Math.min(p.x, g.p.x), y: Math.min(p.y, g.p.y), w: Math.abs(dx), h: Math.abs(dy) };
+      sel = new Set(mapa().nos.filter(n => n.x >= g.r.x && n.y >= g.r.y && n.x + tam(n)[0] <= g.r.x + g.r.w && n.y + tam(n)[1] <= g.r.y + g.r.h).map(n => n.id));
+    }
+    if (g.tipo !== 'risco') return pede();
+    g.el ||= mundo.appendChild(document.createElementNS('http://www.w3.org/2000/svg', 'svg'));
+    g.el.innerHTML = `<path d="${suaviza(g.pts)}" fill="none" stroke="#172033" stroke-width="4" stroke-linecap="round"/>`;
+  };
+  palco.onpointerup = palco.onpointercancel = e => {
+    dedos.delete(e.pointerId); const g = gesto; if (!g) return;
+    if (g.tipo === 'pinca') { if (!dedos.size) gesto = null; return; }
+    gesto = null;
+    if (g.tipo === 'pan') { if (!g.andou) sel.clear(); return desenha(); }
+    if (g.tipo === 'conectar') {
+      if (!g.andou) return ramo(no(g.de), g.de, g.lado);
+      const id = document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-id]')?.dataset.id, p = paraMundo(e);
+      if (!id) return cria('b', p.x - 85, p.y - 24, g.de);
+      if (id !== g.de && no(id).f !== 'd' && !mapa().lig.some(l => l.de === g.de && l.para === id)) mapa().lig.push({ id: g.de + '>' + id, de: g.de, para: id });
+    }
+    if (g.tipo === 'risco' && g.pts.length > 1) {   // traço guardado como texto curto, para ocupar pouco
+      const x = Math.round(Math.min(...g.pts.map(p => p[0]))), y = Math.round(Math.min(...g.pts.map(p => p[1])));
+      const rel = enxuga(g.pts).map(([a, b]) => [Math.round(a - x), Math.round(b - y)]);
+      mapa().nos.push({ id: novoId(), f: 'd', x, y, w: Math.max(1, ...rel.map(p => p[0])), h: Math.max(1, ...rel.map(p => p[1])), p: rel.flat().join(' ') });
+    }
+    grava();
+    if (g.tipo === 'mover' && !g.andou && g.repetido && !e.shiftKey && no(g.id).f !== 'd') edita(g.id);
+  };
+  palco.ondblclick = e => {
+    const p = paraMundo(e);
+    // com o ponteiro capturado, o alvo do evento é o palco: procurar pelo ponto
+    if (ed && modo === 'sel' && !document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-id]')) cria('b', p.x - 85, p.y - 24);
+  };
+  palco.addEventListener('wheel', e => {
+    e.preventDefault(); const r = palco.getBoundingClientRect();
+    if (e.ctrlKey || e.metaKey) return zoom(Math.exp(-e.deltaY / 200), e.clientX - r.left, e.clientY - r.top);
+    cam.x -= e.deltaX; cam.y -= e.deltaY; camera();
+  }, { passive: false });
+  tela.onkeydown = e => {   // só vale com o mapa em foco e nunca enquanto se digita
+    if (ed && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); q('input').blur(); salva(); return; }
+    if (!ed || e.target.matches('input,textarea,select,button')) return;
+    const k = e.key.toLowerCase(), ctrl = e.ctrlKey || e.metaKey, um = sel.size === 1 && escolhidos()[0];
+    if (k === ' ') { espaco = true; return e.preventDefault(); }
+    const ferr = !ctrl && { v: 'sel', h: 'mao', p: 'caneta', n: 'add:n', r: 'add:r', o: 'add:e', t: 'add:t', b: 'add:b' }[k];
+    if (ferr) { acoes.modo(ferr); return desenha(); }
+    const seta = { arrowleft: [-5, 0], arrowright: [5, 0], arrowup: [0, -5], arrowdown: [0, 5] }[k];
+    if (ctrl && k === 'z') acoes[e.shiftKey ? 'refaz' : 'desfaz']();
+    else if (ctrl && k === 'd') acoes.duplica();
+    else if (ctrl && k === 'c') acoes.copia();
+    else if (ctrl && k === 'v') acoes.cola();
+    else if (ctrl && k === 'a') { sel = new Set(mapa().nos.map(n => n.id)); desenha(); }
+    else if (k === 'delete' || k === 'backspace') corte ? acoes.corta() : acoes.apaga();
+    else if (seta && sel.size) { escolhidos().filter(n => !n.k).forEach(n => { n.x += seta[0]; n.y += seta[1]; }); grava(); }
+    else if (k === 'tab' && um) ramo(um, um.id);
+    else if (k === 'enter' && um) ramo(um, mapa().lig.find(l => l.para === um.id)?.de);
+    else if (k === 'f2' && um) edita(um.id);
+    else if (k === 'escape') { sel.clear(); modo = 'sel'; desenha(); }
+    else return;
+    e.preventDefault();
+  };
+
+  tela.onkeyup = e => { if (e.key === ' ') espaco = false; };
+  tela.addEventListener('focusout', () => { espaco = false; });
+  atual = dados.mapas[0].id; fixa(); acoes.centro(); desenha(); marca(recuperado ? 'Rascunho recuperado, ainda não salvo' : '');
+  return {
+    sair, pendente, destruir: () => removeEventListener('beforeunload', aoFechar),
+    ocupado: () => !!gesto || !!mundo.querySelector('textarea'),
+    atualizar: novos => { if (pendente()) return; dados = novos; base = JSON.stringify(novos); passado = []; futuro = []; sel.clear(); fixa(); desenha(); }
+  };
+}
+  const mzAguarda = async fn => { mzPergunta = true; try { return await fn(); } finally { mzPergunta = false; } };
+  // Só vai ao banco no botão Salvar; junta com o que outra pessoa salvou.
+  const mzGravar = area => (meu, base) => {
+    const vez = fila.then(async () => {
+      const q = await sb.from('mapa_mental').select('dados').eq('area', area);
+      if (q.error) throw new Error(msg(q.error));
+      const banco = q.data?.[0]?.dados, junto = banco ? juntar(base, meu, mmNorm(banco)) : meu;
+      const r = await sb.from('mapa_mental').upsert({ area, dados: junto });
+      if (r.error) throw new Error(msg(r.error));
+      return junto;
     });
-    area.onpointerdown = e => { if ((e.target === area || e.target.tagName === 'svg') && mmSel) { mmSel = null; mmLigar = false; mmDesenhar(); } };
-    if (!m.nos.length) area.append(tcNo(`<p class="meta mm-vazio">${ed ? 'Toque em "+ Balão" para começar pelo tema central.' : 'Este mapa ainda está vazio.'}</p>`));
-    folha.style.height = Math.max(420, innerHeight - folha.getBoundingClientRect().top - scrollY - 18) + 'px';
-    setas(); folha.scrollTo(mmRol[0], mmRol[1]);
-  }
-  function mmEditar(id) {
-    const el = document.querySelector(`.mm-no[data-id="${id}"]`), n = mmMapa().nos.find(x => x.id === id);
-    if (!el || !n || el.querySelector('input')) return;
-    const i = tcNo('<input maxlength="120" aria-label="Texto do balão">'); i.value = n.t; el.textContent = ''; el.append(i); i.focus();
-    let feito = false;
-    const sair = ok => {
-      if (feito) return; feito = true;
-      if (ok && i.value.trim() !== n.t) { n.t = i.value.trim(); delete n.card; mmSalvar(); }
-      // espera o toque terminar antes de redesenhar, para o botão tocado funcionar
-      setTimeout(() => { if (AVISTA === 'mapa' && el.isConnected) el.textContent = n.t || 'Sem texto'; }, 0);
-    };
-    i.onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') { sair(true); setTimeout(mmDesenhar, 0); } if (e.key === 'Escape') { sair(false); setTimeout(mmDesenhar, 0); } };
-    i.onblur = () => sair(true);
-  }
+    fila = vez.catch(() => {});
+    return vez;
+  };
+  // Clicou fora do mapa (ou em outra aba) com alterações: pergunta antes de sair.
+  document.addEventListener('click', async e => {
+    if (!MZ || mzPergunta || !MZ.el.isConnected || !MZ.api.pendente()) return;
+    const alvo = e.target.closest('button, a, [onclick]');
+    if (!alvo || alvo.closest('dialog') || (MZ.el.contains(alvo) && !alvo.closest('.acts'))) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    if (await MZ.api.sair()) alvo.click();
+  }, true);
   window.telaMapa = async () => {
-    const chave = ABA, area = ARA;
-    { const c = $('ct'); if (!c.querySelector('.mm-folha')) c.innerHTML = abasArea() + '<p class="meta">Carregando…</p>'; }
+    const chave = ABA, area = ARA, aberto = () => MZ && MZ.area === area && MZ.el.isConnected;
+    if (!aberto()) $('ct').innerHTML = abasArea() + '<p class="meta">Carregando…</p>';
     await fila;
     const [q, c, k] = await Promise.all([sb.from('mapa_mental').select('dados').eq('area', area), sb.from('kanban_colunas').select('*').eq('area', area).order('pos'), sb.from('kanban_cartoes').select('*').eq('area', area).order('pos')]);
-    if (ABA !== chave || AVISTA !== 'mapa') return;
+    if (ABA !== chave || ARA !== area || AVISTA !== 'mapa') return;
     if (q.error) { $('ct').innerHTML = abasArea() + '<section><p class="err">Para usar o Mapa mental, rode o mapa_mental.sql no Supabase.</p></section>'; return; }
     COLS = c.data || []; CARS = k.data || [];
-    if (MM_AREA !== area || !$('ct').querySelector('.mm-folha')) { MM_AREA = area; MM = mmNorm(q.data?.[0]?.dados); MM_BASE = copia(MM); }
-    mmDesenhar();
+    const dados = mmNorm(q.data?.[0]?.dados);
+    if (aberto()) { if (!MZ.api.ocupado()) MZ.api.atualizar(dados); return; }
+    MZ?.api.destruir();
+    $('ct').innerHTML = '<div style="height:calc(100vh - 160px);min-height:480px"></div>';
+    const el = $('ct').firstChild;
+    MZ = { area, el, api: mapaMental(el, { dados, editar: podeEditArea(areaAtual()), abas: abasArea(), chave: EU.id + ':' + area,
+      salvar: mzGravar(area), confirmar: t => mzAguarda(() => confirmar(t)), virarCartao: t => mzAguarda(() => novaDemanda(t, null, null)) }) };
   };
 
   window.veEspiral = () => areaAtual()?.interno === 'gerencia_projetos' && podeVerEspacoInterno(areaAtual());   // ver REGRAS DE ACESSO
