@@ -3192,7 +3192,7 @@ async function telaArea() {
   if (AVISTA === 'quadro') return telaQuadro(chave, a);
   if (AVISTA === 'ferr') return telaFerramentas();
   if (AVISTA === 'esp' && veEspiral()) return telaEspiral();
-  if (AVISTA === 'mapa' && veEspiral()) return telaMapa();
+  if (AVISTA === 'mapa' && veMapa()) return telaMapa();
   const [r, tl, mem] = await Promise.all([sb.from(tabelaArquivosAtual()).select('id,pai_id,tipo,nome,descricao,url,estilo,destaque').eq('area', a.area), sb.from('tipos_link').select('nome'), sb.from(tabelaMemoria()).select('texto').eq('area', a.area)]);
   MEMORIA = mem.error ? null : ((mem.data || [])[0]?.texto || '');
   const lay = await sb.from(tabelaMemoria()).select('layout').eq('area', a.area);
@@ -3503,7 +3503,7 @@ async function abrirMinha(id, codigo) {
 
 /* ---------- Quadro da área (estilo Trello) ---------- */
 let AVISTA = 'quadro', QCOL = [], QCAR = [], QMEM = [], QETQ = [], QCAR_ETQ = [], QF = null;
-const abasAreaBase = () => `<div class="acts" style="margin:0 0 14px"><button class="sm ${AVISTA === 'quadro' ? '' : 'sec'}" onclick="setVista('quadro')">Quadro</button>${COMP.includes(ARA) ? '' : `<button class="sm ${AVISTA === 'pasta' ? '' : 'sec'}" onclick="setVista('pasta')">Acessos</button>`}${areaAtual()?.interno === 'capitania' && ehCapitania(EU) ? `<button class="sm ${AVISTA === 'ferr' ? '' : 'sec'}" onclick="setVista('ferr')">Ferramentas</button>` : ''}${veEspiral() ? `<button class="sm ${AVISTA === 'esp' ? '' : 'sec'}" onclick="setVista('esp')">Espiral</button><button class="sm ${AVISTA === 'mapa' ? '' : 'sec'}" onclick="setVista('mapa')">Mapa mental</button>` : ''}</div>`;
+const abasAreaBase = () => `<div class="acts" style="margin:0 0 14px"><button class="sm ${AVISTA === 'quadro' ? '' : 'sec'}" onclick="setVista('quadro')">Quadro</button>${COMP.includes(ARA) ? '' : `<button class="sm ${AVISTA === 'pasta' ? '' : 'sec'}" onclick="setVista('pasta')">Acessos</button>`}${areaAtual()?.interno === 'capitania' && ehCapitania(EU) ? `<button class="sm ${AVISTA === 'ferr' ? '' : 'sec'}" onclick="setVista('ferr')">Ferramentas</button>` : ''}${veEspiral() ? `<button class="sm ${AVISTA === 'esp' ? '' : 'sec'}" onclick="setVista('esp')">Espiral</button>` : ''}${veMapa() ? `<button class="sm ${AVISTA === 'mapa' ? '' : 'sec'}" onclick="setVista('mapa')">Mapa mental</button>` : ''}</div>`;
 const abasArea = () => ehConv(areaAtual()) ? '<p class="meta" style="margin:0 0 14px">Você vê neste quadro apenas as tarefas atribuídas a você. Abra o cartão para iniciar a tarefa e pedir a conclusão.</p>' : abasAreaBase();
 function setVista(v) { AVISTA = v; telaArea(); }
 const nomeResp = id => (QMEM.find(m => m.id === id) || {}).nome || '';
@@ -8852,6 +8852,10 @@ body:has(.esp) .main{padding-bottom:16px!important}
 .mz-mundo>svg{position:absolute;overflow:visible;width:1px;height:1px}
 .mz-no{position:absolute;box-sizing:border-box;display:flex;align-items:center;justify-content:center;text-align:center;padding:6px 12px;border:1px solid;font-size:14px;font-weight:600;white-space:pre-wrap;overflow-wrap:anywhere;overflow:hidden;cursor:grab;box-shadow:0 1px 4px #17203318}
 .mz-no.sel{outline:2px solid #E8710A;outline-offset:3px}
+.mz-no.mz-card{flex-direction:column;align-items:stretch;justify-content:center;gap:6px;text-align:left;white-space:normal;padding:8px 10px;border:2px solid transparent;border-radius:8px;background:#22272b;color:#dee4ea}
+.mz-no.mz-card.cor{background:color-mix(in srgb,var(--c) 62%,#000);color:#fff}
+.mz-card b{font-weight:600;line-height:1.25;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+.mz-card-pe{display:flex;gap:6px;align-items:center;flex-wrap:wrap;height:20px;overflow:hidden;font-size:.72rem;font-weight:500}
 .mz-no textarea{width:100%;height:100%;border:0;background:none;resize:none;text-align:center;font:inherit;outline:0;user-select:text}
 .mz-alca,.mz-mais{position:absolute;width:12px;height:12px;background:#fff;border:2px solid #E8710A;border-radius:3px;cursor:nwse-resize}
 .mz-mais{width:14px;height:14px;border-radius:50%;background:#E8710A;cursor:crosshair}
@@ -8992,7 +8996,8 @@ function mapaMental(raiz, op) {
 
   const mapa = () => dados.mapas.find(m => m.id === atual) || dados.mapas[0];
   const no = id => mapa().nos.find(n => n.id === id);
-  const tam = n => [n.w || FORMAS[n.f || 'b'][1], n.h || FORMAS[n.f || 'b'][2]];
+  const tam = n => [n.w || FORMAS[n.f || 'b'][1], Math.max(n.card ? 80 : 0, n.h || FORMAS[n.f || 'b'][2])];
+  const info = n => typeof n.card === 'string' ? op.info?.(n.card) : null;
   const escolhidos = () => mapa().nos.filter(n => sel.has(n.id));
   const estado = () => JSON.stringify([mapa().nos, mapa().lig]);
   const fixa = () => { foto = estado(); };
@@ -9033,7 +9038,13 @@ function mapaMental(raiz, op) {
       }
       const d = document.createElement('div'); d.className = 'mz-no' + (marcado ? ' sel' : ''); d.dataset.id = n.id;
       d.style.cssText = `left:${n.x}px;top:${n.y}px;width:${w}px;height:${h}px;border-radius:${FORMAS[n.f || 'b'][3]};background:${n.f === 't' ? 'transparent' : c[0]};border-color:${n.f === 't' ? 'transparent' : c[1]};font-size:${n.s || 14}px;font-weight:${n.b ? 800 : 500}`;
-      d.textContent = (n.card ? '✓ ' : '') + (n.t || 'Sem texto'); if (/^https?:\/\//i.test(n.u || '')) { const l = document.createElement('a'); l.className = 'mz-link'; l.href = n.u; l.target = '_blank'; l.rel = 'noopener'; l.title = n.u; l.textContent = '🔗'; d.append(l); }
+      const x = info(n);
+      if (x) {
+        d.className += ' mz-card' + (x.cor ? ' cor' : ''); d.style.cssText = `left:${n.x}px;top:${n.y}px;width:${w}px;height:${h}px;font-size:${n.s || 14}px`;
+        if (x.cor) d.style.setProperty('--c', x.cor);
+        d.innerHTML = `<b>${x.feito ? '✓ ' : ''}${esc(x.titulo)}</b><div class="mz-card-pe">${x.pe}</div>`;
+      } else d.textContent = n.t || 'Sem texto';
+      if (/^https?:\/\//i.test(n.u || '')) { const l = document.createElement('a'); l.className = 'mz-link'; l.href = n.u; l.target = '_blank'; l.rel = 'noopener'; l.title = n.u; l.textContent = '🔗'; d.append(l); }
       mundo.append(d);
     });
     if (corte && ed) mundo.insertAdjacentHTML('beforeend', `<button class="mz-corta" data-a="corta" style="left:${corte.x}px;top:${corte.y}px">Apagar seta</button>`);
@@ -9088,6 +9099,7 @@ function mapaMental(raiz, op) {
   palco.addEventListener('pointerout', e => { if (e.target.classList.contains('mz-mais')) mundo.querySelectorAll('.mz-fantasma').forEach(x => x.remove()); });
   function edita(id) {
     const d = mundo.querySelector(`.mz-no[data-id="${id}"]`), n = no(id); if (!ed || !d) return;
+    if (info(n)) return void acoes.cartao();   // o texto de um cartão se edita na janela dele
     const t = document.createElement('textarea'); t.value = n.t; t.maxLength = 120; d.replaceChildren(t); t.focus(); t.select();
     t.oninput = () => { q('[data-a=salva]').disabled = false; };
     let cancelado = false;
@@ -9133,7 +9145,13 @@ function mapaMental(raiz, op) {
       mapa().lig.filter(l => par.has(l.de) && par.has(l.para)).forEach(l => { const de = par.get(l.de).id, para = par.get(l.para).id; mapa().lig.push({ id: de + '>' + para, de, para }); });
       sel = new Set([...par.values()].map(n => n.id)); grava();
     },
-    apaga: () => { const m = mapa(), alvo = new Set(escolhidos().filter(n => !n.k).map(n => n.id)); if (!alvo.size) return; m.nos = m.nos.filter(n => !alvo.has(n.id)); m.lig = m.lig.filter(l => !alvo.has(l.de) && !alvo.has(l.para)); alvo.forEach(id => sel.delete(id)); grava(); },
+    apaga: async () => {
+      const alvo = escolhidos().filter(n => !n.k), manter = await excluiCartoes(alvo, 'Excluir o balão também exclui o cartão do quadro. Não dá para desfazer. Continuar?');
+      if (!manter) return;
+      const ids = new Set(alvo.filter(n => !manter.has(n.card)).map(n => n.id)); if (!ids.size) return;
+      const m = mapa(); m.nos = m.nos.filter(n => !ids.has(n.id)); m.lig = m.lig.filter(l => !ids.has(l.de) && !ids.has(l.para)); ids.forEach(id => sel.delete(id)); grava();
+      if (alvo.some(n => typeof n.card === 'string' && ids.has(n.id))) { passado = []; futuro = []; desenha(); await salva(); }
+    },
     frente: () => { const m = mapa(); m.nos = [...m.nos.filter(n => !sel.has(n.id)), ...escolhidos()]; grava(); },
     tras: () => { const m = mapa(); m.nos = [...escolhidos(), ...m.nos.filter(n => !sel.has(n.id))]; grava(); },
     organiza: async () => { if (await confirma('Reorganizar em ramos? As posições atuais mudam.')) { organiza(); grava(); acoes.centro(); } },
@@ -9161,8 +9179,19 @@ function mapaMental(raiz, op) {
       }
     },
     novoMapa: () => { if (dados.mapas.length >= 10) { q('.mz-estado').textContent = 'Limite de 10 mapas'; return; } const m = { id: novoId(), n: 'Mapa ' + (dados.mapas.length + 1), nos: [], lig: [] }; dados.mapas.push(m); troca(m.id); marca(); },
-    apagaMapa: async () => { if (await confirma(`Excluir o mapa "${mapa().n}" inteiro?`)) { dados.mapas = dados.mapas.filter(m => m.id !== atual); troca(dados.mapas[0].id); marca(); } }
+    apagaMapa: async () => {
+      if (!await confirma(`Excluir o mapa "${mapa().n}" inteiro?`)) return;
+      const manter = await excluiCartoes(mapa().nos, 'Os cartões ligados a este mapa também serão excluídos do quadro. Não dá para desfazer. Continuar?');
+      if (!manter) return;
+      if (manter.size) { q('.mz-estado').textContent = 'Mapa mantido: há cartões que você não pode excluir'; return; }
+      dados.mapas = dados.mapas.filter(m => m.id !== atual); troca(dados.mapas[0].id); marca();
+    }
   };
+  async function excluiCartoes(nos, pergunta) {
+    const ids = nos.map(n => n.card).filter(c => typeof c === 'string');
+    if (!ids.length) return new Set();
+    return await confirma(pergunta) ? op.excluirCartoes(ids) : null;
+  }
   function troca(id) { atual = id; sel.clear(); passado = []; futuro = []; fixa(); acoes.centro(); desenha(); }
 
   tela.onclick = async e => { const b = e.target.closest('button[data-a]'); if (!b) return; mundo.querySelector('textarea')?.blur(); await acoes[b.dataset.a](b.dataset.v); if (lista.querySelector('input')) return; if (!mundo.querySelector('textarea')) tela.focus(); desenha(); };
@@ -9192,7 +9221,7 @@ function mapaMental(raiz, op) {
   let pos = 0;
   function buscar() {
     const t = liso(nome.value).trim(); if (!t) { sel.clear(); return desenha(); }
-    const achados = [mapa(), ...dados.mapas.filter(m => m.id !== atual)].flatMap(m => m.nos.filter(x => liso(x.t).includes(t)).map(x => [m.id, x.id]));
+    const achados = [mapa(), ...dados.mapas.filter(m => m.id !== atual)].flatMap(m => m.nos.filter(x => liso(info(x)?.titulo || x.t).includes(t)).map(x => [m.id, x.id]));
     if (!achados.length) { q('.mz-estado').textContent = 'Nada encontrado'; return; }
     const ordem = dados.mapas.flatMap(m => achados.filter(a => a[0] === m.id));
     const [mid, nid] = pos < 0 ? achados[0] : ordem[pos % ordem.length];
@@ -9318,7 +9347,7 @@ function mapaMental(raiz, op) {
   atual = dados.mapas[0].id; fixa(); acoes.centro(); desenha(); marca(recuperado ? 'Rascunho recuperado, salvando…' : '');
   if (recuperado) agenda();
   return {
-    sair, pendente, destruir: () => removeEventListener('beforeunload', aoFechar),
+    sair, pendente, redesenha: () => desenha(), destruir: () => removeEventListener('beforeunload', aoFechar),
     ocupado: () => !!gesto || !!mundo.querySelector('textarea'),
     atualizar: novos => { if (pendente()) return; dados = novos; base = JSON.stringify(novos); passado = []; futuro = []; sel.clear(); fixa(); desenha(); }
   };
@@ -9372,6 +9401,23 @@ function mapaMental(raiz, op) {
     await chkCarregar();
     abrirCartao(id);
   }
+  let mzCars = new Map(), mzNomes = {};
+  const mzInfo = id => {
+    const x = mzCars.get(id); if (!x) return null;
+    const r = mzNomes[x.responsavel];
+    return { titulo: x.titulo, cor: corOk(x.cor) ? x.cor : null, feito: x.status === 'concluida',
+      pe: `<span class="kst ${statusKanban(x.status)[1]}">${esc(kxRotulo(x))}</span>${x.prazo_em ? `<span>🕒 ${new Date(x.prazo_em).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}</span>` : ''}${r ? avatar(r, 20, FOTOS[x.responsavel]) : ''}` };
+  };
+  async function mzExcluir(ids) {
+    const r = await sb.from('kanban_cartoes').delete().in('id', ids).select('id');
+    if (r.error) { nota('gerr', msg(r.error)); return null; }
+    const sobra = ids.filter(id => !r.data.some(x => x.id === id));
+    const q = sobra.length ? await sb.from('kanban_cartoes').select('id').in('id', sobra) : { data: [] };
+    if (q.error) { nota('gerr', msg(q.error)); return null; }
+    if (q.data.length) nota('gerr', 'Sem permissão para excluir o cartão.');
+    ids.forEach(id => mzCars.delete(id));
+    return new Set(q.data.map(x => x.id));
+  }
   async function mzArquivar(id) {
     const r = await sb.from('kanban_cartoes').update({ arquivado_em: new Date().toISOString() }).eq('id', id);
     if (r.error) nota('gerr', msg(r.error));
@@ -9381,23 +9427,29 @@ function mapaMental(raiz, op) {
     const chave = ABA, area = ARA, aberto = () => MZ && MZ.area === area && MZ.el.isConnected;
     if (!aberto()) $('ct').innerHTML = abasArea() + '<p class="meta">Carregando…</p>';
     await fila;
-    const [q, c, k] = await Promise.all([sb.from('mapa_mental').select('dados').eq('area', area), sb.from('kanban_colunas').select('*').eq('area', area).order('pos'), sb.from('kanban_cartoes').select('*').eq('area', area).order('pos')]);
+    const [q, c, k, d] = await Promise.all([sb.from('mapa_mental').select('dados').eq('area', area), sb.from('kanban_colunas').select('*').eq('area', area).order('pos'), sb.from('kanban_cartoes').select('*').eq('area', area).order('pos'), sb.rpc('diretorio')]);
     if (ABA !== chave || ARA !== area || AVISTA !== 'mapa') return;
     if (q.error) { $('ct').innerHTML = abasArea() + '<section><p class="err">Para usar o Mapa mental, rode o mapa_mental.sql no Supabase.</p></section>'; return; }
     COLS = c.data || []; CARS = k.data || [];
     const dados = mmNorm(q.data?.[0]?.dados);
-    if (aberto()) { if (!MZ.api.ocupado()) MZ.api.atualizar(dados); return; }
+    mzCars = new Map(CARS.map(x => [x.id, x])); mzNomes = Object.fromEntries((d.data || []).map(m => [m.id, m.nome]));
+    if (aberto()) { if (!MZ.api.ocupado()) { MZ.api.atualizar(dados); MZ.api.redesenha(); } return; }
     MZ?.api.destruir();
     $('ct').innerHTML = '<div></div><div id="kform" class="jan"></div>';
     const el = $('ct').firstChild;
     MZ = { area, el, api: mapaMental(el, { dados, editar: podeEditArea(areaAtual()), abas: abasArea(), chave: EU.id + ':' + area,
-      salvar: mzGravar(area), confirmar: t => mzAguarda(() => confirmar(t)), virarCartao: (t, cor) => mzAguarda(() => novaDemanda(t, null, null, 'Mapa mental', cor)),
-      colorirCartao: async (id, cor) => { const r = await sb.from('kanban_cartoes').update({ cor }).eq('id', id); if (r.error) nota('gerr', msg(r.error)); },
+      salvar: mzGravar(area), confirmar: t => mzAguarda(() => confirmar(t)), info: mzInfo, excluirCartoes: mzExcluir, virarCartao: (t, cor) => mzAguarda(async () => {
+        const id = await novaDemanda(t, null, null, 'Mapa mental', cor);
+        if (id) { const r = await sb.from('kanban_cartoes').select('*').eq('id', id).single(); if (r.data) mzCars.set(id, r.data); }
+        return id;
+      }),
+      colorirCartao: async (id, cor) => { const r = await sb.from('kanban_cartoes').update({ cor }).eq('id', id); if (r.error) return nota('gerr', msg(r.error)); const x = mzCars.get(id); if (x) { x.cor = cor; MZ.api.redesenha(); } },
       abrirCartao: id => mzAguarda(() => mzAbrirCartao(id)), arquivarCartao: mzArquivar }) };
     mzAjustar(); mzOlho.disconnect(); mzOlho.observe(el.closest('main') || document.body);
   };
 
   window.veEspiral = () => areaAtual()?.interno === 'gerencia_projetos' && podeVerEspacoInterno(areaAtual());   // ver REGRAS DE ACESSO
+  window.veMapa = () => { const a = areaAtual(); return !!a && !COMP.includes(a.area) && !!podeVerAreaPropria(a); };   // cada área e espaço tem o seu mapa
 
   function desenhar() {
     const ct = $('ct'), rolagem = ct.querySelector('.esp-lado')?.scrollTop || 0, rolaX = ct.querySelector('.esp .kb')?.scrollLeft || 0;
