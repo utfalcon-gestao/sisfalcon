@@ -45,6 +45,11 @@ No banco há travas `RESTRICTIVE` de leitura: uma liberação nova só funciona 
 - No desenho, a volta escolhida fica em laranja e há uma legenda das marcas embaixo.
 - Base: modelo espiral de Boehm (objetivos, alternativas, riscos, compromisso a cada volta).
 
+**Mapa mental.** Aba na Gerência de Projetos, com o mesmo acesso da espiral. Folha livre com balões e setas.
+- "+ Ramo" cria um balão já ligado. "Ligar" entre dois balões já ligados apaga a seta. "Organizar" arruma em ramos.
+- "Virar cartão" cria um cartão no quadro (sem vínculo depois). Sem edição ao vivo: ao salvar, junta com o que outra pessoa salvou.
+- Todos os mapas ficam em um registro (`mapa_mental`). É código próprio, sem biblioteca.
+
 **Editar cartão.** Tudo na própria janela (título: clicar nele; prioridade, objetivo, datas, membros). O formulário antigo ficou só para criar cartão.
 
 **Excluir cartão.** No menu ⋯ do cartão, para quem pode editar a área. Arquivar continua sendo a opção reversível. Excluir coluna nunca apaga cartões.
@@ -67,6 +72,7 @@ Os registros antigos seguem guardados no banco; apagar só a pedido.
 ## 5. Falta testar ou revisar
 - [ ] "Pode editar": criar, editar e mover cartão (mover usa função do banco).
 - [ ] Espiral no Supabase real (testada só com dados fictícios): cartão, arrastar, trazer pendentes, plano, parâmetro, risco, decisão, revisão, recarregar e duas pessoas salvando.
+- [ ] Mapa mental no Supabase real e no celular (arrastar, ligar, virar cartão, recarregar), depois de rodar o `mapa_mental.sql`.
 - [ ] Resumo da revisão no Início com uma conta de membro, depois de rodar o `resumo_espiral.sql`.
 - [ ] Permissões do Supabase conforme os níveis de acesso.
 - [ ] Funções do banco aceitam o Desenvolvedor.
@@ -79,7 +85,7 @@ Os registros antigos seguem guardados no banco; apagar só a pedido.
 - Demandas padrão da espiral, para reaproveitar no ano seguinte.
 
 ## 7. SQL já criados (SQL Editor do Supabase)
-`permissoes.sql`, `liberar_leitura.sql`, `espiral.sql`, `desligar_historico.sql`, `resumo_espiral.sql`.
+`permissoes.sql`, `liberar_leitura.sql`, `espiral.sql`, `desligar_historico.sql`, `resumo_espiral.sql`, `mapa_mental.sql`.
 
 ## 8. Economia de espaço (vale para toda mudança)
 Plano gratuito (conferido em dez/2026): 500 MB de banco, 1 GB de arquivos e 5 GB de tráfego (egress).
