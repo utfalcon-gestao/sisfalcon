@@ -2019,8 +2019,9 @@ async function blocoProdutividadeGerencia() {
       sb.from('kanban_cartoes').select('id', { count: 'exact', head: true }).eq('area', q.area).eq('tipo', 'tarefas').eq('modelo', false).eq('status', 'concluida')
     ]);
     if (todos.error || concluidos.error) throw (todos.error || concluidos.error);
-    const total = todos.count || 0;
-    const feitas = concluidos.count || 0;
+    const fora = await foraDaContagem(q.area);
+    const total = (todos.count || 0) - fora.length;
+    const feitas = (concluidos.count || 0) - fora.filter(x => x.status === 'concluida').length;
     return Object.assign({}, q, { total, feitas, abertas: Math.max(0, total - feitas), pct: total ? Math.round(feitas * 100 / total) : 0 });
   }));
 
@@ -6457,9 +6458,9 @@ filtrarQuadro = function () { filtrarVis(); visao(); };
 const quadrosBase = telaQuadros;
 telaQuadros = async function () {
   await quadrosBase(); const alvo = $('ct');
-  const [r, m] = await Promise.all([sb.from('kanban_cartoes').select('titulo,area,status,prazo_em,responsavel,participantes').eq('tipo', 'tarefas').eq('modelo', false).is('arquivado_em', null).neq('status', 'concluida'), sb.from('membros').select('id,numero,nome,cargo')]);
+  const [r, m] = await Promise.all([sb.from('kanban_cartoes').select('id,titulo,area,status,prazo_em,responsavel,participantes').eq('tipo', 'tarefas').eq('modelo', false).is('arquivado_em', null).neq('status', 'concluida'), sb.from('membros').select('id,numero,nome,cargo')]);
   if (!alvo.isConnected || r.error) return;
-  const nomes = Object.fromEntries(semContaDesenvolvedor(m.data || []).map(p => [p.id, p.nome])), agora = Date.now(), t = r.data;
+  const nomes = Object.fromEntries(semContaDesenvolvedor(m.data || []).map(p => [p.id, p.nome])), agora = Date.now(), fora = new Set((await foraDaContagem(Object.values(ESPACOS_GESTAO).find(a => a.interno === 'gerencia_projetos')?.area)).map(x => x.id)), t = r.data.filter(x => !fora.has(x.id));
   const aberta = x => x.status !== 'aguardando_aprovacao' && x.prazo_em, venc = x => aberta(x) && Date.parse(x.prazo_em) < agora;
   const grupos = [['Atrasadas', t.filter(venc)], ['Vencem em 48 h', t.filter(x => aberta(x) && !venc(x) && Date.parse(x.prazo_em) - agora < 1728e5)], ['Aguardando aprovação', t.filter(x => x.status === 'aguardando_aprovacao')]];
   const p = {}; t.forEach(x => pessoas(x).forEach(id => { p[id] ||= [0, 0]; p[id][0]++; if (venc(x)) p[id][1]++; }));
@@ -8699,6 +8700,15 @@ body:has(.esp) .main{padding-bottom:16px!important}
     if (!alvo || !x || x.espiral_etapa == null || !podeEditArea(areaAtual())) return;
     const d = AVISTA === 'esp' ? C : VIS;
     if (d) alvo.prepend(caixaQuadro(x, noQuadro(d, x), () => { if (QCAR.some(c => c.id === id)) abrirCartao(id); }));
+  };
+
+  // Cartão da espiral oculto e sem responsável é só organização: não conta nos painéis
+  window.foraDaContagem = async area => {
+    if (area !== Object.values(ESPACOS_GESTAO).find(a => a.interno === 'gerencia_projetos')?.area) return [];
+    const [c, f] = await Promise.all([sb.from('kanban_cartoes').select('id,status,responsavel,participantes,arquivado_em,espiral_etapa').eq('area', area).eq('tipo', 'tarefas').eq('modelo', false).not('espiral_etapa', 'is', null),
+      sb.from('espiral_config').select('dados').eq('area', area)]);
+    if (c.error || f.error) return [];
+    return (c.data || []).filter(x => !x.responsavel && !(x.participantes || []).length && (!x.arquivado_em || x.status === 'concluida') && !noQuadro(f.data?.[0]?.dados, x));
   };
 
   window.veEspiral = () => areaAtual()?.interno === 'gerencia_projetos' && podeVerEspacoInterno(areaAtual());   // ver REGRAS DE ACESSO
