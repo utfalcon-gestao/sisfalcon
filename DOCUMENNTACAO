@@ -1,9 +1,9 @@
 # Documentação do site UTFalcon
 
 Para quem for alterar o site (pessoa ou IA): leia tudo antes e atualize depois de cada mudança.
-Guarde este arquivo junto do `index.html` e anexe os dois ao pedir ajuda.
+Guarde junto do `index.html` e anexe os dois ao pedir ajuda.
 
-## Regras sagradas (só mudam a pedido explícito)
+## 1. Regras sagradas (só mudam a pedido explícito)
 
 | Perfil | O que vê |
 |---|---|
@@ -12,33 +12,57 @@ Guarde este arquivo junto do `index.html` e anexe os dois ao pedir ajuda.
 | Coordenador | Somente a própria área |
 | Desenvolvedor | Tudo, e alterna entre perfis; enquanto alterna, segue a regra do perfil escolhido |
 
-- Exceções propositais: quadro compartilhado (só visualizar ou editar) e tarefa atribuída à pessoa.
-- Telas novas usam `podeVerArea`, `podeEditArea` ou `podeVerEspacoInterno`, e a mesma regra precisa existir no Supabase.
+- Exceções propositais: quadro compartilhado e tarefa atribuída à pessoa.
+- Telas novas usam `podeVerArea`, `podeEditArea` ou `podeVerEspacoInterno`. A mesma regra precisa existir no Supabase.
+- Não limitar a liberdade do Gerente de Projetos de personalizar a espiral.
 
-## Desligado (não religar sem pedir)
+## 2. Como funcionam as coisas específicas
 
-| Função | Como está desligada | Para religar |
+**Compartilhar quadro.** Vale para a área inteira (todos os quadros dela). "Só visualizar" ou "Pode editar"; quem edita também vê.
+A permissão é lida ao carregar a página: depois de mudar, a pessoa precisa recarregar.
+No banco há travas `RESTRICTIVE` de leitura: uma liberação nova só funciona se a trava também a aceitar.
+
+**Linha do tempo.** Em Quadro ▾. Mostra cartões com prazo, por mês, com o marcador "Hoje". É diferente do Cronograma (barras), que continua existindo.
+
+**Espiral de projeto.** Aba na Gerência de Projetos, para Capitania, Gerente de Projetos e Desenvolvedor.
+- A linha vai de fora (volta 1) para o centro. Cabeçalho no padrão do quadro.
+- Demanda é um cartão com `espiral_etapa` e `espiral_volta`. Sem coluna no quadro, a coluna "Espiral" é criada.
+- "Tirar" remove da espiral, sem apagar o cartão.
+- Personalizar: etapas (2 a 20), voltas (1 a 8), executa/revisa, dependências, parâmetros com limites e checklist de revisão.
+- Abas: Etapa, Parâmetros, Revisão, Riscos e Decisões (as duas últimas são opcionais).
+- Aprovar revisão avisa as pendências, mas permite aprovar.
+- Configuração, valores, riscos e decisões ficam em um só registro (`espiral_config`): com duas pessoas editando, vale o último salvamento.
+
+## 3. Desligado (não religar sem pedir)
+
+| Função | Motivo | Como religar |
 |---|---|---|
-| Histórico de atividades dos cartões (economia de espaço) | `HISTORICO = false` no site e `desligar_historico.sql` no banco | `HISTORICO = true` e remover o gatilho `kx_sem_historico` |
-| Checklist geral e Inventário (em pausa) | `CHECK_INV = false` | `CHECK_INV = true` |
+| Histórico de atividades dos cartões | Economia de espaço | `HISTORICO = true` e remover o gatilho `kx_sem_historico` |
 
-Efeito do histórico desligado: o contador "devolvidas" do Início não registra novas devoluções.
-Os comentários continuam funcionando.
+Efeito: o contador "devolvidas" do Início não registra novas devoluções. Comentários continuam.
+Os registros antigos seguem guardados no banco; apagar só a pedido.
 
-## O que existe e quem usa
-- Compartilhar quadro: por área, "Só visualizar" ou "Pode editar".
-- Linha do tempo: em Quadro ▾.
-- Espiral de projeto: aba na Gerência de Projetos (Capitania, Gerente de Projetos, Desenvolvedor). Personalizável; configuração na tabela `espiral_config`. Tem parâmetros com limites e gráfico, checklist e aprovação de revisão, e aviso de etapas dependentes. O gerente personaliza tudo pela tela; não travar essa liberdade. Cabeçalho no mesmo padrão do quadro. Riscos e decisões por volta são opcionais.
+## 4. Em stand-by (pausado, pode voltar)
 
-## SQL (SQL Editor do Supabase)
+| Função | Como religar |
+|---|---|
+| Checklist geral (Pendências gerais) e Inventário | `CHECK_INV = true` |
+
+## 5. Falta testar ou revisar
+- [ ] "Pode editar": criar, editar e mover cartão (mover usa função do banco).
+- [ ] Espiral: demanda, concluir, parâmetro, risco, decisão, aprovar revisão e recarregar.
+- [ ] Permissões do Supabase conforme os níveis de acesso.
+- [ ] Funções do banco aceitam o Desenvolvedor.
+
+## 6. Futuras implementações (ideias, não aprovadas)
+- Compartilhar um quadro só, em vez da área inteira.
+- Anexar arquivos e imagens nos cartões.
+- Notificação no celular.
+- Atualização ao vivo de colunas e checklists.
+- Demandas padrão da espiral, para reaproveitar no ano seguinte.
+
+## 7. SQL já criados (SQL Editor do Supabase)
 `permissoes.sql`, `liberar_leitura.sql`, `espiral.sql`, `desligar_historico.sql`.
 
-## Pendências
-- [ ] Testar com "Pode editar": criar, editar e mover cartão (mover usa função do banco).
-- [ ] Testar a espiral: criar demanda, concluir e salvar em Personalizar.
-- [ ] Revisar as permissões do Supabase conforme os níveis de acesso.
-- [ ] Conferir se as funções do banco aceitam o Desenvolvedor.
-- [ ] Ideias: compartilhar um quadro só; anexos nos cartões; notificação no celular.
-
-## Como registrar mudanças
-Anote aqui o que foi implementado, desligado ou ficou pendente, com uma linha curta.
+## Como registrar
+Coisa pausada vai na seção 4; desligada, na 3; ideia, na 6; regra específica, na 2. Uma linha curta basta.
