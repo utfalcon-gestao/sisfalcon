@@ -45,10 +45,9 @@ No banco há travas `RESTRICTIVE` de leitura: uma liberação nova só funciona 
 - No desenho, a volta escolhida fica em laranja e há uma legenda das marcas embaixo.
 - Base: modelo espiral de Boehm (objetivos, alternativas, riscos, compromisso a cada volta).
 
-**Mapa mental.** Aba na Gerência de Projetos, com o mesmo acesso da espiral. Folha livre com balões e setas.
-- "+ Ramo" cria um balão já ligado. "Ligar" entre dois balões já ligados apaga a seta. "Organizar" arruma em ramos.
-- "Virar cartão" cria um cartão no quadro (sem vínculo depois). Sem edição ao vivo: ao salvar, junta com o que outra pessoa salvou.
-- Todos os mapas ficam em um registro (`mapa_mental`). É código próprio, sem biblioteca.
+**Mapa mental.** Aba na Gerência de Projetos, com o mesmo acesso da espiral. Componente `mapaMental` (folha livre, formas, cores, caneta, desfazer).
+- Só grava no botão Salvar; ao sair com alterações, pergunta. O rascunho fica no navegador.
+- Ao salvar, junta com o que outra pessoa salvou. Todos os mapas ficam em um registro (`mapa_mental`).
 
 **Cache do quadro.** Os cartões ficam guardados no navegador e só os alterados são baixados (`atualizado_em`). Sair da conta limpa. Colunas, etiquetas e outras telas continuam baixando tudo.
 
