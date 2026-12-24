@@ -6949,10 +6949,10 @@ function tcMontar(sec, x) {
     }, 'tc-azul')]);
   };
   if (ed) {
-    if (!anot) barra.append(tcBotao('+ Adicionar', () => abrirMenu('Adicionar ao cartão', [tcBotao('Checklist', () => { menu.hidden = true; irChk(); }), tcBotao('Link', () => { menu.hidden = true; irLink(); }), tcBotao('Etiquetas', etiquetas), tcBotao('Datas', datas)]), 'tc-contorno'));
     barra.append(tcBotao('🏷 Etiquetas', etiquetas, 'tc-contorno'));
-    if (!anot) barra.append(tcBotao('🕒 Datas', datas, 'tc-contorno'), tcBotao('☑ Checklist', irChk, 'tc-contorno'), tcBotao('👤 Membros', () => editarCartao(id), 'tc-contorno'));
+    if (!anot) barra.append(tcBotao('🕒 Datas', datas, 'tc-contorno'), tcBotao('☑ Checklist', irChk, 'tc-contorno'), tcBotao('👤 Membros', () => editarCartao(id), 'tc-contorno'), tcBotao('🔗 Link', irLink, 'tc-contorno'));
   }
+  if (ed) d.append(tcNo('<span class="tc-rot">Adicionar ao cartão</span>'));
   d.append(barra);
   ini?.remove(); rotIni?.remove();
   [st, meta, tags, acoes, status, note].forEach(n => n && d.append(n));
@@ -7538,7 +7538,9 @@ body:has(#kb) .app.sem-menu>.mbt{left:22px;top:26px;background:#fff;color:#17203
     const chip = !anot && sec.querySelector('.tc-recuo .kst');
     if (chip && aberto(x) && (ed || iniciar)) {
       const b = tcBotao(`<i class="kxdot" style="display:inline-block;margin-right:8px;background:${COR[rotulo(x)] || '#4bce97'}"></i>${esc(rotulo(x))} ▾`, () => status(sec, x, b, gerencia, !!iniciar, ed), 'tc-contorno');
-      b.setAttribute('aria-label', 'Alterar status: ' + rotulo(x)); b.style.marginTop = '10px'; chip.replaceWith(b);
+      b.setAttribute('aria-label', 'Alterar status: ' + rotulo(x)); 
+      const linha = tcNo('<div class="tc-status"><span class="tc-rot">Status</span></div>'); linha.append(b);
+      chip.remove(); sec.querySelector('.tc-recuo').prepend(linha);
     }
     // Membros e Datas abrem junto do botão clicado, inclusive pelo "+ Adicionar"
     sec.addEventListener('click', e => {
@@ -8119,9 +8121,19 @@ dialog.dlg>form .jx{right:0;top:-4px}
 .devf label{display:block;margin:10px 0 4px}.devf select{width:100%}.devf .chk{display:flex;gap:8px;align-items:center}
 </style>
 <style>
+/* Cartão: status separado dos botões de adicionar */
+.tc-rot{display:block;font-size:.72rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;opacity:.65}
+.tc-status{display:flex;align-items:center;gap:12px;margin:10px 0 0;padding-bottom:14px;border-bottom:1px solid #8883}
+.tc-recuo>.tc-rot{margin-top:14px}
+.tc-recuo>.tc-acoes{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:8px;margin:8px 0 16px}
+.jan .tlcard .tc-recuo>.tc-acoes>button{width:100%;margin:0;justify-content:flex-start;text-align:left}
 /* Janela de compartilhar */
+dialog.dlg.kxs>form{position:relative;padding:22px 24px!important}
+dialog.dlg.kxs>form>.jx-w{position:absolute;top:0;left:0;right:0}
+dialog.dlg.kxs>form .jx{right:16px;top:16px}
+.kxs .err:empty{display:none}
 dialog.dlg.kxs{width:min(94vw,600px);padding:0;overflow:hidden}
-.kxs form{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;padding:24px}
+.kxs form{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
 .kxs form>b{font-size:1.15rem;padding-right:40px}
 .kxs input[type=search]{margin:0;width:100%}
 .kxs-l{display:grid;grid-template-columns:minmax(0,1fr);align-content:start;height:min(440px,52vh);overflow:hidden auto;border-top:1px solid #8883}
@@ -8130,8 +8142,8 @@ dialog.dlg.kxs{width:min(94vw,600px);padding:0;overflow:hidden}
 .kxs-n small{display:block;opacity:.65;font-size:.75rem}
 .kxs-p select,.kxs-p button{width:100%;margin:0;min-height:38px}
 @media (max-width:520px){
-  .kxs form{padding:16px}
-  .kxs-p{grid-template-columns:auto minmax(0,1fr) minmax(0,1fr)}
+  dialog.dlg.kxs>form{padding:16px!important}
+  .kxs-p{grid-template-columns:auto minmax(0,1.6fr) minmax(0,1fr)}
   .kxs-n{grid-column:2/-1}
   .kxs-p select{grid-column:2}
 }
