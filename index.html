@@ -7724,7 +7724,7 @@ desenharQuadro = function () {
     });
     if (ed) { const mais = tcBotao('+ Quadro', mqNovo); h.append(mais); }
     const ver = v => () => { VISAO = v; visao(); };
-    const lista = [['quadro', 'Quadro'], ['tabela', 'Tabela'], ['calendario', 'Calendário'], ['cronograma', 'Cronograma'], ['linha', 'Linha do tempo'], ['painel', 'Painel'], ['mapa', 'Mapa']];
+    const lista = [['quadro', 'Quadro'], ['tabela', 'Tabela'], ['calendario', 'Calendário'], ['cronograma', 'Cronograma'], ['linha', 'Linha do tempo'], ['espiral', 'Espiral de projeto'], ['painel', 'Painel'], ['mapa', 'Mapa']];
     h.append(tcBotao((lista.find(v => v[0] === VISAO) || lista[0])[1] + ' ▾', () => popup(h, 'Visualizações', lista.map(([v, n]) => [n, ver(v), VISAO === v])), 'vis'));
     [busca, filtros].forEach(n => n && fim.append(n));
     [...new Set(QCAR.flatMap(x => [x.responsavel, ...(x.participantes || [])]).filter(Boolean))].forEach((id, n, l) => { if (n < 3) fim.append(tcNo(`<span class="kxav" title="${esc(nomeDir(id))}">${avatar(nomeDir(id), 30, FOTOS[id])}</span>`)); else if (n === 3) fim.append(tcNo(`<span class="kxmais" title="${esc(l.slice(3).map(nomeDir).join(', '))}">+${l.length - 3}</span>`)); });
@@ -8257,6 +8257,106 @@ body:has(#kb) #conteudo #kb{margin:8px 0 0!important;padding:4px 0 84px!importan
     kb.style.display = 'none';
     const el = tcNo('<div id="kxv"></div>'); el.style.cssText = 'padding:0;background:transparent;border:0';
     kb.before(el); linhaDoTempo(el);
+  };
+})();
+</script>
+<style>
+/* ---------- Espiral de projeto ---------- */
+.esp{--l0:#7fb2d6;--l1:#2f7fb0;--l2:#0f3a5c;color:#14212b;padding-bottom:24px}
+.esp h3{margin:0}.esp>p{margin:4px 0 12px;color:#5f6878}
+.esp button{width:auto;margin:0;min-height:34px;background:#fff;color:#14212b;border:1px solid #c9d2da;border-radius:7px;padding:5px 12px;cursor:pointer;font-weight:600}
+.esp button[aria-pressed=true]{background:var(--l2);border-color:var(--l2);color:#fff}
+.esp-bar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+.esp-g{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:12px;align-items:start}
+.esp-c{background:#fff;border:1px solid #dde1e8;border-radius:12px;padding:14px}
+.esp svg{display:block;width:100%;height:auto}
+.esp-ax{stroke:#c9d2da}.esp-ax.on{stroke:#E8710A;stroke-width:2}
+.esp-l{fill:#14212b;font-size:12px;cursor:pointer}.esp-l.on{fill:#B85408;font-weight:700}
+.esp-n{cursor:pointer}.esp-n:focus-visible circle{stroke:#E8710A;stroke-width:3}
+.esp-leg{display:flex;gap:16px;font-size:.8rem;color:#5f6878;margin-top:8px}
+.esp-leg i{display:inline-block;width:12px;height:12px;border-radius:50%;border:2px solid #14212b;margin-right:6px;vertical-align:-1px}
+.esp-d{display:grid;gap:6px;margin:8px 0}
+.esp .esp-d button{display:flex;justify-content:space-between;gap:8px;text-align:left;width:100%}
+.esp-d span{font-weight:500;color:#5f6878;white-space:nowrap}
+.esp-add{display:grid;gap:6px}.esp-add input,.esp-add select{margin:0;width:100%}
+@media(max-width:900px){.esp-g{grid-template-columns:minmax(0,1fr)}}
+</style>
+<script>
+(() => {
+  // [nome, rótulo no desenho, descrição, o que entra, o que sai]
+  const S = [
+    ['Critérios de projeto', 'CRITÉRIOS|DE PROJETO', 'Define requisitos, regulamento da competição e limites que guiam o projeto.', 'Regulamento, objetivos da equipe', 'Lista de critérios e premissas'],
+    ['Carregamentos', 'CARREGAMENTOS', 'Determina as cargas na estrutura: peso próprio, sustentação, manobras, rajadas e pouso.', 'Critérios, condições de voo', 'Casos de carga'],
+    ['Análise de esforços', 'ANÁLISE DE|ESFORÇOS', 'Calcula momentos, cortantes, torção e tensões gerados pelos carregamentos.', 'Casos de carga, geometria', 'Esforços e tensões por seção'],
+    ['Dimensionamento estrutural', 'DIMENSIONAMENTO|ESTRUTURAL', 'Define materiais, espessuras, perfis e reforços e verifica a resistência.', 'Esforços e tensões', 'Dimensões preliminares'],
+    ['Otimização das dimensões', 'OTIMIZAÇÃO DAS|DIMENSÕES', 'Ajusta as dimensões para reduzir peso sem perder resistência.', 'Dimensões preliminares', 'Dimensões otimizadas'],
+    ['Dinâmica de voo', 'DINÂMICA DE VOO', 'Verifica centro de gravidade, estabilidade e controle com o peso atualizado.', 'Peso estrutural, geometria', 'Margens de estabilidade'],
+    ['Carga de transporte', 'CARGA DE|TRANSPORTE', 'Calcula a carga útil que a aeronave consegue levar.', 'Sustentação, peso vazio', 'Carga útil e ajustes para a próxima volta']];
+  const VOLTAS = ['conceito', 'refinamento', 'versão final'];
+  let sel = 0, volta = 0, filtro = 'todas', giro = null, rascunho = '', coluna = '';
+  const executa = (s, l) => !(s === 0 && l > 0);
+  const parar = () => { clearInterval(giro); giro = null; };
+  const xy = t => { const a = (t + 1) * Math.PI * 2 / 7, r = 30 + t * 9.5; return [r * Math.sin(a), -r * Math.cos(a)]; };
+  const curva = (a, b) => { let p = ''; for (let t = a; t <= b + 1e-6; t += .1) { const [x, y] = xy(t); p += (p ? 'L' : 'M') + x.toFixed(1) + ' ' + y.toFixed(1); } return p; };
+  const demandas = () => [...new Map(QCAR.concat(QARQ.filter(x => x.status === 'concluida')).filter(x => x.espiral_etapa != null && QCOL.some(c => c.id === x.coluna_id)).map(x => [x.id, x])).values()];
+
+  function espiral(el) {
+    const todas = demandas(), da = (s, l) => todas.filter(x => x.espiral_etapa === s && x.espiral_volta === l);
+    const feitas = todas.filter(x => x.status === 'concluida').length, redesenhar = () => visao();
+    let h = '';
+    S.forEach((s, k) => {
+      const a = (k + 1) * Math.PI * 2 / 7, x = Math.sin(a), y = -Math.cos(a), linhas = s[1].split('|'), lado = x > .3 ? 'start' : x < -.3 ? 'end' : 'middle';
+      h += `<line class="esp-ax${k === sel ? ' on' : ''}" x1="0" y1="0" x2="${x * 232}" y2="${y * 232}"/><text class="esp-l${k === sel ? ' on' : ''}" data-s="${k}" text-anchor="${lado}" x="${x * 246}" y="${y * 246}">${linhas.map((t, i) => `<tspan x="${x * 246}" dy="${i ? 14 : y < -.5 ? -(linhas.length - 1) * 14 - 2 : y > .5 ? 14 : 4}">${t}</tspan>`).join('')}</text>`;
+    });
+    for (let l = 0; l < 3; l++) h += `<path fill="none" stroke="var(--l${l})" stroke-width="3" opacity="${filtro === 'todas' || filtro === l ? 1 : .15}" d="${curva(l * 7 - (l ? .3 : 0), l * 7 + 6.3)}"/>`;
+    for (let l = 0; l < 3; l++) for (let s = 0; s < 7; s++) {
+      const [x, y] = xy(l * 7 + s), l2 = da(s, l), abertas = l2.filter(c => c.status !== 'concluida').length, ok = l2.length && !abertas, atual = s === sel && l === volta;
+      h += `<g class="esp-n" tabindex="0" role="button" data-s="${s}" data-l="${l}" opacity="${filtro === 'todas' || filtro === l ? 1 : .2}" aria-label="${S[s][0]}, volta ${l + 1}"><circle cx="${x}" cy="${y}" r="13" fill="transparent"/>${atual ? `<circle cx="${x}" cy="${y}" r="13" fill="none" stroke="#E8710A" stroke-width="3"/>` : ''}<circle cx="${x}" cy="${y}" r="7" stroke="#14212b" stroke-width="2" fill="${ok ? '#2fb67c' : executa(s, l) ? '#14212b' : '#fff'}"/>${abertas ? `<circle cx="${x + 10}" cy="${y - 10}" r="7" fill="#E8710A"/><text x="${x + 10}" y="${y - 7}" text-anchor="middle" font-size="9" font-weight="700">${abertas}</text>` : ''}</g>`;
+    }
+    const s = S[sel], lista = da(sel, volta), ed = podeEditArea(areaAtual()), colunas = QCOL.filter(c => c.tipo !== 'anotacoes');
+    const box = tcNo(`<div class="esp"><h3>Espiral de projeto</h3><p>${todas.length ? `${feitas} de ${todas.length} demandas concluídas.` : 'Clique em uma etapa e crie a primeira demanda.'}</p><div class="esp-bar"></div>
+      <div class="esp-g"><div class="esp-c"><svg viewBox="-400 -290 800 580">${h}</svg><div class="esp-leg"><span><i style="background:#14212b"></i>Executa</span><span><i></i>Revisa</span><span><i style="background:#2fb67c"></i>Demandas concluídas</span></div></div>
+      <div class="esp-c"><h3>${s[0]}</h3><p>${s[2]}</p><p class="meta"><b>Entra:</b> ${s[3]}<br><b>Sai:</b> ${s[4]}</p><div class="esp-bar esp-v"></div><b>Demandas da volta ${volta + 1} (${executa(sel, volta) ? 'executa' : 'revisa'})</b><div class="esp-d">${lista.length ? '' : '<p class="meta">Nenhuma demanda ainda.</p>'}</div></div></div></div>`);
+    const barra = box.querySelector('.esp-bar');
+    ['todas', 0, 1, 2].forEach(v => { const b = tcBotao(v === 'todas' ? 'Todas as voltas' : `Volta ${v + 1}: ${VOLTAS[v]}`, () => { parar(); filtro = v; if (v !== 'todas') volta = v; redesenhar(); }); b.setAttribute('aria-pressed', String(filtro === v)); barra.append(b); });
+    barra.append(tcBotao(giro ? 'Parar' : 'Percorrer o ciclo', () => {
+      if (giro) { parar(); return redesenhar(); }
+      let t = 0; filtro = 'todas'; sel = volta = 0;
+      giro = setInterval(() => { if (++t > 20 || VISAO !== 'espiral' || !document.querySelector('.esp')) parar(); else { sel = t % 7; volta = Math.floor(t / 7); } if (VISAO === 'espiral') redesenhar(); }, 800);
+      redesenhar();
+    }));
+    [0, 1, 2].forEach(l => { const b = tcBotao(`Volta ${l + 1}`, () => { parar(); volta = l; if (filtro !== 'todas') filtro = l; redesenhar(); }); b.setAttribute('aria-pressed', String(volta === l)); box.querySelector('.esp-v').append(b); });
+    const cx = box.querySelector('.esp-d');
+    lista.forEach(x => cx.append(tcBotao(`${esc(x.titulo)}<span>${x.status === 'concluida' ? '✓ Concluída' : x.prazo_em ? esc(kanbanPrazoBr(x.prazo_em).slice(0, 10)) : 'Sem prazo'}</span>`, () => { if (QCAR.some(c => c.id === x.id)) abrirCartao(x.id); })));
+    const escolher = e => { const n = e.target.closest('[data-s]'); if (!n) return; parar(); sel = +n.dataset.s; if (n.dataset.l !== undefined) { volta = +n.dataset.l; if (filtro !== 'todas') filtro = volta; } redesenhar(); };
+    const svg = box.querySelector('svg'); svg.onclick = escolher; svg.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); escolher(e); } };
+    if (ed && !colunas.length) cx.after(tcNo('<p class="meta">Crie uma coluna de tarefas neste quadro para adicionar demandas.</p>'));
+    else if (ed) {
+      const f = tcNo(`<div class="esp-add"><input maxlength="120" placeholder="Nova demanda" aria-label="Nova demanda"><select aria-label="Coluna do quadro">${colunas.map(c => `<option value="${c.id}">Criar em: ${esc(c.nome)}</option>`).join('')}</select></div>`);
+      const i = f.querySelector('input'), sc = f.querySelector('select'), etapa = sel, v = volta;
+      i.value = rascunho; i.oninput = () => { rascunho = i.value; };
+      if (colunas.some(c => c.id === coluna)) sc.value = coluna; sc.onchange = () => { coluna = sc.value; };
+      const criar = tcBotao('Adicionar demanda', async () => {
+        const titulo = i.value.trim(); if (!titulo || criar.disabled) return;
+        criar.disabled = true; parar();
+        const r = await sb.from('kanban_cartoes').insert({ area: ARA, coluna_id: sc.value, tipo: 'tarefas', titulo, pos: proxPos(sc.value), espiral_etapa: etapa, espiral_volta: v });
+        if (r.error) { criar.disabled = false; return nota('gerr', /espiral_/.test(r.error.message) ? 'Falta rodar o espiral.sql no Supabase.' : 'Não consegui criar: ' + msg(r.error)); }
+        rascunho = ''; await telaArea();
+      });
+      i.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); criar.click(); } };
+      f.append(criar); cx.after(f);
+    }
+    el.append(box);
+  }
+
+  const antes = visao;
+  visao = function () {
+    antes();
+    const kb = $('kb'); if (!kb || VISAO !== 'espiral') return;
+    $('kxv')?.remove();
+    kb.style.display = 'none';
+    const el = tcNo('<div id="kxv"></div>'); el.style.cssText = 'padding:0;background:transparent;border:0';
+    kb.before(el); espiral(el);
   };
 })();
 </script>
