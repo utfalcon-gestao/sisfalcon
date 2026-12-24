@@ -1203,7 +1203,7 @@ async function iniciar() {
   ANALISTAS = new Set((an.data || []).map(x => x.membro_id));
   const cargo = (cg.data || []).find(x => x.nome === m.cargo);
   if (!cargo) throw (cg.error || new Error('Cargo não encontrado.'));
-  CG = cargo; AREAS = a.data || []; CARGOS = (cg.data || []).map(x => x.nome).filter(nome => String(nome || '').trim().toLowerCase() !== 'desenvolvedor');
+  CG = { ...cargo, alcance: alcanceFixo(m.cargo, cargo.alcance) }; AREAS = a.data || []; CARGOS = (cg.data || []).map(x => x.nome).filter(nome => String(nome || '').trim().toLowerCase() !== 'desenvolvedor');
   FOTOS = {}; FOTOS_EM = 0; if (fo.data) FOTOS[EU.id] = fo.data.foto;
   EU.ra = rr.data && rr.data.ra ? rr.data.ra : '';
   iniciarControleInatividade();
@@ -1284,7 +1284,18 @@ const ESPACOS_GESTAO = {
   gadm:  { area: '__utfalcon_gestao_administrativo__', nome: 'Gerência do Administrativo', gerencia: 'Administrativo', interno: 'gerencia_administrativo' },
   gproj: { area: '__utfalcon_gestao_projetos__', nome: 'Gerência de Projetos', gerencia: 'Projetos', interno: 'gerencia_projetos' }
 };
+/* ===== REGRAS DE ACESSO (valem para qualquer tela nova) =====
+   Capitão e Vice-capitão ... veem tudo.
+   Gerente .................. vê somente a própria gerência.
+   Coordenador .............. vê somente a própria área.
+   Desenvolvedor ............ acesso a tudo; pode alternar para os outros perfis e,
+                              enquanto alterna, segue a regra do perfil escolhido.
+   Exceções dadas de propósito: quadro compartilhado e tarefa atribuída à pessoa.
+   Tela nova: usar podeVerArea / podeEditArea / podeVerEspacoInterno. A regra também
+   precisa existir no banco (Supabase), porque esconder na tela não protege os dados. */
 const ehCapitania = m => ['Capitão', 'Vice-capitão'].includes((m || {}).cargo);
+// O alcance destes cargos é fixo, mesmo que a tabela de cargos diga outra coisa.
+const alcanceFixo = (cargo, padrao) => ['Capitão', 'Vice-capitão'].includes(cargo) ? 'Todos' : cargo === 'Gerente' ? 'Gerência' : cargo === 'Coordenador' ? 'Área' : padrao;
 const podeVerEspacoInterno = a => {
   if (!a || !a.interno) return false;
   if (a.interno === 'capitania') return ehCapitania(EU);
@@ -3172,6 +3183,7 @@ async function telaArea() {
   if (ehConv(a) || COMP.includes(a.area)) AVISTA = 'quadro';
   if (AVISTA === 'quadro') return telaQuadro(chave, a);
   if (AVISTA === 'ferr') return telaFerramentas();
+  if (AVISTA === 'esp' && veEspiral()) return telaEspiral();
   const [r, tl, mem] = await Promise.all([sb.from(tabelaArquivosAtual()).select('id,pai_id,tipo,nome,descricao,url,estilo,destaque').eq('area', a.area), sb.from('tipos_link').select('nome'), sb.from(tabelaMemoria()).select('texto').eq('area', a.area)]);
   MEMORIA = mem.error ? null : ((mem.data || [])[0]?.texto || '');
   const lay = await sb.from(tabelaMemoria()).select('layout').eq('area', a.area);
@@ -3482,7 +3494,7 @@ async function abrirMinha(id, codigo) {
 
 /* ---------- Quadro da área (estilo Trello) ---------- */
 let AVISTA = 'quadro', QCOL = [], QCAR = [], QMEM = [], QETQ = [], QCAR_ETQ = [], QF = null;
-const abasAreaBase = () => `<div class="acts" style="margin:0 0 14px"><button class="sm ${AVISTA === 'quadro' ? '' : 'sec'}" onclick="setVista('quadro')">Quadro</button>${COMP.includes(ARA) ? '' : `<button class="sm ${AVISTA === 'pasta' ? '' : 'sec'}" onclick="setVista('pasta')">Acessos</button>`}${areaAtual()?.interno === 'capitania' && ehCapitania(EU) ? `<button class="sm ${AVISTA === 'ferr' ? '' : 'sec'}" onclick="setVista('ferr')">Ferramentas</button>` : ''}</div>`;
+const abasAreaBase = () => `<div class="acts" style="margin:0 0 14px"><button class="sm ${AVISTA === 'quadro' ? '' : 'sec'}" onclick="setVista('quadro')">Quadro</button>${COMP.includes(ARA) ? '' : `<button class="sm ${AVISTA === 'pasta' ? '' : 'sec'}" onclick="setVista('pasta')">Acessos</button>`}${areaAtual()?.interno === 'capitania' && ehCapitania(EU) ? `<button class="sm ${AVISTA === 'ferr' ? '' : 'sec'}" onclick="setVista('ferr')">Ferramentas</button>` : ''}${veEspiral() ? `<button class="sm ${AVISTA === 'esp' ? '' : 'sec'}" onclick="setVista('esp')">Espiral</button>` : ''}</div>`;
 const abasArea = () => ehConv(areaAtual()) ? '<p class="meta" style="margin:0 0 14px">Você vê neste quadro apenas as tarefas atribuídas a você. Abra o cartão para iniciar a tarefa e pedir a conclusão.</p>' : abasAreaBase();
 function setVista(v) { AVISTA = v; telaArea(); }
 const nomeResp = id => (QMEM.find(m => m.id === id) || {}).nome || '';
@@ -7724,7 +7736,7 @@ desenharQuadro = function () {
     });
     if (ed) { const mais = tcBotao('+ Quadro', mqNovo); h.append(mais); }
     const ver = v => () => { VISAO = v; visao(); };
-    const lista = [['quadro', 'Quadro'], ['tabela', 'Tabela'], ['calendario', 'Calendário'], ['cronograma', 'Cronograma'], ['linha', 'Linha do tempo'], ['espiral', 'Espiral de projeto'], ['painel', 'Painel'], ['mapa', 'Mapa']];
+    const lista = [['quadro', 'Quadro'], ['tabela', 'Tabela'], ['calendario', 'Calendário'], ['cronograma', 'Cronograma'], ['linha', 'Linha do tempo'], ['painel', 'Painel'], ['mapa', 'Mapa']];
     h.append(tcBotao((lista.find(v => v[0] === VISAO) || lista[0])[1] + ' ▾', () => popup(h, 'Visualizações', lista.map(([v, n]) => [n, ver(v), VISAO === v])), 'vis'));
     [busca, filtros].forEach(n => n && fim.append(n));
     [...new Set(QCAR.flatMap(x => [x.responsavel, ...(x.participantes || [])]).filter(Boolean))].forEach((id, n, l) => { if (n < 3) fim.append(tcNo(`<span class="kxav" title="${esc(nomeDir(id))}">${avatar(nomeDir(id), 30, FOTOS[id])}</span>`)); else if (n === 3) fim.append(tcNo(`<span class="kxmais" title="${esc(l.slice(3).map(nomeDir).join(', '))}">+${l.length - 3}</span>`)); });
@@ -8262,7 +8274,9 @@ body:has(#kb) #conteudo #kb{margin:8px 0 0!important;padding:4px 0 84px!importan
 </script>
 <style>
 /* ---------- Espiral de projeto ---------- */
-.esp{--l0:#7fb2d6;--l1:#2f7fb0;--l2:#0f3a5c;color:#14212b;padding-bottom:24px}
+.esp svg{min-height:0}
+body:has(.esp) .main{padding-bottom:16px!important}
+.esp{--l0:#7fb2d6;--l1:#2f7fb0;--l2:#0f3a5c;color:#14212b}
 .esp h3{margin:0}.esp>p{margin:4px 0 12px;color:#5f6878}
 .esp button{width:auto;margin:0;min-height:34px;background:#fff;color:#14212b;border:1px solid #c9d2da;border-radius:7px;padding:5px 12px;cursor:pointer;font-weight:600}
 .esp button[aria-pressed=true]{background:var(--l2);border-color:var(--l2);color:#fff}
@@ -8279,6 +8293,12 @@ body:has(#kb) #conteudo #kb{margin:8px 0 0!important;padding:4px 0 84px!importan
 .esp .esp-d button{display:flex;justify-content:space-between;gap:8px;text-align:left;width:100%}
 .esp-d span{font-weight:500;color:#5f6878;white-space:nowrap}
 .esp-add{display:grid;gap:6px}.esp-add input,.esp-add select{margin:0;width:100%}
+@media(min-width:901px){
+  .esp-g{height:var(--alt,70vh);align-items:stretch;grid-template-rows:minmax(0,1fr)}
+  .esp-c{min-height:0;overflow:auto}
+  .esp-des{display:flex;flex-direction:column;overflow:hidden}
+  .esp-des svg{flex:1;height:0}
+}
 @media(max-width:900px){.esp-g{grid-template-columns:minmax(0,1fr)}}
 </style>
 <script>
@@ -8298,11 +8318,12 @@ body:has(#kb) #conteudo #kb{margin:8px 0 0!important;padding:4px 0 84px!importan
   const parar = () => { clearInterval(giro); giro = null; };
   const xy = t => { const a = (t + 1) * Math.PI * 2 / 7, r = 30 + t * 9.5; return [r * Math.sin(a), -r * Math.cos(a)]; };
   const curva = (a, b) => { let p = ''; for (let t = a; t <= b + 1e-6; t += .1) { const [x, y] = xy(t); p += (p ? 'L' : 'M') + x.toFixed(1) + ' ' + y.toFixed(1); } return p; };
-  const demandas = () => [...new Map(QCAR.concat(QARQ.filter(x => x.status === 'concluida')).filter(x => x.espiral_etapa != null && QCOL.some(c => c.id === x.coluna_id)).map(x => [x.id, x])).values()];
+  let COLS = [], CARS = [];
+  const demandas = () => CARS.filter(x => x.espiral_etapa != null && (!x.arquivado_em || x.status === 'concluida'));
 
   function espiral(el) {
     const todas = demandas(), da = (s, l) => todas.filter(x => x.espiral_etapa === s && x.espiral_volta === l);
-    const feitas = todas.filter(x => x.status === 'concluida').length, redesenhar = () => visao();
+    const feitas = todas.filter(x => x.status === 'concluida').length, redesenhar = () => desenhar();
     let h = '';
     S.forEach((s, k) => {
       const a = (k + 1) * Math.PI * 2 / 7, x = Math.sin(a), y = -Math.cos(a), linhas = s[1].split('|'), lado = x > .3 ? 'start' : x < -.3 ? 'end' : 'middle';
@@ -8313,33 +8334,33 @@ body:has(#kb) #conteudo #kb{margin:8px 0 0!important;padding:4px 0 84px!importan
       const [x, y] = xy(l * 7 + s), l2 = da(s, l), abertas = l2.filter(c => c.status !== 'concluida').length, ok = l2.length && !abertas, atual = s === sel && l === volta;
       h += `<g class="esp-n" tabindex="0" role="button" data-s="${s}" data-l="${l}" opacity="${filtro === 'todas' || filtro === l ? 1 : .2}" aria-label="${S[s][0]}, volta ${l + 1}"><circle cx="${x}" cy="${y}" r="13" fill="transparent"/>${atual ? `<circle cx="${x}" cy="${y}" r="13" fill="none" stroke="#E8710A" stroke-width="3"/>` : ''}<circle cx="${x}" cy="${y}" r="7" stroke="#14212b" stroke-width="2" fill="${ok ? '#2fb67c' : executa(s, l) ? '#14212b' : '#fff'}"/>${abertas ? `<circle cx="${x + 10}" cy="${y - 10}" r="7" fill="#E8710A"/><text x="${x + 10}" y="${y - 7}" text-anchor="middle" font-size="9" font-weight="700">${abertas}</text>` : ''}</g>`;
     }
-    const s = S[sel], lista = da(sel, volta), ed = podeEditArea(areaAtual()), colunas = QCOL.filter(c => c.tipo !== 'anotacoes');
+    const s = S[sel], lista = da(sel, volta), ed = podeEditArea(areaAtual()), colunas = COLS.filter(c => c.tipo !== 'anotacoes');
     const box = tcNo(`<div class="esp"><h3>Espiral de projeto</h3><p>${todas.length ? `${feitas} de ${todas.length} demandas concluídas.` : 'Clique em uma etapa e crie a primeira demanda.'}</p><div class="esp-bar"></div>
-      <div class="esp-g"><div class="esp-c"><svg viewBox="-400 -290 800 580">${h}</svg><div class="esp-leg"><span><i style="background:#14212b"></i>Executa</span><span><i></i>Revisa</span><span><i style="background:#2fb67c"></i>Demandas concluídas</span></div></div>
+      <div class="esp-g"><div class="esp-c esp-des"><svg viewBox="-400 -290 800 580">${h}</svg><div class="esp-leg"><span><i style="background:#14212b"></i>Executa</span><span><i></i>Revisa</span><span><i style="background:#2fb67c"></i>Demandas concluídas</span></div></div>
       <div class="esp-c"><h3>${s[0]}</h3><p>${s[2]}</p><p class="meta"><b>Entra:</b> ${s[3]}<br><b>Sai:</b> ${s[4]}</p><div class="esp-bar esp-v"></div><b>Demandas da volta ${volta + 1} (${executa(sel, volta) ? 'executa' : 'revisa'})</b><div class="esp-d">${lista.length ? '' : '<p class="meta">Nenhuma demanda ainda.</p>'}</div></div></div></div>`);
     const barra = box.querySelector('.esp-bar');
     ['todas', 0, 1, 2].forEach(v => { const b = tcBotao(v === 'todas' ? 'Todas as voltas' : `Volta ${v + 1}: ${VOLTAS[v]}`, () => { parar(); filtro = v; if (v !== 'todas') volta = v; redesenhar(); }); b.setAttribute('aria-pressed', String(filtro === v)); barra.append(b); });
     barra.append(tcBotao(giro ? 'Parar' : 'Percorrer o ciclo', () => {
       if (giro) { parar(); return redesenhar(); }
       let t = 0; filtro = 'todas'; sel = volta = 0;
-      giro = setInterval(() => { if (++t > 20 || VISAO !== 'espiral' || !document.querySelector('.esp')) parar(); else { sel = t % 7; volta = Math.floor(t / 7); } if (VISAO === 'espiral') redesenhar(); }, 800);
+      giro = setInterval(() => { if (!document.querySelector('.esp')) return parar(); if (++t > 20) parar(); else { sel = t % 7; volta = Math.floor(t / 7); } redesenhar(); }, 800);
       redesenhar();
     }));
     [0, 1, 2].forEach(l => { const b = tcBotao(`Volta ${l + 1}`, () => { parar(); volta = l; if (filtro !== 'todas') filtro = l; redesenhar(); }); b.setAttribute('aria-pressed', String(volta === l)); box.querySelector('.esp-v').append(b); });
     const cx = box.querySelector('.esp-d');
-    lista.forEach(x => cx.append(tcBotao(`${esc(x.titulo)}<span>${x.status === 'concluida' ? '✓ Concluída' : x.prazo_em ? esc(kanbanPrazoBr(x.prazo_em).slice(0, 10)) : 'Sem prazo'}</span>`, () => { if (QCAR.some(c => c.id === x.id)) abrirCartao(x.id); })));
+    lista.forEach(x => cx.append(tcBotao(`${esc(x.titulo)}<span>${x.status === 'concluida' ? '✓ Concluída' : x.prazo_em ? esc(kanbanPrazoBr(x.prazo_em).slice(0, 10)) : 'Sem prazo'}</span>`, async () => { if (x.arquivado_em) return; parar(); AVISTA = 'quadro'; await telaArea(); if (QCAR.some(c => c.id === x.id)) abrirCartao(x.id); })));
     const escolher = e => { const n = e.target.closest('[data-s]'); if (!n) return; parar(); sel = +n.dataset.s; if (n.dataset.l !== undefined) { volta = +n.dataset.l; if (filtro !== 'todas') filtro = volta; } redesenhar(); };
     const svg = box.querySelector('svg'); svg.onclick = escolher; svg.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); escolher(e); } };
     if (ed && !colunas.length) cx.after(tcNo('<p class="meta">Crie uma coluna de tarefas neste quadro para adicionar demandas.</p>'));
     else if (ed) {
-      const f = tcNo(`<div class="esp-add"><input maxlength="120" placeholder="Nova demanda" aria-label="Nova demanda"><select aria-label="Coluna do quadro">${colunas.map(c => `<option value="${c.id}">Criar em: ${esc(c.nome)}</option>`).join('')}</select></div>`);
+      const f = tcNo(`<div class="esp-add"><input maxlength="120" placeholder="Nova demanda" aria-label="Nova demanda"><select aria-label="Coluna do quadro">${colunas.map(c => `<option value="${c.id}">Criar em: ${esc((c.quadro ? c.quadro + ' · ' : '') + c.nome)}</option>`).join('')}</select></div>`);
       const i = f.querySelector('input'), sc = f.querySelector('select'), etapa = sel, v = volta;
       i.value = rascunho; i.oninput = () => { rascunho = i.value; };
       if (colunas.some(c => c.id === coluna)) sc.value = coluna; sc.onchange = () => { coluna = sc.value; };
       const criar = tcBotao('Adicionar demanda', async () => {
         const titulo = i.value.trim(); if (!titulo || criar.disabled) return;
         criar.disabled = true; parar();
-        const r = await sb.from('kanban_cartoes').insert({ area: ARA, coluna_id: sc.value, tipo: 'tarefas', titulo, pos: proxPos(sc.value), espiral_etapa: etapa, espiral_volta: v });
+        const r = await sb.from('kanban_cartoes').insert({ area: ARA, coluna_id: sc.value, tipo: 'tarefas', titulo, pos: Math.max(0, ...CARS.filter(c => c.coluna_id === sc.value).map(c => c.pos || 0)) + 1, espiral_etapa: etapa, espiral_volta: v });
         if (r.error) { criar.disabled = false; return nota('gerr', /espiral_/.test(r.error.message) ? 'Falta rodar o espiral.sql no Supabase.' : 'Não consegui criar: ' + msg(r.error)); }
         rascunho = ''; await telaArea();
       });
@@ -8349,15 +8370,22 @@ body:has(#kb) #conteudo #kb{margin:8px 0 0!important;padding:4px 0 84px!importan
     el.append(box);
   }
 
-  const antes = visao;
-  visao = function () {
-    antes();
-    const kb = $('kb'); if (!kb || VISAO !== 'espiral') return;
-    $('kxv')?.remove();
-    kb.style.display = 'none';
-    const el = tcNo('<div id="kxv"></div>'); el.style.cssText = 'padding:0;background:transparent;border:0';
-    kb.before(el); espiral(el);
+  // Capitania, Gerente de Projetos e desenvolvedor enxergam a aba
+  window.veEspiral = () => areaAtual()?.interno === 'gerencia_projetos' && podeVerEspacoInterno(areaAtual());   // ver REGRAS DE ACESSO
+  function desenhar() {
+    const ct = $('ct'); ct.innerHTML = abasArea(); espiral(ct);
+    const g = ct.querySelector('.esp-g');
+    g.style.setProperty('--alt', Math.max(420, innerHeight - g.getBoundingClientRect().top - scrollY - 18) + 'px');
+  }
+  window.telaEspiral = async () => {
+    const chave = ABA, area = ARA;
+    const [c, k] = await Promise.all([sb.from('kanban_colunas').select('*').eq('area', area), sb.from('kanban_cartoes').select('*').eq('area', area)]);
+    if (ABA !== chave || AVISTA !== 'esp') return;
+    if (c.error || k.error) return nota('gerr', 'Não consegui carregar a espiral.');
+    COLS = c.data || []; CARS = k.data || [];
+    desenhar();
   };
+  addEventListener('resize', () => { if (AVISTA === 'esp' && document.querySelector('.esp')) desenhar(); });
 })();
 </script>
 <script>
