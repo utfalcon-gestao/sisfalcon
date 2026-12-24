@@ -3503,7 +3503,7 @@ async function abrirMinha(id, codigo) {
 
 /* ---------- Quadro da área (estilo Trello) ---------- */
 let AVISTA = 'quadro', QCOL = [], QCAR = [], QMEM = [], QETQ = [], QCAR_ETQ = [], QF = null;
-const abasAreaBase = () => `<div class="acts" style="margin:0 0 14px"><button class="sm ${AVISTA === 'quadro' ? '' : 'sec'}" onclick="setVista('quadro')">Quadro</button>${COMP.includes(ARA) ? '' : `<button class="sm ${AVISTA === 'pasta' ? '' : 'sec'}" onclick="setVista('pasta')">Acessos</button>`}${areaAtual()?.interno === 'capitania' && ehCapitania(EU) ? `<button class="sm ${AVISTA === 'ferr' ? '' : 'sec'}" onclick="setVista('ferr')">Ferramentas</button>` : ''}${veEspiral() ? `<button class="sm ${AVISTA === 'esp' ? '' : 'sec'}" onclick="setVista('esp')">Espiral</button>` : ''}${veMapa() ? `<button class="sm ${AVISTA === 'mapa' ? '' : 'sec'}" onclick="setVista('mapa')">Mapa mental</button>` : ''}</div>`;
+const abasAreaBase = () => `<div class="acts" style="margin:0 0 14px"><button class="sm ${AVISTA === 'quadro' ? '' : 'sec'}" onclick="setVista('quadro')">Trello</button>${COMP.includes(ARA) ? '' : `<button class="sm ${AVISTA === 'pasta' ? '' : 'sec'}" onclick="setVista('pasta')">Acessos</button>`}${areaAtual()?.interno === 'capitania' && ehCapitania(EU) ? `<button class="sm ${AVISTA === 'ferr' ? '' : 'sec'}" onclick="setVista('ferr')">Ferramentas</button>` : ''}${veEspiral() ? `<button class="sm ${AVISTA === 'esp' ? '' : 'sec'}" onclick="setVista('esp')">Espiral</button>` : ''}${veMapa() ? `<button class="sm ${AVISTA === 'mapa' ? '' : 'sec'}" onclick="setVista('mapa')">Miro</button>` : ''}</div>`;
 const abasArea = () => ehConv(areaAtual()) ? '<p class="meta" style="margin:0 0 14px">Você vê neste quadro apenas as tarefas atribuídas a você. Abra o cartão para iniciar a tarefa e pedir a conclusão.</p>' : abasAreaBase();
 function setVista(v) { AVISTA = v; telaArea(); }
 const nomeResp = id => (QMEM.find(m => m.id === id) || {}).nome || '';
@@ -6724,21 +6724,21 @@ document.head.insertAdjacentHTML('beforeend', '<style>.kvis{display:flex;gap:6px
 </style>
 <style>
 /* ---------- Quadros no estilo de listas e cartões ---------- */
-#kb{background:linear-gradient(160deg,#7a2a22,#a94f27 55%,#b0782b);border-radius:12px;padding:12px;min-height:calc(100vh - 260px);scrollbar-color:rgba(255,255,255,.45) transparent}
-#kb .kcol{flex:0 0 272px;background:#101204;color:#b6c2cf;border:0;border-radius:12px;padding:8px}
-#kb .kcol.cor{background:#101204;border-top:4px solid var(--c)}
+#kb{background:linear-gradient(160deg,#f4f5f7,#f4f5f7);border-radius:12px;padding:12px;min-height:calc(100vh - 260px);scrollbar-color:rgba(255,255,255,.45) transparent}
+#kb .kcol{flex:0 0 272px;background:#fff;color:#3b4559;border:0;border-radius:12px;padding:8px}
+#kb .kcol.cor{background:#fff;border-top:4px solid var(--c)}
 #kb .kh{flex-wrap:nowrap;margin:0 0 8px;padding:2px 4px 0 8px}
-#kb .kh .kn{flex:1 1 auto;font-size:.88rem;color:#dee4ea;white-space:normal}
+#kb .kh .kn{flex:1 1 auto;font-size:.88rem;color:#172033;white-space:normal}
 #kb .kh .ktype:not(.note){display:none}
-#kb .kh .meta{margin:0;color:#9fadbc}
-#kb .kh .ib{display:none;opacity:1;color:#b6c2cf;background:transparent}
+#kb .kh .meta{margin:0;color:#5f6878}
+#kb .kh .ib{display:none;opacity:1;color:#3b4559;background:transparent}
 #kb .kh.aberto{flex-wrap:wrap}
 #kb .kh.aberto .ib{display:inline-flex}
-#kb .kh .tlm{display:inline-flex;min-height:28px;padding:0 8px;background:transparent;border:0;color:#b6c2cf;font-weight:700}
-#kb .kh .tlm:hover,#kb .kh .ib:hover{background:#282e33}
-#kb .kc{position:relative;background:#22272b;color:#dee4ea;border:2px solid transparent;border-radius:8px;padding:8px 10px}
-#kb .kc:hover{border-color:#85b8ff}
-#kb .kc.cor{background:color-mix(in srgb,var(--c) 62%,#000);color:#fff;border-left-width:2px;min-height:58px;display:flex;flex-direction:column;justify-content:flex-end}
+#kb .kh .tlm{display:inline-flex;min-height:28px;padding:0 8px;background:transparent;border:0;color:#3b4559;font-weight:700}
+#kb .kh .tlm:hover,#kb .kh .ib:hover{background:#fff}
+#kb .kc{position:relative;background:#fff;color:#172033;border:2px solid transparent;border-radius:8px;padding:8px 10px}
+#kb .kc:hover{border-color:#E8710A}
+#kb .kc.cor{background:color-mix(in srgb,var(--c) 18%,#fff);color:#172033;border-left-width:2px;min-height:58px;display:flex;flex-direction:column;justify-content:flex-end}
 #kb .kc.cor:hover{border-color:#fff}
 #kb .kc>b{display:block;font-weight:500;overflow-wrap:anywhere}
 #kb .kc.cor>b{font-weight:700}
@@ -6748,28 +6748,28 @@ document.head.insertAdjacentHTML('beforeend', '<style>.kvis{display:flex;gap:6px
 #kb .kc:hover .tlo,#kb .kc:focus-within .tlo{width:14px;margin-right:7px;border-width:1.5px}
 #kb .kc .tlo:hover{background:#4bce97}
 @media (hover:none){#kb .kc .tlo{width:18px;height:18px;margin-right:8px;border-width:1.5px;vertical-align:-4px}}
-#kb .kc .tll{position:absolute;top:4px;right:4px;width:30px;height:30px;min-height:0;padding:0;border:0;border-radius:50%;background:rgba(29,33,37,.85);color:#fff;display:none;align-items:center;justify-content:center}
+#kb .kc .tll{position:absolute;top:4px;right:4px;width:30px;height:30px;min-height:0;padding:0;border:0;border-radius:50%;background:#f4f5f7;color:#3b4559;display:none;align-items:center;justify-content:center}
 #kb .kc:hover .tll,#kb .kc:focus-within .tll{display:flex}
-#kb .kadd{background:transparent;border:0;color:#b6c2cf;text-align:left;justify-content:flex-start;margin-top:6px}
-#kb .kadd:hover{background:#282e33;color:#fff}
-#kb .knew{background:rgba(255,255,255,.22);color:#fff;border:0;text-align:left;font-weight:600}
-#kb .knew:hover{background:rgba(255,255,255,.32)}
-#kb .krapido input{background:#22272b;color:#fff;border-color:#85b8ff}
-#kb .kbox,#kb .kbox.cor{background:rgba(16,18,4,.35);border-color:var(--c,rgba(255,255,255,.25))}
-#kb .kbox-h,#kb .kbox-h small,#kb .kbox-t .ib{color:#fff}
-#kb .kstrip,#kb .kstrip.cor{background:#101204;color:#dee4ea}
-#kb .kstrip small{color:#dee4ea;background:#282e33}
+#kb .kadd{background:transparent;border:0;color:#3b4559;text-align:left;justify-content:flex-start;margin-top:6px}
+#kb .kadd:hover{background:#fff;color:#172033}
+#kb .knew{background:#fff;color:#172033;border:0;text-align:left;font-weight:600}
+#kb .knew:hover{background:#fff4e8}
+#kb .krapido input{background:#fff;color:#172033;border-color:#E8710A}
+#kb .kbox,#kb .kbox.cor{background:#e9ebf0;border-color:var(--c,rgba(255,255,255,.25))}
+#kb .kbox-h,#kb .kbox-h small,#kb .kbox-t .ib{color:#172033}
+#kb .kstrip,#kb .kstrip.cor{background:#fff;color:#172033}
+#kb .kstrip small{color:#172033;background:#fff}
 @media(hover:none){#kb .kc .tll{display:flex}}
 /* menu rápido do lápis */
-.tlq{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.62)}
+.tlq{position:fixed;inset:0;z-index:60;background:rgba(23,32,51,.3)}
 .tlq-c,.tlq-m,.tlq-s{position:fixed}
-.tlq-c textarea{width:100%;min-height:96px;background:#22272b;color:#fff;border:2px solid #85b8ff;border-radius:8px;padding:8px 10px;resize:vertical;font:inherit}
-.tlq-c button{margin-top:8px;background:#579dff;color:#1d2125;border:0}
+.tlq-c textarea{width:100%;min-height:96px;background:#fff;color:#172033;border:2px solid #E8710A;border-radius:8px;padding:8px 10px;resize:vertical;font:inherit}
+.tlq-c button{margin-top:8px;background:#E8710A;color:#fff;border:0}
 .tlq-m{display:flex;flex-direction:column;align-items:flex-start;gap:4px}
-.tlq-m button,.tlq-s button{background:#2c333a;color:#dee4ea;border:0;border-radius:6px;min-height:32px;padding:5px 12px;font-size:.85rem;font-weight:500}
-.tlq-m button:hover,.tlq-s button:hover{background:#454f59;color:#fff}
-.tlq-s{width:240px;max-height:min(360px,80vh);overflow:auto;background:#282e33;color:#dee4ea;border-radius:8px;padding:10px;display:flex;flex-direction:column;gap:6px;box-shadow:0 8px 24px rgba(0,0,0,.5)}
-.tlq-s label{display:flex;align-items:center;gap:8px;margin:0;color:#dee4ea;font-weight:400}
+.tlq-m button,.tlq-s button{background:#fff;color:#172033;border:0;border-radius:6px;min-height:32px;padding:5px 12px;font-size:.85rem;font-weight:500}
+.tlq-m button:hover,.tlq-s button:hover{background:#fff4e8;color:#172033}
+.tlq-s{width:240px;max-height:min(360px,80vh);overflow:auto;background:#fff;color:#172033;border-radius:8px;padding:10px;display:flex;flex-direction:column;gap:6px;box-shadow:0 8px 24px rgba(0,0,0,.5)}
+.tlq-s label{display:flex;align-items:center;gap:8px;margin:0;color:#172033;font-weight:400}
 .tlq-s label input{width:auto;min-height:0;margin:0}
 </style>
 <script>
@@ -6866,24 +6866,24 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') tlFechar(); 
 window.addEventListener('popstate', tlFechar);
 </script>
 <style>
-/* ---------- Cartão aberto no estilo de quadro de listas (tema escuro) ---------- */
-.jan:not(:empty)>section.kdetail.tlcard{--ink:#dee4ea;--ink2:#c7d1db;--mut:#96a2ae;--line:#3b424a;--ord:#8fb8f6;--bg:#22272b;position:relative;display:flex;flex-direction:column;width:100%;max-width:min(1080px,100%);height:min(720px,calc(100vh - 24px));max-height:none;padding:0;overflow:hidden;background:#282e33;color:var(--ink);border:1px solid #454f59;border-radius:12px;font-size:.86rem;zoom:1!important}
+/* ---------- Cartão aberto no estilo de quadro de listas (tema claro) ---------- */
+.jan:not(:empty)>section.kdetail.tlcard{--ink:#172033;--ink2:#3b4559;--mut:#5f6878;--line:#dde1e8;--ord:#B85408;--bg:#f4f5f7;position:relative;display:flex;flex-direction:column;width:100%;max-width:min(1080px,100%);height:min(720px,calc(100vh - 24px));max-height:none;padding:0;overflow:hidden;background:#fff;color:var(--ink);border:1px solid #dde1e8;border-radius:12px;font-size:.86rem;zoom:1!important}
 .tlcard :is(h3,label,b,p,summary){color:var(--ink)}.tlcard .meta{color:var(--mut)}.tlcard a:not(.btnl){color:var(--ord)}
-.jan .tlcard :is(input:not([type=checkbox]),select,textarea){background:#1d2125;color:var(--ink);border:1px solid #454f59;min-height:34px;padding:6px 10px;font-size:.86rem}
-.jan .tlcard :is(button,.btnl){min-height:32px;padding:5px 12px;font-size:.82rem;font-weight:600;background:#38414a;color:#dee4ea;border:1px solid transparent;border-radius:6px;cursor:pointer}
-.jan .tlcard :is(button,.btnl):hover{background:#454f59}
-.jan .tlcard button.tc-azul{background:#579dff;color:#10233f}
-.jan .tlcard button.tc-contorno{background:transparent;border-color:#505a64}
-.jan .tlcard button.bad{background:#5d1f1a;color:#ffd5d2}
-.tc-capa{flex:none;display:flex;align-items:flex-start;gap:8px;padding:12px 56px 12px 16px;background:#22272b;border-bottom:1px solid var(--line)}
-.tc-capa.cor{background:color-mix(in srgb,var(--c) 70%,#000);min-height:96px}
-.jan .tlcard .tc-capa select{width:auto;max-width:240px;background:#38414a;border-color:transparent;font-weight:600}
+.jan .tlcard :is(input:not([type=checkbox]),select,textarea){background:#f4f5f7;color:var(--ink);border:1px solid #dde1e8;min-height:34px;padding:6px 10px;font-size:.86rem}
+.jan .tlcard :is(button,.btnl){min-height:32px;padding:5px 12px;font-size:.82rem;font-weight:600;background:#f4f5f7;color:#172033;border:1px solid transparent;border-radius:6px;cursor:pointer}
+.jan .tlcard :is(button,.btnl):hover{background:#fff4e8}
+.jan .tlcard button.tc-azul{background:#E8710A;color:#fff}
+.jan .tlcard button.tc-contorno{background:transparent;border-color:#dde1e8}
+.jan .tlcard button.bad{background:#fee2e2;color:#b91c1c}
+.tc-capa{flex:none;display:flex;align-items:flex-start;gap:8px;padding:12px 56px 12px 16px;background:#fff;border-bottom:1px solid var(--line)}
+.tc-capa.cor{background:color-mix(in srgb,var(--c) 45%,#fff);min-height:96px}
+.jan .tlcard .tc-capa select{width:auto;max-width:240px;background:#f4f5f7;border-color:transparent;font-weight:600}
 .tc-capa .tc-fim{margin-left:auto;display:flex;gap:6px}
 .jan .tlcard>.jx-w{position:absolute;top:12px;right:14px;left:auto}
-.jan .tlcard>.jx-w .jx{position:static;background:#38414a;border-color:transparent;color:#dee4ea}
+.jan .tlcard>.jx-w .jx{position:static;background:#f4f5f7;border-color:transparent;color:#172033}
 .tc-corpo{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr)}
 .tc-corpo>div{min-height:0;overflow-y:auto;padding:16px 20px 24px}
-.tc-corpo>div+div{background:#1d2125;border-left:1px solid var(--line)}
+.tc-corpo>div+div{background:#f4f5f7;border-left:1px solid var(--line)}
 .tc-titulo{display:flex;align-items:flex-start;gap:12px}.tc-titulo h3{margin:0;font-size:1.45rem;line-height:1.25;overflow-wrap:anywhere;flex:1}
 .jan .tlcard button.tc-bola{flex:none;width:22px;height:22px;min-height:22px;margin-top:5px;padding:0;border-radius:50%;border:2px solid #8c9bab;background:transparent}
 .jan .tlcard button.tc-bola.ok{background:#4bce97;border-color:#4bce97;color:#10301f}
@@ -6893,32 +6893,32 @@ window.addEventListener('popstate', tlFechar);
 .tlcard .kdetail-meta span,.tlcard .kdetail-meta b{color:var(--ink2)}
 .tlcard .kdetail-description{margin:0;padding:0;border:0;background:none;color:var(--ink);white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5}
 .tlcard .kdetail-description ul{margin:4px 0;padding-left:20px;white-space:normal}
-.tlcard .kdetail-note{background:#332e1b;color:var(--ink)}
+.tlcard .kdetail-note{background:#fff7ed;color:var(--ink)}
 .tc-sec{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:20px 0 8px}.tc-sec b{font-size:1rem}
 .jan .tlcard .tc-corpo h3{margin:20px 0 8px;font-size:1rem}.jan .tlcard .tc-titulo h3{margin:0;font-size:1.45rem}.jan .tlcard .tc-sec h3{margin:0}
 .tlcard .kchk{margin-top:18px}.tlcard .kchk-item{border-color:var(--line)}.tlcard .kchk-item.feito .chk span{color:var(--mut);text-decoration:line-through}
 .jan .tlcard .kchk{background:none;border:0;padding:0;box-shadow:none}.tlcard .kchk .top b,.tlcard .kchk .chk,.tlcard .kchk .chk span{color:var(--ink)}
-.tlcard .kprio{background:#38414a;color:#dee4ea;border-color:#505a64}
-.tlcard .kprog{background:#3b444c}
+.tlcard .kprio{background:#f4f5f7;color:#172033;border-color:#dde1e8}
+.tlcard .kprog{background:#dde1e8}
 .tlcard .pr{border-color:var(--line)}
-.tlcard .kcm{background:#22272b;border:1px solid var(--line);border-radius:8px;padding:9px 11px;margin-top:8px;color:var(--ink)}
-.tlcard details{background:#22272b;border-color:var(--line);color:var(--ink);margin-top:16px}
+.tlcard .kcm{background:#fff;border:1px solid var(--line);border-radius:8px;padding:9px 11px;margin-top:8px;color:var(--ink)}
+.tlcard details{background:#fff;border-color:var(--line);color:var(--ink);margin-top:16px}
 .tlcard .kativ-item{border-color:var(--line)}
-.tc-menu{position:absolute;right:56px;top:52px;z-index:8;width:250px;max-height:70%;overflow-y:auto;display:flex;flex-direction:column;gap:6px;padding:10px;background:#282e33;border:1px solid #505a64;border-radius:10px;box-shadow:0 12px 32px #0009}
+.tc-menu{position:absolute;right:56px;top:52px;z-index:8;width:250px;max-height:70%;overflow-y:auto;display:flex;flex-direction:column;gap:6px;padding:10px;background:#fff;border:1px solid #dde1e8;border-radius:10px;box-shadow:0 12px 32px #0009}
 .tc-menu[hidden]{display:none}.tc-menu label{margin:4px 0 0}
 .jan .tlcard .tc-menu .kdetail-footer{display:flex;flex-direction:column;gap:6px;margin:0;padding:0;border:0}
 .tc-menu .tc-etq{display:flex;align-items:center;gap:8px;margin:0}.tc-etq input{width:16px;height:16px}.tc-etq i{width:36px;height:12px;border-radius:3px}
-.tc-barra{display:flex;gap:4px;padding:4px;background:#22272b;border:1px solid #454f59;border-bottom:0;border-radius:8px 8px 0 0}
+.tc-barra{display:flex;gap:4px;padding:4px;background:#fff;border:1px solid #dde1e8;border-bottom:0;border-radius:8px 8px 0 0}
 .tc-barra+textarea{border-radius:0 0 8px 8px!important;width:100%}
 @media(max-width:800px){.tc-corpo{display:block;overflow-y:auto}.tc-corpo>div{overflow:visible}.tc-corpo>div+div{border:0}.tc-recuo{margin-left:0}}
 /* ---------- Barra inferior do quadro ---------- */
-.tl-barra{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:30;display:flex;gap:4px;padding:6px;background:#1d2125;border:1px solid #454f59;border-radius:12px;box-shadow:0 8px 24px #0007;max-width:calc(100vw - 16px)}
-.tl-barra button{white-space:nowrap;min-height:36px;padding:6px 14px;font-size:.84rem;font-weight:600;background:transparent;color:#c7d1db;border:0;border-radius:8px;cursor:pointer;width:auto;margin:0}
-.tl-barra button:hover{background:#38414a}.tl-barra button[aria-expanded=true]{background:#1c2b41;color:#85b8ff}
-.tl-pop{position:fixed;left:50%;bottom:72px;transform:translateX(-50%);z-index:31;width:280px;max-height:60vh;overflow-y:auto;display:flex;flex-direction:column;gap:4px;padding:10px;background:#282e33;border:1px solid #505a64;border-radius:10px;box-shadow:0 12px 32px #0009;color:#dee4ea}
+.tl-barra{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:30;display:flex;gap:4px;padding:6px;background:#f4f5f7;border:1px solid #dde1e8;border-radius:12px;box-shadow:0 8px 24px #0007;max-width:calc(100vw - 16px)}
+.tl-barra button{white-space:nowrap;min-height:36px;padding:6px 14px;font-size:.84rem;font-weight:600;background:transparent;color:#3b4559;border:0;border-radius:8px;cursor:pointer;width:auto;margin:0}
+.tl-barra button:hover{background:#f4f5f7}.tl-barra button[aria-expanded=true]{background:#fff4e8;color:#B85408}
+.tl-pop{position:fixed;left:50%;bottom:72px;transform:translateX(-50%);z-index:31;width:280px;max-height:60vh;overflow-y:auto;display:flex;flex-direction:column;gap:4px;padding:10px;background:#fff;border:1px solid #dde1e8;border-radius:10px;box-shadow:0 12px 32px #0009;color:#172033}
 .tl-pop[hidden]{display:none}.tl-pop>b{text-align:center;padding:2px 0 6px}
-.tl-pop button{width:100%;margin:0;text-align:left;justify-content:flex-start;min-height:36px;padding:6px 10px;background:transparent;color:#dee4ea;border:0;border-radius:6px;font-size:.86rem;cursor:pointer}
-.tl-pop button:hover{background:#38414a}.tl-pop button.on{background:#1c2b41;color:#85b8ff}
+.tl-pop button{width:100%;margin:0;text-align:left;justify-content:flex-start;min-height:36px;padding:6px 10px;background:transparent;color:#172033;border:0;border-radius:6px;font-size:.86rem;cursor:pointer}
+.tl-pop button:hover{background:#f4f5f7}.tl-pop button.on{background:#fff4e8;color:#B85408}
 #kb{padding-bottom:70px}#ktab{margin-bottom:80px}
 .tl-painel{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:18px}
 .tl-painel p{display:grid;grid-template-columns:110px 1fr 28px;gap:8px;align-items:center;margin:6px 0;font-size:.84rem}
@@ -7154,8 +7154,8 @@ body:has(#kb) .main{margin:10px;width:auto;flex:1;min-width:0;min-height:calc(10
 #conteudo #kb .kcol,#conteudo #kb .kcol.cor,#conteudo #kb .kstrip{background:#fff;color:#172033;border:1px solid #dde1e8;box-shadow:0 1px 3px #17203314}
 #conteudo #kb .kcol.cor{border-top:4px solid var(--c)}
 #conteudo #kb .kbox{background:#e9ebf0;border:1px solid var(--c,#dde1e8)}
-#conteudo #kb .kc{background:#fff;color:#172033;border:1px solid #dde1e8;box-shadow:0 1px 2px #17203314;transition:translate .15s,box-shadow .15s,border-color .15s}
-#conteudo #kb .kc.cor{background:color-mix(in srgb,var(--c) 18%,#fff);border-left:5px solid var(--c)}
+#conteudo :is(#kb .kc,.mz-card){background:#fff;color:#172033;border:1px solid #dde1e8;box-shadow:0 1px 2px #17203314;transition:translate .15s,box-shadow .15s,border-color .15s}
+#conteudo :is(#kb .kc,.mz-card).cor{background:color-mix(in srgb,var(--c) 18%,#fff);border-left:5px solid var(--c)}
 #conteudo #kb .kc:hover{translate:0 -2px;border-color:#E8710A;box-shadow:0 6px 14px #17203322}
 #conteudo #kb :is(.kc .meta,.kstrip small){color:#5f6878;background:transparent}
 #conteudo #kb :is(.kh .ib,.kh .tlm,.kadd,.kstrip){color:#3b4559}
@@ -7277,7 +7277,7 @@ visao = function () {
 #conteudo #kb{min-height:320px;align-items:flex-start;box-sizing:border-box}
 #conteudo #kb .kcol,#conteudo #kb .kbox{max-height:100%}
 #conteudo #kb .kl{padding:3px 2px}
-#conteudo #kb .kc:hover{translate:none;box-shadow:0 0 0 2px #E8710A;border-color:#E8710A}
+#conteudo :is(#kb .kc,.mz-card):hover{translate:none;box-shadow:0 0 0 2px #E8710A;border-color:#E8710A}
 #conteudo #kb .kbox>:not(.kcol):not(:has(.kcol)),#conteudo #kb .kbox>:not(.kcol):not(:has(.kcol)) *{color:#172033!important;opacity:1}
 #conteudo #kb .kc{animation:kcin .16s ease-out}
 @keyframes kcin{from{opacity:0;transform:translateY(4px)}}
@@ -7442,7 +7442,7 @@ body:has(#kb) .app.sem-menu>.mbt{left:22px;top:26px;background:#fff;color:#17203
 }
 .kxpop{position:absolute;z-index:12;width:290px;max-width:calc(100% - 16px);max-height:min(420px,calc(100% - 16px));overflow:auto;display:flex;flex-direction:column;gap:6px;padding:12px;background:#282e33;border:1px solid #505a64;border-radius:12px;box-shadow:0 16px 40px #000a;animation:kxin .16s ease}
 .jan .tlcard .kxpop button{display:flex;align-items:center;gap:8px;justify-content:flex-start;text-align:left;flex:none}
-.jan .tlcard .kxpop button[aria-pressed=true]{background:#1c2b41;border-color:#579dff}
+.jan .tlcard .kxpop button[aria-pressed=true]{background:#fff4e8;border-color:#E8710A}
 .kxpop button small{margin-left:auto;color:#96a2ae}
 .kxpop input{width:100%;color-scheme:dark}
 .kxrow{display:flex;gap:6px}.kxrow>*{flex:1;min-width:0}
@@ -8836,6 +8836,7 @@ body:has(.esp) .main{padding-bottom:16px!important}
   let MZ = null, mzPergunta = false;
   const mmNorm = d => ({ mapas: copia(d?.mapas?.length ? d.mapas : [{ id: 'm1', n: 'Mapa 1', nos: [], lig: [] }]) });
   document.head.insertAdjacentHTML('beforeend', `<style>
+html:has(.mz){scrollbar-gutter:auto}
 .mz{height:100%;min-height:420px;outline:0;display:flex;flex-direction:column}
 .mz-quadro{position:relative;flex:1;min-height:0;overflow:hidden;border:1px solid #dde1e8;border-radius:8px;background:#fff}
 .mz-quadro button,.mz-quadro select{font:600 .82rem Inter,system-ui,sans-serif;min-height:36px;padding:4px 10px;border:0;border-radius:8px;background:none;color:#172033;margin:0;width:auto}
@@ -8852,9 +8853,14 @@ body:has(.esp) .main{padding-bottom:16px!important}
 .mz-mundo>svg{position:absolute;overflow:visible;width:1px;height:1px}
 .mz-no{position:absolute;box-sizing:border-box;display:flex;align-items:center;justify-content:center;text-align:center;padding:6px 12px;border:1px solid;font-size:14px;font-weight:600;white-space:pre-wrap;overflow-wrap:anywhere;overflow:hidden;cursor:grab;box-shadow:0 1px 4px #17203318}
 .mz-no.sel{outline:2px solid #E8710A;outline-offset:3px}
-.mz-no.mz-card{flex-direction:column;align-items:stretch;justify-content:center;gap:6px;text-align:left;white-space:normal;padding:8px 10px;border:2px solid transparent;border-radius:8px;background:#22272b;color:#dee4ea}
-.mz-no.mz-card.cor{background:color-mix(in srgb,var(--c) 62%,#000);color:#fff}
-.mz-card b{font-weight:600;line-height:1.25;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+.mz-no.mz-card{flex-direction:column;align-items:stretch;justify-content:center;gap:6px;text-align:left;white-space:normal;padding:8px 10px;border-radius:8px}
+.mz-card b{font-weight:500;line-height:1.25;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+.mz-quadro .mz-card button.tlo{display:inline-block;width:0;height:14px;min-height:0;padding:0;overflow:hidden;vertical-align:-2px;border:0 solid #172033;border-radius:50%;background:none;font-size:9px;line-height:11px;transition:width .12s,margin .12s}
+.mz-quadro .mz-card:hover button.tlo,.mz-quadro .mz-card.sel button.tlo,.mz-quadro .mz-card button.tlo.ok{width:14px;margin-right:7px;border-width:1.5px}
+.mz-quadro .mz-card button.tlo:hover,.mz-quadro .mz-card button.tlo.ok{background:#4bce97}
+.mz-quadro .mz-card button.tll{position:absolute;top:4px;right:4px;display:none;align-items:center;justify-content:center;width:30px;height:30px;min-height:0;padding:0;border-radius:50%;background:#f4f5f7;color:#3b4559}
+.mz-quadro .mz-card:hover button.tll,.mz-quadro .mz-card.sel button.tll{display:flex}
+.mz-card-pe:empty{display:none}
 .mz-card-pe{display:flex;gap:6px;align-items:center;flex-wrap:wrap;height:20px;overflow:hidden;font-size:.72rem;font-weight:500}
 .mz-no textarea{width:100%;height:100%;border:0;background:none;resize:none;text-align:center;font:inherit;outline:0;user-select:text}
 .mz-alca,.mz-mais{position:absolute;width:12px;height:12px;background:#fff;border:2px solid #E8710A;border-radius:3px;cursor:nwse-resize}
@@ -8996,7 +9002,7 @@ function mapaMental(raiz, op) {
 
   const mapa = () => dados.mapas.find(m => m.id === atual) || dados.mapas[0];
   const no = id => mapa().nos.find(n => n.id === id);
-  const tam = n => [n.w || FORMAS[n.f || 'b'][1], Math.max(n.card ? 80 : 0, n.h || FORMAS[n.f || 'b'][2])];
+  const tam = n => [n.w || FORMAS[n.f || 'b'][1], Math.max(n.card ? 64 : 0, n.h || FORMAS[n.f || 'b'][2])];
   const info = n => typeof n.card === 'string' ? op.info?.(n.card) : null;
   const escolhidos = () => mapa().nos.filter(n => sel.has(n.id));
   const estado = () => JSON.stringify([mapa().nos, mapa().lig]);
@@ -9040,9 +9046,9 @@ function mapaMental(raiz, op) {
       d.style.cssText = `left:${n.x}px;top:${n.y}px;width:${w}px;height:${h}px;border-radius:${FORMAS[n.f || 'b'][3]};background:${n.f === 't' ? 'transparent' : c[0]};border-color:${n.f === 't' ? 'transparent' : c[1]};font-size:${n.s || 14}px;font-weight:${n.b ? 800 : 500}`;
       const x = info(n);
       if (x) {
-        d.className += ' mz-card' + (x.cor ? ' cor' : ''); d.style.cssText = `left:${n.x}px;top:${n.y}px;width:${w}px;height:${h}px;font-size:${n.s || 14}px`;
+        d.className += ' mz-card' + (x.cor ? ' cor' : '') + (x.pe ? '' : ' mz-so-titulo'); d.style.cssText = `left:${n.x}px;top:${n.y}px;width:${w}px;height:${h}px;font-size:${n.s || 14}px`;
         if (x.cor) d.style.setProperty('--c', x.cor);
-        d.innerHTML = `<b>${x.feito ? '✓ ' : ''}${esc(x.titulo)}</b><div class="mz-card-pe">${x.pe}</div>`;
+        d.innerHTML = `<b>${ed || x.feito ? `<button type="button" class="tlo${x.feito ? ' ok' : ''}" ${ed && !x.feito ? `data-a="conclui" data-v="${n.card}"` : ''} aria-label="${x.feito ? 'Concluída' : 'Concluir tarefa'}">${x.feito ? '✓' : ''}</button>` : ''}${esc(x.titulo)}</b><div class="mz-card-pe">${x.pe}</div>${ed ? `<button type="button" class="tll" data-a="abre" data-v="${n.card}" title="Abrir cartão" aria-label="Abrir cartão">✎</button>` : ''}`;
       } else d.textContent = n.t || 'Sem texto';
       if (/^https?:\/\//i.test(n.u || '')) { const l = document.createElement('a'); l.className = 'mz-link'; l.href = n.u; l.target = '_blank'; l.rel = 'noopener'; l.title = n.u; l.textContent = '🔗'; d.append(l); }
       mundo.append(d);
@@ -9169,6 +9175,8 @@ function mapaMental(raiz, op) {
       delete n.card; grava();
     },
     desfaz: () => volta(passado, futuro), refaz: () => volta(futuro, passado),
+    conclui: async id => { await op.concluirCartao(id); },
+    abre: async id => { if (await op.abrirCartao(id) === false) q('.mz-estado').textContent = 'O cartão foi excluído'; },
     mais: () => { suave(); zoom(1.25); }, menos: () => { suave(); zoom(.8); },
     centro: () => {
       suave(); const l = mapa().nos; cam = { x: 40, y: 40, z: 1 };
@@ -9235,7 +9243,7 @@ function mapaMental(raiz, op) {
   forma.onchange = () => { escolhidos().forEach(n => { n.f = forma.value; delete n.w; delete n.h; }); grava(); tela.focus(); };
 
   palco.onpointerdown = e => {
-    if (e.target.closest('.mz-link')) return;
+    if (e.target.closest('.mz-link, .mz-card button[data-a]')) return;
     if (e.target.tagName === 'TEXTAREA') return;
     if (e.button === 2 || e.target.closest('.mz-corta')) return;
     e.preventDefault(); tela.focus();
@@ -9314,10 +9322,12 @@ function mapaMental(raiz, op) {
     // com o ponteiro capturado, o alvo do evento é o palco: procurar pelo ponto
     if (ed && modo === 'sel' && !document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-id]')) cria('b', p.x - 85, p.y - 24);
   };
-  palco.addEventListener('wheel', e => {
+  q('.mz-quadro').addEventListener('wheel', e => {
+    if (e.target.closest('select')) return;
     e.preventDefault(); const r = palco.getBoundingClientRect();
     if (e.ctrlKey || e.metaKey) return zoom(Math.exp(-e.deltaY / 200), e.clientX - r.left, e.clientY - r.top);
-    cam.x -= e.deltaX; cam.y -= e.deltaY; camera();
+    if (e.shiftKey || e.deltaX) { cam.x -= e.deltaX || e.deltaY; cam.y -= e.deltaX ? e.deltaY : 0; return camera(); }
+    zoom(Math.exp(-e.deltaY / 500), e.clientX - r.left, e.clientY - r.top);
   }, { passive: false });
   tela.onkeydown = e => {   // só vale com o mapa em foco e nunca enquanto se digita
     if (ed && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); q('input').blur(); salva(); return; }
@@ -9377,13 +9387,10 @@ function mapaMental(raiz, op) {
   // A folha vai até as bordas da tela; o título e o cabeçalho ficam como estão.
   const mzAjustar = () => {
     if (!MZ?.el.isConnected) return;
-    const el = MZ.el, q = el.querySelector('.mz-quadro'), lado = document.querySelector('.app>.side');
-    const main = el.closest('main'), baixo = main ? parseFloat(getComputedStyle(main).paddingBottom) : 0;
-    q.style.margin = '0';
-    const r = q.getBoundingClientRect(), esq = Math.max(0, lado?.getBoundingClientRect().right || 0);
-    Object.assign(q.style, { marginLeft: (esq - r.left) + 'px', marginRight: (r.right - document.documentElement.clientWidth) + 'px', borderRadius: '0', borderWidth: '1px 0 0' });
-    el.style.height = Math.max(420, innerHeight - el.getBoundingClientRect().top - scrollY) + 'px';
-    el.style.marginBottom = -baixo + 'px';
+    const el = MZ.el, q = el.querySelector('.mz-quadro'), topo = el.querySelector('#kxh'), lado = document.querySelector('.app>.side');
+    const esq = Math.max(0, lado?.getBoundingClientRect().right || 0);
+    Object.assign(el.style, { height: 'auto', minHeight: '0' });
+    Object.assign(q.style, { position: 'fixed', zIndex: '1', margin: '0', borderRadius: '0', borderWidth: '1px 0 0', left: esq + 'px', right: '0', bottom: '0', top: (topo.getBoundingClientRect().bottom + 8) + 'px' });
   };
   addEventListener('resize', mzAjustar);
   const mzOlho = new ResizeObserver(mzAjustar);
@@ -9406,7 +9413,7 @@ function mapaMental(raiz, op) {
     const x = mzCars.get(id); if (!x) return null;
     const r = mzNomes[x.responsavel];
     return { titulo: x.titulo, cor: corOk(x.cor) ? x.cor : null, feito: x.status === 'concluida',
-      pe: `<span class="kst ${statusKanban(x.status)[1]}">${esc(kxRotulo(x))}</span>${x.prazo_em ? `<span>🕒 ${new Date(x.prazo_em).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}</span>` : ''}${r ? avatar(r, 20, FOTOS[x.responsavel]) : ''}` };
+      pe: `${(x.status || 'pendente') === 'pendente' && !x.status_personalizado ? '' : `<span class="kst ${statusKanban(x.status)[1]}">${esc(kxRotulo(x))}</span>`}${x.prazo_em ? `<span>🕒 ${new Date(x.prazo_em).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}</span>` : ''}${r ? avatar(r, 20, FOTOS[x.responsavel]) : ''}` };
   };
   async function mzExcluir(ids) {
     const r = await sb.from('kanban_cartoes').delete().in('id', ids).select('id');
@@ -9429,7 +9436,7 @@ function mapaMental(raiz, op) {
     await fila;
     const [q, c, k, d] = await Promise.all([sb.from('mapa_mental').select('dados').eq('area', area), sb.from('kanban_colunas').select('*').eq('area', area).order('pos'), sb.from('kanban_cartoes').select('*').eq('area', area).order('pos'), sb.rpc('diretorio')]);
     if (ABA !== chave || ARA !== area || AVISTA !== 'mapa') return;
-    if (q.error) { $('ct').innerHTML = abasArea() + '<section><p class="err">Para usar o Mapa mental, rode o mapa_mental.sql no Supabase.</p></section>'; return; }
+    if (q.error) { $('ct').innerHTML = abasArea() + '<section><p class="err">Para usar o Miro, rode o mapa_mental.sql no Supabase.</p></section>'; return; }
     COLS = c.data || []; CARS = k.data || [];
     const dados = mmNorm(q.data?.[0]?.dados);
     mzCars = new Map(CARS.map(x => [x.id, x])); mzNomes = Object.fromEntries((d.data || []).map(m => [m.id, m.nome]));
@@ -9438,8 +9445,12 @@ function mapaMental(raiz, op) {
     $('ct').innerHTML = '<div></div><div id="kform" class="jan"></div>';
     const el = $('ct').firstChild;
     MZ = { area, el, api: mapaMental(el, { dados, editar: podeEditArea(areaAtual()), abas: abasArea(), chave: EU.id + ':' + area,
-      salvar: mzGravar(area), confirmar: t => mzAguarda(() => confirmar(t)), info: mzInfo, excluirCartoes: mzExcluir, virarCartao: (t, cor) => mzAguarda(async () => {
-        const id = await novaDemanda(t, null, null, 'Mapa mental', cor);
+      salvar: mzGravar(area), confirmar: t => mzAguarda(() => confirmar(t)), info: mzInfo, excluirCartoes: mzExcluir, concluirCartao: async id => {
+        const r = await sb.rpc('kanban_gerenciar_status', { p_cartao: id, p_status: 'concluida' });
+        if (r.error) return nota('gerr', msg(r.error));
+        const x = mzCars.get(id); if (x) { x.status = 'concluida'; MZ.api.redesenha(); }
+      }, virarCartao: (t, cor) => mzAguarda(async () => {
+        const id = await novaDemanda(t, null, null, COLS.some(c => c.nome === 'Mapa mental') && !COLS.some(c => c.nome === 'Miro') ? 'Mapa mental' : 'Miro', cor);
         if (id) { const r = await sb.from('kanban_cartoes').select('*').eq('id', id).single(); if (r.data) mzCars.set(id, r.data); }
         return id;
       }),
