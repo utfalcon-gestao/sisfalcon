@@ -3503,7 +3503,7 @@ async function abrirMinha(id, codigo) {
 
 /* ---------- Quadro da área (estilo Trello) ---------- */
 let AVISTA = 'quadro', QCOL = [], QCAR = [], QMEM = [], QETQ = [], QCAR_ETQ = [], QF = null;
-const abasAreaBase = () => `<div class="acts" style="margin:0 0 14px"><button class="sm ${AVISTA === 'quadro' ? '' : 'sec'}" onclick="setVista('quadro')">Trello</button>${COMP.includes(ARA) ? '' : `<button class="sm ${AVISTA === 'pasta' ? '' : 'sec'}" onclick="setVista('pasta')">Acessos</button>`}${areaAtual()?.interno === 'capitania' && ehCapitania(EU) ? `<button class="sm ${AVISTA === 'ferr' ? '' : 'sec'}" onclick="setVista('ferr')">Ferramentas</button>` : ''}${veEspiral() ? `<button class="sm ${AVISTA === 'esp' ? '' : 'sec'}" onclick="setVista('esp')">Espiral</button>` : ''}${veMapa() ? `<button class="sm ${AVISTA === 'mapa' ? '' : 'sec'}" onclick="setVista('mapa')">Miro</button>` : ''}</div>`;
+const abasAreaBase = () => `<div class="acts" style="margin:0 0 14px"><button class="sm ${AVISTA === 'quadro' ? '' : 'sec'}" onclick="setVista('quadro')">Trello</button>${veMapa() ? `<button class="sm ${AVISTA === 'mapa' ? '' : 'sec'}" onclick="setVista('mapa')">Miro</button>` : ''}${veEspiral() ? `<button class="sm ${AVISTA === 'esp' ? '' : 'sec'}" onclick="setVista('esp')">Espiral</button>` : ''}${COMP.includes(ARA) ? '' : `<button class="sm ${AVISTA === 'pasta' ? '' : 'sec'}" onclick="setVista('pasta')">Acessos</button>`}${areaAtual()?.interno === 'capitania' && ehCapitania(EU) ? `<button class="sm ${AVISTA === 'ferr' ? '' : 'sec'}" onclick="setVista('ferr')">Ferramentas</button>` : ''}</div>`;
 const abasArea = () => ehConv(areaAtual()) ? '<p class="meta" style="margin:0 0 14px">Você vê neste quadro apenas as tarefas atribuídas a você. Abra o cartão para iniciar a tarefa e pedir a conclusão.</p>' : ordenarAbas(abasAreaBase());
 function setVista(v) { AVISTA = v; telaArea(); }
 const nomeResp = id => (QMEM.find(m => m.id === id) || {}).nome || '';
@@ -3681,7 +3681,7 @@ function desenharQuadro() {
       <div class="kl">${l.map(cartao).join('')}</div>${ed ? `<button class="sm sec kadd" onclick="abrirCartao(null,'${c.id}')">+ ${anotacao ? 'Anotação' : 'Tarefa'}</button>` : ''}</div>`;
   };
   const gestaoEtiquetas = ed ? `<div class="kboard-tags"><div class="kboard-tags-list"><b>Etiquetas do quadro</b>${QETQ.length ? QETQ.map(e => `<span class="kboard-tag-item"><span class="ketq" style="--ketq-cor:${esc(e.cor)}"><i class="ketq-dot"></i>${esc(e.nome)}</span><button class="ib" aria-label="Editar etiqueta" onclick="editarEtiqueta('${e.id}')">${icS('edit')}</button><button class="ib del" aria-label="Excluir etiqueta" onclick="excluirEtiqueta('${e.id}')">${icS('del')}</button></span>`).join('') : '<span class="meta">Nenhuma etiqueta cadastrada.</span>'}</div><button class="sm sec" onclick="abrirFormEtiqueta()">+ Nova etiqueta</button></div>` : '';
-  $('ct').innerHTML = abasArea() + barraFiltros() + gestaoEtiquetas + '<div id="ketiquetaform" class="jan"></div>' + `<div class="kb" id="kb">${QCOL.map(col).join('')}${ed ? '<button class="sec kcol knew" onclick="novaCol()">+ Coluna</button>' : ''}</div>`
+  $('ct').innerHTML = abasArea() + barraFiltros() + gestaoEtiquetas + '<div id="ketiquetaform" class="jan"></div>' + `<div class="kb" id="kb">${QCOL.map(col).join('')}${ed ? '<div class="kadd-area"><button type="button" class="knew" onclick="novoGrupo()">+ Adicionar grupo</button><button type="button" class="knew" onclick="novaCol()">+ Adicionar coluna</button></div>' : ''}</div>`
     + (!QCOL.length ? `<p class="meta">${ed ? 'O quadro está vazio. Crie uma coluna de Tarefas ou Anotações para começar.' : 'O quadro está vazio.'}</p>` : '')
     + (ed ? '<p class="meta">Arraste cartões entre colunas. Etiquetas e prioridades ajudam a classificar os cartões; a prioridade não altera o fluxo de aprovação.</p>' : '')
     + '<div id="kcolform" class="jan"></div><div id="kform" class="jan"></div>';
@@ -3784,27 +3784,98 @@ function editarColuna(id) {
   if (!podeEditArea(areaAtual())) return nota('gerr', 'Você não tem permissão para editar colunas.');
   formColuna(id);
 }
+/* Nova coluna e novo grupo abrem no próprio quadro, no lugar dos botões; editar abre em janela pequena. */
+function abrirComposicao(html) {
+  fecharComposicao(); $('kcolform').innerHTML = '';
+  const area = document.querySelector('#kb .kadd-area');
+  if (!area || !area.offsetParent || matchMedia('(max-width:620px)').matches) { $('kcolform').innerHTML = html; return; }
+  area.querySelectorAll('.knew').forEach(b => { b.hidden = true; });
+  area.insertAdjacentHTML('beforeend', `<div class="kcomp">${html}</div>`);
+  const c = area.lastElementChild;
+  c.onkeydown = e => {
+    e.stopPropagation();
+    if (e.key === 'Escape') fecharComposicao();
+    else if (e.key === 'Enter' && e.target.matches('input:not([type=checkbox]):not([type=radio])')) { e.preventDefault(); c.querySelector('.acts .sm:not(.sec)').click(); }
+  };
+  area.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+}
+function fecharComposicao() {
+  document.querySelectorAll('#kb .kcomp').forEach(c => { c.parentElement.querySelectorAll('.knew').forEach(b => { b.hidden = false; }); c.remove(); });
+  if ($('kcolform')) $('kcolform').innerHTML = '';
+}
+// clicar fora fecha só se nada foi digitado, para não perder o que a pessoa escreveu
+document.addEventListener('pointerdown', e => {
+  const c = document.querySelector('#kb .kcomp');
+  if (c && !e.target.closest('.kadd-area') && ![...c.querySelectorAll('input:not([type=checkbox]):not([type=radio])')].some(i => i.value.trim())) fecharComposicao();
+}, true);
+const gruposDoQuadro = () => [...new Set(QCOL.map(c => c.grupo).filter(Boolean))];
+const rodapeForm = (rotulo, acao) => `<p class="err" id="kcf_e"></p><div class="acts"><button type="button" class="sm" onclick="${acao}">${rotulo}</button><button type="button" class="sm sec kfechar" onclick="fecharComposicao()">Cancelar</button></div>`;
 function formColuna(id) {
   const x = id ? QCOL.find(c => c.id === id) : { nome: '', tipo: 'tarefas' };
   if (!x) return;
-  const qtd = id ? QCAR.filter(k => k.coluna_id === id).length : 0;
-  $('kcolform').innerHTML = `<div class="kcol-form"><div class="top"><b>${id ? 'Editar coluna' : 'Nova coluna'}</b><span class="meta">${id ? `${qtd} cartão(ões) nesta coluna` : 'Escolha o tipo de conteúdo.'}</span></div>
-    <div class="grid2"><div><label for="kcn">Nome da coluna</label><input id="kcn" maxlength="60" value="${esc(x.nome)}" placeholder="Ex.: A fazer, Referências, Ideias"></div>
-    <div><label for="kct">Tipo de coluna</label><select id="kct"><option value="tarefas" ${x.tipo !== 'anotacoes' ? 'selected' : ''}>Tarefas</option><option value="anotacoes" ${x.tipo === 'anotacoes' ? 'selected' : ''}>Anotações</option></select></div></div>
-    <label for="kcg">Grupo (opcional)</label><input id="kcg" maxlength="30" list="kcgl" autocomplete="off" value="${esc(x.grupo || '')}"><datalist id="kcgl">${[...new Set(QCOL.map(c => c.grupo).filter(Boolean))].map(g => `<option value="${esc(g)}">`).join('')}</datalist>
+  const qtd = id ? QCAR.filter(k => k.coluna_id === id).length : 0, grupos = gruposDoQuadro();
+  const html = `<div class="kcol-form"><div class="top"><b>${id ? 'Editar coluna' : 'Nova coluna'}</b>${id ? `<span class="meta">${qtd} cartão(ões)</span>` : ''}</div>
+    <input id="kcn" maxlength="60" value="${esc(x.nome)}" placeholder="Nome da coluna" aria-label="Nome da coluna">
+    <label for="kct">Tipo</label><select id="kct"><option value="tarefas" ${x.tipo !== 'anotacoes' ? 'selected' : ''}>Tarefas</option><option value="anotacoes" ${x.tipo === 'anotacoes' ? 'selected' : ''}>Anotações</option></select>
+    <label for="kcg">Grupo</label><select id="kcg" ${grupos.length ? '' : 'disabled'}><option value="">${grupos.length ? 'Sem grupo' : 'Nenhum grupo criado'}</option>${grupos.map(g => `<option value="${esc(g)}" ${x.grupo === g ? 'selected' : ''}>${esc(g)}</option>`).join('')}</select>
     ${seletorCor('kccor', x.cor)}
-    <p class="meta">Ao trocar o tipo, todos os cartões desta coluna também mudam. Ao converter para Anotações, responsáveis e dados de aprovação serão removidos. Ao converter para Tarefas, os cartões voltam como A fazer e sem responsável.</p>
-    <p class="err" id="kcf_e"></p><div class="acts"><button class="sm" onclick="salvarColuna('${id || ''}',this)">Salvar coluna</button><button class="sm sec" onclick="$('kcolform').innerHTML=''">Cancelar</button></div></div>`;
+    ${qtd ? '<p class="meta">Trocar o tipo converte os cartões: em Anotações, saem responsável e aprovação; em Tarefas, voltam como A fazer e sem responsável.</p>' : ''}
+    ${rodapeForm(id ? 'Salvar coluna' : 'Adicionar coluna', `salvarColuna('${id || ''}',this)`)}</div>`;
+  if (id) { fecharComposicao(); $('kcolform').innerHTML = html; } else abrirComposicao(html);
   $('kcn').focus();
 }
+function novoGrupo() {
+  if (!podeEditArea(areaAtual())) return nota('gerr', 'Você não tem permissão para criar grupos.');
+  abrirComposicao(`<div class="kcol-form"><div class="top"><b>Novo grupo</b></div>
+    <input id="kgn" maxlength="30" placeholder="Nome do grupo" aria-label="Nome do grupo">
+    ${QCOL.length ? `<label>Colunas do grupo</label><div class="kescolha">${QCOL.map(c => `<label class="chk"><input type="checkbox" name="kgcols" value="${c.id}"><span>${esc(c.nome)}${c.grupo ? ` <small>(em ${esc(c.grupo)})</small>` : ''}</span></label>`).join('')}</div>` : ''}
+    <label for="kgnova">${QCOL.length ? 'Criar uma coluna nova nele (opcional)' : 'Primeira coluna do grupo'}</label><input id="kgnova" maxlength="60" placeholder="Nome da coluna">
+    ${seletorCor('kgcor', null)}
+    ${rodapeForm('Adicionar grupo', 'criarGrupo(this)')}</div>`);
+  $('kgn').focus();
+}
+// Colunas do mesmo grupo ficam lado a lado; as que entraram agora vão para o fim do grupo.
+async function juntarGrupo(grupo, novas = []) {
+  const ids = QCOL.map(c => c.id), membros = QCOL.filter(c => c.grupo === grupo).map(c => c.id);
+  if (!grupo || !membros.length) return;
+  const antigas = membros.filter(i => !novas.includes(i)), ancora = ids.indexOf((antigas.length ? antigas : membros)[0]);
+  const resto = ids.filter(i => !membros.includes(i)), pos = ids.slice(0, ancora).filter(i => !membros.includes(i)).length;
+  resto.splice(pos, 0, ...antigas, ...membros.filter(i => novas.includes(i)));
+  if (resto.join() !== ids.join()) await colOrdenar(resto);
+}
+const proxPosColuna = () => QCOL.reduce((m, c) => Math.max(m, c.pos), 0) + 1;
+const colunaNova = dados => sb.from('kanban_colunas').insert({ area: ARA, ...(MQ.atual ? { quadro: MQ.atual } : {}), pos: proxPosColuna(), ...dados }).select('id');
+async function criarGrupo(b) {
+  const grupo = $('kgn').value.trim(), cor = corEscolhida('kgcor'), nova = $('kgnova').value.trim();
+  const escolhidas = [...document.querySelectorAll('input[name="kgcols"]:checked')].map(i => i.value);
+  if (!grupo) return nota('kcf_e', 'Informe o nome do grupo.');
+  if (gruposDoQuadro().some(g => sa(g) === sa(grupo))) return nota('kcf_e', 'Já existe um grupo com esse nome.');
+  if (!escolhidas.length && !nova) return nota('kcf_e', 'Um grupo precisa de pelo menos uma coluna: marque uma ou crie uma nova.');
+  if (nova && QCOL.some(c => sa(c.nome) === sa(nova))) return nota('kcf_e', 'Já existe uma coluna com esse nome.');
+  b.disabled = true;
+  let criadas = [];
+  if (nova) {
+    const r = await colunaNova({ nome: nova, tipo: 'tarefas', cor: null, grupo, grupo_cor: cor });
+    if (r.error) { b.disabled = false; return nota('kcf_e', msg(r.error)); }
+    criadas = (r.data || []).map(c => c.id);
+  }
+  if (escolhidas.length) {
+    const r = await sb.from('kanban_colunas').update({ grupo, grupo_cor: cor }).in('id', escolhidas).select('id');
+    if (r.error || !r.data.length) { b.disabled = false; return nota('kcf_e', r.error ? msg(r.error) : 'Sem permissão para alterar essas colunas.'); }
+  }
+  const deixados = [...new Set(QCOL.filter(c => escolhidas.includes(c.id) && c.grupo).map(c => c.grupo))];
+  fecharComposicao(); await telaArea();
+  for (const g of deixados) await juntarGrupo(g);
+  await juntarGrupo(grupo, criadas);
+}
 async function salvarColuna(id, b) {
-  const nome = $('kcn').value.trim(), tipo = $('kct').value, cor = corEscolhida('kccor'), grupo = $('kcg').value.trim() || null;
+  const nome = $('kcn').value.trim(), tipo = $('kct').value, cor = corEscolhida('kccor'), grupo = $('kcg').value || null;
   if (!nome) return nota('kcf_e', 'Informe o nome da coluna.');
   if (QCOL.some(c => c.id !== id && sa(c.nome) === sa(nome))) return nota('kcf_e', 'Já existe uma coluna com esse nome.');
   b.disabled = true;
+  const anterior = id ? QCOL.find(c => c.id === id) : null, grupoAntes = anterior?.grupo || null, grupo_cor = corGrupo(grupo);
   let r;
   if (id) {
-    const anterior = QCOL.find(c => c.id === id);
     const mudouTipo = anterior && anterior.tipo !== tipo;
     const qtd = QCAR.filter(k => k.coluna_id === id).length;
     if (mudouTipo && qtd && !await confirmar(tipo === 'anotacoes'
@@ -3814,13 +3885,16 @@ async function salvarColuna(id, b) {
     }
     r = mudouTipo
       ? await sb.rpc('kanban_definir_tipo_coluna', { p_coluna: id, p_nome: nome.slice(0, 60), p_tipo: tipo })
-      : await sb.from('kanban_colunas').update({ nome: nome.slice(0, 60), cor, grupo, grupo_cor: corGrupo(grupo) }).eq('id', id);
-    if (mudouTipo && !r.error) r = await sb.from('kanban_colunas').update({ cor, grupo, grupo_cor: corGrupo(grupo) }).eq('id', id);
+      : await sb.from('kanban_colunas').update({ nome: nome.slice(0, 60), cor, grupo, grupo_cor }).eq('id', id);
+    if (mudouTipo && !r.error) r = await sb.from('kanban_colunas').update({ cor, grupo, grupo_cor }).eq('id', id);
   } else {
-    r = await sb.from('kanban_colunas').insert({ area: ARA, ...(MQ.atual ? { quadro: MQ.atual } : {}), nome: nome.slice(0, 60), tipo, cor, grupo, grupo_cor: corGrupo(grupo), pos: QCOL.reduce((m, c) => Math.max(m, c.pos), 0) + 1 });
+    r = await colunaNova({ nome: nome.slice(0, 60), tipo, cor, grupo, grupo_cor });
   }
   if (r.error) { b.disabled = false; return nota('kcf_e', msg(r.error)); }
-  $('kcolform').innerHTML = ''; await telaArea();
+  const novas = id ? (grupo !== grupoAntes ? [id] : []) : (r.data || []).map(c => c.id);
+  fecharComposicao(); await telaArea();
+  if (grupoAntes && grupoAntes !== grupo) await juntarGrupo(grupoAntes);
+  if (novas.length) await juntarGrupo(grupo, novas);
 }
 async function delCol(id) {
   const c = QCOL.find(x => x.id === id), n = QCAR.filter(x => x.coluna_id === id).length;
@@ -4741,7 +4815,7 @@ sb.channel('quadros')
     if (n?.area && areaAtual() && n.area !== areaAtual().area && !QCAR.some(c => c.id === n.id)) return;
     clearTimeout(qEspera);
     const atualizar = () => {
-      if (!($('kb') || $('kbm')) || document.querySelector('.jan:not(:empty), dialog[open], .krapido')) return;
+      if (!($('kb') || $('kbm')) || document.querySelector('.jan:not(:empty), dialog[open], .krapido, .kcomp')) return;
       if (document.activeElement?.matches('#ct input, #ct textarea, #ct select')) { qEspera = setTimeout(atualizar, 2000); return; }
       telaArea();
     };
@@ -5052,7 +5126,7 @@ function previaGrupo(g) {
 }
 function formGrupo(codigo) {
   const g = decodeURIComponent(codigo);
-  $('kcolform').innerHTML = `<div class="kcol-form"><b>Editar grupo</b>
+  $('kcolform').innerHTML = `<div class="kcol-form"><div class="top"><b>Editar grupo</b></div>
     <label for="kg_n">Nome</label><input id="kg_n" maxlength="30" value="${esc(g)}">
     ${seletorCor('kgcor', corGrupo(g))}
     <p class="err" id="kg_e"></p><div class="acts"><button class="sm" onclick="salvarGrupo('${recCod(g)}',this)">Salvar grupo</button><button class="sm sec" onclick="$('kcolform').innerHTML=''">Cancelar</button></div></div>`;
@@ -5062,7 +5136,7 @@ async function salvarGrupo(codigo, b) {
   const antigo = decodeURIComponent(codigo), nome = $('kg_n').value.trim();
   if (!nome) return nota('kg_e', 'Informe o nome do grupo.');
   b.disabled = true;
-  const r = await sb.from('kanban_colunas').update({ grupo: nome, grupo_cor: corEscolhida('kgcor') }).eq('area', ARA).eq('grupo', antigo).select('id');
+  const r = await sb.from('kanban_colunas').update({ grupo: nome, grupo_cor: corEscolhida('kgcor') }).in('id', QCOL.filter(c => c.grupo === antigo).map(c => c.id)).select('id');
   if (r.error || !r.data.length) { b.disabled = false; return nota('kg_e', r.error ? msg(r.error) : 'Sem permissão para alterar este grupo.'); }
   $('kcolform').innerHTML = ''; await telaArea();
 }
@@ -6788,7 +6862,6 @@ function tlEnfeitar() {
   });
   b.querySelectorAll('.kcol[data-col] .kh').forEach(h => { if (ed && !h.querySelector('.tlm')) h.insertAdjacentHTML('beforeend', '<button type="button" class="tlm" aria-label="Opções da coluna">⋯</button>'); });
   b.querySelectorAll('.kadd').forEach(a => { a.textContent = a.closest('.kcol').dataset.tipo === 'anotacoes' ? '+ Adicionar uma anotação' : '+ Adicionar um cartão'; });
-  const nova = b.querySelector(':scope > .knew'); if (nova) nova.textContent = '+ Adicionar outra coluna';
 }
 const tlDesenhar = desenharQuadro, tlFiltrar = filtrarQuadro;
 desenharQuadro = function () { tlDesenhar(); tlEnfeitar(); };
@@ -9663,14 +9736,19 @@ function devPerfil() {
 }
 </script>
 <script>
-/* Ordem das abas do cabeçalho: segurar 1,5 s e arrastar. Fica só neste navegador (não ocupa o Supabase). */
-const chaveAbas = () => 'ordem-abas:' + (EU?.id || '');
+/* Ordem das abas do cabeçalho: segurar 0,75 s e arrastar. Só coordenadores, gerentes e capitania; cada pessoa tem a sua.
+   Fica só neste navegador (não ocupa o Supabase). Na conta de desenvolvedor, cada perfil testado guarda a sua. */
+const podeOrdenarAbas = () => ['Capitão', 'Vice-capitão', 'Gerente', 'Coordenador'].includes(EU?.cargo);
+const chaveAbas = () => 'ordem-abas:' + (EU?.id || '') + (EH_DEV ? `:${EU.dev ? 'Desenvolvedor' : EU.cargo}:${EU.area || EU.gerencia || ''}` : '');
+// Acessos e Ferramentas ficam sempre no fim e não são arrastadas; o resto (Trello, Miro, Espiral) a pessoa ordena.
+const ABAS_FIM = ["setVista('pasta')", "setVista('ferr')"];
 function ordenarAbas(html) {
   let ordem = [];
+  if (!podeOrdenarAbas()) return html;
   try { ordem = JSON.parse(localStorage.getItem(chaveAbas())) || []; } catch {}
   if (!ordem.length) return html;
   const d = document.createElement('div'); d.innerHTML = html;
-  const cx = d.firstElementChild, pos = b => { const i = ordem.indexOf(b.getAttribute('onclick')); return i < 0 ? 99 : i; };
+  const cx = d.firstElementChild, pos = b => { const a = b.getAttribute('onclick'), f = ABAS_FIM.indexOf(a), i = ordem.indexOf(a); return f >= 0 ? 100 + f : i < 0 ? 99 : i; };
   cx.append(...[...cx.children].sort((a, b) => pos(a) - pos(b)));
   return d.innerHTML;
 }
@@ -9688,15 +9766,15 @@ function ordenarAbas(html) {
     alvo = null; solto = false;
   };
   addEventListener('pointerdown', e => {
-    const b = e.target.closest?.(ABA_SEL); if (!b || e.button) return;
+    const b = e.target.closest?.(ABA_SEL); if (!b || e.button || !podeOrdenarAbas() || ABAS_FIM.includes(b.getAttribute('onclick'))) return;
     fim(); alvo = b; x0 = e.clientX; y0 = e.clientY;
-    relogio = setTimeout(() => { solto = true; Object.assign(b.style, { cursor: 'grabbing', opacity: '.65', transform: 'scale(1.08)' }); }, 1500);
+    relogio = setTimeout(() => { solto = true; Object.assign(b.style, { cursor: 'grabbing', opacity: '.65', transform: 'scale(1.08)' }); }, 750);
   }, true);
   addEventListener('pointermove', e => {
     if (!alvo) return;
     if (!solto) { if (Math.hypot(e.clientX - x0, e.clientY - y0) > 8) fim(); return; }
     const outro = document.elementFromPoint(e.clientX, e.clientY)?.closest(ABA_SEL);
-    if (!outro || outro === alvo || outro.parentElement !== alvo.parentElement) return;
+    if (!outro || outro === alvo || ABAS_FIM.includes(outro.getAttribute('onclick')) || outro.parentElement !== alvo.parentElement) return;
     const r = outro.getBoundingClientRect();
     outro[e.clientX > r.left + r.width / 2 ? 'after' : 'before'](alvo);
   }, true);
@@ -9717,6 +9795,43 @@ function ordenarAbas(html) {
 .jan>section.tlcard>.tc-capa{border-radius:inherit;border-bottom-left-radius:0;border-bottom-right-radius:0}
 #conteudo #kb :is(.kcol,.kbox,.kstrip){isolation:isolate}
 #conteudo #kb .kc{border-radius:8px}
+</style>
+<style>
+/* ===== Cartão: destaque por dentro da borda (a lista rola e cortava o anel de fora) ===== */
+#conteudo :is(#kb .kc,.mz-card):hover{border-color:#E8710A;box-shadow:inset 0 0 0 1px #E8710A}
+#conteudo :is(#kb .kc,.mz-card).cor:hover{border-left-color:var(--c)}
+#conteudo #kb .kc:focus-visible{outline:2px solid #B85408;outline-offset:-3px}
+#conteudo #kb .kc.kdestaque{border-color:var(--err);box-shadow:inset 0 0 0 1px var(--err);background:#fef2f2}
+/* ===== Adicionar grupo / coluna ===== */
+#kb .kadd-area{flex:0 0 272px;align-self:flex-start;display:flex;flex-direction:column;gap:8px;max-height:100%;min-height:0}
+#conteudo #kb .kadd-area .knew{width:100%;margin:0;min-height:40px;padding:8px 12px;text-align:left;justify-content:flex-start;font-size:.86rem;font-weight:600;border-radius:12px}
+#conteudo #kb .kadd-area .knew:hover{background:#fff4e8}
+#kb .kadd-area .knew[hidden]{display:none}
+#kb .kcomp{overflow-y:auto;min-height:0;background:#fff;border:1px solid #dde1e8;border-radius:12px;box-shadow:0 1px 3px #17203314;scrollbar-width:thin}
+.kcol-form{color:#172033;text-align:left}
+.kcomp>.kcol-form{margin:0;padding:10px;border:0;background:none}
+.jan:not(:empty)>.kcol-form.kcol-form{max-width:340px;padding:14px;margin:auto!important}
+.kcol-form .top{margin:0 0 8px;gap:8px}
+.kcol-form .top b{font-size:.9rem}
+.kcol-form .top .meta{margin:0;font-size:.76rem}
+.jan .kcol-form.tem-x .top{padding-right:36px}
+.kcol-form label{margin:8px 0 3px;font-size:.76rem;font-weight:600;color:#5f6878}
+#conteudo .kcol-form :is(input:not([type=checkbox]):not([type=radio]),select){width:100%;min-height:34px;height:34px;padding:4px 10px;font-size:.84rem;border-radius:8px;background-color:#fff;color:#172033}
+.kcol-form .kcores{gap:4px;padding:3px 2px}
+.kcol-form .kcores label{margin:0}
+.kcol-form .kcores span{width:19px;height:19px;font-size:.7rem}
+.kcol-form>p.meta{margin:8px 0 0;font-size:.74rem;line-height:1.4}
+.kcol-form .err:empty{display:none}
+#conteudo .kcol-form .acts{display:flex;gap:6px;margin-top:10px}
+#conteudo .kcol-form .acts button{min-height:32px;padding:5px 12px;font-size:.82rem}
+.kcol-form .kescolha{display:flex;flex-direction:column;max-height:132px;overflow-y:auto;border:1px solid #dde1e8;border-radius:8px;padding:2px 8px;scrollbar-width:thin}
+.kcol-form .kescolha label{display:flex;align-items:center;gap:8px;margin:0;padding:5px 0;font-size:.82rem;font-weight:400;color:#172033;cursor:pointer}
+.kcol-form .kescolha input{width:16px;height:16px;min-height:0;margin:0;flex:none;accent-color:#E8710A}
+.kcol-form .kescolha small{color:#5f6878}
+/* Seletor de coluna do cartão aberto: acompanha o tamanho do nome escolhido */
+.jan .tlcard .tc-capa select{field-sizing:content;width:auto;max-width:calc(100% - 190px)!important;min-width:150px;text-overflow:ellipsis}
+/* Celular: progresso e botões do cabeçalho do quadro quebram de linha em vez de passar da tela */
+@media(max-width:620px){#kxh .kxl1,#kxh .kxdir{flex-wrap:wrap;min-width:0;max-width:100%}}
 </style>
 </body>
 </html>
