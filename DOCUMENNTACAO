@@ -49,6 +49,7 @@ No banco há travas `RESTRICTIVE` de leitura: uma liberação nova só funciona 
 - Salva sozinho 3 s depois da última mudança (teste de 1 mês a partir de 24/12/2026: olhar Usage → Egress). Se falhar, o rascunho fica no navegador.
 - Limite: 300 itens por mapa e 10 mapas. Cada risco de caneta conta como um item.
 - Clicar no mapa aberto renomeia. Busca de balões à direita (Enter: próximo). Balão pode ter link (botão "Link").
+- "Virar cartão" cria na coluna "Mapa mental" e o balão fica ligado ao cartão: "Abrir cartão" edita ali mesmo, "Desvirar" arquiva o cartão.
 - Ao salvar, junta com o que outra pessoa salvou. Todos os mapas ficam em um registro (`mapa_mental`).
 
 **Cache do quadro.** Os cartões ficam guardados no navegador e só os alterados são baixados (`atualizado_em`). Sair da conta limpa. Colunas, etiquetas e outras telas continuam baixando tudo.
