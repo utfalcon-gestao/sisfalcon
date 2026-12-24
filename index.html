@@ -3192,6 +3192,7 @@ async function telaArea() {
   if (AVISTA === 'quadro') return telaQuadro(chave, a);
   if (AVISTA === 'ferr') return telaFerramentas();
   if (AVISTA === 'esp' && veEspiral()) return telaEspiral();
+  if (AVISTA === 'mapa' && veEspiral()) return telaMapa();
   const [r, tl, mem] = await Promise.all([sb.from(tabelaArquivosAtual()).select('id,pai_id,tipo,nome,descricao,url,estilo,destaque').eq('area', a.area), sb.from('tipos_link').select('nome'), sb.from(tabelaMemoria()).select('texto').eq('area', a.area)]);
   MEMORIA = mem.error ? null : ((mem.data || [])[0]?.texto || '');
   const lay = await sb.from(tabelaMemoria()).select('layout').eq('area', a.area);
@@ -3502,7 +3503,7 @@ async function abrirMinha(id, codigo) {
 
 /* ---------- Quadro da área (estilo Trello) ---------- */
 let AVISTA = 'quadro', QCOL = [], QCAR = [], QMEM = [], QETQ = [], QCAR_ETQ = [], QF = null;
-const abasAreaBase = () => `<div class="acts" style="margin:0 0 14px"><button class="sm ${AVISTA === 'quadro' ? '' : 'sec'}" onclick="setVista('quadro')">Quadro</button>${COMP.includes(ARA) ? '' : `<button class="sm ${AVISTA === 'pasta' ? '' : 'sec'}" onclick="setVista('pasta')">Acessos</button>`}${areaAtual()?.interno === 'capitania' && ehCapitania(EU) ? `<button class="sm ${AVISTA === 'ferr' ? '' : 'sec'}" onclick="setVista('ferr')">Ferramentas</button>` : ''}${veEspiral() ? `<button class="sm ${AVISTA === 'esp' ? '' : 'sec'}" onclick="setVista('esp')">Espiral</button>` : ''}</div>`;
+const abasAreaBase = () => `<div class="acts" style="margin:0 0 14px"><button class="sm ${AVISTA === 'quadro' ? '' : 'sec'}" onclick="setVista('quadro')">Quadro</button>${COMP.includes(ARA) ? '' : `<button class="sm ${AVISTA === 'pasta' ? '' : 'sec'}" onclick="setVista('pasta')">Acessos</button>`}${areaAtual()?.interno === 'capitania' && ehCapitania(EU) ? `<button class="sm ${AVISTA === 'ferr' ? '' : 'sec'}" onclick="setVista('ferr')">Ferramentas</button>` : ''}${veEspiral() ? `<button class="sm ${AVISTA === 'esp' ? '' : 'sec'}" onclick="setVista('esp')">Espiral</button><button class="sm ${AVISTA === 'mapa' ? '' : 'sec'}" onclick="setVista('mapa')">Mapa mental</button>` : ''}</div>`;
 const abasArea = () => ehConv(areaAtual()) ? '<p class="meta" style="margin:0 0 14px">Você vê neste quadro apenas as tarefas atribuídas a você. Abra o cartão para iniciar a tarefa e pedir a conclusão.</p>' : abasAreaBase();
 function setVista(v) { AVISTA = v; telaArea(); }
 const nomeResp = id => (QMEM.find(m => m.id === id) || {}).nome || '';
@@ -8378,6 +8379,14 @@ body:has(.esp) .main{padding-bottom:16px!important}
 #kxh .kxl2.esp-v .esp-sep{width:1px;align-self:stretch;background:#dde1e8;margin:0 6px}
 @media(min-width:901px){.esp-g{height:var(--alt,70vh);grid-template-rows:minmax(0,1fr)}.esp-c{overflow:auto;min-height:0}}
 @media(max-width:900px){.esp-g{grid-template-columns:minmax(0,1fr)}}
+.mm-folha{overflow:auto;background:#fff;border:1px solid #dde1e8;border-radius:12px}
+.mm-area{position:relative;min-width:100%;min-height:100%;background:radial-gradient(#dde1e8 1px,transparent 1px) 0 0/22px 22px}
+.mm-area>svg{position:absolute;inset:0;width:100%;height:100%}
+.mm-no{position:absolute;width:170px;min-height:44px;display:flex;align-items:center;justify-content:center;text-align:center;padding:8px 14px;background:#fff;border:2px solid #c3c8d2;border-radius:22px;box-shadow:0 1px 3px #17203322;font-size:.88rem;font-weight:600;overflow-wrap:anywhere;cursor:grab;touch-action:none;user-select:none}
+.mm-no.sel{border-color:#E8710A;background:#fff4e8}
+.esp .mm-no input{width:100%;text-align:center;min-height:30px;padding:2px 4px;user-select:text}
+.mm-vazio{position:absolute;left:24px;top:14px}
+#kxh .mm-lista,#kxh .mm-nome{width:auto;max-width:190px;min-height:45px;margin:0;padding:4px 8px}
 /* cabeçalho da espiral com a mesma altura do quadro */
 #ct #kxh .kxl1:has(+.esp-v) div.acts{margin:0 0 8px!important}
 @media(max-width:620px){#kxh .kxl1:has(+.esp-v) .kxdir{width:100%;flex-wrap:wrap;margin:0 0 6px}#kxh .kxl1:has(+.esp-v) .kprogq{flex:1 1 100%}#kxh .kxl1:has(+.esp-v) button{white-space:nowrap}#kxh .kxl1:has(+.esp-v) button.comp{flex:1;justify-content:center}}
@@ -8795,6 +8804,158 @@ body:has(.esp) .main{padding-bottom:16px!important}
       if ($('cal') && !$('cal').querySelector('.sk')) desenharCal();
     });
     await feito;
+  };
+
+  /* ---------- Mapa mental (folha livre com balões e setas), mesmo acesso da espiral ---------- */
+  let MM, MM_BASE, MM_AREA, mmAtual = null, mmSel = null, mmLigar = false, mmTempo = null, mmVersao = 0, mmRol = [0, 0];
+  const mmNorm = d => ({ mapas: copia(d?.mapas?.length ? d.mapas : [{ id: 'm1', n: 'Mapa 1', nos: [], lig: [] }]) });
+  const mmMapa = () => MM.mapas.find(m => m.id === mmAtual) || MM.mapas[0];
+  const mmEstado = t => { const e = document.querySelector('.mm-estado'); if (e) e.textContent = t; };
+  function mmSalvar() {
+    mmVersao++; mmEstado('Salvando…'); clearTimeout(mmTempo);
+    const area = MM_AREA;
+    mmTempo = setTimeout(() => {
+      fila = fila.then(async () => {
+        const versao = mmVersao, meu = copia(MM);
+        const q = await sb.from('mapa_mental').select('dados').eq('area', area);
+        if (q.error) return mmEstado('Não salvou: ' + msg(q.error));
+        const banco = q.data?.[0]?.dados, junto = banco ? juntar(MM_BASE, meu, mmNorm(banco)) : meu;
+        const r = await sb.from('mapa_mental').upsert({ area, dados: junto });
+        if (r.error) return mmEstado('Não salvou: ' + msg(r.error));
+        // só troca o que está na tela se ninguém mexeu enquanto salvava
+        const trouxe = firme(junto) !== firme(meu);
+        const livre = versao === mmVersao && !document.querySelector('.mm-no input, .mm-no.movendo');
+        // os botões da tela apontam para os objetos de MM: só troca o MM se for redesenhar junto
+        if (trouxe && livre) { MM = junto; MM_BASE = copia(junto); if (AVISTA === 'mapa') mmDesenhar(); }
+        else MM_BASE = meu;
+        if (versao === mmVersao) mmEstado('Salvo');
+      }).catch(e => mmEstado('Não salvou: ' + msg(e)));
+    }, 500);
+  }
+  // Organizar: quem não recebe seta vira centro; os ramos vão para a direita
+  function mmOrganizar(m) {
+    const visto = new Set(), filhos = id => m.lig.filter(l => l.de === id).map(l => m.nos.find(n => n.id === l.para)).filter(Boolean);
+    let linha = 0;
+    const por = (n, nivel) => {
+      visto.add(n.id);
+      const ys = filhos(n.id).filter(f => !visto.has(f.id)).map(f => visto.has(f.id) ? null : por(f, nivel + 1)).filter(y => y != null);
+      n.x = 30 + nivel * 230; n.y = ys.length ? Math.round((ys[0] + ys[ys.length - 1]) / 2) : 30 + linha++ * 76;
+      return n.y;
+    };
+    m.nos.filter(n => !m.lig.some(l => l.para === n.id)).forEach(n => { if (!visto.has(n.id)) por(n, 0); });
+    m.nos.forEach(n => { if (!visto.has(n.id)) por(n, 0); });
+  }
+  function mmDesenhar() {
+    const ct = $('ct'), ed = podeEditArea(areaAtual()), velho = ct.querySelector('.mm-folha');
+    if (velho) mmRol = [velho.scrollLeft, velho.scrollTop];
+    ct.innerHTML = '<div id="kxh"><div class="kxl1">' + abasArea() + '<div class="kxdir"><span class="meta mm-estado" role="status"></span></div></div><div class="kxl2 esp-v"></div></div><div class="esp"><div class="mm-folha"><div class="mm-area"><svg><defs><marker id="mmseta" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="#8993a4"/></marker></defs><g></g></svg></div></div></div>';
+    const m = mmMapa(), barra = ct.querySelector('.esp-v'), folha = ct.querySelector('.mm-folha'), area = folha.firstChild, linhas = area.querySelector('g');
+    mmAtual = m.id;
+    if (!m.nos.some(n => n.id === mmSel)) { mmSel = null; mmLigar = false; }
+    const escolha = tcNo(`<select class="mm-lista" aria-label="Mapa">${MM.mapas.map(x => `<option value="${x.id}" ${x.id === m.id ? 'selected' : ''}>${esc(x.n)}</option>`).join('')}</select>`);
+    escolha.onchange = () => { mmAtual = escolha.value; mmSel = null; mmRol = [0, 0]; folha.scrollTo(0, 0); mmDesenhar(); };
+    barra.append(escolha);
+    const centro = () => ({ x: folha.scrollLeft + Math.max(30, folha.clientWidth / 2 - 80), y: folha.scrollTop + Math.max(30, folha.clientHeight / 2 - 30) });
+    const muda = () => { mmSalvar(); mmDesenhar(); };
+    const novoNo = (x, y, pai) => {
+      const n = { id: novoId(), t: '', x: Math.round(x), y: Math.round(y) };
+      m.nos.push(n); if (pai) m.lig.push({ id: pai + '>' + n.id, de: pai, para: n.id });
+      mmSel = n.id; mmSalvar(); mmDesenhar(); mmEditar(n.id);
+    };
+    const bt2 = (t, f, on) => { const b = botao(t, f, on); barra.append(b); return b; };
+    if (ed) {
+      const no = m.nos.find(n => n.id === mmSel);
+      bt2('+ Balão', () => { const c = centro(); while (m.nos.some(n => Math.abs(n.x - c.x) < 40 && Math.abs(n.y - c.y) < 40)) c.y += 76; novoNo(c.x, c.y); });
+      if (no) {
+        bt2('+ Ramo', () => { let y = no.y; const x = no.x + 230; while (m.nos.some(n => Math.abs(n.x - x) < 180 && Math.abs(n.y - y) < 64)) y += 76; novoNo(x, y, no.id); });
+        bt2(mmLigar ? 'Toque no outro balão…' : 'Ligar', () => { mmLigar = !mmLigar; mmDesenhar(); }, mmLigar);
+        bt2('Editar texto', () => mmEditar(no.id));
+        const virar = bt2(no.card ? '✓ Já virou cartão' : 'Virar cartão', async () => {
+          if (!no.t) return mmEditar(no.id);
+          virar.disabled = true;
+          if (await novaDemanda(no.t, null, null)) { no.card = 1; muda(); } else virar.disabled = false;
+        });
+        virar.disabled = !!no.card;
+        bt2('Excluir balão', async () => {
+          if (!await confirmar('Excluir este balão e as setas dele?')) return;
+          m.nos = m.nos.filter(n => n.id !== no.id); m.lig = m.lig.filter(l => l.de !== no.id && l.para !== no.id); mmSel = null; muda();
+        });
+      }
+      if (m.nos.length > 1) bt2('Organizar', async () => { if (await confirmar('Reorganizar os balões em ramos? As posições atuais mudam.')) { mmOrganizar(m); mmRol = [0, 0]; folha.scrollTo(0, 0); muda(); } });
+      bt2('+ Mapa', () => { const x = { id: novoId(), n: 'Mapa ' + (MM.mapas.length + 1), nos: [], lig: [] }; MM.mapas.push(x); mmAtual = x.id; muda(); });
+      const nome = tcNo('<input class="mm-nome" maxlength="60" aria-label="Nome do mapa">'); nome.value = m.n;
+      nome.onchange = () => { m.n = nome.value.trim() || m.n; muda(); }; barra.append(nome);
+      if (MM.mapas.length > 1) bt2('Excluir mapa', async () => { if (!await confirmar('Excluir o mapa "' + m.n + '" inteiro?')) return; MM.mapas = MM.mapas.filter(x => x.id !== m.id); mmAtual = null; muda(); });
+    }
+    const els = new Map();
+    const setas = () => {
+      let larg = 0, alt = 0;
+      m.nos.forEach(n => { larg = Math.max(larg, n.x + 500); alt = Math.max(alt, n.y + 300); });
+      area.style.width = larg + 'px'; area.style.height = alt + 'px';
+      linhas.innerHTML = m.lig.map(l => {
+        const a = els.get(l.de), b = els.get(l.para); if (!a || !b) return '';
+        const ax = a.offsetLeft + a.offsetWidth / 2, ay = a.offsetTop + a.offsetHeight / 2, bx = b.offsetLeft + b.offsetWidth / 2, by = b.offsetTop + b.offsetHeight / 2;
+        // a seta termina na borda do balão de destino
+        const dx = bx - ax, dy = by - ay, k = Math.min(1, Math.min((b.offsetWidth / 2 + 3) / Math.abs(dx || 1e-9), (b.offsetHeight / 2 + 3) / Math.abs(dy || 1e-9)));
+        return `<line x1="${ax}" y1="${ay}" x2="${bx - dx * k}" y2="${by - dy * k}" stroke="#8993a4" stroke-width="2" marker-end="url(#mmseta)"/>`;
+      }).join('');
+    };
+    m.nos.forEach(n => {
+      const el = tcNo(`<div class="mm-no${n.id === mmSel ? ' sel' : ''}" tabindex="0" data-id="${n.id}">${esc(n.t || 'Sem texto')}</div>`);
+      el.style.left = n.x + 'px'; el.style.top = n.y + 'px'; els.set(n.id, el); area.append(el);
+      el.onkeydown = e => { if (e.key === 'Enter' && e.target === el) { mmSel = n.id; mmDesenhar(); if (ed) mmEditar(n.id); } };
+      el.onpointerdown = e => {
+        if (e.target.tagName === 'INPUT') return;
+        e.preventDefault();
+        const x0 = e.clientX, y0 = e.clientY, px = n.x, py = n.y; let andou = false;
+        el.setPointerCapture(e.pointerId);
+        el.onpointermove = v => {
+          if (!ed || (!andou && Math.hypot(v.clientX - x0, v.clientY - y0) < 5)) return;
+          andou = true; el.classList.add('movendo'); n.x = Math.max(0, Math.round(px + v.clientX - x0)); n.y = Math.max(0, Math.round(py + v.clientY - y0));
+          el.style.left = n.x + 'px'; el.style.top = n.y + 'px'; setas();
+        };
+        el.onpointerup = () => {
+          el.onpointermove = el.onpointerup = null; el.classList.remove('movendo');
+          if (andou) return mmSalvar();
+          if (mmLigar && mmSel && mmSel !== n.id) {   // ligar de novo o mesmo par apaga a seta
+            const i = m.lig.findIndex(l => (l.de === mmSel && l.para === n.id) || (l.de === n.id && l.para === mmSel));
+            if (i >= 0) m.lig.splice(i, 1); else m.lig.push({ id: mmSel + '>' + n.id, de: mmSel, para: n.id });
+            mmLigar = false; return muda();
+          }
+          if (mmSel === n.id && ed) return mmEditar(n.id);
+          mmSel = n.id; mmDesenhar();
+        };
+      };
+    });
+    area.onpointerdown = e => { if ((e.target === area || e.target.tagName === 'svg') && mmSel) { mmSel = null; mmLigar = false; mmDesenhar(); } };
+    if (!m.nos.length) area.append(tcNo(`<p class="meta mm-vazio">${ed ? 'Toque em "+ Balão" para começar pelo tema central.' : 'Este mapa ainda está vazio.'}</p>`));
+    folha.style.height = Math.max(420, innerHeight - folha.getBoundingClientRect().top - scrollY - 18) + 'px';
+    setas(); folha.scrollTo(mmRol[0], mmRol[1]);
+  }
+  function mmEditar(id) {
+    const el = document.querySelector(`.mm-no[data-id="${id}"]`), n = mmMapa().nos.find(x => x.id === id);
+    if (!el || !n || el.querySelector('input')) return;
+    const i = tcNo('<input maxlength="120" aria-label="Texto do balão">'); i.value = n.t; el.textContent = ''; el.append(i); i.focus();
+    let feito = false;
+    const sair = ok => {
+      if (feito) return; feito = true;
+      if (ok && i.value.trim() !== n.t) { n.t = i.value.trim(); delete n.card; mmSalvar(); }
+      // espera o toque terminar antes de redesenhar, para o botão tocado funcionar
+      setTimeout(() => { if (AVISTA === 'mapa' && el.isConnected) el.textContent = n.t || 'Sem texto'; }, 0);
+    };
+    i.onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') { sair(true); setTimeout(mmDesenhar, 0); } if (e.key === 'Escape') { sair(false); setTimeout(mmDesenhar, 0); } };
+    i.onblur = () => sair(true);
+  }
+  window.telaMapa = async () => {
+    const chave = ABA, area = ARA;
+    { const c = $('ct'); if (!c.querySelector('.mm-folha')) c.innerHTML = abasArea() + '<p class="meta">Carregando…</p>'; }
+    await fila;
+    const [q, c, k] = await Promise.all([sb.from('mapa_mental').select('dados').eq('area', area), sb.from('kanban_colunas').select('*').eq('area', area).order('pos'), sb.from('kanban_cartoes').select('*').eq('area', area).order('pos')]);
+    if (ABA !== chave || AVISTA !== 'mapa') return;
+    if (q.error) { $('ct').innerHTML = abasArea() + '<section><p class="err">Para usar o Mapa mental, rode o mapa_mental.sql no Supabase.</p></section>'; return; }
+    COLS = c.data || []; CARS = k.data || [];
+    if (MM_AREA !== area || !$('ct').querySelector('.mm-folha')) { MM_AREA = area; MM = mmNorm(q.data?.[0]?.dados); MM_BASE = copia(MM); }
+    mmDesenhar();
   };
 
   window.veEspiral = () => areaAtual()?.interno === 'gerencia_projetos' && podeVerEspacoInterno(areaAtual());   // ver REGRAS DE ACESSO
