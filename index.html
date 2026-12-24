@@ -8350,13 +8350,38 @@ body:has(.esp) .main{padding-bottom:16px!important}
     cx.append(botao(v.apr ? 'Reabrir revisão' : 'Aprovar revisão', async () => {
       if (v.apr) delete v.apr;
       else {
-        const pend = itens.filter(t => !v.ok[t]).length + C.etapas.flatMap(x => dem(x.id, volta)).filter(x => x.status !== 'concluida').length + C.params.filter(p => fora(p, volta)).length + C.etapas.filter(x => marcado(x.id + '-' + volta)).length;
+        const pend = itens.filter(t => !v.ok[t]).length + C.etapas.flatMap(x => dem(x.id, volta)).filter(x => x.status !== 'concluida').length + C.params.filter(p => fora(p, volta)).length + C.etapas.filter(x => marcado(x.id + '-' + volta)).length + (C.riscos || []).filter(x => x.volta === volta && x.g === 'Alta' && !x.ok).length;
         if (pend && !await confirmar(`Há ${pend} pendência(s) nesta volta. Aprovar mesmo assim?`)) return;
         v.apr = { por: EU.nome, em: new Date().toLocaleDateString('pt-BR') };
       }
       await salvar(C);
     }, null, 'pri'));
   }
+
+  // Riscos e decisões: opcionais. campos = [chave, rótulo, opções?]
+  function registro(cx, lista, campos, titulo, linha) {
+    C[lista] = C[lista] || [];
+    const itens = C[lista].filter(x => x.volta === volta);
+    if (!itens.length) cx.append(tcNo(`<p class="meta">Nada registrado na volta ${volta + 1}. Use se quiser.</p>`));
+    itens.forEach(x => {
+      const d = tcNo(`<div class="esp-ed">${linha(x)}</div>`), b = tcNo('<div class="esp-bar"></div>');
+      if (lista === 'riscos') b.append(botao(x.ok ? 'Reabrir' : 'Resolvido', () => { x.ok = !x.ok; salvar(C); }));
+      b.append(botao('Apagar', async () => { if (!await confirmar('Apagar este registro?')) return; C[lista].splice(C[lista].indexOf(x), 1); salvar(C); }));
+      d.append(b); cx.append(d);
+    });
+    const f = tcNo(`<div class="esp-ed"><b>${titulo}</b></div>`);
+    const els = campos.map(([k, rot, op]) => { const i = tcNo(op ? `<select aria-label="${rot}">${op.map(o => `<option>${o}</option>`).join('')}</select>` : `<input maxlength="300" placeholder="${rot}" aria-label="${rot}">`); f.append(i); return [k, i]; });
+    f.append(botao('Registrar', () => {
+      const novo = { volta }; els.forEach(([k, i]) => { novo[k] = i.value.trim(); });
+      if (!novo.t) return els[0][1].focus();
+      C[lista].push(novo); salvar(C);
+    }, null, 'pri'));
+    cx.append(f);
+  }
+  const riscos = cx => registro(cx, 'riscos', [['t', 'O que pode dar errado'], ['g', 'Gravidade', ['Baixa', 'Média', 'Alta']], ['quem', 'Quem cuida'], ['acao', 'O que fazer']], 'Novo risco',
+    x => `<span class="${x.g === 'Alta' && !x.ok ? 'esp-al' : ''}">${x.ok ? '✓ ' : ''}${esc(x.t)} · ${esc(x.g)}</span><small>${esc([x.quem, x.acao].filter(Boolean).join(' · '))}</small>`);
+  const decisoes = cx => registro(cx, 'decisoes', [['t', 'O que foi decidido'], ['alt', 'Alternativas descartadas'], ['pq', 'Por quê']], 'Nova decisão',
+    x => `<b>${esc(x.t)}</b>${x.alt ? `<small>Descartado: ${esc(x.alt)}</small>` : ''}${x.pq ? `<small>Motivo: ${esc(x.pq)}</small>` : ''}`);
 
   // Uma linha contínua, de fora (volta 1) para o centro (solução)
   function desenho() {
@@ -8415,13 +8440,13 @@ body:has(.esp) .main{padding-bottom:16px!important}
     }, null, 'pri'), botao('Cancelar', () => { editar = false; desenhar(); }), botao('Restaurar padrão', () => {
       const p = padrao();
       if (CARS.some(x => x.espiral_etapa != null && (!p.etapas.some(e => e.id === x.espiral_etapa) || x.espiral_volta >= p.voltas.length))) return falha('Há demandas em etapas ou voltas fora do padrão.');
-      rascunho = p; desenhar();
+      rascunho = { ...p, params: D.params, riscos: D.riscos, decisoes: D.decisoes }; desenhar();
     }));
     cx.append(barra, tcNo('<h3>Voltas e revisões</h3>'));
     D.voltas.forEach((v, n) => { const d = tcNo(`<div class="esp-ed"><b>Volta ${n + 1}</b></div>`); d.append(campo(v, 'n', 'Nome da volta'), campo(v, 'r', 'Nome da revisão'), campo(v, 'data', 'Data da revisão', 'date'), campo(v, 'itens', 'Checklist da revisão, itens separados por ;')); cx.append(d); });
     const vb = tcNo('<div class="esp-bar"></div>');
     if (D.voltas.length < 8) vb.append(botao('+ Volta', () => { D.voltas.push({ n: 'Nova volta', r: 'Revisão', data: '' }); desenhar(); }));
-    if (D.voltas.length > 1) vb.append(botao('Remover última volta', () => { if (CARS.some(x => x.espiral_etapa != null && x.espiral_volta === D.voltas.length - 1)) return falha('Essa volta tem demandas.'); D.voltas.pop(); desenhar(); }));
+    if (D.voltas.length > 1) vb.append(botao('Remover última volta', () => { if (CARS.some(x => x.espiral_etapa != null && x.espiral_volta === D.voltas.length - 1)) return falha('Essa volta tem demandas.'); if ([...(D.riscos || []), ...(D.decisoes || [])].some(x => x.volta === D.voltas.length - 1)) return falha('Essa volta tem riscos ou decisões.'); D.voltas.pop(); desenhar(); }));
     cx.append(vb, tcNo('<h3>Etapas</h3>'));
     D.etapas.forEach((e, n) => {
       const d = tcNo('<div class="esp-ed"></div>'), rv = tcNo('<div class="esp-bar"><small>Executa/Revisa:</small></div>'), b = tcNo('<div class="esp-bar"></div>');
@@ -8452,8 +8477,8 @@ body:has(.esp) .main{padding-bottom:16px!important}
     if (!editar) { const dir = tcNo('<div class="kxdir"></div>'); dir.append(botao('✎ Personalizar', () => { editar = true; rascunho = copia(C); desenhar(); })); ct.querySelector('.esp-v').append(dir); }
     box.querySelector('svg').onclick = ev => { const n = ev.target.closest('[data-e]'); if (!n) return; sel = +n.dataset.e; if (n.dataset.v) volta = +n.dataset.v; desenhar(); };
     ct.append(box);
-    const lado = box.querySelector('.esp-lado'); if (!editar) { const t = tcNo('<div class="esp-bar"></div>'); [['etapa', 'Etapa'], ['par', 'Parâmetros'], ['rev', 'Revisão']].forEach(([id, n]) => t.append(botao(n, () => { aba = id; desenhar(); }, aba === id))); lado.append(t); }
-    (editar ? editor : aba === 'par' ? parametros : aba === 'rev' ? revisao : painel)(lado); lado.scrollTop = rolagem;
+    const lado = box.querySelector('.esp-lado'); if (!editar) { const t = tcNo('<div class="esp-bar"></div>'); [['etapa', 'Etapa'], ['par', 'Parâmetros'], ['rev', 'Revisão'], ['risco', 'Riscos'], ['dec', 'Decisões']].forEach(([id, n]) => t.append(botao(n, () => { aba = id; desenhar(); }, aba === id))); lado.append(t); }
+    (editar ? editor : aba === 'par' ? parametros : aba === 'rev' ? revisao : aba === 'risco' ? riscos : aba === 'dec' ? decisoes : painel)(lado); lado.scrollTop = rolagem;
     const g = box.querySelector('.esp-g'); g.style.setProperty('--alt', Math.max(420, innerHeight - g.getBoundingClientRect().top - scrollY - 18) + 'px');
     C = atual;
   }
