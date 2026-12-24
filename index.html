@@ -7375,9 +7375,10 @@ visao = function () {
     const sec = b.closest('.tlcard'), r = b.getBoundingClientRect();
     setTimeout(() => {
       const m = sec.querySelector('.tc-menu'); if (!m || m.hidden) return;
-      const base = m.offsetParent.getBoundingClientRect(), alt = m.offsetHeight;
-      const top = r.bottom + 6 + alt > innerHeight ? Math.max(8, r.top - alt - 6) : r.bottom + 6;
-      Object.assign(m.style, { left: Math.max(8, Math.min(r.left, innerWidth - m.offsetWidth - 8)) - base.left + 'px', top: top - base.top + 'px', right: 'auto', bottom: 'auto', maxHeight: innerHeight - 16 + 'px', overflowY: 'auto' });
+      const base = m.offsetParent.getBoundingClientRect(), janela = sec.getBoundingClientRect();
+      m.style.maxHeight = Math.min(innerHeight, janela.height) - 16 + 'px'; const alt = m.offsetHeight;
+      const fundo = Math.min(innerHeight, janela.bottom), top = Math.max(Math.max(8, janela.top + 8), Math.min(r.bottom + 6, fundo - alt - 8));
+      Object.assign(m.style, { left: Math.max(Math.max(8, janela.left + 8), Math.min(r.left, Math.min(innerWidth, janela.right) - m.offsetWidth - 8)) - base.left + 'px', top: top - base.top + 'px', right: 'auto', bottom: 'auto', overflowY: 'auto' });
     }, 20);
   }, true);
   // O ✕ continua funcionando depois que um menu do cartão troca de conteúdo.
@@ -7609,6 +7610,23 @@ delCol = async function (id) {
   const r = await sb.from('kanban_colunas').delete().eq('id', id);
   if (r.error) return nota('gerr', msg(r.error));
   await telaArea();
+};
+// Excluir cartão direto no menu ⋯; o "Fechar" de lá repetia o ✕.
+const excAbrirBase = abrirCartao;
+abrirCartao = function (id, col) {
+  excAbrirBase(id, col);
+  const pe = id && document.querySelector('#kform .tlcard .kdetail-footer');
+  if (!pe) return;
+  [...pe.querySelectorAll('button')].filter(b => b.textContent.trim() === 'Fechar').forEach(b => { b.style.display = 'none'; });
+  if (!podeEditArea(areaAtual())) return;
+  pe.append(tcBotao('Excluir cartão', async () => {
+    const x = QCAR.concat(QARQ).find(c => c.id === id); if (!x) return;
+    if (!await confirmar(`Excluir o cartão "${x.titulo}"? Não dá para desfazer. Para só tirar do quadro, use Arquivar.`)) return;
+    const r = await sb.from('kanban_cartoes').delete().eq('id', id).select('id');
+    if (r.error || !r.data.length) return nota('gerr', r.error ? msg(r.error) : 'Sem permissão para excluir este cartão.');
+    QF = null; $('kform').innerHTML = ''; await telaArea();
+  }, 'sm bad'));
+  pe.lastElementChild.style.cssText = 'color:#b91c1c;border-color:#f1b4ae';
 };
 // A barra de baixo repetia o menu Ferramentas.
 tlBarra = function () {};
