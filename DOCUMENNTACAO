@@ -49,7 +49,7 @@ No banco há travas `RESTRICTIVE` de leitura: uma liberação nova só funciona 
 
 **Mapa mental.** Aba em todas as áreas, na Capitania e nas gerências; cada uma tem o seu mapa, visto por quem já vê o espaço (quadro compartilhado não inclui o mapa). Componente `mapaMental` (folha livre, formas, cores, caneta, desfazer).
 - A roda do mouse dá zoom (Shift + roda anda de lado) e a folha fica presa na janela, sem rolar a página.
-- Salva sozinho 3 s depois da última mudança (teste de 1 mês a partir de 24/12/2026: olhar Usage → Egress). Se falhar, o rascunho fica no navegador.
+- Salva sozinho 3 s depois da última mudança (teste de 1 mês a partir de 24/12/2026: olhar Usage → Egress). Se falhar, o rascunho fica no navegador. Não salva enquanto há uma janela do mapa aberta ou uma ação em andamento (ex.: virar cartão). Sem espaço para o rascunho, continua salvando no banco.
 - Limite: 300 itens por mapa e 10 mapas por área. Cada risco de caneta conta como um item.
 - Clicar no mapa aberto renomeia. Busca de balões à direita (Enter: próximo). Balão pode ter link (botão "Link").
 - "Virar cartão" cria na coluna "Mapa mental" e o balão fica ligado ao cartão: "Abrir cartão" edita ali mesmo, "Desvirar" arquiva o cartão. O balão ligado tem o visual do cartão. Tem o mesmo lápis do Trello, com o mesmo menu (inclui "Excluir cartão"; no Miro, o balão sai junto). Excluir o balão (ou o mapa) exclui o cartão do quadro, com confirmação.
@@ -98,6 +98,7 @@ Os registros antigos seguem guardados no banco; apagar só a pedido.
 - [ ] `mapa_mental.sql`: liberar as demais áreas com as mesmas regras de acesso (ainda não conferido).
 - [ ] Permissões do Supabase conforme os níveis de acesso.
 - [ ] Funções do banco aceitam o Desenvolvedor.
+- [ ] Salvamento do Miro no Supabase real: link e texto na seta com a janela aberta por mais de 3 s; virar cartão em internet lenta.
 - [ ] Miro em celular de verdade: exportar imagem, selecionar vários, borracha e texto na seta.
 - [ ] Grupo vazio e exclusão de grupo/coluna com cartões no Supabase real e no celular.
 
