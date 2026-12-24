@@ -90,6 +90,8 @@ Plano gratuito (conferido em dez/2026): 500 MB de banco, 1 GB de arquivos e 5 GB
 - Ao excluir um registro, excluir também o arquivo ligado a ele.
 - Buscar só as colunas e linhas necessárias, com limite em listas longas.
 - Apagar dados antigos só a pedido.
+- Fotos da Comunidade ficam no Drive (via Apps Script), não no Supabase. Vê-las passa pela função `comunidade` e conta no tráfego.
+- `cron.job_run_details` (registro das tarefas automáticas) cresce sozinho: olhar de vez em quando.
 
 ## Como registrar
 Coisa pausada vai na seção 4; desligada, na 3; ideia, na 6; regra específica, na 2. Uma linha curta basta.
