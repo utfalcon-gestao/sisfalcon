@@ -8496,10 +8496,10 @@ body:has(.esp) .main{padding-bottom:16px!important}
     if (r.error || !r.data.length) return falha(r.error ? msg(r.error) : 'Sem permissão para alterar este cartão.');
     await telaArea();
   }
-  async function novaDemanda(titulo, etapa, v, nome) {
+  async function novaDemanda(titulo, etapa, v, nome, cor) {
     let col = COLS.find(c => c.tipo !== 'anotacoes' && (!nome || c.nome === nome));
     if (!col) { const r = await sb.from('kanban_colunas').insert({ area: ARA, nome: nome || 'Espiral', tipo: 'tarefas', pos: COLS.length + 1 }).select('*').single(); if (r.error) { falha(msg(r.error)); return false; } col = r.data; }
-    const r = await sb.from('kanban_cartoes').insert({ area: ARA, coluna_id: col.id, tipo: 'tarefas', titulo: titulo.slice(0, 120), pos: Math.max(0, ...CARS.filter(c => c.coluna_id === col.id).map(c => c.pos || 0)) + 1, espiral_etapa: etapa, espiral_volta: v }).select('id').single();
+    const r = await sb.from('kanban_cartoes').insert({ area: ARA, coluna_id: col.id, tipo: 'tarefas', titulo: titulo.slice(0, 120), pos: Math.max(0, ...CARS.filter(c => c.coluna_id === col.id).map(c => c.pos || 0)) + 1, espiral_etapa: etapa, espiral_volta: v, ...(cor ? { cor } : {}) }).select('id').single();
     if (r.error) { falha(msg(r.error)); return false; }
     return r.data.id;
   }
@@ -8883,6 +8883,7 @@ body:has(.esp) .main{padding-bottom:16px!important}
 #kxh input.mz-nome{margin:0 0 0 auto;width:200px;max-width:100%;height:44px;box-sizing:border-box;padding:6px 12px}
 </style>`);
 function mapaMental(raiz, op) {
+  const COR_CARTAO = [null, '#eab308', '#f97316', '#3b82f6', '#22c55e', '#8b5cf6'];   // mesmas cores do quadro
   const CORES = [['#fff','#dde1e8'],['#fff1b8','#e0b400'],['#ffe3cc','#E8710A'],['#d6ecff','#2f80d1'],['#d9f4df','#2e9e57'],['#ecdfff','#8456d6']];
   const FORMAS = { b: ['Balão',170,48,'8px'], r: ['Retângulo',170,80,'2px'], e: ['Elipse',150,100,'50%'], n: ['Nota',150,150,'2px'], t: ['Texto',160,40,'6px'] };
   const ed = op.editar !== false, novoId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -8895,7 +8896,7 @@ function mapaMental(raiz, op) {
   raiz.innerHTML = `<div class="mz" tabindex="0"><div id="kxh"><div class="kxl1">${op.abas || ''}<div class="kxdir"><span class="meta mz-estado" role="status"></span> <button class="comp sm" data-a="salva" title="Ctrl+S">Salvar</button></div></div>
     <div class="kxl2"><span class="mz-mapas"></span>
       <button class="sm sec" data-a="novoMapa">+ Mapa</button><span class="mz-sep"></span><button class="sm sec" data-a="organiza">Organizar</button><button class="sm sec" data-a="apagaMapa">Excluir mapa</button><input type="search" class="mz-nome" placeholder="Buscar balões" aria-label="Buscar balões" title="Enter vai para o próximo"></div></div><div class="mz-quadro"><div class="mz-palco"><div class="mz-mundo"></div></div>
-    <div class="mz-flut mz-ferr">${bt('modo',ico('M5 3l14 8-6 2-3 6z'),'sel','Selecionar (V)')}${bt('modo',ico('M18 11V6a2 2 0 00-4 0M14 10V4a2 2 0 00-4 0v2M10 10.5V6a2 2 0 00-4 0v8M18 8a2 2 0 114 0v6a8 8 0 01-8 8h-2c-2.8 0-4.5-.9-6-2.3l-3.6-3.6a2 2 0 012.8-2.8L7 15'),'mao','Mover tela (H ou espaço)')}
+    <div class="mz-flut mz-ferr">${bt('modo',ico('M5 3l14 8-6 2-3 6z'),'sel','Selecionar (V)')}${bt('modo',ico('M12 2v20M2 12h20M9 5l3-3 3 3M9 19l3 3 3-3M5 9l-3 3 3 3M19 9l3 3-3 3'),'mao','Mover tela (H ou espaço)')}
       ${Object.entries(FORMAS).map(([k, f]) => bt('modo', ico({ b: 'M8 6h8a6 6 0 010 12H8A6 6 0 018 6z', r: 'M4 6h16v12H4z', e: 'M12 5a9 7 0 100 14 9 7 0 100-14', n: 'M4 4h16v10l-6 6H4zM14 20v-6h6', t: 'M5 7V5h14v2M12 5v14M9 19h6' }[k]), 'add:' + k, f[0])).join('')}${bt('modo',ico('M4 20l1-5L16 4l4 4L9 19z'),'caneta','Caneta (P)')}
       ${bt('desfaz',ico('M9 7L4 12l5 5M4 12h10a6 6 0 016 6'),'','Desfazer (Ctrl+Z)')}${bt('refaz',ico('M15 7l5 5-5 5M20 12H10a6 6 0 00-6 6'),'','Refazer (Ctrl+Shift+Z)')}</div>
     <div class="mz-flut mz-ctx" hidden>${CORES.map((c, i) => `<button class="mz-cor" data-a="cor" data-v="${i}" style="background:${c[0]};border:2px solid ${c[1]}" aria-label="Cor ${i + 1}"></button>`).join('')}
@@ -9125,7 +9126,7 @@ function mapaMental(raiz, op) {
       c.l.forEach(x => { const de = novo.get(x.de), para = novo.get(x.para); mapa().lig.push({ id: de + '>' + para, de, para }); });
       sel = new Set(novo.values()); grava();
     },
-    cor: v => { escolhidos().forEach(n => n.c = +v); grava(); },
+    cor: v => { escolhidos().forEach(n => { n.c = +v; if (typeof n.card === 'string') op.colorirCartao(n.card, COR_CARTAO[+v] || null); }); grava(); },
     duplica: () => {
       const par = new Map(escolhidos().map(n => [n.id, { ...n, id: novoId(), x: n.x + 24, y: n.y + 24, card: undefined }]));
       mapa().nos.push(...par.values());
@@ -9140,7 +9141,7 @@ function mapaMental(raiz, op) {
       const n = escolhidos()[0];
       if (typeof n.card === 'string') { if (await op.abrirCartao(n.card) === false) { delete n.card; grava(); q('.mz-estado').textContent = 'O cartão foi excluído'; } return; }
       if (!n.t) return edita(n.id);
-      const id = await op.virarCartao(n.t); if (id) { n.card = id; grava(); }
+      const id = await op.virarCartao(n.t, COR_CARTAO[n.c || 0]); if (id) { n.card = id; grava(); }
     },
     desvira: async () => {
       const n = escolhidos()[0]; if (!n?.card) return;
@@ -9390,7 +9391,8 @@ function mapaMental(raiz, op) {
     $('ct').innerHTML = '<div></div><div id="kform" class="jan"></div>';
     const el = $('ct').firstChild;
     MZ = { area, el, api: mapaMental(el, { dados, editar: podeEditArea(areaAtual()), abas: abasArea(), chave: EU.id + ':' + area,
-      salvar: mzGravar(area), confirmar: t => mzAguarda(() => confirmar(t)), virarCartao: t => mzAguarda(() => novaDemanda(t, null, null, 'Mapa mental')),
+      salvar: mzGravar(area), confirmar: t => mzAguarda(() => confirmar(t)), virarCartao: (t, cor) => mzAguarda(() => novaDemanda(t, null, null, 'Mapa mental', cor)),
+      colorirCartao: async (id, cor) => { const r = await sb.from('kanban_cartoes').update({ cor }).eq('id', id); if (r.error) nota('gerr', msg(r.error)); },
       abrirCartao: id => mzAguarda(() => mzAbrirCartao(id)), arquivarCartao: mzArquivar }) };
     mzAjustar(); mzOlho.disconnect(); mzOlho.observe(el.closest('main') || document.body);
   };
