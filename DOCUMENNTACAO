@@ -14,6 +14,8 @@ Guarde junto do `index.html` e anexe os dois ao pedir ajuda.
 
 - Exceções propositais: quadro compartilhado, tarefa atribuída à pessoa e o resumo da revisão no Início (só data e %, para a equipe inteira).
 - Telas novas usam `podeVerArea`, `podeEditArea` ou `podeVerEspacoInterno`. A mesma regra precisa existir no Supabase.
+- Quadro, cartões, balões, menus e janelas são claros: nada de fundo preto (o menu lateral segue escuro). Cartão novo ou parecido reaproveita o estilo do cartão do quadro.
+- Nomes na tela: aba do quadro é "Trello" e a do mapa mental é "Miro" (no código segue `quadro` e `mapa`).
 - Economizar espaço no Supabase em toda mudança (plano gratuito): ver seção 8.
 - Não limitar a liberdade do Gerente de Projetos de personalizar a espiral.
 
@@ -46,6 +48,7 @@ No banco há travas `RESTRICTIVE` de leitura: uma liberação nova só funciona 
 - Base: modelo espiral de Boehm (objetivos, alternativas, riscos, compromisso a cada volta).
 
 **Mapa mental.** Aba em todas as áreas, na Capitania e nas gerências; cada uma tem o seu mapa, visto por quem já vê o espaço (quadro compartilhado não inclui o mapa). Componente `mapaMental` (folha livre, formas, cores, caneta, desfazer).
+- A roda do mouse dá zoom (Shift + roda anda de lado) e a folha fica presa na janela, sem rolar a página.
 - Salva sozinho 3 s depois da última mudança (teste de 1 mês a partir de 24/12/2026: olhar Usage → Egress). Se falhar, o rascunho fica no navegador.
 - Limite: 300 itens por mapa e 10 mapas por área. Cada risco de caneta conta como um item.
 - Clicar no mapa aberto renomeia. Busca de balões à direita (Enter: próximo). Balão pode ter link (botão "Link").
