@@ -8870,7 +8870,14 @@ body:has(.esp) .main{padding-bottom:16px!important}
 .mz-corta{position:absolute;transform:translate(-50%,-50%);z-index:2}.mz .mz-corta{min-height:28px;border:1px solid #d1d5db;background:#fff;box-shadow:0 2px 8px #17203324}
 .mz dialog{border:1px solid #dde1e8;border-radius:12px;padding:16px;font:500 .9rem Inter,sans-serif}.mz dialog::backdrop{background:#0006}
 .mz dialog button{font:600 .84rem Inter,sans-serif;padding:8px 14px;border:1px solid #d1d5db;border-radius:8px;background:#fff;cursor:pointer}.mz dialog button[value=s]{background:#B85408;color:#fff;border-color:#B85408}
-/* ===== Mapa: ajuste do cabeçalho ===== */ .mz #kxh .kxl2 select,.mz #kxh .kxl2 input{width:auto;max-width:220px;flex:0 1 220px;margin:0;height:36px;min-height:36px;padding:4px 10px}
+/* ===== Cabeçalhos no padrão do quadro (quadro, espiral e mapa) ===== */
+#ct #kxh .kxl1 div.acts{margin:0!important}
+#kxh .kxl1{min-height:55px}
+#kxh .kxl2{min-height:58px;box-sizing:border-box}
+#kxh .kxl2 .esp-sep{align-self:center!important;height:34px}
+.mz-mapas{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#kxh .mz-sep{width:1px;height:34px;background:#dde1e8;margin:0 6px}
+#kxh input.mz-nome{margin:0 0 0 auto;width:200px;max-width:100%;height:44px;box-sizing:border-box;padding:6px 12px}
 </style>`);
 function mapaMental(raiz, op) {
   const CORES = [['#fff','#dde1e8'],['#fff1b8','#e0b400'],['#ffe3cc','#E8710A'],['#d6ecff','#2f80d1'],['#d9f4df','#2e9e57'],['#ecdfff','#8456d6']];
@@ -8882,9 +8889,9 @@ function mapaMental(raiz, op) {
 
   const ico = d => `<svg viewBox="0 0 24 24"><path d="${d}"/></svg>`;
   const bt = (a, t, v = '', dica = '') => `<button data-a="${a}" data-v="${v}" title="${dica}">${t}</button>`;
-  raiz.innerHTML = `<div class="mz" tabindex="0"><div id="kxh"><div class="kxl1">${op.abas || ''}<div class="kxdir"><span class="meta mz-estado" role="status"></span> <button class="sm" data-a="salva" title="Ctrl+S">Salvar</button></div></div>
-    <div class="kxl2"><select aria-label="Mapa"></select><input maxlength="60" aria-label="Nome do mapa">
-      <button class="sm sec" data-a="novoMapa">+ Mapa</button><button class="sm sec" data-a="organiza">Organizar</button><button class="sm sec" data-a="apagaMapa">Excluir mapa</button></div></div><div class="mz-quadro"><div class="mz-palco"><div class="mz-mundo"></div></div>
+  raiz.innerHTML = `<div class="mz" tabindex="0"><div id="kxh"><div class="kxl1">${op.abas || ''}<div class="kxdir"><span class="meta mz-estado" role="status"></span> <button class="comp sm" data-a="salva" title="Ctrl+S">Salvar</button></div></div>
+    <div class="kxl2"><span class="mz-mapas"></span>
+      <button class="sm sec" data-a="novoMapa">+ Mapa</button><span class="mz-sep"></span><button class="sm sec" data-a="organiza">Organizar</button><button class="sm sec" data-a="apagaMapa">Excluir mapa</button><input class="mz-nome" maxlength="60" aria-label="Nome do mapa" title="Renomear mapa"></div></div><div class="mz-quadro"><div class="mz-palco"><div class="mz-mundo"></div></div>
     <div class="mz-flut mz-ferr">${bt('modo',ico('M5 3l14 8-6 2-3 6z'),'sel','Selecionar (V)')}${bt('modo',ico('M8 12V6a2 2 0 014 0v5-6a2 2 0 014 0v8c0 5-2 8-6 8s-5-3-7-8c1-2 3-1 5 1'),'mao','Mover tela (H ou espaço)')}
       ${Object.entries(FORMAS).map(([k, f]) => bt('modo', ico({ b: 'M8 6h8a6 6 0 010 12H8A6 6 0 018 6z', r: 'M4 6h16v12H4z', e: 'M12 5a9 7 0 100 14 9 7 0 100-14', n: 'M4 4h16v10l-6 6H4zM14 20v-6h6', t: 'M5 7V5h14v2M12 5v14M9 19h6' }[k]), 'add:' + k, f[0])).join('')}${bt('modo',ico('M4 20l1-5L16 4l4 4L9 19z'),'caneta','Caneta (P)')}
       ${bt('desfaz',ico('M9 7L4 12l5 5M4 12h10a6 6 0 016 6'),'','Desfazer (Ctrl+Z)')}${bt('refaz',ico('M15 7l5 5-5 5M20 12H10a6 6 0 00-6 6'),'','Refazer (Ctrl+Shift+Z)')}</div>
@@ -8973,7 +8980,7 @@ function mapaMental(raiz, op) {
   }
   const aoFechar = e => { q('textarea')?.blur(); if (pendente()) { e.preventDefault(); e.returnValue = ''; } };
   addEventListener('beforeunload', aoFechar);
-  const q = s => raiz.querySelector(s), tela = q('.mz'), palco = q('.mz-palco'), mundo = q('.mz-mundo'), lista = q('select'), nome = q('input'), forma = q('.mz-forma');
+  const q = s => raiz.querySelector(s), tela = q('.mz'), palco = q('.mz-palco'), mundo = q('.mz-mundo'), lista = q('.mz-mapas'), nome = q('.mz-nome'), forma = q('.mz-forma');
 
   const mapa = () => dados.mapas.find(m => m.id === atual) || dados.mapas[0];
   const no = id => mapa().nos.find(n => n.id === id);
@@ -9026,7 +9033,7 @@ function mapaMental(raiz, op) {
     }
     if (gesto?.tipo === 'conectar' && gesto.fim) { const [w, h] = tam(um); mundo.insertAdjacentHTML('beforeend', `<svg style="pointer-events:none"><line x1="${um.x + w / 2}" y1="${um.y + h / 2}" x2="${gesto.fim.x}" y2="${gesto.fim.y}" stroke="#E8710A" stroke-width="2" stroke-dasharray="6"/></svg>`); }
     if (gesto?.tipo === 'laco' && gesto.r) { const r = gesto.r; mundo.insertAdjacentHTML('beforeend', `<div class="mz-laco" style="left:${r.x}px;top:${r.y}px;width:${r.w}px;height:${r.h}px"></div>`); }
-    lista.replaceChildren(...dados.mapas.map(x => new Option(x.n, x.id, false, x.id === m.id)));
+    lista.replaceChildren(...dados.mapas.map(x => { const b = document.createElement('button'); b.className = x.id === m.id ? 'quadro on' : 'quadro'; b.dataset.a = 'mapa'; b.dataset.v = x.id; b.textContent = x.n; return b; }));
     nome.value = m.n; nome.disabled = !ed;
     if (um) forma.value = um.f || 'b';
     forma.hidden = !um || um.f === 'd';
@@ -9133,7 +9140,7 @@ function mapaMental(raiz, op) {
   function troca(id) { atual = id; sel.clear(); passado = []; futuro = []; fixa(); acoes.centro(); desenha(); }
 
   tela.onclick = async e => { const b = e.target.closest('button[data-a]'); if (!b) return; mundo.querySelector('textarea')?.blur(); await acoes[b.dataset.a](b.dataset.v); if (!mundo.querySelector('textarea')) tela.focus(); desenha(); };
-  lista.onchange = () => troca(lista.value);
+  acoes.mapa = troca;
   forma.onchange = () => { escolhidos().forEach(n => { n.f = forma.value; delete n.w; delete n.h; }); grava(); tela.focus(); };
   nome.onchange = () => { mapa().n = nome.value.trim() || mapa().n; marca(); desenha(); };
 
@@ -9275,6 +9282,19 @@ function mapaMental(raiz, op) {
     e.preventDefault(); e.stopImmediatePropagation();
     if (await MZ.api.sair()) alvo.click();
   }, true);
+  // A folha vai até as bordas da tela; o título e o cabeçalho ficam como estão.
+  const mzAjustar = () => {
+    if (!MZ?.el.isConnected) return;
+    const el = MZ.el, q = el.querySelector('.mz-quadro'), lado = document.querySelector('.app>.side');
+    const main = el.closest('main'), baixo = main ? parseFloat(getComputedStyle(main).paddingBottom) : 0;
+    q.style.margin = '0';
+    const r = q.getBoundingClientRect(), esq = Math.max(0, lado?.getBoundingClientRect().right || 0);
+    Object.assign(q.style, { marginLeft: (esq - r.left) + 'px', marginRight: (r.right - document.documentElement.clientWidth) + 'px', borderRadius: '0', borderWidth: '1px 0 0' });
+    el.style.height = Math.max(420, innerHeight - el.getBoundingClientRect().top - scrollY) + 'px';
+    el.style.marginBottom = -baixo + 'px';
+  };
+  addEventListener('resize', mzAjustar);
+  const mzOlho = new ResizeObserver(mzAjustar);
   window.telaMapa = async () => {
     const chave = ABA, area = ARA, aberto = () => MZ && MZ.area === area && MZ.el.isConnected;
     if (!aberto()) $('ct').innerHTML = abasArea() + '<p class="meta">Carregando…</p>';
@@ -9286,10 +9306,11 @@ function mapaMental(raiz, op) {
     const dados = mmNorm(q.data?.[0]?.dados);
     if (aberto()) { if (!MZ.api.ocupado()) MZ.api.atualizar(dados); return; }
     MZ?.api.destruir();
-    $('ct').innerHTML = '<div style="height:calc(100vh - 160px);min-height:480px"></div>';
+    $('ct').innerHTML = '<div></div>';
     const el = $('ct').firstChild;
     MZ = { area, el, api: mapaMental(el, { dados, editar: podeEditArea(areaAtual()), abas: abasArea(), chave: EU.id + ':' + area,
       salvar: mzGravar(area), confirmar: t => mzAguarda(() => confirmar(t)), virarCartao: t => mzAguarda(() => novaDemanda(t, null, null)) }) };
+    mzAjustar(); mzOlho.disconnect(); mzOlho.observe(el.closest('main') || document.body);
   };
 
   window.veEspiral = () => areaAtual()?.interno === 'gerencia_projetos' && podeVerEspacoInterno(areaAtual());   // ver REGRAS DE ACESSO
