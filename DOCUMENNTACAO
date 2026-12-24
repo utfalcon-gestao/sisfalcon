@@ -25,6 +25,8 @@ Guarde junto do `index.html` e anexe os dois ao pedir ajuda.
 A permissão é lida ao carregar a página: depois de mudar, a pessoa precisa recarregar.
 No banco há travas `RESTRICTIVE` de leitura: uma liberação nova só funciona se a trava também a aceitar.
 
+**Senhas e e-mails.** O envio por e-mail no cadastro de membro e na aprovação de uma solicitação de cadastro permanece ativo. A recuperação iniciada pela própria pessoa em "Esqueci minha senha" também permanece ativa e envia uma senha temporária ao e-mail cadastrado. O pacote administrativo "Nova senha" não envia e-mail: individual ou coletivo, redefine a senha, marca `deve_trocar_senha` e mostra nome + senha temporária somente na tela de quem executou a ação. Só Capitão, Vice-capitão e Desenvolvedor podem usar essa ação; a Edge Function valida o cargo no servidor. As credenciais não são gravadas no banco nem na planilha de histórico e são removidas da memória da tela ao sair de Pacotes ou encerrar a sessão. Compartilhar as senhas é responsabilidade da Capitania/Desenvolvedor; cada membro deve criar sua própria senha no próximo acesso. Avisos automáticos do Kanban e de justificativas continuam desativados.
+
 **Linha do tempo.** Em Quadro ▾. Mostra cartões com prazo, por mês, com o marcador "Hoje". É diferente do Cronograma (barras), que continua existindo.
 
 **Espiral de projeto.** Aba na Gerência de Projetos, para Capitania, Gerente de Projetos e Desenvolvedor.
@@ -97,6 +99,9 @@ Os registros antigos seguem guardados no banco; apagar só a pedido.
 - [ ] Resumo da revisão no Início com uma conta de membro, depois de rodar o `resumo_espiral.sql`.
 - [ ] `mapa_mental.sql`: liberar as demais áreas com as mesmas regras de acesso (ainda não conferido).
 - [ ] Permissões do Supabase conforme os níveis de acesso.
+- [ ] Pacote "Nova senha": testar Individual e Coletivo; conferir retorno de nome/senha, cópia, falhas parciais e limpeza ao sair da tela.
+- [ ] Edge Function `membros-admin`: confirmar que só Capitão, Vice-capitão e Desenvolvedor conseguem redefinir senhas; Gerente/Coordenador devem receber 403.
+- [ ] E-mails: validar em ambiente de teste que cadastro/aprovação e "Esqueci minha senha" continuam enviando; redefinição administrativa, Kanban e justificativas não enviam.
 - [ ] Funções do banco aceitam o Desenvolvedor.
 - [ ] Salvamento do Miro no Supabase real: link e texto na seta com a janela aberta por mais de 3 s; virar cartão em internet lenta.
 - [ ] Miro em celular de verdade: exportar imagem, selecionar vários, borracha e texto na seta.
