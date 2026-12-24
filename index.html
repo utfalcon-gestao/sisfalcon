@@ -1630,8 +1630,8 @@ function feriados(y) {
 }
 let ANIV = [], FER_VER = true, ANIV_VER = true, CRON_VER = true;
 const aniversarios = y => ANIV.map(p => ({ data: new Date(y, p.mes - 1, p.dia).toLocaleDateString('en-CA'), titulo: '🎂 ' + p.nome, escopo: 'Aniversário', cor: '#db2777' }));
-let MARCOS_CAL = [];
-const datasExtras = y => [y, y + 1].flatMap(a => [...(FER_VER ? feriados(a) : []), ...(ANIV_VER ? aniversarios(a) : []), ...(CRON_VER ? MARCOS_CAL.filter(x => x.data.startsWith(a + '-')) : [])]);
+let MARCOS_CAL = [], REV_CAL = [];   // REV_CAL: revisões da espiral
+const datasExtras = y => [y, y + 1].flatMap(a => [...(FER_VER ? feriados(a) : []), ...(ANIV_VER ? aniversarios(a) : []), ...(CRON_VER ? MARCOS_CAL.filter(x => x.data.startsWith(a + '-')) : []), ...REV_CAL.filter(x => x.data.startsWith(a + '-'))]);
 
 function desenharCal() {
   const y = CAL.getFullYear(), m = CAL.getMonth(), ini = new Date(y, m, 1).getDay(), dias = new Date(y, m + 1, 0).getDate();
@@ -8675,7 +8675,7 @@ body:has(.esp) .main{padding-bottom:16px!important}
       rascunho = { ...p, params: D.params, riscos: D.riscos, decisoes: D.decisoes, quadroTudo: D.quadroTudo, quadroExc: D.quadroExc }; desenhar();
     }));
     cx.append(barra, tcNo('<h3>Voltas e revisões</h3>'));
-    D.voltas.forEach((v, n) => { const d = tcNo(`<div class="esp-ed"><b>Volta ${n + 1}</b></div>`); d.append(campo(v, 'n', 'Nome da volta'), campo(v, 'r', 'Nome da revisão'), campo(v, 'data', 'Data da revisão', 'date'), campo(v, 'itens', 'Checklist da revisão, itens separados por ;')); cx.append(d); });
+    D.voltas.forEach((v, n) => { const d = tcNo(`<div class="esp-ed"><b>Volta ${n + 1}</b></div>`); const dr = tcNo('<label>Data da revisão</label>'); dr.append(campo(v, 'data', 'Data da revisão', 'date')); d.append(campo(v, 'n', 'Nome da volta'), campo(v, 'r', 'Nome da revisão'), dr, campo(v, 'itens', 'Checklist da revisão, itens separados por ;')); cx.append(d); });
     const vb = tcNo('<div class="esp-bar"></div>');
     if (D.voltas.length < 8) vb.append(botao('+ Volta', () => { D.voltas.push({ n: 'Nova volta', r: 'Revisão', data: '' }); desenhar(); }));
     if (D.voltas.length > 1) vb.append(botao('Remover última volta', () => { if (CARS.some(x => x.espiral_etapa != null && x.espiral_volta === D.voltas.length - 1)) return falha('Essa volta tem demandas.'); if ([...(D.riscos || []), ...(D.decisoes || [])].some(x => x.volta === D.voltas.length - 1)) return falha('Essa volta tem riscos ou decisões.'); D.voltas.pop(); desenhar(); }));
@@ -8772,6 +8772,18 @@ body:has(.esp) .main{padding-bottom:16px!important}
     });
     b.setAttribute('aria-label', 'Menu da espiral'); dir.append(b);
   }
+
+  // Início, para a equipe inteira: só a data da próxima revisão e o % da volta (ver resumo_espiral.sql)
+  const iniSemRevisao = telaIni;
+  telaIni = async function () {
+    const feito = iniSemRevisao();
+    sb.rpc('espiral_resumo').then(r => {
+      if (r.error) return console.error('Resumo da espiral:', r.error);
+      REV_CAL = (r.data || []).map(x => ({ data: x.data, titulo: x.revisao, escopo: `Projeto da aeronave · volta ${x.volta} · ${x.pct}% concluído`, cor: '#B85408' }));
+      if ($('cal') && !$('cal').querySelector('.sk')) desenharCal();
+    });
+    await feito;
+  };
 
   window.veEspiral = () => areaAtual()?.interno === 'gerencia_projetos' && podeVerEspacoInterno(areaAtual());   // ver REGRAS DE ACESSO
 
