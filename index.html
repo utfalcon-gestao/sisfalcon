@@ -8281,21 +8281,42 @@ body:has(#kb) #conteudo #kb{margin:8px 0 0!important;padding:4px 0 84px!importan
 })();
 </script>
 <style>
-/* ---------- Espiral de projeto ---------- */
+/* ---------- Espiral de projeto (mesmo desenho do quadro) ---------- */
 body:has(.esp) .main{padding-bottom:16px!important}
-.esp h3{margin:0 0 4px}.esp .meta{margin:4px 0}
-.esp button{width:auto;margin:0;min-height:34px;padding:5px 12px;background:#fff;color:#172033;border:1px solid #dde1e8;border-radius:8px;cursor:pointer;font-weight:600}
-.esp button[aria-pressed=true],.esp button.pri{background:#B85408;border-color:#B85408;color:#fff}
-.esp input,.esp textarea{width:100%;margin:0}
-.esp-bar{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px;align-items:center}
+.esp{margin-top:4px}.esp h3{margin:0 0 4px;font-size:1rem}.esp .meta{margin:4px 0}
+.esp input:not([type=checkbox]),.esp textarea,.esp select{width:100%;margin:0}
+.esp button.sm{margin:0;width:auto}
+.esp-aviso{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 10px}.esp-aviso .meta{margin:0}
 .esp-g{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:12px}
 .esp-c{background:#fff;border:1px solid #dde1e8;border-radius:12px;padding:14px;min-width:0}
-.esp-c svg{display:block;width:100%;height:100%;min-height:320px}
-.esp svg text{font-size:12px;fill:#172033;cursor:pointer}.esp svg g{cursor:pointer}
-.esp-it{display:flex;gap:6px;align-items:center;border-top:1px solid #eef0f4;padding:6px 0}.esp-it span{flex:1;overflow-wrap:anywhere}
-.esp-al{color:#b3261e;font-weight:700}.esp-c .spark{height:90px;min-height:0;background:#f7f8fa;border-radius:8px}
-.esp{margin-top:8px}.esp-it input[type=checkbox]{width:auto}
-.esp-ed{display:grid;gap:8px;border-top:1px solid #dde1e8;padding:10px 0}
+.esp-c>svg{display:block;width:100%;height:100%;min-height:320px}
+.esp-c>svg text{font-size:15px;fill:#172033}.esp-c>svg g,.esp-c>svg text{cursor:pointer}
+.esp-lado{background:#eceef2;border-color:transparent}
+.esp-abas{display:flex;gap:2px;overflow-x:auto;border-bottom:1px solid #dde1e8;margin:-6px 0 12px}
+.esp .esp-abas button{width:auto;margin:0;padding:8px 9px;min-height:36px;background:none;border:0;border-bottom:3px solid transparent;border-radius:0;color:#5f6878;font-weight:600;font-size:.85rem;white-space:nowrap}
+.esp .esp-abas button[aria-pressed=true]{color:#B85408;border-bottom-color:#B85408}
+.esp-bloco,.esp-ed{display:grid;gap:8px;background:#fff;border:1px solid #dde1e8;border-radius:8px;padding:10px 12px;margin:0 0 8px;box-shadow:0 1px 2px rgba(23,32,51,.08)}
+.esp-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.esp-ed label{margin:0;font-size:.78rem;color:#5f6878}
+.esp-chk{display:flex;gap:8px;align-items:center;margin:0;padding:3px 0}.esp-chk input{width:auto;margin:0}
+.esp-al{color:#b3261e;font-weight:700}.esp svg.spark{width:100%;height:90px;background:#f7f8fa;border-radius:8px}.esp svg.spark text{font-size:11px}
+.esp-n{display:inline-block;border-radius:10px;padding:1px 8px;font-size:.72rem;font-weight:700;background:#eceef2}
+.esp-n.Alta{background:#ffe4e1;color:#b3261e}.esp-n.Média{background:#fff1dc;color:#9a4d00}
+.esp .kc{margin:0 0 8px;text-align:left}
+.esp .kc>b{display:block;font-weight:500;overflow-wrap:anywhere}
+.esp .kc .kpe{position:static;border:0;padding:0;margin-top:8px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.esp .kc .kav{margin-left:auto;display:flex;gap:2px}
+.esp .kc .tlo{display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border:2px solid #8993a4;border-radius:50%;margin:0 7px 0 0;vertical-align:-2px;font-size:10px;color:#fff}
+.esp .kc .tlo.ok{background:#22a06b;border-color:#22a06b}
+.esp .kc{position:relative}.esp .kc .esp-x{position:absolute;top:4px;right:4px;width:24px;height:24px;min-height:0;padding:0;margin:0;border:1px solid #dde1e8;border-radius:6px;background:#fff;color:#5f6878;opacity:0}
+.esp .kc:hover .esp-x,.esp .kc .esp-x:focus{opacity:1}
+@media(hover:none){.esp .kc .esp-x{opacity:1}.esp .kc>b{padding-right:26px}}
+.esp .kb .kcol{flex:0 0 260px;max-height:var(--alt,70vh);overflow-y:auto}
+.esp .kb .kcol .kh{display:flex;align-items:center;gap:6px;margin-bottom:8px}
+.esp .kcol .kh button.kn{flex:1;text-align:left;background:none;border:0;padding:0;margin:0;min-height:0;width:auto;color:inherit;font-weight:700}
+.esp .kcol.sobre{outline:2px dashed #E8710A;outline-offset:-2px}
+#kxh .kxl2.esp-v button[aria-pressed=true]{background:#fff4e8;color:#B85408;font-weight:700}
+#kxh .kxl2.esp-v .esp-sep{width:1px;align-self:stretch;background:#dde1e8;margin:0 6px}
 @media(min-width:901px){.esp-g{height:var(--alt,70vh);grid-template-rows:minmax(0,1fr)}.esp-c{overflow:auto;min-height:0}}
 @media(max-width:900px){.esp-g{grid-template-columns:minmax(0,1fr)}}
 </style>
@@ -8314,11 +8335,11 @@ body:has(.esp) .main{padding-bottom:16px!important}
     voltas: [{ n: 'Conceitual', r: 'Revisão conceitual', data: '' }, { n: 'Preliminar', r: 'Revisão preliminar (PDR)', data: '' }, { n: 'Detalhado', r: 'Revisão crítica (CDR)', data: '' }],
     revisa: { '0-1': 1, '0-2': 1 }
   });
-  let C, COLS, CARS, sel = 0, volta = 0, editar = false, rascunho = null, texto = '', aba = 'etapa';
+  let C, COLS, CARS, sel = 0, volta = 0, editar = false, rascunho = null, texto = '', aba = 'etapa', modo = 'espiral', busca = '';
   const copia = o => JSON.parse(JSON.stringify(o));
   const dem = (e, v) => CARS.filter(x => x.espiral_etapa === e && (v == null || x.espiral_volta === v) && (!x.arquivado_em || x.status === 'concluida'));
   const prazo = d => { if (!d) return 'sem data'; const n = Math.round((new Date(d + 'T12:00') - new Date().setHours(12, 0, 0, 0)) / 864e5); return new Date(d + 'T12:00').toLocaleDateString('pt-BR') + (n < 0 ? ` (passou há ${-n} d)` : ` (faltam ${n} d)`); };
-  const botao = (t, f, on, cls) => { const b = tcBotao(t, f, cls || ''); if (on != null) b.setAttribute('aria-pressed', String(on)); return b; };
+  const botao = (t, f, on, cls) => { const b = tcBotao(t, f, 'sm ' + (cls === 'pri' || on ? '' : 'sec')); if (on != null) b.setAttribute('aria-pressed', String(on)); return b; };
   const falha = m => nota('gerr', /espiral/.test(m) ? 'Rode o espiral.sql novo no Supabase. Detalhe: ' + m : m);
 
   const salvar = async D => { const r = await sb.from('espiral_config').upsert({ area: ARA, dados: D }); if (r.error) return falha(msg(r.error)); await telaArea(); };
@@ -8326,62 +8347,169 @@ body:has(.esp) .main{padding-bottom:16px!important}
   const fora = (p, v) => { const n = num(p.vals[v]); return n != null && ((num(p.min) != null && n < num(p.min)) || (num(p.max) != null && n > num(p.max))); };
   const marcado = k => (C.rever || {})[k];
 
+  const cel = tcNo;
+  const bt = (t, f, cls) => tcBotao(t, f, 'sm ' + (cls ?? 'sec'));
+  const agora = () => new Date().toLocaleDateString('pt-BR');
+  const campoTexto = (o, k, rot, linhas, aoSalvar) => {
+    const d = cel(`<label>${rot}${linhas ? `<textarea rows="${linhas}" maxlength="2000"></textarea>` : '<input maxlength="600">'}</label>`), i = d.querySelector('textarea,input');
+    i.value = o[k] || ''; i.onchange = () => { o[k] = i.value.trim(); aoSalvar(); }; return d;
+  };
+
+  async function gravaCartao(id, dados) {
+    const r = await sb.from('kanban_cartoes').update(dados).eq('id', id).select('id');
+    if (r.error || !r.data.length) return falha(r.error ? msg(r.error) : 'Sem permissão para alterar este cartão.');
+    await telaArea();
+  }
+  async function novaDemanda(titulo, etapa, v) {
+    let col = COLS.find(c => c.tipo !== 'anotacoes');
+    if (!col) { const r = await sb.from('kanban_colunas').insert({ area: ARA, nome: 'Espiral', tipo: 'tarefas', pos: COLS.length + 1 }).select('*').single(); if (r.error) { falha(msg(r.error)); return false; } col = r.data; }
+    const r = await sb.from('kanban_cartoes').insert({ area: ARA, coluna_id: col.id, tipo: 'tarefas', titulo: titulo.slice(0, 120), pos: Math.max(0, ...CARS.filter(c => c.coluna_id === col.id).map(c => c.pos || 0)) + 1, espiral_etapa: etapa, espiral_volta: v });
+    if (r.error) { falha(msg(r.error)); return false; }
+    return true;
+  }
+
+  // Cartão com as mesmas classes do quadro; clicar abre a janela completa do cartão, aqui mesmo
+  function cartao(x) {
+    const ed = podeEditArea(areaAtual()), feito = x.status === 'concluida', st = statusKanban(x.status), r = nomeResp(x.responsavel);
+    const atrasado = x.prazo_em && kanbanPrazoVencido(x.prazo_em) && !['concluida', 'aguardando_aprovacao'].includes(x.status);
+    const pessoas = [x.responsavel, ...(x.participantes || [])].filter(Boolean);
+    const el = cel(`<div ${attrCor('kc', x.cor)} tabindex="0" data-id="${x.id}" data-t="${esc(sa(x.titulo))}">${htmlEtiquetas(x.id)}<b><span class="tlo ${feito ? 'ok' : ''}" ${ed && !feito ? 'role="button" tabindex="0" title="Concluir" aria-label="Concluir tarefa"' : ''}>${feito ? '✓' : ''}</span>${esc(x.titulo)}</b>
+      <div class="kpe"><span class="kst ${st[1]}">${kxRotulo(x)}</span>${htmlPrioridade(x.prioridade)}${x.descricao ? '<span title="Tem descrição">≡</span>' : ''}${x.prazo_em ? `<span class="meta ${atrasado ? 'kdeadline-late' : ''}">🕒 ${new Date(x.prazo_em).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}</span>` : ''}${pessoas.length ? `<span class="kav">${pessoas.map(p => `<span title="${esc(nomeResp(p) || r)}">${avatar(nomeResp(p) || '?', 22, FOTOS[p])}</span>`).join('')}</span>` : ''}</div></div>`);
+    const abrir = () => { if (!x.arquivado_em) abrirCartao(x.id); };
+    el.onclick = abrir; el.onkeydown = ev => { if (ev.key === 'Enter' && ev.target === el) abrir(); };
+    if (ed) {
+      const o = el.querySelector('.tlo');
+      if (!feito) o.onclick = async ev => { ev.stopPropagation(); const q = await sb.rpc('kanban_gerenciar_status', { p_cartao: x.id, p_status: 'concluida' }); if (q.error) return falha(msg(q.error)); await telaArea(); };
+      const t = cel('<button type="button" class="esp-x" title="Tirar da espiral" aria-label="Tirar da espiral">✕</button>');
+      t.onclick = async ev => { ev.stopPropagation(); if (await confirmar('Tirar da espiral? O cartão continua no quadro.')) await gravaCartao(x.id, { espiral_etapa: null, espiral_volta: null }); };
+      el.append(t);
+    }
+    return el;
+  }
+
+  // "+ Adicionar um cartão": cria um novo ou traz um que já existe no quadro
+  function adicionar(cx, etapa) {
+    if (!podeEditArea(areaAtual())) return;
+    const b = tcBotao('+ Adicionar um cartão', () => {
+      const f = cel('<div class="esp-bloco"><input maxlength="120" placeholder="Título do cartão (Enter)" aria-label="Título do cartão"></div>'), i = f.firstChild;
+      i.value = texto; i.oninput = () => { texto = i.value; };
+      i.onkeydown = async ev => {
+        if (ev.key === 'Escape') return desenhar();
+        const titulo = i.value.trim(); if (ev.key !== 'Enter' || !titulo || i.disabled) return;
+        i.disabled = true;
+        if (!await novaDemanda(titulo, etapa, volta)) { i.disabled = false; return; }
+        texto = ''; await telaArea();
+      };
+      const soltos = CARS.filter(x => x.espiral_etapa == null && !x.arquivado_em && x.tipo !== 'anotacoes');
+      if (soltos.length) {
+        const s = cel(`<select aria-label="Trazer cartão do quadro"><option value="">ou trazer um cartão do quadro…</option>${soltos.map(x => `<option value="${x.id}">${esc(x.titulo)}</option>`).join('')}</select>`);
+        s.onchange = () => { if (s.value) gravaCartao(s.value, { espiral_etapa: etapa, espiral_volta: volta }); };
+        f.append(s);
+      }
+      b.replaceWith(f); i.focus();
+    }, 'sm sec kadd');
+    cx.append(b);
+  }
+
   function parametros(cx) {
-    cx.append(tcNo(`<p class="meta">Valores da volta ${volta + 1}. Crie e limite parâmetros em Personalizar.</p>`));
+    cx.append(cel(`<p class="meta">Valores da volta ${volta + 1}. Crie e limite parâmetros em Personalizar.</p>`));
     C.params.forEach(p => {
-      const d = tcNo(`<div class="esp-ed"><b>${esc(p.n)} ${p.u ? '(' + esc(p.u) + ')' : ''}</b><input inputmode="decimal" placeholder="Valor" aria-label="${esc(p.n)}"></div>`), i = d.querySelector('input');
+      const ant = volta ? num(p.vals[volta - 1]) : null, atu = num(p.vals[volta]);
+      const delta = ant != null && atu != null ? ` <span class="meta">(${atu >= ant ? '+' : ''}${+(atu - ant).toFixed(3)} desde a volta ${volta})</span>` : '';
+      const d = cel(`<div class="esp-ed"><b>${esc(p.n)} ${p.u ? '(' + esc(p.u) + ')' : ''}${delta}</b><input inputmode="decimal" placeholder="Valor" aria-label="${esc(p.n)}"></div>`), i = d.querySelector('input');
       i.value = p.vals[volta] ?? ''; i.onchange = () => { p.vals[volta] = i.value.trim(); salvar(C); };
       const pts = C.voltas.map((_, j) => [j, num(p.vals[j])]).filter(x => x[1] != null), lim = [num(p.min), num(p.max)].filter(x => x != null);
-      if (fora(p, volta)) d.append(tcNo(`<span class="esp-al">Fora do limite (${p.min || '…'} a ${p.max || '…'})</span>`));
+      if (fora(p, volta)) d.append(cel(`<span class="esp-al">Fora do limite (${esc(p.min || '…')} a ${esc(p.max || '…')})</span>`));
       if (pts.length) {
         const todos = pts.map(x => x[1]).concat(lim), a = Math.min(...todos), z = Math.max(...todos), X = j => 20 + j * 260 / Math.max(1, C.voltas.length - 1), Y = n => z === a ? 45 : 75 - (n - a) * 58 / (z - a);
-        d.append(tcNo(`<svg class="spark" viewBox="0 0 300 90">${lim.map(n => `<line x1="10" x2="290" y1="${Y(n)}" y2="${Y(n)}" stroke="#b3261e" stroke-dasharray="4"/>`).join('')}<polyline fill="none" stroke="#B85408" stroke-width="2" points="${pts.map(x => X(x[0]) + ',' + Y(x[1])).join(' ')}"/>${pts.map(x => `<circle cx="${X(x[0])}" cy="${Y(x[1])}" r="3.5" fill="#B85408"/><text x="${X(x[0])}" y="${Y(x[1]) - 7}" text-anchor="middle">${x[1]}</text>`).join('')}</svg>`));
+        d.append(cel(`<svg class="spark" viewBox="0 0 300 90">${lim.map(n => `<line x1="10" x2="290" y1="${Y(n)}" y2="${Y(n)}" stroke="#b3261e" stroke-dasharray="4"/>`).join('')}<polyline fill="none" stroke="#B85408" stroke-width="2" points="${pts.map(x => X(x[0]) + ',' + Y(x[1])).join(' ')}"/>${pts.map(x => `<circle cx="${X(x[0])}" cy="${Y(x[1])}" r="3.5" fill="#B85408"/><text x="${X(x[0])}" y="${Y(x[1]) - 7}" text-anchor="middle">${x[1]}</text>`).join('')}</svg>`));
       }
       cx.append(d);
     });
-    if (!C.params.length) cx.append(tcNo('<p class="meta">Nenhum parâmetro ainda.</p>'));
+    if (!C.params.length) cx.append(cel('<p class="meta">Nenhum parâmetro ainda. Exemplos: peso vazio, carga paga, envergadura, margem estática.</p>'));
+  }
+
+  // Plano da volta: o que o modelo espiral pede antes de executar (objetivos, restrições, alternativas) e depois (próxima volta)
+  function plano(cx) {
+    const v = C.voltas[volta], d = cel('<div class="esp-ed"></div>');
+    d.append(campoTexto(v, 'obj', 'Objetivos desta volta', 3, () => salvar(C)), campoTexto(v, 'rest', 'Restrições (regulamento, peso, prazo, verba)', 3, () => salvar(C)),
+      campoTexto(v, 'alt', 'Alternativas a comparar (conceitos, materiais, protótipos, ensaios)', 3, () => salvar(C)), campoTexto(v, 'prox', 'Plano para a próxima volta', 3, () => salvar(C)));
+    cx.append(d);
+  }
+
+  const itensDe = v => (v.itens || '').split(';').map(s => s.trim()).filter(Boolean);
+  const nivel = x => { const g = { Baixa: 1, Média: 2, Alta: 3 }[x.g] || 1, n = (x.p || g) * (x.i || g); return { n, r: n >= 6 ? 'Alta' : n >= 3 ? 'Média' : 'Baixa' }; };
+  function pendencias() {
+    const v = C.voltas[volta], l = [], conta = (n, t) => { if (n) l.push(`${n} ${t}`); };
+    conta(itensDe(v).filter(t => !(v.ok || {})[t]).length, 'item(ns) do checklist sem marcar');
+    conta(C.etapas.flatMap(x => dem(x.id, volta)).filter(x => x.status !== 'concluida').length, 'demanda(s) em aberto');
+    conta(C.params.filter(p => fora(p, volta)).length, 'parâmetro(s) fora do limite');
+    conta(C.etapas.filter(x => marcado(x.id + '-' + volta)).length, 'etapa(s) marcada(s) para rever');
+    conta((C.riscos || []).filter(x => x.volta === volta && !x.ok && nivel(x).r === 'Alta').length, 'risco(s) alto(s) sem resolver');
+    return l;
   }
 
   function revisao(cx) {
-    const v = C.voltas[volta], itens = (v.itens || '').split(';').map(s => s.trim()).filter(Boolean); v.ok = v.ok || {};
-    cx.append(tcNo(`<div><h3>${esc(v.r)}</h3><p class="meta">${prazo(v.data)}${v.apr ? `<br><b>Aprovada</b> por ${esc(v.apr.por)} em ${esc(v.apr.em)}` : ''}</p></div>`));
-    itens.forEach(t => { const l = tcNo(`<label class="esp-it"><input type="checkbox"><span>${esc(t)}</span></label>`), c = l.firstChild; c.checked = !!v.ok[t]; c.disabled = !!v.apr; c.onchange = () => { v.ok[t] = c.checked; salvar(C); }; cx.append(l); });
-    if (!itens.length) cx.append(tcNo('<p class="meta">Sem checklist. Adicione itens em Personalizar.</p>'));
-    cx.append(botao(v.apr ? 'Reabrir revisão' : 'Aprovar revisão', async () => {
-      if (v.apr) delete v.apr;
-      else {
-        const pend = itens.filter(t => !v.ok[t]).length + C.etapas.flatMap(x => dem(x.id, volta)).filter(x => x.status !== 'concluida').length + C.params.filter(p => fora(p, volta)).length + C.etapas.filter(x => marcado(x.id + '-' + volta)).length + (C.riscos || []).filter(x => x.volta === volta && x.g === 'Alta' && !x.ok).length;
-        if (pend && !await confirmar(`Há ${pend} pendência(s) nesta volta. Aprovar mesmo assim?`)) return;
-        v.apr = { por: EU.nome, em: new Date().toLocaleDateString('pt-BR') };
-      }
-      await salvar(C);
-    }, null, 'pri'));
+    const v = C.voltas[volta], itens = itensDe(v); v.ok = v.ok || {};
+    const rotulo = a => a.tipo === 'ressalvas' ? 'Aprovada com ressalvas' : 'Aprovada';
+    cx.append(cel(`<div class="esp-bloco"><h3>${esc(v.r)}</h3><span class="meta">${prazo(v.data)}</span>${v.apr ? `<span><b>${rotulo(v.apr)}</b> por ${esc(v.apr.por)} em ${esc(v.apr.em)}${v.apr.obs ? `<br>Condições: ${esc(v.apr.obs)}` : ''}</span>` : ''}</div>`));
+    const lista = cel('<div class="esp-bloco"><b>Checklist</b></div>');
+    itens.forEach(t => { const l = cel(`<label class="esp-chk"><input type="checkbox"><span>${esc(t)}</span></label>`), c = l.firstChild; c.checked = !!v.ok[t]; c.disabled = !!v.apr; c.onchange = () => { v.ok[t] = c.checked; salvar(C); }; lista.append(l); });
+    if (!itens.length) lista.append(cel('<span class="meta">Sem checklist. Adicione itens em Personalizar.</span>'));
+    cx.append(lista);
+    if (v.apr) cx.append(bt('Reabrir revisão', () => { delete v.apr; salvar(C); }));
+    else {
+      const pend = pendencias();
+      cx.append(cel(`<div class="esp-bloco"><b>Antes de decidir</b>${pend.length ? pend.map(t => `<span class="esp-al">• ${t}</span>`).join('') : '<span>✓ Nenhuma pendência nesta volta.</span>'}</div>`));
+      const d = cel('<div class="esp-ed"><b>Decisão da revisão</b><textarea rows="2" maxlength="600" aria-label="Condições ou motivo" placeholder="Condições ou motivo (obrigatório para ressalvas e refazer)"></textarea><div class="esp-bar"></div></div>'), t = d.querySelector('textarea'), b = d.lastChild;
+      const decidir = async tipo => {
+        const obs = t.value.trim();
+        if (tipo !== 'aprovada' && !obs) return t.focus();
+        if (tipo === 'refazer') { (v.hist = v.hist || []).push({ por: EU.nome, em: agora(), obs }); v.ok = {}; return salvar(C); }
+        if (pend.length && !await confirmar(`Há pendências nesta volta (${pend.join('; ')}). Aprovar mesmo assim?`)) return;
+        v.apr = { por: EU.nome, em: agora(), tipo, obs }; salvar(C);
+      };
+      b.append(bt('Aprovar revisão', () => decidir('aprovada'), ''), bt('Aprovar com ressalvas', () => decidir('ressalvas')), bt('Refazer a volta', () => decidir('refazer')));
+      cx.append(d);
+    }
+    (v.hist || []).forEach(h => cx.append(cel(`<div class="esp-bloco"><b>Mandada refazer em ${esc(h.em)}</b><span class="meta">${esc(h.por)}: ${esc(h.obs)}</span></div>`)));
   }
 
-  // Riscos e decisões: opcionais. campos = [chave, rótulo, opções?]
-  function registro(cx, lista, campos, titulo, linha) {
-    C[lista] = C[lista] || [];
-    const itens = C[lista].filter(x => x.volta === volta);
-    if (!itens.length) cx.append(tcNo(`<p class="meta">Nada registrado na volta ${volta + 1}. Use se quiser.</p>`));
-    itens.forEach(x => {
-      const d = tcNo(`<div class="esp-ed">${linha(x)}</div>`), b = tcNo('<div class="esp-bar"></div>');
-      if (lista === 'riscos') b.append(botao(x.ok ? 'Reabrir' : 'Resolvido', () => { x.ok = !x.ok; salvar(C); }));
-      b.append(botao('Apagar', async () => { if (!await confirmar('Apagar este registro?')) return; C[lista].splice(C[lista].indexOf(x), 1); salvar(C); }));
-      d.append(b); cx.append(d);
+  function riscos(cx) {
+    C.riscos = C.riscos || [];
+    const l = C.riscos.filter(x => x.volta === volta).sort((a, b) => !!a.ok - !!b.ok || nivel(b).n - nivel(a).n);
+    if (!l.length) cx.append(cel(`<p class="meta">Nenhum risco na volta ${volta + 1}. No modelo espiral, o maior risco é o que se ataca primeiro.</p>`));
+    l.forEach(x => {
+      const g = nivel(x), d = cel(`<div class="esp-bloco"><span><span class="esp-n ${g.r}">${g.r} ${g.n}</span> ${x.ok ? '✓ ' : ''}<b>${esc(x.t)}</b></span><span class="meta">${esc([x.quem, x.acao].filter(Boolean).join(' · '))}</span><div class="esp-bar"></div></div>`), b = d.lastChild;
+      b.append(bt(x.ok ? 'Reabrir' : 'Resolvido', () => { x.ok = !x.ok; salvar(C); }));
+      if (!x.ok && !x.card && podeEditArea(areaAtual())) b.append(bt('Criar cartão para tratar', async () => { if (await novaDemanda('Risco: ' + x.t, C.etapas[sel].id, volta)) { x.card = 1; salvar(C); } }));
+      b.append(bt('Apagar', async () => { if (!await confirmar('Apagar este registro?')) return; C.riscos.splice(C.riscos.indexOf(x), 1); salvar(C); }));
+      cx.append(d);
     });
-    const f = tcNo(`<div class="esp-ed"><b>${titulo}</b></div>`);
-    const els = campos.map(([k, rot, op]) => { const i = tcNo(op ? `<select aria-label="${rot}">${op.map(o => `<option>${o}</option>`).join('')}</select>` : `<input maxlength="300" placeholder="${rot}" aria-label="${rot}">`); f.append(i); return [k, i]; });
-    f.append(botao('Registrar', () => {
-      const novo = { volta }; els.forEach(([k, i]) => { novo[k] = i.value.trim(); });
-      if (!novo.t) return els[0][1].focus();
-      C[lista].push(novo); salvar(C);
-    }, null, 'pri'));
+    const esc3 = r => `<select aria-label="${r}"><option value="1">${r}: baixa</option><option value="2" selected>${r}: média</option><option value="3">${r}: alta</option></select>`;
+    const f = cel(`<div class="esp-ed"><b>Novo risco</b><input maxlength="300" placeholder="O que pode dar errado" aria-label="O que pode dar errado">${esc3('Chance')}${esc3('Gravidade')}<input maxlength="300" placeholder="Quem cuida" aria-label="Quem cuida"><input maxlength="300" placeholder="O que fazer" aria-label="O que fazer"></div>`);
+    const [t, quem, acao] = f.querySelectorAll('input'), [p, i] = f.querySelectorAll('select');
+    f.append(bt('Registrar', () => {
+      if (!t.value.trim()) return t.focus();
+      const novo = { volta, t: t.value.trim(), p: +p.value, i: +i.value, quem: quem.value.trim(), acao: acao.value.trim() };
+      novo.g = nivel(novo).r; C.riscos.push(novo); salvar(C);
+    }, ''));
     cx.append(f);
   }
-  const riscos = cx => registro(cx, 'riscos', [['t', 'O que pode dar errado'], ['g', 'Gravidade', ['Baixa', 'Média', 'Alta']], ['quem', 'Quem cuida'], ['acao', 'O que fazer']], 'Novo risco',
-    x => `<span class="${x.g === 'Alta' && !x.ok ? 'esp-al' : ''}">${x.ok ? '✓ ' : ''}${esc(x.t)} · ${esc(x.g)}</span><small>${esc([x.quem, x.acao].filter(Boolean).join(' · '))}</small>`);
-  const decisoes = cx => registro(cx, 'decisoes', [['t', 'O que foi decidido'], ['alt', 'Alternativas descartadas'], ['pq', 'Por quê']], 'Nova decisão',
-    x => `<b>${esc(x.t)}</b>${x.alt ? `<small>Descartado: ${esc(x.alt)}</small>` : ''}${x.pq ? `<small>Motivo: ${esc(x.pq)}</small>` : ''}`);
+
+  function decisoes(cx) {
+    C.decisoes = C.decisoes || [];
+    const l = C.decisoes.filter(x => x.volta === volta);
+    if (!l.length) cx.append(cel(`<p class="meta">Nada registrado na volta ${volta + 1}. Anotar o porquê evita rediscutir no ano que vem.</p>`));
+    l.forEach(x => {
+      const d = cel(`<div class="esp-bloco"><b>${esc(x.t)}</b>${x.alt ? `<span class="meta">Descartado: ${esc(x.alt)}</span>` : ''}${x.pq ? `<span class="meta">Motivo: ${esc(x.pq)}</span>` : ''}<div class="esp-bar"></div></div>`);
+      d.lastChild.append(bt('Apagar', async () => { if (!await confirmar('Apagar este registro?')) return; C.decisoes.splice(C.decisoes.indexOf(x), 1); salvar(C); }));
+      cx.append(d);
+    });
+    const f = cel('<div class="esp-ed"><b>Nova decisão</b><input maxlength="300" placeholder="O que foi decidido" aria-label="O que foi decidido"><input maxlength="300" placeholder="Alternativas descartadas" aria-label="Alternativas descartadas"><input maxlength="300" placeholder="Por quê" aria-label="Por quê"></div>'), [t, alt, pq] = f.querySelectorAll('input');
+    f.append(bt('Registrar', () => { if (!t.value.trim()) return t.focus(); C.decisoes.push({ volta, t: t.value.trim(), alt: alt.value.trim(), pq: pq.value.trim() }); salvar(C); }, ''));
+    cx.append(f);
+  }
 
   // Uma linha contínua, de fora (volta 1) para o centro (solução)
   function desenho() {
@@ -8403,36 +8531,39 @@ body:has(.esp) .main{padding-bottom:16px!important}
 
   function painel(cx) {
     const e = C.etapas[sel], v = C.voltas[volta], lista = dem(e.id, volta), k = e.id + '-' + volta;
-    cx.append(tcNo(`<div><h3>${esc(e.n)}</h3><p class="meta">${esc(e.d)}</p><p class="meta"><b>Entra:</b> ${esc(e.e)}<br><b>Sai:</b> ${esc(e.s)}</p><h3>Volta ${volta + 1}: ${esc(v.n)} (${C.revisa[k] ? 'revisa' : 'executa'})</h3></div>`));
-    if (marcado(k)) cx.append(botao('⚠ Rever: algo mudou. Marcar como revisto', () => { delete C.rever[k]; salvar(C); }, null, 'esp-al'));
+    cx.append(cel(`<div class="esp-bloco"><h3>${esc(e.n)} <span class="ktype">${C.revisa[k] ? 'revisa' : 'executa'}</span></h3><span class="meta">${esc(e.d)}</span><span class="meta"><b>Entra:</b> ${esc(e.e)}<br><b>Sai:</b> ${esc(e.s)}</span></div>`));
+    const acoes = cel('<div class="esp-bar" style="margin:0 0 8px"></div>');
+    if (marcado(k)) acoes.append(bt('⚠ Algo mudou. Marcar como revisto', () => { delete C.rever[k]; salvar(C); }, 'sec esp-al'));
     const afeta = (e.afeta || []).filter(id => C.etapas.some(x => x.id === id));
-    if (afeta.length) cx.append(botao('Esta etapa mudou: avisar dependentes', () => { C.rever = C.rever || {}; afeta.forEach(id => { C.rever[id + '-' + volta] = 1; }); salvar(C); }));
-    lista.forEach(x => {
-      const feito = x.status === 'concluida', li = tcNo(`<div class="esp-it"><span>${feito ? '✓ ' : ''}${esc(x.titulo)}</span></div>`);
-      if (!feito) li.append(botao('Concluir', async () => { const r = await sb.rpc('kanban_gerenciar_status', { p_cartao: x.id, p_status: 'concluida' }); if (r.error) return falha(msg(r.error)); await telaArea(); }));
-      if (!x.arquivado_em) li.append(botao('Abrir', async () => { AVISTA = 'quadro'; await telaArea(); if (QCAR.some(c => c.id === x.id)) abrirCartao(x.id); }));
-      li.append(botao('Tirar', async () => { if (!await confirmar('Tirar da espiral? O cartão continua no quadro.')) return; const r = await sb.from('kanban_cartoes').update({ espiral_etapa: null, espiral_volta: null }).eq('id', x.id); if (r.error) return falha(msg(r.error)); await telaArea(); }));
-      cx.append(li);
+    if (afeta.length) acoes.append(bt('Esta etapa mudou: avisar dependentes', () => { C.rever = C.rever || {}; afeta.forEach(id => { C.rever[id + '-' + volta] = 1; }); salvar(C); }));
+    cx.append(acoes);
+    lista.forEach(x => cx.append(cartao(x)));
+    if (!lista.length) cx.append(cel(`<p class="meta">Nenhum cartão nesta etapa na volta ${volta + 1}.</p>`));
+    adicionar(cx, e.id);
+  }
+
+  // Visão em colunas: uma coluna por etapa, arrastando como no quadro
+  function colunas(box) {
+    const kb = cel('<div class="kb"></div>'), ed = podeEditArea(areaAtual());
+    let arr = null;
+    C.etapas.forEach((e, n) => {
+      const k = e.id + '-' + volta, l = dem(e.id, volta);
+      const col = cel(`<div class="kcol"><div class="kh"><button type="button" class="kn" title="Ver detalhes da etapa">${esc(e.n)}</button>${marcado(k) ? '<span class="esp-al" title="Algo mudou: rever">⚠</span>' : ''}<span class="ktype">${C.revisa[k] ? 'revisa' : 'executa'}</span><span class="meta">${l.length}</span></div></div>`);
+      col.querySelector('.kn').onclick = () => { sel = n; modo = 'espiral'; aba = 'etapa'; desenhar(); };
+      l.forEach(x => { const c = cartao(x); if (ed) { c.draggable = true; c.ondragstart = ev => { arr = x.id; ev.dataTransfer.setData('text/plain', x.id); }; } col.append(c); });
+      adicionar(col, e.id);
+      col.ondragover = ev => { if (arr) { ev.preventDefault(); col.classList.add('sobre'); } };
+      col.ondragleave = () => col.classList.remove('sobre');
+      col.ondrop = ev => { ev.preventDefault(); col.classList.remove('sobre'); const id = arr; arr = null; if (id && !l.some(x => x.id === id)) gravaCartao(id, { espiral_etapa: e.id }); };
+      kb.append(col);
     });
-    if (!lista.length) cx.append(tcNo('<p class="meta">Nenhuma demanda nesta etapa e volta.</p>'));
-    const f = tcNo('<div class="esp-bar"><input maxlength="120" placeholder="Nova demanda (Enter)" aria-label="Nova demanda"></div>'), i = f.firstChild;
-    i.value = texto; i.oninput = () => { texto = i.value; };
-    i.onkeydown = async ev => {
-      const titulo = i.value.trim(); if (ev.key !== 'Enter' || !titulo || i.disabled) return;
-      i.disabled = true;
-      let col = COLS.find(c => c.tipo !== 'anotacoes');
-      if (!col) { const r = await sb.from('kanban_colunas').insert({ area: ARA, nome: 'Espiral', tipo: 'tarefas', pos: COLS.length + 1 }).select('*').single(); if (r.error) { i.disabled = false; return falha(msg(r.error)); } col = r.data; }
-      const r = await sb.from('kanban_cartoes').insert({ area: ARA, coluna_id: col.id, tipo: 'tarefas', titulo, pos: Math.max(0, ...CARS.filter(c => c.coluna_id === col.id).map(c => c.pos || 0)) + 1, espiral_etapa: e.id, espiral_volta: volta });
-      if (r.error) { i.disabled = false; return falha(msg(r.error)); }
-      texto = ''; await telaArea();
-    };
-    cx.append(f);
+    box.append(kb);
   }
 
   function editor(cx) {
     const D = rascunho;
-    const campo = (o, k, rot, tipo) => { const i = tcNo(`<input type="${tipo || 'text'}" maxlength="600" aria-label="${rot}" placeholder="${rot}">`); i.value = o[k]; i.oninput = () => { o[k] = i.value; }; return i; };
-    const barra = tcNo('<div class="esp-bar"></div>');
+    const campo = (o, k, rot, tipo) => { const i = tcNo(`<input type="${tipo || 'text'}" maxlength="600" aria-label="${rot}" placeholder="${rot}">`); i.value = o[k] || ''; i.oninput = () => { o[k] = i.value; }; return i; };
+    const barra = tcNo('<div class="esp-bar" style="margin-bottom:8px"></div>');
     barra.append(botao('Salvar para todos', async () => {
       const r = await sb.from('espiral_config').upsert({ area: ARA, dados: D });
       if (r.error) return falha(msg(r.error));
@@ -8458,36 +8589,72 @@ body:has(.esp) .main{padding-bottom:16px!important}
       D.etapas.forEach(o => { if (o === e) return; const on = (e.afeta || []).includes(o.id); dp.append(botao(esc(o.n), () => { e.afeta = on ? e.afeta.filter(i => i !== o.id) : [...(e.afeta || []), o.id]; desenhar(); }, on)); });
       d.append(rv, dp, b); cx.append(d);
     });
-    if (D.etapas.length < 20) cx.append(tcNo('<h3>Parâmetros do projeto</h3>'));
+    if (D.etapas.length < 20) cx.append(botao('+ Etapa', () => { const id = Math.max(...D.etapas.map(e => e.id), ...CARS.map(x => x.espiral_etapa ?? 0)) + 1; D.etapas.push(P(id, 'Nova etapa', '', '', '')); desenhar(); }));
+    cx.append(tcNo('<h3>Parâmetros do projeto</h3>'));
     D.params.forEach((p, n) => { const d = tcNo('<div class="esp-ed"></div>'); d.append(campo(p, 'n', 'Nome'), campo(p, 'u', 'Unidade'), campo(p, 'min', 'Limite mínimo (opcional)'), campo(p, 'max', 'Limite máximo (opcional)'), botao('Remover parâmetro', () => { D.params.splice(n, 1); desenhar(); })); cx.append(d); });
     cx.append(botao('+ Parâmetro', () => { D.params.push({ n: 'Novo parâmetro', u: '', min: '', max: '', vals: {} }); desenhar(); }));
-    cx.append(botao('+ Etapa', () => { const id = Math.max(...D.etapas.map(e => e.id), ...CARS.map(x => x.espiral_etapa ?? 0)) + 1; D.etapas.push(P(id, 'Nova etapa', '', '', '')); desenhar(); }));
   }
 
   window.veEspiral = () => areaAtual()?.interno === 'gerencia_projetos' && podeVerEspacoInterno(areaAtual());   // ver REGRAS DE ACESSO
 
   function desenhar() {
-    const ct = $('ct'), rolagem = ct.querySelector('.esp-lado')?.scrollTop || 0;
-    ct.innerHTML = '<div id="kxh"><div class="kxl1">' + abasArea() + '</div><div class="kxl2 esp-v"></div></div>';
+    const ct = $('ct'), rolagem = ct.querySelector('.esp-lado')?.scrollTop || 0, rolaX = ct.querySelector('.esp .kb')?.scrollLeft || 0;
+    ct.innerHTML = '<div id="kxh"><div class="kxl1">' + abasArea() + '<div class="kxdir"></div></div><div class="kxl2 esp-v"></div></div>';
     const M = editar ? rascunho : C, atual = C; C = M;
     sel = Math.min(sel, C.etapas.length - 1); volta = Math.min(volta, C.voltas.length - 1);
-    const todas = C.etapas.flatMap(e => dem(e.id)).filter(x => x.espiral_volta === volta), ok = todas.filter(x => x.status === 'concluida').length, v = C.voltas[volta];
-    const box = tcNo(`<div class="esp"><p class="meta"><b>${esc(v.r)}:</b> ${prazo(v.data)} · ${ok} de ${todas.length} demandas da volta concluídas${C.params.some(p => fora(p, volta)) ? ' · <span class="esp-al">parâmetro fora do limite</span>' : ''}</p><div class="esp-g"><div class="esp-c">${desenho()}</div><div class="esp-c esp-lado"></div></div></div>`);
-    C.voltas.forEach((x, j) => ct.querySelector('.esp-v').append(botao(`${x.apr ? '✓ ' : ''}Volta ${j + 1}: ${esc(x.n)}`, () => { volta = j; desenhar(); }, volta === j)));
-    if (!editar) { const dir = tcNo('<div class="kxdir"></div>'); dir.append(botao('✎ Personalizar', () => { editar = true; rascunho = copia(C); desenhar(); })); ct.querySelector('.esp-v').append(dir); }
-    box.querySelector('svg').onclick = ev => { const n = ev.target.closest('[data-e]'); if (!n) return; sel = +n.dataset.e; if (n.dataset.v) volta = +n.dataset.v; desenhar(); };
-    ct.append(box);
-    const lado = box.querySelector('.esp-lado'); if (!editar) { const t = tcNo('<div class="esp-bar"></div>'); [['etapa', 'Etapa'], ['par', 'Parâmetros'], ['rev', 'Revisão'], ['risco', 'Riscos'], ['dec', 'Decisões']].forEach(([id, n]) => t.append(botao(n, () => { aba = id; desenhar(); }, aba === id))); lado.append(t); }
-    (editar ? editor : aba === 'par' ? parametros : aba === 'rev' ? revisao : aba === 'risco' ? riscos : aba === 'dec' ? decisoes : painel)(lado); lado.scrollTop = rolagem;
-    const g = box.querySelector('.esp-g'); g.style.setProperty('--alt', Math.max(420, innerHeight - g.getBoundingClientRect().top - scrollY - 18) + 'px');
+    const todas = C.etapas.flatMap(e => dem(e.id, volta)), ok = todas.filter(x => x.status === 'concluida').length, v = C.voltas[volta], pc = todas.length ? Math.round(ok * 100 / todas.length) : 0;
+    const dir = ct.querySelector('.kxdir'), l2 = ct.querySelector('.esp-v');
+    dir.append(cel(`<div class="kprogq"><span>Progresso da volta</span><span class="kprog"><i style="width:${pc}%"></i></span><b>${pc}%</b><span class="meta">${ok} de ${todas.length} concluídas</span></div>`));
+    if (!editar) dir.append(tcBotao('✎ Personalizar', () => { editar = true; rascunho = copia(C); desenhar(); }, 'comp'));
+    C.voltas.forEach((x, j) => l2.append(botao(`${x.apr ? '✓ ' : ''}Volta ${j + 1}: ${esc(x.n)}`, () => { volta = j; desenhar(); }, volta === j)));
+    const box = cel('<div class="esp"></div>');
+    const aviso = cel(`<div class="esp-aviso"><p class="meta"><b>${esc(v.r)}:</b> ${prazo(v.data)}${C.params.some(p => fora(p, volta)) ? ' · <span class="esp-al">parâmetro fora do limite</span>' : ''}</p></div>`);
+    const atrasadas = volta ? C.etapas.flatMap(e => dem(e.id, volta - 1)).filter(x => x.status !== 'concluida') : [];
+    if (!editar && atrasadas.length && podeEditArea(areaAtual())) aviso.append(bt(`Trazer ${atrasadas.length} pendente(s) da volta ${volta}`, async () => {
+      if (!await confirmar(`Mover ${atrasadas.length} cartão(ões) em aberto para a volta ${volta + 1}?`)) return;
+      const r = await sb.from('kanban_cartoes').update({ espiral_volta: volta }).in('id', atrasadas.map(x => x.id)); if (r.error) return falha(msg(r.error)); await telaArea();
+    }));
+    box.append(aviso); ct.append(box);
+    if (!editar) {
+      l2.append(cel('<span class="esp-sep"></span>'), botao('Espiral', () => { modo = 'espiral'; desenhar(); }, modo === 'espiral'), botao('Etapas em colunas', () => { modo = 'colunas'; desenhar(); }, modo === 'colunas'));
+      const fim = cel('<div class="fim"><input type="search" placeholder="Buscar cartões" aria-label="Buscar cartões"></div>'), s = fim.firstChild;
+      s.value = busca; s.oninput = () => { busca = s.value; filtrar(); }; l2.append(fim);
+    }
+    if (modo === 'colunas' && !editar) colunas(box);
+    else {
+      const g = cel(`<div class="esp-g"><div class="esp-c">${desenho()}</div><div class="esp-c esp-lado"></div></div>`);
+      g.querySelector('svg').onclick = ev => { const n = ev.target.closest('[data-e]'); if (!n) return; sel = +n.dataset.e; if (n.dataset.v) volta = +n.dataset.v; if (!editar) aba = 'etapa'; desenhar(); };
+      box.append(g);
+      const lado = g.querySelector('.esp-lado');
+      if (!editar) {
+        const t = cel('<div class="esp-abas"></div>'), nr = (C.riscos || []).filter(x => x.volta === volta && !x.ok).length;
+        [['etapa', 'Etapa'], ['plano', 'Plano'], ['par', 'Parâmetros'], ['risco', 'Riscos' + (nr ? ` (${nr})` : '')], ['dec', 'Decisões'], ['rev', 'Revisão']].forEach(([id, n]) => { const b = tcBotao(n, () => { aba = id; desenhar(); }); b.setAttribute('aria-pressed', String(aba === id)); t.append(b); });
+        lado.append(t);
+      }
+      (editar ? editor : { plano, par: parametros, rev: revisao, risco: riscos, dec: decisoes }[aba] || painel)(lado); lado.scrollTop = rolagem;
+    }
+    box.append(cel('<div id="kform" class="jan"></div>'));
+    const area = box.querySelector('.esp-g') || box.querySelector('.kb');
+    area.style.setProperty('--alt', Math.max(420, innerHeight - area.getBoundingClientRect().top - scrollY - 18) + 'px');
+    area.scrollLeft = rolaX;
+    filtrar();
     C = atual;
   }
+  const filtrar = () => document.querySelectorAll('.esp .kc').forEach(el => { el.hidden = !!busca && !el.dataset.t.includes(sa(busca)); });
   window.telaEspiral = async () => {
-    const chave = ABA, area = ARA;
-    const [c, k, f] = await Promise.all([sb.from('kanban_colunas').select('*').eq('area', area).order('pos'), sb.from('kanban_cartoes').select('*').eq('area', area), sb.from('espiral_config').select('dados').eq('area', area)]);
+    const chave = ABA, area = ARA, a = areaAtual();
+    const [c, k, f, d, e] = await Promise.all([sb.from('kanban_colunas').select('*').eq('area', area).order('pos'), sb.from('kanban_cartoes').select('*').eq('area', area).order('pos'), sb.from('espiral_config').select('dados').eq('area', area),
+      sb.rpc('diretorio'), sb.from('kanban_etiquetas').select('id,nome,cor').eq('area', area).order('nome')]);
     if (ABA !== chave || AVISTA !== 'esp') return;
     if (c.error || k.error) return falha('Não consegui carregar a espiral.');
     COLS = c.data || []; CARS = k.data || []; C = (f.data || [])[0]?.dados || padrao();
+    const ids = CARS.map(x => x.id), blocos = [];
+    for (let n = 0; n < ids.length; n += 80) blocos.push(sb.from('kanban_cartao_etiquetas').select('cartao_id,etiqueta_id').in('cartao_id', ids.slice(n, n + 80)));
+    const ce = (await Promise.all(blocos)).flatMap(r => r.data || []);
+    QCOL = COLS; QCAR = CARS; QETQ = e.data || []; QCAR_ETQ = ce;
+    QMEM = semContaDesenvolvedor(d.data || []).filter(m => kanbanResponsavelElegivel(m, a)).sort((x, y) => x.nome.localeCompare(y.nome, 'pt-BR'));
+    await chkCarregar();
+    if (ABA !== chave || AVISTA !== 'esp') return;
     C.params = C.params || [];
     if (f.error) falha(msg(f.error));
     if (editar && !rascunho) editar = false;
