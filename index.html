@@ -10138,38 +10138,111 @@ desenharQuadro = function () {
 };
 </script>
 <style>
-.kdelcol{flex:0 0 290px;position:sticky;left:0;z-index:3;background:#dde1e8;border:1px solid #c5ccd8;border-radius:8px;padding:10px}
-.kdelcol .kc{margin-top:8px;padding:12px}
-.kdelcol .kdel-de{margin:4px 0 8px;font-size:.8rem;color:#4b5563}
+/* Sem rolagem dentro do quadro: as colunas crescem e a página é que rola */
+#kb,#kbm{height:auto!important}
+:is(#kb,#kbm) :is(.kcol,.kl,.kbox,.kcomp,.kadd-area),.esp .kb .kcol{max-height:none!important;overflow-y:visible!important}
+.kdelcol{flex:0 0 272px;align-self:flex-start;position:sticky;left:0;z-index:3;background:#dde1e8;border-radius:8px;padding:10px}
+.kdelcol>b{display:block;padding:2px 2px 4px}
+#kb .kdelcol .kc{margin-top:8px}
+#kb .kc .kdel-de{margin-top:4px;font-size:.76rem;line-height:1.45;color:#5f6878}
+#kb .kc .dlo{display:inline-block;width:0;height:14px;overflow:hidden;vertical-align:-2px;border:0 solid currentColor;border-radius:50%;transition:width .12s,margin .12s,background .2s;cursor:pointer}
+#kb .kc:hover .dlo,#kb .kc:focus-within .dlo{width:14px;margin-right:7px;border-width:1.5px}
+#kb .kc .dlo:hover,#kb .kc .dlo.ok{background:#4bce97}
+#kb .kc .dll{position:absolute;top:4px;right:4px;width:30px;height:30px;min-height:0;padding:0;border:0;border-radius:50%;background:#f4f5f7;color:#3b4559;display:none;align-items:center;justify-content:center}
+#kb .kc:hover .dll,#kb .kc:focus-within .dll{display:flex}
+@media (hover:none){#kb .kc .dlo{width:18px;height:18px;margin-right:8px;border-width:1.5px}#kb .kc .dll{display:flex}}
+#conteudo .kdel-botao{flex:none;margin:0 8px 0 0;background:#fff;color:#172033;border:1px solid #dde1e8;font-weight:600;white-space:nowrap}
+#conteudo .kdel-botao[aria-pressed=true]{background:#fff4e8;color:#b45309;border-color:#E8710A}
 @media (max-width:600px){.kdelcol{position:static}}
 </style>
 <script>
 /* ---------- Coluna "Delegadas": em cada quadro, o que a equipe dele recebeu em outros quadros ---------- */
-let DELEG = { area: '', lista: [] }, DELEG_ABRIR = null;
+let DELEG = { area: '', lista: [] };
 function desenharDelegadas() {
   const kb = $('kb');
   document.querySelectorAll('.kdel-item').forEach(n => n.remove());
   if (!kb || ARA !== DELEG.area) return;
   const oculta = !!lerLocal('delegocultas').v;
-  const opcao = tcNo(`<label class="chk kdel-item" style="margin:0 0 8px"><input type="checkbox" ${oculta ? '' : 'checked'}>Mostrar tarefas delegadas (${DELEG.lista.length})</label>`);
-  opcao.querySelector('input').onchange = e => { gravarLocal('delegocultas', { v: !e.target.checked }); desenharDelegadas(); };
-  kb.before(opcao);
+  const botao = tcNo(`<button type="button" class="sm kdel-botao kdel-item" aria-pressed="${!oculta}" title="${oculta ? 'Mostrar' : 'Ocultar'} tarefas delegadas">Delegadas (${DELEG.lista.length})</button>`);
+  botao.onclick = () => { gravarLocal('delegocultas', { v: !oculta }); desenharDelegadas(); };
+  const busca = document.querySelector('#ct input[aria-label="Buscar cartões"]');
+  if (busca) busca.before(botao); else kb.before(botao);
   if (oculta) return;
   const cartao = x => {
     const autor = QDIR.find(m => m.id === (x.delegado_por || x.criado_por));
-    return `<div class="kc" tabindex="0" data-deleg="${x.id}" data-area="${esc(encodeURIComponent(x.area))}"><b>${esc(x.titulo)}</b>
-      <div class="kdel-de">${autor ? esc(autor.nome) + ' · ' + esc(nomeCargo(autor)) : 'Quem delegou não foi registrado'}<br>Para: ${esc([x.responsavel, ...(x.participantes || [])].filter(Boolean).map(nomeDir).join(', '))}<br>Origem: ${esc(nomeOrigemKanban(x.area))}</div>
-      <div class="kf"><span class="kst ${(STATUS_KANBAN[x.status || 'pendente'] || [])[1]}">${(STATUS_KANBAN[x.status || 'pendente'] || [''])[0]}</span>${x.prazo_em ? `<span class="meta">Prazo ${esc(kanbanPrazoBr(x.prazo_em))}</span>` : ''}</div></div>`;
+    const gente = [x.responsavel, ...(x.participantes || [])].filter(Boolean);
+    const aberta = ['pendente', 'em_andamento'].includes(x.status || 'pendente');
+    const st = { em_andamento: 'Em andamento', aguardando_aprovacao: 'Aguardando aprovação' }[x.status];
+    return `<div ${attrCor('kc', x.cor)} tabindex="0" draggable="false" data-deleg="${x.id}" data-area="${esc(encodeURIComponent(x.area))}">
+      <b>${aberta && souResp(x) ? '<i class="dlo" role="button" tabindex="0" title="Concluir" aria-label="Concluir"></i>' : ''}${esc(x.titulo)}</b>
+      <button type="button" class="dll" title="Abrir cartão" aria-label="Abrir cartão">${icS('edit')}</button>
+      <div class="kdel-de">${autor ? esc(autor.nome) + ' · ' + esc(nomeCargo(autor)) : 'Quem delegou não foi registrado'}<br>Para: ${esc(gente.map(nomeDir).join(', '))}<br>Origem: ${esc(nomeOrigemKanban(x.area))}</div>
+      <div class="kenx kpe">${st ? `<span class="kst ${x.status}">${st}</span>` : ''}${['alta', 'urgente'].includes(x.prioridade) ? htmlPrioridade(x.prioridade) : ''}${x.prazo_em ? `<span class="${aberta && kanbanPrazoVencido(x.prazo_em) ? 'kdeadline-late' : ''}">🕒 ${esc(kanbanPrazoBr(x.prazo_em).slice(0, 5))}</span>` : ''}
+        <span class="kav">${gente.map(id => `<span title="${esc(nomeDir(id))}">${avatar(nomeDir(id), 22, FOTOS[id])}</span>`).join('')}</span></div></div>`;
   };
   const col = tcNo(`<div class="kdelcol kdel-item"><b>Delegadas</b>${DELEG.lista.map(cartao).join('') || '<p class="meta">Nada delegado a este quadro.</p>'}</div>`);
   col.querySelectorAll('[data-deleg]').forEach(el => {
-    el.onclick = () => { DELEG_ABRIR = [el.dataset.deleg, el.dataset.area]; irPara('tar'); };
-    el.onkeydown = e => { if (e.key === 'Enter') el.click(); };
+    const abrir = () => abrirDelegada(el.dataset.deleg, decodeURIComponent(el.dataset.area));
+    const concluir = async e => {
+      e.stopPropagation(); e.preventDefault();
+      e.target.classList.add('ok');
+      await kanbanAcaoMinhaTarefa(el.dataset.deleg, 'concluir');
+      e.target.classList.remove('ok');   // se a pessoa cancelar, a bolinha volta ao normal
+    };
+    el.onclick = abrir;
+    el.onkeydown = e => { if (e.key === 'Enter' && e.target === el) abrir(); };
+    const bola = el.querySelector('.dlo');
+    if (bola) { bola.onclick = concluir; bola.onkeydown = e => { if (['Enter', ' '].includes(e.key)) concluir(e); }; }
   });
   kb.prepend(col);
 }
+/* A janela abre no próprio quadro: enquanto está aberta, os dados em uso são os do quadro de origem. */
+let DELEG_CTX = null;
+async function carregarOrigem() {
+  const area = ARA, a = areaAtual() || { area };
+  const [c, k, d, e, ce] = await Promise.all([
+    sb.from('kanban_colunas').select('*').eq('area', area).order('pos'),
+    sb.from('kanban_cartoes').select('*').eq('area', area).order('pos'),
+    sb.rpc('diretorio'),
+    sb.from('kanban_etiquetas').select('id,nome,cor').eq('area', area).order('nome'),
+    sb.from('kanban_cartao_etiquetas').select('cartao_id,etiqueta_id')]);
+  const erro = c.error || k.error || d.error || e.error || ce.error;
+  if (erro) { nota('gerr', msg(erro)); return false; }
+  QCOL = c.data || []; QCAR = k.data || [];
+  if (ehConv(a)) QCAR = QCAR.filter(x => MEUS.has(x.id) || souResp(x));
+  QDIR = semContaDesenvolvedor(d.data || []);
+  QMEM = QDIR.filter(m => kanbanResponsavelElegivel(m, a)).sort((x, y) => x.nome.localeCompare(y.nome, 'pt-BR'));
+  QETQ = e.data || [];
+  QCAR_ETQ = (ce.data || []).filter(x => QCAR.some(y => y.id === x.cartao_id));
+  await chkCarregar();
+  return true;
+}
+async function abrirDelegada(id, area) {
+  if (DELEG_CTX || !$('kform')) return;
+  DELEG_CTX = { casa: ARA, aba: ABA, aberta: false };
+  ARA = area; QF = null;
+  const ok = await carregarOrigem();
+  if (!DELEG_CTX || ABA !== DELEG_CTX.aba) return void (DELEG_CTX = null);
+  if (ok && QCAR.some(x => x.id === id)) { abrirCartao(id); DELEG_CTX.aberta = true; return; }
+  ARA = DELEG_CTX.casa; DELEG_CTX = null;
+  if (ok) nota('gerr', 'Não consegui abrir este cartão. Confira a permissão no quadro de origem.');
+  await telaArea();
+}
+new MutationObserver(() => {
+  if (!DELEG_CTX) return;
+  if (ABA !== DELEG_CTX.aba) return void (DELEG_CTX = null);
+  if (DELEG_CTX.aberta && !$('kform')?.firstElementChild) { ARA = DELEG_CTX.casa; DELEG_CTX = null; QF = null; telaArea(); }
+}).observe(document.body, { childList: true, subtree: true });
+const delegArea = telaArea;
+telaArea = async function (...args) {
+  if (DELEG_CTX && ABA === DELEG_CTX.aba) {
+    if ($('kform')?.firstElementChild) return void await carregarOrigem();   // atualiza a janela sem trocar de tela
+    ARA = DELEG_CTX.casa; DELEG_CTX = null;
+  }
+  return delegArea(...args);
+};
 const delegDesenhar = desenharQuadro;
-desenharQuadro = function () { delegDesenhar(); desenharDelegadas(); };
+desenharQuadro = function () { if (DELEG_CTX) return; delegDesenhar(); desenharDelegadas(); };
 const delegQuadro = telaQuadro;
 telaQuadro = async function (chave, a) {
   if (DELEG.area !== a.area) DELEG = { area: '', lista: [] };
@@ -10188,12 +10261,6 @@ telaQuadro = async function (chave, a) {
   if (r.error) return console.warn('Delegadas indisponíveis:', r.error.message);
   DELEG = { area: a.area, lista: (r.data || []).filter(x => !x.delegado_por || x.delegado_por !== x.responsavel) };
   desenharDelegadas();   // só acrescenta a coluna, sem redesenhar o quadro
-};
-const delegMinhas = telaMinhas;
-telaMinhas = async function (...args) {
-  await delegMinhas(...args);
-  const p = DELEG_ABRIR; DELEG_ABRIR = null;
-  if (p && ABA === 'tar') await abrirMinha(...p);
 };
 </script>
 </body>
