@@ -35,6 +35,10 @@ No banco há travas `RESTRICTIVE` de leitura: uma liberação nova só funciona 
 
 **Listas de membros do cartão.** "Desta área" mostra só quem é do quadro (na Capitania: Capitão e Vice; na gerência: o gerente; nos demais: membros da área). Todos os outros ficam em "Outra área"/"Outras áreas".
 
+**Cartão delegado.** Mesmo visual do cartão do quadro, com as linhas extras; não se arrasta. Abre no próprio quadro, com as permissões do quadro de origem. O botão "Delegadas" fica ao lado da busca.
+
+**Sem rolagem dentro do quadro (pedido em 26/12/2026).** Colunas crescem e a página rola; para os lados o quadro continua rolando. Não voltar a limitar a altura.
+
 **Cartão concluído.** Fica na própria coluna, com ✓ verde. Não existe mais a tela "Concluídos": só sai do quadro quem for arquivado (concluído também pode ser arquivado).
 
 **Reabrir pedido de conclusão.** Cartão em "Aguardando aprovação" tem "Reabrir tarefa" (volta para "Em andamento", sem motivo) para responsável, participantes e quem gerencia o status do quadro. Responsável e participantes dependem do `reabrir_envio.sql`.
