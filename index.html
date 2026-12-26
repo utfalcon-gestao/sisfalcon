@@ -3981,6 +3981,7 @@ function abrirCartao(id, col) {
   const podeSolicitar = !anotacao && ['pendente', 'em_andamento'].includes(x.status || 'pendente')
     && (proprio || (areaAtual()?.interno ? podeGerenciarStatusKanban(areaAtual()) : podeSolicitarEmNome));
   const podeDecidir = coord && x.status === 'aguardando_aprovacao';
+  const podeCancelarEnvio = !anotacao && x.status === 'aguardando_aprovacao' && (proprio || gerenciaStatus);
   const origem = nomeOrigemKanban(x.area || areaAtual()?.area);
   const podeReclassificar = gerenciaStatus && x.status !== 'concluida';
   QF = { id, col: x.coluna_id };
@@ -3997,7 +3998,7 @@ function abrirCartao(id, col) {
     ${!anotacao && x.conclusao_observacao ? `<div class="kdetail-note"><b>Orientação ${areaAtual()?.interno ? 'da gestão' : 'do coordenador'}:</b><div>${esc(x.conclusao_observacao)}</div></div>` : ''}
     ${anotacao ? '' : `<div id="kchk">${htmlChecklist(x)}</div>`}
     ${linkOk(x.link) ? `<div class="kdetail-link"><b>Link relacionado</b><a class="btnl sm sec" href="${esc(x.link)}" target="_blank" rel="noopener noreferrer">Abrir link em nova aba</a><div class="meta kdetail-url">${esc(x.link)}</div></div>` : ''}
-    ${(podeIniciar || podeSolicitar || podeDecidir || podeReclassificar) ? `<div class="kactions">${podeIniciar ? `<button class="sm sec" onclick="kanbanIniciarTarefa('${id}')">Iniciar tarefa</button>` : ''}${podeSolicitar ? `<button class="sm" onclick="kanbanSolicitarConclusao('${id}')">${conclusaoDireta ? 'Concluir tarefa' : 'Solicitar conclusão'}</button>` : ''}${podeDecidir ? `<button class="sm" onclick="kanbanDecidirConclusao('${id}',true)">Aprovar conclusão</button><button class="sm bad" onclick="kanbanDecidirConclusao('${id}',false)">Devolver para ajustes</button><button class="sm sec" onclick="kanbanReprovar('${id}')">Reprovar e delegar</button>` : ''}</div>` : ''}
+    ${(podeIniciar || podeSolicitar || podeDecidir || podeReclassificar || podeCancelarEnvio) ? `<div class="kactions">${podeCancelarEnvio ? `<button class="sm sec" onclick="kanbanCancelarEnvio('${id}',${gerenciaStatus})">Reabrir tarefa</button>` : ''}${podeIniciar ? `<button class="sm sec" onclick="kanbanIniciarTarefa('${id}')">Iniciar tarefa</button>` : ''}${podeSolicitar ? `<button class="sm" onclick="kanbanSolicitarConclusao('${id}')">${conclusaoDireta ? 'Concluir tarefa' : 'Solicitar conclusão'}</button>` : ''}${podeDecidir ? `<button class="sm" onclick="kanbanDecidirConclusao('${id}',true)">Aprovar conclusão</button><button class="sm bad" onclick="kanbanDecidirConclusao('${id}',false)">Devolver para ajustes</button><button class="sm sec" onclick="kanbanReprovar('${id}')">Reprovar e delegar</button>` : ''}</div>` : ''}
     ${podeReclassificar ? `<div class="kstatus-actions"><span class="meta" style="width:100%">Atualizar status da equipe:</span>${x.status !== 'pendente' ? `<button class="sm sec" onclick="kanbanGerenciarStatus('${id}','pendente')">Marcar A fazer</button>` : ''}${x.status !== 'em_andamento' ? `<button class="sm sec" onclick="kanbanGerenciarStatus('${id}','em_andamento')">Marcar Em andamento</button>` : ''}</div>` : ''}
     ${ed && QCOL.length > 1 ? `<label for="kq_mover">Mover para</label><select id="kq_mover" onchange="moverPara('${id}', this)">${QCOL.map(c => `<option value="${c.id}" ${c.id === x.coluna_id ? 'selected' : ''}>${esc(c.nome)}</option>`).join('')}</select>` : ''}
     ${HISTORICO ? `<details class="kativ" ontoggle="if(this.open)atvCarregar('${id}')"><summary>Atividades</summary><div id="kativ"></div></details>` : ''}
@@ -4144,6 +4145,15 @@ async function kanbanSolicitarConclusao(id) {
   if (r.error) return nota('gerr', 'Não consegui solicitar a conclusão: ' + msg(r.error));
   await kbAtualizar(id);
   nota('gerr', conclusaoDireta ? 'Tarefa concluída e aprovada automaticamente.' : 'Conclusão enviada para aprovação.', true);
+}
+// Desfaz um envio feito sem querer: quem gerencia o quadro usa a função que já existia; o responsável usa reabrir_envio.sql.
+async function kanbanCancelarEnvio(id, gerencia) {
+  if (!await confirmar('Reabrir esta tarefa? O pedido de conclusão será cancelado e ela volta para "Em andamento".')) return;
+  const r = gerencia
+    ? await sb.rpc('kanban_gerenciar_status', { p_cartao: id, p_status: 'em_andamento' })
+    : await sb.rpc('kanban_cancelar_envio', { p_cartao: id });
+  if (r.error) return nota('gerr', 'Não consegui reabrir: ' + msg(r.error));
+  await kbAtualizar(id); nota('gerr', 'Tarefa reaberta. Está em andamento de novo.', true);
 }
 async function kanbanReprovar(id) {
   const c = await sb.from('kanban_cartoes').select('responsavel,participantes,reprovados').eq('id', id).single();
@@ -5337,7 +5347,7 @@ addEventListener('offline', () => aviso('Você está sem internet. As alteraçõ
 const umaVez = fn => { let rodando = false; return async function (...a) { if (rodando) return; rodando = true; try { return await fn.apply(this, a); } finally { rodando = false; } }; };
 addDoc = umaVez(addDoc); addCod = umaVez(addCod); salvarConta = umaVez(salvarConta); trocar = umaVez(trocar);
 comentar = umaVez(comentar); partSalvar = umaVez(partSalvar); linksSalvar = umaVez(linksSalvar); chkAdicionar = umaVez(chkAdicionar);
-kanbanIniciarTarefa = umaVez(kanbanIniciarTarefa); kanbanSolicitarConclusao = umaVez(kanbanSolicitarConclusao); reabrir = umaVez(reabrir);
+kanbanIniciarTarefa = umaVez(kanbanIniciarTarefa); kanbanSolicitarConclusao = umaVez(kanbanSolicitarConclusao); reabrir = umaVez(reabrir); kanbanCancelarEnvio = umaVez(kanbanCancelarEnvio);
 copiar = umaVez(copiar); arquivar = umaVez(arquivar); moverCartao = umaVez(moverCartao); colOrdenar = umaVez(colOrdenar);
 decJust = umaVez(decJust); decTraj = umaVez(decTraj); decHon = umaVez(decHon); decTick = umaVez(decTick); salvarTraj = umaVez(salvarTraj);
 addPres = umaVez(addPres); alternarReun = umaVez(alternarReun); cancelarHon = umaVez(cancelarHon); cancelarTraj = umaVez(cancelarTraj);
