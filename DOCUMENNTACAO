@@ -29,6 +29,8 @@ No banco há travas `RESTRICTIVE` de leitura: uma liberação nova só funciona 
 
 **Presença.** Só a categoria "Reunião" tem presença. QR Code só em reunião Geral, que também tem lista. Em todas (inclusive a Geral), enquanto não houver nenhuma presença registrada, a lista vem com todos marcados: desmarcar quem faltou e "Salvar lista". Nada é gravado antes disso. Na Geral, depois que alguém confirma pelo QR, a lista mostra quem está e quem não está presente (marcação um a um).
 
+**Planilhas.** Membros não exporta planilha (removida a pedido). Em "Reuniões e marcos", "Baixar planilha de presença" gera, para quem registra presença, as reuniões do filtro atual até hoje (P, F, J), com as mesmas pessoas da tela de frequência.
+
 **Cartão concluído.** Fica na própria coluna, com ✓ verde. Não existe mais a tela "Concluídos": só sai do quadro quem for arquivado (concluído também pode ser arquivado).
 
 **Reabrir pedido de conclusão.** Cartão em "Aguardando aprovação" tem "Reabrir tarefa" (volta para "Em andamento", sem motivo) para responsável, participantes e quem gerencia o status do quadro. Responsável e participantes dependem do `reabrir_envio.sql`.
@@ -108,6 +110,7 @@ Os registros antigos seguem guardados no banco; apagar só a pedido.
 - [ ] `mapa_mental.sql`: liberar as demais áreas com as mesmas regras de acesso (ainda não conferido).
 - [ ] Criar evento com categoria fixa e com categoria nova, depois do `categoria_evento.sql`.
 - [ ] "Reabrir tarefa" em pedido de conclusão: responsável, coordenador e membro sem vínculo, depois do `reabrir_envio.sql`.
+- [ ] Planilha de presença: conferir com Capitão, Gerente e Coordenador (acesso, justificadas e muitas reuniões).
 - [ ] Permissões do Supabase conforme os níveis de acesso.
 - [ ] Pacote "Nova senha": testar Individual e Coletivo; conferir retorno de nome/senha, cópia, falhas parciais e limpeza ao sair da tela.
 - [ ] Edge Function `membros-admin`: confirmar que só Capitão, Vice-capitão e Desenvolvedor conseguem redefinir senhas; Gerente/Coordenador devem receber 403.
