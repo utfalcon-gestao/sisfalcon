@@ -3656,9 +3656,14 @@ async function lerCartoes(area) {
       const m = new Map(velho.map(x => [x.id, x]));
       const faltam = v.data.filter(x => !x.atualizado_em || m.get(x.id)?.atualizado_em !== x.atualizado_em).map(x => x.id);
       let falhou = false;
-      for (let n = 0; n < faltam.length && !falhou; n += 80) {
-        const r = await tab().select('*').in('id', faltam.slice(n, n + 80));
-        if (r.error) falhou = true; else r.data.forEach(x => m.set(x.id, x));
+      const lotes = [];
+      for (let n = 0; n < faltam.length; n += 80) {
+        lotes.push(tab().select('*').in('id', faltam.slice(n, n + 80)));
+      }
+      const rsLotes = await Promise.all(lotes);
+      for (const r of rsLotes) {
+        if (r.error) { falhou = true; break; }
+        r.data.forEach(x => m.set(x.id, x));
       }
       if (!falhou) { const data = v.data.map(x => m.get(x.id)).filter(Boolean); guardar(data); return { data, error: null }; }
     }
@@ -3668,9 +3673,9 @@ async function lerCartoes(area) {
   return r;
 }
 
-let AREA_VEZ = 0;
+let AREA_VEZ = 0, QUADRO_EXTRAS = null;
 async function telaQuadro(chave, a) {
-  const vez = ++AREA_VEZ;
+  const vez = ++AREA_VEZ, extras = QUADRO_EXTRAS;
   const [c, k, d, e] = await Promise.all([
     sb.from('kanban_colunas').select('*').eq('area', a.area).order('pos'),
     lerCartoes(a.area),
@@ -3680,7 +3685,13 @@ async function telaQuadro(chave, a) {
   if (ABA !== chave || vez !== AREA_VEZ) return;
   const ids = (k.data || []).map(x => x.id), blocos = [];
   for (let n = 0; n < ids.length; n += 80) blocos.push(sb.from('kanban_cartao_etiquetas').select('cartao_id,etiqueta_id').in('cartao_id', ids.slice(n, n + 80)));
-  const rs = await Promise.all(blocos);
+  const chkIds = (k.data || []).filter(x => (x.tipo || 'tarefas') === 'tarefas').map(x => x.id);
+  const chkBlocos = [];
+  for (let n = 0; n < chkIds.length; n += 80) chkBlocos.push(sb.from('kanban_checklist_itens').select('*').in('cartao_id', chkIds.slice(n, n + 80)));
+  const [rs, rchk] = await Promise.all([
+    Promise.all(blocos),
+    Promise.all(chkBlocos)
+  ]);
   const ce = { data: rs.flatMap(r => r.data || []), error: (rs.find(r => r.error) || {}).error };
   if (ABA !== chave || vez !== AREA_VEZ) return;
   if (c.error || k.error) return nota('gerr', (c.error || k.error).message);
@@ -3690,11 +3701,15 @@ async function telaQuadro(chave, a) {
   const idsVisiveis = new Set(QCAR.map(x => x.id));
   QETQ = e.data || [];
   QCAR_ETQ = (ce.data || []).filter(x => idsVisiveis.has(x.cartao_id));
-  await chkCarregar();
-  if (ABA !== chave || vez !== AREA_VEZ) return;
+  // Só grava depois de saber que esta ainda é a tela atual. Falha no checklist não impede o quadro de abrir.
+  QCHK = [];
+  rchk.forEach(r => { if (r.error) console.warn('Checklist indisponível:', r.error.message); else QCHK.push(...(r.data || []).filter(i => idsVisiveis.has(i.cartao_id))); });
   const diretorio = semContaDesenvolvedor(d.data || []);
   QMEM = diretorio.filter(m => kanbanResponsavelElegivel(m, a));
   QMEM.sort((x, y) => x.nome.localeCompare(y.nome, 'pt-BR'));
+  const aplicarExtras = await extras;
+  if (ABA !== chave || vez !== AREA_VEZ) return;
+  aplicarExtras?.();
   desenharQuadro();
 }
 
@@ -8980,14 +8995,14 @@ body:has(.esp) .main{padding-bottom:16px!important}
   const quadroBase = telaQuadro;
   telaQuadro = async function (chave, a) {
     VIS = null; MIRO = null;
-    const m = await sb.from('mapa_mental').select(MIRO_CAMPOS).eq('area', a.area);
-    if (ABA !== chave) return;
-    if (!m.error && m.data?.[0]) MIRO = { area: a.area, ...m.data[0] };
-    if (a.interno === 'gerencia_projetos') {
-      const q = await sb.from('espiral_config').select('dados').eq('area', a.area);
-      if (ABA !== chave) return;
-      if (!q.error) VIS = q.data?.[0]?.dados || {};
-    }
+    // Miro e espiral são buscados junto com o quadro e aplicados antes do único desenho.
+    QUADRO_EXTRAS = Promise.all([
+      sb.from('mapa_mental').select(MIRO_CAMPOS).eq('area', a.area),
+      a.interno === 'gerencia_projetos' ? sb.from('espiral_config').select('dados').eq('area', a.area) : null
+    ]).then(([m, q]) => () => {
+      if (!m.error && m.data?.[0]) MIRO = { area: a.area, ...m.data[0] };
+      if (q && !q.error) VIS = q.data?.[0]?.dados || {};
+    });
     return quadroBase(chave, a);
   };
   const oculto = x => !!x && x.id !== DESTACAR && ((!!VIS && x.espiral_etapa != null && !noQuadro(VIS, x)) || (doMiro(x) && !noQuadro(MIRO, x)));
