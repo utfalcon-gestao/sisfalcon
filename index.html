@@ -10126,7 +10126,27 @@ body:has(#kb:not([style*="none"])) .app #conteudo{display:flex;flex-direction:co
 body:has(#kb:not([style*="none"])) #conteudo>#ct{flex:1;min-height:0;display:flex;flex-direction:column}
 body:has(#kb:not([style*="none"])) #ct>*{flex:none}
 body:has(#kb:not([style*="none"])) #conteudo #ct>#kb{flex:1 1 0;min-height:0!important;height:auto!important;overflow:auto hidden;padding-bottom:8px!important}
-@media(min-width:861px){body:has(#kb:not([style*="none"])) #conteudo #ct>#kb{margin-right:-40px!important}}
+@media(min-width:861px){
+body:has(#kb:not([style*="none"])) #conteudo #ct>#kb{margin-left:-40px!important;margin-right:-40px!important;padding-left:40px!important}
+body:has(#kb:not([style*="none"])) .app.sem-menu #conteudo #ct>#kb{margin-left:-60px!important;padding-left:60px!important}
+}
+/* título da coluna de anotações não quebra no meio da palavra */
+#conteudo #kb .kh .ktype.note{display:none}
+/* a prévia do grupo recolhido fica por cima das colunas vizinhas */
+#conteudo #kb .kstrip:is(:hover,:focus-visible){z-index:20}
 </style>
+<script>
+/* Como no Trello: segurar o fundo do quadro e arrastar para os lados */
+addEventListener('pointerdown', e => {
+  const kb = e.target.closest?.('#kb');
+  if (!kb || e.button !== 0 || e.pointerType !== 'mouse' || e.target.closest('.kcol,.kbox,.kstrip,button,input,select,textarea,a,.kcomp')) return;
+  if (e.offsetY > e.target.clientHeight) return; // clique na própria barra de rolagem
+  const x = e.clientX, ini = kb.scrollLeft;
+  const mover = m => { kb.scrollLeft = ini - (m.clientX - x); };
+  const soltar = () => { removeEventListener('pointermove', mover); removeEventListener('pointerup', soltar); };
+  addEventListener('pointermove', mover); addEventListener('pointerup', soltar);
+  e.preventDefault();
+});
+</script>
 </body>
 </html>
