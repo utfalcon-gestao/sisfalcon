@@ -31,7 +31,9 @@ No banco há travas `RESTRICTIVE` de leitura: uma liberação nova só funciona 
 
 **Planilhas.** Membros não exporta planilha (removida a pedido). Em "Reuniões e marcos", "Baixar planilha de presença" gera, para quem registra presença, as reuniões do filtro atual até hoje (P, F, J), com as mesmas pessoas da tela de frequência.
 
-**Delegadas (pedido em 26/12/2026).** Qualquer pessoa pode ser responsável ou participante em qualquer quadro, inclusive Capitania e gerências, também Conselheiro e Qualidade (pedido em 26/12/2026). No banco, depende do `liberar_atribuicao.sql` (criado, falta rodar). Atribuir continua exigindo prazo. No quadro da própria pessoa (Capitania, gerência ou área), a coluna "Delegadas" mostra os cartões abertos dela em outros quadros, com quem delegou, cargo e origem. Vem ligada; dá para desmarcar. Ela vê só o cartão dela, não o quadro de origem. O nome de quem delegou depende do `delegacao.sql`.
+**Delegadas (pedido em 26/12/2026).** Qualquer pessoa pode ser responsável ou participante em qualquer quadro, inclusive Capitania e gerências, também Conselheiro e Qualidade (pedido em 26/12/2026). No banco, depende do `liberar_atribuicao.sql` (criado, falta rodar). Atribuir continua exigindo prazo. Em todos os quadros, a coluna "Delegadas" mostra os cartões abertos que a equipe daquele quadro recebeu em outros, com quem delegou, cargo, para quem e origem. Vem ligada; dá para desmarcar. Quem vê o quadro vê esses cartões (convidado vê só os dele), sem acesso ao resto do quadro de origem. O nome de quem delegou depende do `delegacao.sql`.
+
+**Listas de membros do cartão.** "Desta área" mostra só quem é do quadro (na Capitania: Capitão e Vice; na gerência: o gerente; nos demais: membros da área). Todos os outros ficam em "Outra área"/"Outras áreas".
 
 **Cartão concluído.** Fica na própria coluna, com ✓ verde. Não existe mais a tela "Concluídos": só sai do quadro quem for arquivado (concluído também pode ser arquivado).
 
