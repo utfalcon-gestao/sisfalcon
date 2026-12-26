@@ -31,6 +31,10 @@ No banco há travas `RESTRICTIVE` de leitura: uma liberação nova só funciona 
 
 **Cartão concluído.** Fica na própria coluna, com ✓ verde. Não existe mais a tela "Concluídos": só sai do quadro quem for arquivado (concluído também pode ser arquivado).
 
+**Reabrir pedido de conclusão.** Cartão em "Aguardando aprovação" tem "Reabrir tarefa" (volta para "Em andamento", sem motivo) para responsável, participantes e quem gerencia o status do quadro. Responsável e participantes dependem do `reabrir_envio.sql`.
+
+**Categorias de evento.** São as fixas e as criadas pela equipe; o banco aceita qualquer nome de 2 a 40 caracteres (`categoria_evento.sql`).
+
 **Linha do tempo.** Em Quadro ▾. Mostra cartões com prazo, por mês, com o marcador "Hoje". É diferente do Cronograma (barras), que continua existindo.
 
 **Espiral de projeto.** Aba na Gerência de Projetos, para Capitania, Gerente de Projetos e Desenvolvedor.
@@ -102,6 +106,8 @@ Os registros antigos seguem guardados no banco; apagar só a pedido.
 - [ ] Mapa mental no Supabase real e no celular (arrastar, ligar, virar cartão, recarregar), depois de rodar o `mapa_mental.sql`.
 - [ ] Resumo da revisão no Início com uma conta de membro, depois de rodar o `resumo_espiral.sql`.
 - [ ] `mapa_mental.sql`: liberar as demais áreas com as mesmas regras de acesso (ainda não conferido).
+- [ ] Criar evento com categoria fixa e com categoria nova, depois do `categoria_evento.sql`.
+- [ ] "Reabrir tarefa" em pedido de conclusão: responsável, coordenador e membro sem vínculo, depois do `reabrir_envio.sql`.
 - [ ] Permissões do Supabase conforme os níveis de acesso.
 - [ ] Pacote "Nova senha": testar Individual e Coletivo; conferir retorno de nome/senha, cópia, falhas parciais e limpeza ao sair da tela.
 - [ ] Edge Function `membros-admin`: confirmar que só Capitão, Vice-capitão e Desenvolvedor conseguem redefinir senhas; Gerente/Coordenador devem receber 403.
@@ -119,7 +125,7 @@ Os registros antigos seguem guardados no banco; apagar só a pedido.
 - Demandas padrão da espiral, para reaproveitar no ano seguinte.
 
 ## 7. SQL já criados (SQL Editor do Supabase)
-`permissoes.sql`, `liberar_leitura.sql`, `espiral.sql`, `desligar_historico.sql`, `resumo_espiral.sql`, `mapa_mental.sql`, `cache_cartoes.sql`.
+`permissoes.sql`, `liberar_leitura.sql`, `espiral.sql`, `desligar_historico.sql`, `resumo_espiral.sql`, `mapa_mental.sql`, `cache_cartoes.sql`, `categoria_evento.sql`, `reabrir_envio.sql` (os dois últimos: criados, falta rodar).
 
 ## 8. Economia de espaço (vale para toda mudança)
 Plano gratuito (conferido em dez/2026): 500 MB de banco, 1 GB de arquivos e 5 GB de tráfego (egress).
