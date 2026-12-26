@@ -1779,8 +1779,7 @@ function desenharMem() {
   $('ct').innerHTML = `<section class="cp"><div class="tb">
       <input id="bq" type="search" placeholder="Buscar pelo nome" aria-label="Buscar pelo nome" value="${esc(BUSCA)}" oninput="setBusca(this.value)">
       <select id="fs" aria-label="Filtrar" onchange="setFiltro(this.value)">${optsFiltro()}</select>
-      
-      ${CG.dados_pessoais ? '<button class="sm sec" id="rb" onclick="gerarRelatorio()">Baixar planilha</button>' : ''}</div>
+      </div>
       <p class="meta" id="mc" style="margin:8px 0 0"></p></section>` + (form && '<div class="jan">' + form + '</div>') + '<div id="lista"></div>';
   listaMem();
 }
@@ -1874,36 +1873,6 @@ async function salvarMem(id, b) {
     if (dados) await servidor(Object.assign({ acao: 'dados', id }, dados));
     await telaMem(); await abrirMem(id); nota('gerr', 'Cadastro atualizado.', true);
   } catch (e) { b.disabled = false; er(msg(e)); }
-}
-
-async function gerarRelatorio() {
-  const b = $('rb'); b.disabled = true; b.textContent = 'Gerando…';
-  try {
-    const [pv, ms] = await Promise.all([
-      sb.from('membros_privado').select('membro_id,nascimento_dia,nascimento_mes,ra'),
-      sb.from('membros').select('id,numero,nome,cargo,gerencia,area,ativo,entrada').order('numero')
-    ]);
-    if (pv.error) throw pv.error; if (ms.error) throw ms.error;
-    const P = {}; (pv.data || []).forEach(x => { P[x.membro_id] = x; });
-    const COLS = ['ID UTFalcon', 'Nome', 'Cargo', 'Gerência', 'Área', 'Entrada na equipe', 'Situação', 'RA', 'Aniversário (dia/mês)'];
-    const linhas = semContaDesenvolvedor(ms.data || []).filter(passaFiltro).map(m => {
-      const p = P[m.id] || {};
-      return [m.numero, m.nome, nomeCargo(m), m.gerencia || '', m.area || (lugar(m) === 'Gestão' ? 'Gestão' : ''),
-        mesAno2(m.entrada), m.ativo ? 'Ativo' : 'Inativo', p.ra || '', aniversarioBr(p)];
-    });
-    const dia = new Date(Date.now() - 3 * 3600000).toISOString().slice(0, 10), nome = 'UTFalcon-membros-' + dia;
-    await carregarLib('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js').catch(() => {});
-    if (window.XLSX) {
-      const ws = XLSX.utils.aoa_to_sheet([COLS, ...linhas]);
-      ws['!cols'] = COLS.map((c, i) => ({ wch: Math.min(40, Math.max(c.length + 2, ...linhas.map(l => String(l[i]).length + 2))) }));
-      const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Membros'); XLSX.writeFile(wb, nome + '.xlsx');
-    } else {
-      const csv = '\ufeff' + [COLS, ...linhas].map(l => l.map(c => '"' + String(c).replace(/^[=+\-@]/, "'$&").replace(/"/g, '""') + '"').join(';')).join('\r\n');
-      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' })); a.download = nome + '.csv'; a.click();
-    }
-    nota('gerr', 'Planilha gerada com ' + linhas.length + ' membro(s)' + (FILTRO || BUSCA ? ' (respeitando o filtro)' : '') + '. Ela contém RA e aniversário; compartilhe somente com quem tem autorização.', true);
-  } catch (e) { nota('gerr', 'Não consegui gerar a planilha: ' + msg(e)); }
-  b.disabled = false; b.textContent = 'Baixar planilha';
 }
 
 async function cadastrar() {
@@ -2253,11 +2222,56 @@ async function verPresentes(id) {
   $('d_' + id).innerHTML = `<div class="dp"><h3>Presentes (${l.length})</h3>${l.map(x => `<div class="pr"><b>${esc(x.nome)}</b> <span class="meta">${esc(x.cargo)}${x.area ? ' · ' + esc(x.area) : ''}</span></div>`).join('') || '<p class="meta">Ninguém registrou presença.</p>'}
     <div class="acts"><button class="sm sec" onclick="$('d_${id}').innerHTML=''">Fechar</button></div></div>`;
 }
+// Planilha de presença: uma linha por pessoa e uma coluna por reunião do filtro atual. P = presente, F = falta, J = falta justificada.
+const reunioesDaPlanilha = () => {
+  const hoje = new Date().toLocaleDateString('en-CA');
+  return RL.filter(r => (!REUN_G || grupoReun(r) === REUN_G) && podeLista(r) && r.data <= hoje).sort((a, b) => a.data.localeCompare(b.data));
+};
+async function planilhaPresenca(b) {
+  const reunioes = reunioesDaPlanilha();
+  b.disabled = true; b.textContent = 'Gerando…';
+  try {
+    const [fl, ju] = await Promise.all([sb.rpc('frequencia_lista'), sb.rpc('justificativas_lista')]);
+    if (fl.error) throw fl.error;
+    // Mesma regra de acesso da tela de frequência.
+    const visiveis = new Set(semContaDesenvolvedor(fl.data || []).filter(m => ehCapitania(EU) || (EU.cargo === 'Gerente' ? m.gerencia === EU.gerencia : m.area === EU.area)).map(m => m.membro_id));
+    const justificadas = new Set((ju.data || []).filter(x => x.status === 'Aprovada').map(x => x.reuniao_id + '|' + x.membro_id));
+    const listas = [];
+    for (let i = 0; i < reunioes.length; i += 6) {   // em pequenos lotes, para não sobrecarregar o banco
+      const rs = await Promise.all(reunioes.slice(i, i + 6).map(r => sb.rpc('lista_reuniao', { p_id: r.id })));
+      const falha = rs.find(x => x.error); if (falha) throw falha.error;
+      listas.push(...rs.map(x => x.data || []));
+    }
+    const pessoas = new Map();
+    listas.forEach((lista, n) => lista.filter(x => visiveis.has(x.membro_id)).forEach(x => {
+      if (!pessoas.has(x.membro_id)) pessoas.set(x.membro_id, { nome: x.nome, cargo: x.cargo, area: x.area || '', marcas: [] });
+      const r = reunioes[n];
+      pessoas.get(x.membro_id).marcas[n] = x.presente ? 'P' : justificadas.has(r.id + '|' + x.membro_id) ? 'J' : r.status === 'Encerrada' ? 'F' : '';
+    }));
+    if (!pessoas.size) throw new Error('Não há presenças para mostrar neste filtro.');
+    const COLS = ['Nome', 'Cargo', 'Área', 'Presenças', 'Faltas', 'Justificadas', ...reunioes.map(r => dataBr(r.data) + ' · ' + r.titulo)];
+    const linhas = [...pessoas.values()].sort((x, y) => x.nome.localeCompare(y.nome, 'pt-BR')).map(p => [p.nome, p.cargo, p.area,
+      ...['P', 'F', 'J'].map(c => p.marcas.filter(v => v === c).length), ...reunioes.map((r, n) => p.marcas[n] || '')]);
+    const nome = 'UTFalcon-presenca-' + new Date().toLocaleDateString('en-CA');
+    await carregarLib('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js').catch(() => {});
+    if (window.XLSX) {
+      const ws = XLSX.utils.aoa_to_sheet([COLS, ...linhas]);
+      ws['!cols'] = COLS.map((c, i) => ({ wch: Math.min(40, Math.max(c.length + 2, ...linhas.map(l => String(l[i]).length + 2))) }));
+      const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Presença'); XLSX.writeFile(wb, nome + '.xlsx');
+    } else {
+      const csv = '\ufeff' + [COLS, ...linhas].map(l => l.map(c => '"' + String(c).replace(/^[=+\-@]/, "'$&").replace(/"/g, '""') + '"').join(';')).join('\r\n');
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' })); a.download = nome + '.csv'; a.click();
+    }
+    nota('gerr', 'Planilha de presença gerada.', true);
+  } catch (e) { nota('gerr', 'Não consegui gerar a planilha: ' + msg(e)); }
+  b.disabled = false; b.textContent = 'Baixar planilha de presença';
+}
 function desenharReun() {
   const l = RL.filter(r => !REUN_G || grupoReun(r) === REUN_G);
   const ab = l.filter(r => r.status === 'Aberta'), en = l.filter(r => r.status !== 'Aberta');
   const filtro = `<div class="ev-filtro">${GRUPOS_REUN.map(([k, n]) => `<button class="sm ${REUN_G === k ? '' : 'sec'}" aria-pressed="${REUN_G === k}" onclick="REUN_G='${k}';desenharReun()">${n} (${RL.filter(r => !k || grupoReun(r) === k).length})</button>`).join('')}</div>`;
-  $('ct').innerHTML = filtro + `<section><h3>Abertas (${ab.length})</h3>${ab.map(cardReun).join('') || '<p class="meta">Nenhuma reunião aberta.</p>'}</section>`
+  const baixar = reunioesDaPlanilha().length ? '<div class="novo"><button class="sm sec" onclick="planilhaPresenca(this)">Baixar planilha de presença</button></div>' : '';
+  $('ct').innerHTML = filtro + baixar + `<section><h3>Abertas (${ab.length})</h3>${ab.map(cardReun).join('') || '<p class="meta">Nenhuma reunião aberta.</p>'}</section>`
     + `<section><h3>Encerradas (${en.length})</h3>${en.map(cardReun).join('') || '<p class="meta">Nenhuma reunião encerrada.</p>'}</section>`;
 }
 async function mostrarQR(id) {
@@ -2277,9 +2291,9 @@ async function verLista(id) {
   if (error) return nota('gerr', error.message);
   const lista = data || [], pres = lista.filter(x => x.presente), aus = lista.filter(x => !x.presente);
   const lin = (x, p) => `<label class="pr plin"><input type="checkbox" ${p ? 'checked' : ''} ${(p ? CG.status : CG.registro || CG.status) ? '' : 'disabled'} onchange="marcarPresenca('${id}','${x.membro_id}',this)"><span><b>${esc(x.nome)}</b> <span class="meta">${esc(x.cargo)}${x.area ? ' · ' + esc(x.area) : ''}${p ? ' · ' + new Date(x.registrada_em).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) + ' · ' + esc(x.metodo) : ''}</span></span></label>`;
-  // Reunião sem QR e ainda sem lista salva: já vem todo mundo marcado; é só desmarcar quem faltou.
+  // Reunião ainda sem nenhuma presença: já vem todo mundo marcado; é só desmarcar quem faltou.
   const r = RL.find(x => x.id === id);
-  if (r && r.escopo !== 'Geral' && !pres.length && aus.length && (CG.registro || CG.status)) {
+  if (r && !pres.length && aus.length && (CG.registro || CG.status)) {
     $('d_' + id).innerHTML = `<div class="dp"><h3>Lista de presença</h3><p class="meta">Todos já vêm marcados. Desmarque quem faltou e clique em Salvar lista.</p>
       ${aus.map(x => `<label class="pr plin"><input type="checkbox" checked data-m="${x.membro_id}"><span><b>${esc(x.nome)}</b> <span class="meta">${esc(x.cargo)}${x.area ? ' · ' + esc(x.area) : ''}</span></span></label>`).join('')}
       <div class="acts"><button class="sm" onclick="salvarLista('${id}',this)">Salvar lista</button><button class="sm sec" onclick="$('d_${id}').innerHTML=''">Fechar</button></div></div>`;
@@ -2317,7 +2331,7 @@ async function addPres(r, m) { const e = await sb.rpc('registrar_manual', { p_re
 async function remPres(r, m) { if (!await confirmar('Remover esta presença?')) return; const e = await sb.rpc('remover_presenca', { p_reuniao: r, p_membro: m }); if (e.error) return nota('gerr', e.error.message); await telaReun(); verLista(r); }
 async function alternarReun(id) {
   const x = RL.find(i => i.id === id);
-  if (x && x.status === 'Aberta' && x.escopo !== 'Geral' && !x.total && podeLista(x)
+  if (x && x.status === 'Aberta' && !x.total && podeLista(x)
     && !await confirmar('A lista de presença ainda não foi salva. Encerrar assim deixa todos com falta. Encerrar mesmo assim?')) return;
   const e = await sb.rpc('alternar_status', { p_id: id }); if (e.error) return nota('gerr', e.error.message); telaReun(); }
 async function excluirReun(id) {
@@ -3981,6 +3995,7 @@ function abrirCartao(id, col) {
   const podeSolicitar = !anotacao && ['pendente', 'em_andamento'].includes(x.status || 'pendente')
     && (proprio || (areaAtual()?.interno ? podeGerenciarStatusKanban(areaAtual()) : podeSolicitarEmNome));
   const podeDecidir = coord && x.status === 'aguardando_aprovacao';
+  const podeCancelarEnvio = !anotacao && x.status === 'aguardando_aprovacao' && (proprio || gerenciaStatus);
   const origem = nomeOrigemKanban(x.area || areaAtual()?.area);
   const podeReclassificar = gerenciaStatus && x.status !== 'concluida';
   QF = { id, col: x.coluna_id };
@@ -3997,7 +4012,7 @@ function abrirCartao(id, col) {
     ${!anotacao && x.conclusao_observacao ? `<div class="kdetail-note"><b>Orientação ${areaAtual()?.interno ? 'da gestão' : 'do coordenador'}:</b><div>${esc(x.conclusao_observacao)}</div></div>` : ''}
     ${anotacao ? '' : `<div id="kchk">${htmlChecklist(x)}</div>`}
     ${linkOk(x.link) ? `<div class="kdetail-link"><b>Link relacionado</b><a class="btnl sm sec" href="${esc(x.link)}" target="_blank" rel="noopener noreferrer">Abrir link em nova aba</a><div class="meta kdetail-url">${esc(x.link)}</div></div>` : ''}
-    ${(podeIniciar || podeSolicitar || podeDecidir || podeReclassificar) ? `<div class="kactions">${podeIniciar ? `<button class="sm sec" onclick="kanbanIniciarTarefa('${id}')">Iniciar tarefa</button>` : ''}${podeSolicitar ? `<button class="sm" onclick="kanbanSolicitarConclusao('${id}')">${conclusaoDireta ? 'Concluir tarefa' : 'Solicitar conclusão'}</button>` : ''}${podeDecidir ? `<button class="sm" onclick="kanbanDecidirConclusao('${id}',true)">Aprovar conclusão</button><button class="sm bad" onclick="kanbanDecidirConclusao('${id}',false)">Devolver para ajustes</button><button class="sm sec" onclick="kanbanReprovar('${id}')">Reprovar e delegar</button>` : ''}</div>` : ''}
+    ${(podeIniciar || podeSolicitar || podeDecidir || podeReclassificar || podeCancelarEnvio) ? `<div class="kactions">${podeCancelarEnvio ? `<button class="sm sec" onclick="kanbanCancelarEnvio('${id}',${gerenciaStatus})">Reabrir tarefa</button>` : ''}${podeIniciar ? `<button class="sm sec" onclick="kanbanIniciarTarefa('${id}')">Iniciar tarefa</button>` : ''}${podeSolicitar ? `<button class="sm" onclick="kanbanSolicitarConclusao('${id}')">${conclusaoDireta ? 'Concluir tarefa' : 'Solicitar conclusão'}</button>` : ''}${podeDecidir ? `<button class="sm" onclick="kanbanDecidirConclusao('${id}',true)">Aprovar conclusão</button><button class="sm bad" onclick="kanbanDecidirConclusao('${id}',false)">Devolver para ajustes</button><button class="sm sec" onclick="kanbanReprovar('${id}')">Reprovar e delegar</button>` : ''}</div>` : ''}
     ${podeReclassificar ? `<div class="kstatus-actions"><span class="meta" style="width:100%">Atualizar status da equipe:</span>${x.status !== 'pendente' ? `<button class="sm sec" onclick="kanbanGerenciarStatus('${id}','pendente')">Marcar A fazer</button>` : ''}${x.status !== 'em_andamento' ? `<button class="sm sec" onclick="kanbanGerenciarStatus('${id}','em_andamento')">Marcar Em andamento</button>` : ''}</div>` : ''}
     ${ed && QCOL.length > 1 ? `<label for="kq_mover">Mover para</label><select id="kq_mover" onchange="moverPara('${id}', this)">${QCOL.map(c => `<option value="${c.id}" ${c.id === x.coluna_id ? 'selected' : ''}>${esc(c.nome)}</option>`).join('')}</select>` : ''}
     ${HISTORICO ? `<details class="kativ" ontoggle="if(this.open)atvCarregar('${id}')"><summary>Atividades</summary><div id="kativ"></div></details>` : ''}
@@ -4144,6 +4159,15 @@ async function kanbanSolicitarConclusao(id) {
   if (r.error) return nota('gerr', 'Não consegui solicitar a conclusão: ' + msg(r.error));
   await kbAtualizar(id);
   nota('gerr', conclusaoDireta ? 'Tarefa concluída e aprovada automaticamente.' : 'Conclusão enviada para aprovação.', true);
+}
+// Desfaz um envio feito sem querer: quem gerencia o quadro usa a função que já existia; o responsável usa reabrir_envio.sql.
+async function kanbanCancelarEnvio(id, gerencia) {
+  if (!await confirmar('Reabrir esta tarefa? O pedido de conclusão será cancelado e ela volta para "Em andamento".')) return;
+  const r = gerencia
+    ? await sb.rpc('kanban_gerenciar_status', { p_cartao: id, p_status: 'em_andamento' })
+    : await sb.rpc('kanban_cancelar_envio', { p_cartao: id });
+  if (r.error) return nota('gerr', 'Não consegui reabrir: ' + msg(r.error));
+  await kbAtualizar(id); nota('gerr', 'Tarefa reaberta. Está em andamento de novo.', true);
 }
 async function kanbanReprovar(id) {
   const c = await sb.from('kanban_cartoes').select('responsavel,participantes,reprovados').eq('id', id).single();
@@ -5337,7 +5361,7 @@ addEventListener('offline', () => aviso('Você está sem internet. As alteraçõ
 const umaVez = fn => { let rodando = false; return async function (...a) { if (rodando) return; rodando = true; try { return await fn.apply(this, a); } finally { rodando = false; } }; };
 addDoc = umaVez(addDoc); addCod = umaVez(addCod); salvarConta = umaVez(salvarConta); trocar = umaVez(trocar);
 comentar = umaVez(comentar); partSalvar = umaVez(partSalvar); linksSalvar = umaVez(linksSalvar); chkAdicionar = umaVez(chkAdicionar);
-kanbanIniciarTarefa = umaVez(kanbanIniciarTarefa); kanbanSolicitarConclusao = umaVez(kanbanSolicitarConclusao); reabrir = umaVez(reabrir);
+kanbanIniciarTarefa = umaVez(kanbanIniciarTarefa); kanbanSolicitarConclusao = umaVez(kanbanSolicitarConclusao); reabrir = umaVez(reabrir); kanbanCancelarEnvio = umaVez(kanbanCancelarEnvio);
 copiar = umaVez(copiar); arquivar = umaVez(arquivar); moverCartao = umaVez(moverCartao); colOrdenar = umaVez(colOrdenar);
 decJust = umaVez(decJust); decTraj = umaVez(decTraj); decHon = umaVez(decHon); decTick = umaVez(decTick); salvarTraj = umaVez(salvarTraj);
 addPres = umaVez(addPres); alternarReun = umaVez(alternarReun); cancelarHon = umaVez(cancelarHon); cancelarTraj = umaVez(cancelarTraj);
@@ -6054,7 +6078,7 @@ async function criarMarco() {
 const reunSemMarco = desenharReun;
 desenharReun = function (...args) {
   reunSemMarco(...args);
-  const alvo = $('ct'), secoes = [...alvo.querySelectorAll(':scope > section, :scope > .ev-filtro')];
+  const alvo = $('ct'), secoes = [...alvo.querySelectorAll(':scope > section, :scope > .ev-filtro, :scope > .novo')];
   if (!secoes.length) return;
   const abertas = RL.filter(r => r.status === 'Aberta').length, pode = podeNovoEvento();
   const grade = document.createElement('div'); grade.className = 'evg';
