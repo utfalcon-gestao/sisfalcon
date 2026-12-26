@@ -271,6 +271,7 @@ section>.pr.top:first-of-type{border-top:0}
 .kst.em_andamento{background:#dbeafe;color:#1d4ed8}
 .kst.aguardando_aprovacao{background:#ffedd5;color:#9a3412}
 .kst.concluida{background:#d1fae5;color:#047857}
+.kfeito{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;margin-right:6px;border-radius:50%;background:#4bce97;color:#10301f;font-size:12px;font-weight:700;line-height:1;vertical-align:-3px}
 .kprog{height:9px;background:#f3f4f6;border-radius:99px;overflow:hidden;margin:10px 0 6px}
 .kprog i{display:block;height:100%;background:var(--or);border-radius:99px}
 .kactions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
@@ -3703,7 +3704,7 @@ function desenharQuadro() {
     const anotacao = x.tipo === 'anotacoes';
     const r = anotacao ? '' : nomeResp(x.responsavel);
     const st = anotacao ? null : statusKanban(x.status);
-    return `<div ${attrCor('kc' + (anotacao ? ' kc-note' : ''), x.cor)} ${ed ? 'draggable="true"' : ''} data-id="${x.id}" tabindex="0" onclick="abrirCartao('${x.id}')" onkeydown="if(event.key==='Enter'&&event.target===this)this.click()"><b>${esc(x.titulo)}</b>${x.descricao ? `<div class="meta kd">${esc(x.descricao)}</div>` : ''}
+    return `<div ${attrCor('kc' + (anotacao ? ' kc-note' : ''), x.cor)} ${ed ? 'draggable="true"' : ''} data-id="${x.id}" tabindex="0" onclick="abrirCartao('${x.id}')" onkeydown="if(event.key==='Enter'&&event.target===this)this.click()"><b>${!anotacao && x.status === 'concluida' ? '<span class="kfeito" role="img" aria-label="Concluído" title="Concluído">✓</span>' : ''}${esc(x.titulo)}</b>${x.descricao ? `<div class="meta kd">${esc(x.descricao)}</div>` : ''}
       <div class="kf">${anotacao ? '<span class="ktype note">Anotação</span>' : `<span class="kst ${st[1]}">${st[0]}</span>${htmlPrioridade(x.prioridade)}`}${linkOk(x.link) ? '<span class="tag x">Link</span>' : ''}${r ? `<span class="kr">${avatar(r, 20, FOTOS[x.responsavel])}${esc(r.split(' ')[0])}</span>` : ''}${!anotacao && x.prazo_em ? `<span class="meta ${kanbanPrazoVencido(x.prazo_em) && !['concluida','aguardando_aprovacao'].includes(x.status) ? 'kdeadline-late' : ''}">Prazo ${esc(kanbanPrazoBr(x.prazo_em))}</span>` : ''}</div>${htmlEtiquetas(x.id) ? `<div class="kcard-extra">${htmlEtiquetas(x.id)}</div>` : ''}${anotacao ? '' : resumoChk(x.id)}</div>`;
   };
   const col = c => {
@@ -4729,7 +4730,7 @@ sb.auth.getSession().then(({ data }) => {
 let QARQ = [], QDIR = [], QMES = null, qFiltrado = null;
 const desenharBase = desenharQuadro, cartaoBase = abrirCartao;
 desenharQuadro = function () {
-  if (QCAR !== qFiltrado) { const fora = x => x.arquivado_em || (x.status === 'concluida' && x.tipo !== 'anotacoes'); QARQ = QCAR.filter(fora); QCAR = qFiltrado = QCAR.filter(x => !fora(x)); }
+  if (QCAR !== qFiltrado) { const fora = x => x.arquivado_em; QARQ = QCAR.filter(fora); QCAR = qFiltrado = QCAR.filter(x => !fora(x)); }
   desenharBase();
   const ed = podeEditArea(areaAtual());
   if (ed) QCOL.forEach((c, i) => {
@@ -4751,7 +4752,7 @@ abrirCartao = function (id, col) {
   const x = id && QCAR.concat(QARQ).find(c => c.id === id), pe = document.querySelector('#kform .kdetail-footer');
   if (!x || !pe) return;
   if (podeEditArea(areaAtual()) && x.tipo !== 'anotacoes' && x.status === 'concluida') pe.insertAdjacentHTML('afterbegin', `<button class="sm" onclick="reabrir('${id}')">Reabrir tarefa</button>`);
-  if (podeEditArea(areaAtual())) pe.insertAdjacentHTML('afterbegin', `<button class="sm sec" onclick="duplicar('${id}')">Duplicar</button>${x.tipo === 'anotacoes' || x.status !== 'concluida' ? `<button class="sm sec" onclick="arquivar('${id}',true)">Arquivar</button>` : ''}`);
+  if (podeEditArea(areaAtual())) pe.insertAdjacentHTML('afterbegin', `<button class="sm sec" onclick="duplicar('${id}')">Duplicar</button><button class="sm sec" onclick="arquivar('${id}',true)">Arquivar</button>`);
   pe.insertAdjacentHTML('beforebegin', `<h3>Comentários</h3><div id="kcom" class="meta">Carregando…</div><label for="kcom_t">Novo comentário</label><textarea id="kcom_t" rows="2" maxlength="1000"></textarea><button class="sm" style="margin-top:8px" onclick="comentar('${id}')">Comentar</button>`);
   comsCarregar(id);
 };
@@ -5518,16 +5519,12 @@ async function colunaReprovadas() {
   return REPROV.length || !semAprovacao() ? `<div class="kcol"><div class="kh"><b class="kn">Reprovadas</b><span class="meta">${REPROV.length}</span></div><div class="kl">${REPROV.map((x, i) => cartaoRep(x, i)).join('') || '<p class="meta">Nada aqui.</p>'}</div></div>` : '';
 }
 
-const arquivadosManuais = () => QARQ.filter(x => !x.encerrado_reprovado && x.status !== 'concluida');
+const arquivadosManuais = () => QARQ.filter(x => !x.encerrado_reprovado);
 const fecharExtra = `<div class="acts"><button class="sm sec" onclick="$('kextra').innerHTML=''">Fechar</button></div>`;
 const linhaArq = (x, botoes) => `<div class="pr top"><button class="sm sec" style="flex:1;text-align:left" onclick="verCartao('${x.id}')">${esc(x.titulo)}</button>${podeEditArea(areaAtual()) ? `<span class="acts" style="margin:0">${botoes}</span>` : ''}</div>`;
 arqAbrir = () => {
   $('kextra').innerHTML = `<section><h3>Arquivados</h3>${arquivadosManuais().map(x => linhaArq(x, `<button class="sm sec" onclick="arquivar('${x.id}',false)">Restaurar</button>`)).join('') || '<p class="meta">Nada arquivado.</p>'}${fecharExtra}</section>`;
 };
-function concAbrir() {
-  const l = QCAR.concat(QARQ).filter(x => x.status === 'concluida' && x.tipo !== 'anotacoes');
-  $('kextra').innerHTML = `<section><h3>Concluídos</h3>${l.map(x => linhaArq(x, `<button class="sm" onclick="reabrirFechado('${x.id}')">Reabrir</button>`)).join('') || '<p class="meta">Nada concluído.</p>'}${fecharExtra}</section>`;
-}
 async function repAbrir() {
   const r = await sb.from('kanban_reprovacoes').select('titulo,criado_em,area,encerrada,objetivo,descricao,motivo,membro_id,cartao_id').eq('area', areaAtual().area).order('criado_em', { ascending: false });
   if (r.error) return nota('gerr', msg(r.error));
@@ -5545,7 +5542,7 @@ desenharQuadro = function () {
   const b = [...document.querySelectorAll('button')].find(x => x.getAttribute('onclick') === 'arqAbrir()');
   if (!b) return;
   b.textContent = `Arquivados (${arquivadosManuais().length})`;
-  b.insertAdjacentHTML('afterend', '<button class="sm sec" onclick="concAbrir()">Concluídos</button><button class="sm sec" onclick="repAbrir()">Reprovados</button>');
+  b.insertAdjacentHTML('afterend', '<button class="sm sec" onclick="repAbrir()">Reprovados</button>');
 };
 
 /* arraste: recolhidas abrem só quando o cartão chega nelas; coluna com o nome fora da tela vira um botão flutuante */
@@ -6978,7 +6975,7 @@ function tlMenu(el, aoExcluir) {
   const r = el.getBoundingClientRect(), larg = Math.max(r.width, 256);
   const left = Math.max(8, Math.min(r.left, innerWidth - larg - 252)), top = Math.max(8, Math.min(r.top, innerHeight - 420));
   const lado = left + larg + 8, tarefa = x.tipo !== 'anotacoes';
-  const op = [['abrir', 'Abrir cartão'], ['etq', 'Editar etiquetas'], tarefa && ['editar', 'Alterar responsáveis e prazo'], ['cor', 'Alterar capa'], ['mover', 'Mover'], ['copiar', 'Copiar cartão'], x.status !== 'concluida' && ['arq', 'Arquivar'], ['excluir', 'Excluir cartão']].filter(Boolean);
+  const op = [['abrir', 'Abrir cartão'], ['etq', 'Editar etiquetas'], tarefa && ['editar', 'Alterar responsáveis e prazo'], ['cor', 'Alterar capa'], ['mover', 'Mover'], ['copiar', 'Copiar cartão'], ['arq', 'Arquivar'], ['excluir', 'Excluir cartão']].filter(Boolean);
   const d = document.createElement('div'); d.className = 'tlq';
   d.innerHTML = `<div class="tlq-c" style="left:${left}px;top:${top}px;width:${larg}px"><textarea maxlength="120" aria-label="Título do cartão"></textarea><button type="button" data-a="salvar">Salvar</button></div>
     <div class="tlq-m" style="left:${lado}px;top:${top}px">${op.map(([a, n]) => `<button type="button" data-a="${a}">${n}</button>`).join('')}</div>`;
@@ -7896,10 +7893,6 @@ desenharQuadro = function () {
   kxDesenhar();
   const menu = [...document.querySelectorAll('#ct .kmenu')].find(m => m.firstElementChild.textContent.startsWith('Ferramentas'));
   if (menu && podeEditArea(areaAtual())) menu.lastElementChild.append(tcBotao('Automações', () => regrasAbrir(), 'sm sec'));
-  const feitas = QARQ.filter(x => x.status === 'concluida' && x.tipo !== 'anotacoes').length;
-  QCOL.filter(c => /^conclu/i.test(c.nome) && !QCAR.some(x => x.coluna_id === c.id)).forEach(c => {
-    document.querySelector(`#kb .kcol[data-col="${c.id}"] .kl`)?.append(tcBotao(`Ver concluídas (${feitas})`, () => arqAbrir(), 'sm sec'));
-  });
 };
 </script>
 <style>
