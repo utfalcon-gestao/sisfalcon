@@ -2277,9 +2277,9 @@ async function verLista(id) {
   if (error) return nota('gerr', error.message);
   const lista = data || [], pres = lista.filter(x => x.presente), aus = lista.filter(x => !x.presente);
   const lin = (x, p) => `<label class="pr plin"><input type="checkbox" ${p ? 'checked' : ''} ${(p ? CG.status : CG.registro || CG.status) ? '' : 'disabled'} onchange="marcarPresenca('${id}','${x.membro_id}',this)"><span><b>${esc(x.nome)}</b> <span class="meta">${esc(x.cargo)}${x.area ? ' · ' + esc(x.area) : ''}${p ? ' · ' + new Date(x.registrada_em).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) + ' · ' + esc(x.metodo) : ''}</span></span></label>`;
-  // Reunião sem QR e ainda sem lista salva: já vem todo mundo marcado; é só desmarcar quem faltou.
+  // Reunião ainda sem nenhuma presença: já vem todo mundo marcado; é só desmarcar quem faltou.
   const r = RL.find(x => x.id === id);
-  if (r && r.escopo !== 'Geral' && !pres.length && aus.length && (CG.registro || CG.status)) {
+  if (r && !pres.length && aus.length && (CG.registro || CG.status)) {
     $('d_' + id).innerHTML = `<div class="dp"><h3>Lista de presença</h3><p class="meta">Todos já vêm marcados. Desmarque quem faltou e clique em Salvar lista.</p>
       ${aus.map(x => `<label class="pr plin"><input type="checkbox" checked data-m="${x.membro_id}"><span><b>${esc(x.nome)}</b> <span class="meta">${esc(x.cargo)}${x.area ? ' · ' + esc(x.area) : ''}</span></span></label>`).join('')}
       <div class="acts"><button class="sm" onclick="salvarLista('${id}',this)">Salvar lista</button><button class="sm sec" onclick="$('d_${id}').innerHTML=''">Fechar</button></div></div>`;
@@ -2317,7 +2317,7 @@ async function addPres(r, m) { const e = await sb.rpc('registrar_manual', { p_re
 async function remPres(r, m) { if (!await confirmar('Remover esta presença?')) return; const e = await sb.rpc('remover_presenca', { p_reuniao: r, p_membro: m }); if (e.error) return nota('gerr', e.error.message); await telaReun(); verLista(r); }
 async function alternarReun(id) {
   const x = RL.find(i => i.id === id);
-  if (x && x.status === 'Aberta' && x.escopo !== 'Geral' && !x.total && podeLista(x)
+  if (x && x.status === 'Aberta' && !x.total && podeLista(x)
     && !await confirmar('A lista de presença ainda não foi salva. Encerrar assim deixa todos com falta. Encerrar mesmo assim?')) return;
   const e = await sb.rpc('alternar_status', { p_id: id }); if (e.error) return nota('gerr', e.error.message); telaReun(); }
 async function excluirReun(id) {
