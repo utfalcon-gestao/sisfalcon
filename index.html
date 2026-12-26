@@ -10139,7 +10139,7 @@ body:has(#kb:not([style*="none"])) .app.sem-menu #conteudo #ct>#kb{margin-left:-
 /* Como no Trello: segurar o fundo do quadro e arrastar para os lados */
 addEventListener('pointerdown', e => {
   const kb = e.target.closest?.('#kb');
-  if (!kb || e.button !== 0 || e.pointerType !== 'mouse' || e.target.closest('.kcol,.kbox,.kstrip,button,input,select,textarea,a,.kcomp')) return;
+  if (!kb || e.button !== 0 || e.pointerType !== 'mouse' || e.target.closest('.kcol,.kdelcol,.kbox,.kstrip,button,input,select,textarea,a,.kcomp')) return;
   if (e.offsetY > e.target.clientHeight) return; // clique na própria barra de rolagem
   const x = e.clientX, ini = kb.scrollLeft;
   const mover = m => { kb.scrollLeft = ini - (m.clientX - x); };
@@ -10147,6 +10147,70 @@ addEventListener('pointerdown', e => {
   addEventListener('pointermove', mover); addEventListener('pointerup', soltar);
   e.preventDefault();
 });
+</script>
+<style>
+.kdelcol{flex:0 0 290px;position:sticky;left:0;z-index:3;background:#dde1e8;border:1px solid #c5ccd8;border-radius:8px;padding:10px}
+.kdelcol .kc{margin-top:8px;padding:12px}
+body:has(#kb:not([style*="none"])) #kb>.kdelcol{box-sizing:border-box;align-self:flex-start;max-height:100%;overflow-y:auto}
+.kdelcol .kdel-de{margin:4px 0 8px;font-size:.8rem;color:#4b5563}
+@media (max-width:600px){.kdelcol{position:static}}
+</style>
+<script>
+/* ---------- Coluna "Delegadas": em cada quadro, o que a equipe dele recebeu em outros quadros ---------- */
+let DELEG = { area: '', lista: [] }, DELEG_ABRIR = null;
+// Quem é "deste quadro": na Capitania e nas gerências, a própria equipe; nos demais, quem é da área.
+const delegDoQuadro = (m, a) => !a?.interno ? m.area === a?.area
+  : ehCapitania(m) && a.interno === 'capitania'
+  || m.cargo === 'Gerente' && ((a.interno === 'gerencia_projetos' && m.gerencia === 'Projetos') || (a.interno === 'gerencia_administrativo' && m.gerencia === 'Administrativo'));
+function desenharDelegadas() {
+  const kb = $('kb');
+  document.querySelectorAll('.kdel-item').forEach(n => n.remove());
+  if (!kb || ARA !== DELEG.area) return;
+  const oculta = !!lerLocal('delegocultas').v;
+  const opcao = tcNo(`<label class="chk kdel-item" style="margin:0 0 8px"><input type="checkbox" ${oculta ? '' : 'checked'}>Mostrar tarefas delegadas (${DELEG.lista.length})</label>`);
+  opcao.querySelector('input').onchange = e => { gravarLocal('delegocultas', { v: !e.target.checked }); desenharDelegadas(); };
+  kb.before(opcao);
+  if (oculta) return;
+  const cartao = x => {
+    const autor = QDIR.find(m => m.id === (x.delegado_por || x.criado_por));
+    return `<div class="kc" tabindex="0" data-deleg="${x.id}" data-area="${esc(encodeURIComponent(x.area))}"><b>${esc(x.titulo)}</b>
+      <div class="kdel-de">${autor ? esc(autor.nome) + ' · ' + esc(nomeCargo(autor)) : 'Quem delegou não foi registrado'}<br>Para: ${esc([x.responsavel, ...(x.participantes || [])].filter(Boolean).map(nomeDir).join(', '))}<br>Origem: ${esc(nomeOrigemKanban(x.area))}</div>
+      <div class="kf"><span class="kst ${(STATUS_KANBAN[x.status || 'pendente'] || [])[1]}">${(STATUS_KANBAN[x.status || 'pendente'] || [''])[0]}</span>${x.prazo_em ? `<span class="meta">Prazo ${esc(kanbanPrazoBr(x.prazo_em))}</span>` : ''}</div></div>`;
+  };
+  const col = tcNo(`<div class="kdelcol kdel-item"><b>Delegadas</b>${DELEG.lista.map(cartao).join('') || '<p class="meta">Nada delegado a este quadro.</p>'}</div>`);
+  col.querySelectorAll('[data-deleg]').forEach(el => {
+    el.onclick = () => { DELEG_ABRIR = [el.dataset.deleg, el.dataset.area]; irPara('tar'); };
+    el.onkeydown = e => { if (e.key === 'Enter') el.click(); };
+  });
+  kb.prepend(col);
+}
+const delegDesenhar = desenharQuadro;
+desenharQuadro = function () { delegDesenhar(); desenharDelegadas(); };
+const delegQuadro = telaQuadro;
+telaQuadro = async function (chave, a) {
+  if (DELEG.area !== a.area) DELEG = { area: '', lista: [] };
+  const busca = (async () => {
+    if (!QDIR.length) QDIR = semContaDesenvolvedor((await sb.rpc('diretorio')).data || []);
+    // convidado vê só o que é dele; os demais, o que foi para a equipe do quadro
+    const ids = ehConv(a) ? [EU.id] : QDIR.filter(m => delegDoQuadro(m, a)).map(m => m.id);
+    if (!ids.length) return { data: [] };
+    return sb.from('kanban_cartoes').select('*').eq('tipo', 'tarefas').eq('modelo', false)
+      .is('arquivado_em', null).neq('status', 'concluida').neq('area', a.area)
+      .or(`responsavel.in.(${ids}),participantes.ov.{${ids}}`).order('prazo_em').limit(50);
+  })();
+  await delegQuadro(chave, a);
+  const r = await busca;
+  if (ABA !== chave || ARA !== a.area) return;
+  if (r.error) return console.warn('Delegadas indisponíveis:', r.error.message);
+  DELEG = { area: a.area, lista: (r.data || []).filter(x => !x.delegado_por || x.delegado_por !== x.responsavel) };
+  desenharDelegadas();   // só acrescenta a coluna, sem redesenhar o quadro
+};
+const delegMinhas = telaMinhas;
+telaMinhas = async function (...args) {
+  await delegMinhas(...args);
+  const p = DELEG_ABRIR; DELEG_ABRIR = null;
+  if (p && ABA === 'tar') await abrirMinha(...p);
+};
 </script>
 </body>
 </html>
