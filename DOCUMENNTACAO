@@ -31,6 +31,8 @@ No banco há travas `RESTRICTIVE` de leitura: uma liberação nova só funciona 
 
 **Planilhas.** Membros não exporta planilha (removida a pedido). Em "Reuniões e marcos", "Baixar planilha de presença" gera, para quem registra presença, as reuniões do filtro atual até hoje (P, F, J), com as mesmas pessoas da tela de frequência.
 
+**Delegadas (pedido em 26/12/2026).** Qualquer pessoa pode ser responsável ou participante em qualquer quadro, inclusive Capitania e gerências, também Conselheiro e Qualidade (pedido em 26/12/2026). O banco ainda bloqueia ("Responsável não autorizado"): falta o SQL. No quadro da própria pessoa (Capitania, gerência ou área), a coluna "Delegadas" mostra os cartões abertos dela em outros quadros, com quem delegou, cargo e origem. Vem ligada; dá para desmarcar. Ela vê só o cartão dela, não o quadro de origem. O nome de quem delegou depende do `delegacao.sql`.
+
 **Cartão concluído.** Fica na própria coluna, com ✓ verde. Não existe mais a tela "Concluídos": só sai do quadro quem for arquivado (concluído também pode ser arquivado).
 
 **Reabrir pedido de conclusão.** Cartão em "Aguardando aprovação" tem "Reabrir tarefa" (volta para "Em andamento", sem motivo) para responsável, participantes e quem gerencia o status do quadro. Responsável e participantes dependem do `reabrir_envio.sql`.
@@ -111,6 +113,7 @@ Os registros antigos seguem guardados no banco; apagar só a pedido.
 - [ ] Criar evento com categoria fixa e com categoria nova, depois do `categoria_evento.sql`.
 - [ ] "Reabrir tarefa" em pedido de conclusão: responsável, coordenador e membro sem vínculo, depois do `reabrir_envio.sql`.
 - [ ] Planilha de presença: conferir com Capitão, Gerente e Coordenador (acesso, justificadas e muitas reuniões).
+- [ ] Delegadas, depois do `delegacao.sql`: área → Capitania e Capitania → membro; a pessoa vê, abre, inicia e conclui.
 - [ ] Permissões do Supabase conforme os níveis de acesso.
 - [ ] Pacote "Nova senha": testar Individual e Coletivo; conferir retorno de nome/senha, cópia, falhas parciais e limpeza ao sair da tela.
 - [ ] Edge Function `membros-admin`: confirmar que só Capitão, Vice-capitão e Desenvolvedor conseguem redefinir senhas; Gerente/Coordenador devem receber 403.
