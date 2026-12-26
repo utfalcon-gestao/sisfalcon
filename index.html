@@ -1486,6 +1486,8 @@ const junto = (chave, fn) => EM_VOO[chave] || (EM_VOO[chave] = Promise.resolve(f
 // Eventos sem lista de presença (não contam na frequência): sem QR Code e sem lista.
 let SEM_PRESENCA = new Set(), TEM_SEM_PRESENCA = false;
 const semPresenca = r => SEM_PRESENCA.has(String(r.id));
+// Só reunião tem presença (os outros eventos não têm QR Code nem lista).
+const temPresenca = r => (!r.categoria || r.categoria === 'Reunião') && !semPresenca(r);
 const lerReunioes = () => junto('reunioes', async () => {
   const [r, s] = await Promise.all([sb.rpc('reunioes_lista'), sb.from('eventos_sem_presenca').select('reuniao_id')]);
   TEM_SEM_PRESENCA = !s.error; SEM_PRESENCA = new Set((s.data || []).map(x => String(x.reuniao_id)));
@@ -2056,7 +2058,7 @@ async function iniReunioes() {
   const rl = await lerReunioes();
   if (rl.error) throw rl.error;
   const hj = hojeIso(), de = isoMenos(7);
-  return (rl.data || []).filter(r => r.status === 'Aberta' && r.aplica && !semPresenca(r) && r.data <= hj && r.data >= de).map(r => `<div class="banner"><div><b>${esc(r.titulo)}</b><div class="meta">Reunião aberta · ${esc(r.escopo)} · ${dataBr(r.data)}${r.hora ? ' às ' + esc(hr(r.hora)) : ''}</div></div>
+  return (rl.data || []).filter(r => r.status === 'Aberta' && r.aplica && temPresenca(r) && r.data <= hj && r.data >= de).map(r => `<div class="banner"><div><b>${esc(r.titulo)}</b><div class="meta">Reunião aberta · ${esc(r.escopo)} · ${dataBr(r.data)}${r.hora ? ' às ' + esc(hr(r.hora)) : ''}</div></div>
     ${avisoPresenca(r)}</div>`).join('');
 }
 
@@ -2213,28 +2215,28 @@ async function telaReun() {
   if (PENDQR) { const id = PENDQR; PENDQR = null; mostrarQR(id); }
   if (LISTA_PENDENTE) { const id = LISTA_PENDENTE; LISTA_PENDENTE = null; setTimeout(() => verLista(id)); }   // depois de a tela montar
 }
-const minhaSit = r => semPresenca(r) || !r.aplica || EU.cargo === 'Conselheiro' ? '' : r.presente ? '<span class="tag n3">Você esteve presente</span>' : r.status === 'Encerrada' ? '<span class="tag n0">Você faltou</span>' : '';
+const minhaSit = r => !temPresenca(r) || !r.aplica || EU.cargo === 'Conselheiro' ? '' : r.presente ? '<span class="tag n3">Você esteve presente</span>' : r.status === 'Encerrada' ? '<span class="tag n0">Você faltou</span>' : '';
 const cardReun = r => `<div class="item"><div class="top"><span><b>${esc(r.titulo)}</b> <span class="tag x">${esc(r.escopo)}</span>${r.categoria && r.categoria !== 'Reunião' ? ` <span class="tag n2">${esc(r.categoria)}</span>` : ''}${r.conta_presenca === false ? ' <span class="tag x">não conta na frequência</span>' : ''}<br>
-  <span class="meta">${dataBr(r.data)}${r.hora ? ' · ' + esc(hr(r.hora)) : ''} · ${semPresenca(r) ? 'Sem lista de presença' : r.total + ' presente(s)'}${r.criada_por_nome ? ' · criada por ' + esc(r.criada_por_nome) : ''}</span></span>
+  <span class="meta">${dataBr(r.data)}${r.hora ? ' · ' + esc(hr(r.hora)) : ''} · ${!temPresenca(r) ? 'Sem lista de presença' : r.total + ' presente(s)'}${r.criada_por_nome ? ' · criada por ' + esc(r.criada_por_nome) : ''}</span></span>
   <span class="tag ${r.status === 'Aberta' ? 'n3' : 'x'}">${r.status}</span></div>
   ${minhaSit(r) ? `<div style="margin-top:8px">${minhaSit(r)}</div>` : ''}
   <div class="acts">${podeQR(r) && r.token && r.status === 'Aberta' ? `<button class="sm" onclick="mostrarQR('${r.id}')">QR Code</button>` : ''}
   ${podeLista(r) ? `<button class="sm sec" onclick="verLista('${r.id}')">Lista de presença</button>`
-    : r.status === 'Encerrada' && !semPresenca(r) ? `<button class="sm sec" onclick="verPresentes('${r.id}')">Quem esteve presente</button>` : ''}
-  ${TEM_SEM_PRESENCA && podeMarcar(r) && r.status === 'Aberta' ? `<button class="sm sec" onclick="mudarPresenca('${r.id}',${!semPresenca(r)})">${semPresenca(r) ? 'Voltar a ter presença' : 'Sem presença'}</button>` : ''}
+    : r.status === 'Encerrada' && temPresenca(r) ? `<button class="sm sec" onclick="verPresentes('${r.id}')">Quem esteve presente</button>` : ''}
+  ${TEM_SEM_PRESENCA && (!r.categoria || r.categoria === 'Reunião') && podeMarcar(r) && r.status === 'Aberta' ? `<button class="sm sec" onclick="mudarPresenca('${r.id}',${!semPresenca(r)})">${semPresenca(r) ? 'Voltar a ter presença' : 'Sem presença'}</button>` : ''}
   ${CG.status && r.pode_gerir ? `<button class="sm sec" onclick="alternarReun('${r.id}')">${r.status === 'Aberta' ? 'Encerrar' : 'Reabrir'}</button>` : ''}
   ${r.pode_excluir && podeMarcar(r) ? `<button class="sm bad" onclick="excluirReun('${r.id}')">Excluir</button>` : ''}</div><div id="d_${r.id}" class="jan"></div></div>`;
 // QR Code só existe em reunião Geral; as outras são por lista de presença.
 const ehReuniaoDeArea = r => AREAS.some(a => a.area === r.escopo);
 // Coordenador nunca gera QR Code.
-const podeQR = r => !!CG.qr && EU.cargo !== 'Coordenador' && r.escopo === 'Geral' && !semPresenca(r);
+const podeQR = r => !!CG.qr && EU.cargo !== 'Coordenador' && r.escopo === 'Geral' && temPresenca(r);
 const GRUPOS_REUN = [['', 'Todas'], ['geral', 'Geral'], ['gestao', 'Gestão'], ['gerencia', 'Gerências'], ['coord', 'Coordenadorias']];
 const grupoReun = r => r.escopo === 'Geral' ? 'geral' : r.escopo === 'Gestão' ? 'gestao'
   : ehReuniaoDeArea(r) || r.escopo === 'Coordenadores' ? 'coord' : 'gerencia';
 let REUN_G = '';
 // Só quem pode registrar presença vê a lista, encerra ou exclui.
 const podeMarcar = r => !!r.pode_gerir && !!(CG.registro || CG.status);
-const podeLista = r => !!CG.presentes && podeMarcar(r) && !semPresenca(r);
+const podeLista = r => !!CG.presentes && podeMarcar(r) && temPresenca(r);
 async function mudarPresenca(id, sem) {
   if (sem && !await confirmar('Tirar o QR Code e a lista de presença deste evento? Use só em evento que não conta na frequência.')) return;
   const q = sb.from('eventos_sem_presenca');
@@ -2274,9 +2276,29 @@ async function verLista(id) {
   if (error) return nota('gerr', error.message);
   const lista = data || [], pres = lista.filter(x => x.presente), aus = lista.filter(x => !x.presente);
   const lin = (x, p) => `<label class="pr plin"><input type="checkbox" ${p ? 'checked' : ''} ${(p ? CG.status : CG.registro || CG.status) ? '' : 'disabled'} onchange="marcarPresenca('${id}','${x.membro_id}',this)"><span><b>${esc(x.nome)}</b> <span class="meta">${esc(x.cargo)}${x.area ? ' · ' + esc(x.area) : ''}${p ? ' · ' + new Date(x.registrada_em).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) + ' · ' + esc(x.metodo) : ''}</span></span></label>`;
+  // Reunião sem QR e ainda sem lista salva: já vem todo mundo marcado; é só desmarcar quem faltou.
+  const r = RL.find(x => x.id === id);
+  if (r && r.escopo !== 'Geral' && !pres.length && aus.length && (CG.registro || CG.status)) {
+    $('d_' + id).innerHTML = `<div class="dp"><h3>Lista de presença</h3><p class="meta">Todos já vêm marcados. Desmarque quem faltou e clique em Salvar lista.</p>
+      ${aus.map(x => `<label class="pr plin"><input type="checkbox" checked data-m="${x.membro_id}"><span><b>${esc(x.nome)}</b> <span class="meta">${esc(x.cargo)}${x.area ? ' · ' + esc(x.area) : ''}</span></span></label>`).join('')}
+      <div class="acts"><button class="sm" onclick="salvarLista('${id}',this)">Salvar lista</button><button class="sm sec" onclick="$('d_${id}').innerHTML=''">Fechar</button></div></div>`;
+    return;
+  }
   $('d_' + id).innerHTML = `<div class="dp"><h3>Presentes (${pres.length})</h3>${pres.map(x => lin(x, true)).join('') || '<p class="meta">Ninguém registrou presença ainda.</p>'}
     <h3 style="margin-top:14px">Ainda sem presença (${aus.length})</h3>${aus.map(x => lin(x, false)).join('') || '<p class="meta">Todos presentes.</p>'}
     <div class="acts"><button class="sm sec" onclick="$('d_${id}').innerHTML=''">Fechar</button></div></div>`;
+}
+async function salvarLista(id, botao) {
+  const ids = [...$('d_' + id).querySelectorAll('input[data-m]:checked')].map(i => i.dataset.m);
+  if (!ids.length) return nota('gerr', 'Ninguém está marcado como presente.');
+  botao.disabled = true;
+  let erro = null;
+  for (let i = 0; i < ids.length && !erro; i += 6) {   // em pequenos lotes, para não sobrecarregar o banco
+    const res = await Promise.all(ids.slice(i, i + 6).map(m => sb.rpc('registrar_manual', { p_reuniao: id, p_membro: m })));
+    erro = res.find(x => x.error)?.error;
+  }
+  await telaReun(); await verLista(id);
+  if (erro) nota('gerr', 'A lista não foi salva por completo: ' + erro.message);
 }
 // Marca ou desmarca sem redesenhar a página inteira por trás da janela.
 async function marcarPresenca(id, membro, caixa) {
@@ -2292,7 +2314,11 @@ async function marcarPresenca(id, membro, caixa) {
 }
 async function addPres(r, m) { const e = await sb.rpc('registrar_manual', { p_reuniao: r, p_membro: m }); if (e.error) return nota('gerr', e.error.message); await telaReun(); verLista(r); }
 async function remPres(r, m) { if (!await confirmar('Remover esta presença?')) return; const e = await sb.rpc('remover_presenca', { p_reuniao: r, p_membro: m }); if (e.error) return nota('gerr', e.error.message); await telaReun(); verLista(r); }
-async function alternarReun(id) { const e = await sb.rpc('alternar_status', { p_id: id }); if (e.error) return nota('gerr', e.error.message); telaReun(); }
+async function alternarReun(id) {
+  const x = RL.find(i => i.id === id);
+  if (x && x.status === 'Aberta' && x.escopo !== 'Geral' && !x.total && podeLista(x)
+    && !await confirmar('A lista de presença ainda não foi salva. Encerrar assim deixa todos com falta. Encerrar mesmo assim?')) return;
+  const e = await sb.rpc('alternar_status', { p_id: id }); if (e.error) return nota('gerr', e.error.message); telaReun(); }
 async function excluirReun(id) {
   const r = RL.find(x => x.id === id);
   if (!await confirmar('Excluir "' + r.titulo + '"? As presenças e justificativas dessa reunião também serão apagadas. Não dá para desfazer.')) return;
@@ -2304,7 +2330,11 @@ async function excluirReun(id) {
 // Quando ela for publicada, troque para true.
 const GOOGLE_EVENTOS = false;
 const CATEGORIAS = ['Reunião', 'Festa', 'Confraternização', 'Imersão', 'Capacitação', 'Outro evento'];
-function ajustaCat() { const c = $('nc'); if (c) $('ncp').checked = c.value === 'Reunião'; }
+function ajustaCat() {
+  const c = $('nc'); if (!c) return;
+  const reun = c.value === 'Reunião';
+  $('ncp').checked = reun; $('ncp').closest('label').style.display = reun ? '' : 'none';
+}
 function escoposPermitidos() {
   const gers = [...new Set(AREAS.map(a => a.gerencia))], ars = AREAS.map(a => a.area);
   if (ehCapitania(EU)) return ['Geral', 'Gestão', 'Coordenadores', ...gers, ...ars];
@@ -2315,7 +2345,7 @@ const nomeEscopo = e => e === 'Projetos' ? 'Gerência de Projetos' : e === 'Admi
 const rotuloEscopo = e => e === 'Geral' ? 'Geral (todos os membros)' : e === 'Gestão' ? 'Gestão (capitão, vice e gerentes)' : e === 'Coordenadores' ? 'Coordenadores (Projetos e Administrativo)' : nomeEscopo(e);
 function telaNova() {
   const d = new Date(Date.now() - 3 * 3600000), horaPadrao = String(d.getUTCHours()).padStart(2, '0') + ':' + String(Math.floor(d.getUTCMinutes() / 15) * 15).padStart(2, '0');
-  $('ct').innerHTML = `<section><h3>Novo evento</h3><p class="meta">O evento abre para confirmação de presença. Se a caixa "Conta na frequência" estiver marcada, ao encerrá-lo ele entra no cálculo da frequência.${GOOGLE_EVENTOS ? ' Evento do tipo Geral também vai para o Google Agenda.' : ''}</p>
+  $('ct').innerHTML = `<section><h3>Novo evento</h3><p class="meta">Só reunião tem presença: a Geral por QR Code (com lista de apoio) e as outras por lista.${GOOGLE_EVENTOS ? ' Evento do tipo Geral também vai para o Google Agenda.' : ''}</p>
     <label for="nc">O que é</label><select id="nc" onchange="ajustaCat()">${CATEGORIAS.map(c => `<option>${esc(c)}</option>`).join('')}</select>
     <label for="nt">Título</label><input id="nt" maxlength="120" placeholder="Ex.: Reunião geral de dezembro ou Confraternização de fim de ano">
     <div class="grid2"><div><label for="ne">Para quem</label><select id="ne" onchange="ajustaGG()">${escoposPermitidos().map(e => `<option value="${esc(e)}">${esc(rotuloEscopo(e))}</option>`).join('')}</select></div>
@@ -2323,7 +2353,7 @@ function telaNova() {
     <div><label for="nh">Hora de início</label><input id="nh" type="time" value="${horaPadrao}"></div>
     <div id="wf"><label for="nf">Hora de fim (opcional)</label><input id="nf" type="time"></div></div>
     <label for="nx">Descrição (opcional)</label><textarea id="nx" rows="3" maxlength="2000"></textarea>
-    <label class="chk" style="margin-top:12px"><input type="checkbox" id="ncp" checked>Tem presença e conta na frequência (desmarcado: sem QR Code e sem lista)</label>
+    <label class="chk" style="margin-top:12px"><input type="checkbox" id="ncp" checked>Tem presença e conta na frequência (desmarcado: sem presença)</label>
     <div id="wg"><label class="chk" style="margin-top:12px"><input type="checkbox" id="ng" onchange="ajustaGG()">Gerar link do Google Meet</label></div>
     <div id="wl"><label for="nl">Link do Google Meet (opcional, começa com https://)</label><input id="nl" type="url" maxlength="300"></div>
     <p id="nm" class="err"></p><button class="full" id="nb" onclick="criarReun()">Criar evento</button></section>`;
