@@ -29,6 +29,8 @@ No banco há travas `RESTRICTIVE` de leitura: uma liberação nova só funciona 
 
 **Presença.** Só a categoria "Reunião" tem presença. QR Code só em reunião Geral, que também tem lista (marcação um a um). Nas outras, a lista vem com todos marcados até a primeira gravação: desmarcar quem faltou e "Salvar lista". Nada é gravado antes disso.
 
+**Cartão concluído.** Fica na própria coluna, com ✓ verde. Não existe mais a tela "Concluídos": só sai do quadro quem for arquivado (concluído também pode ser arquivado).
+
 **Linha do tempo.** Em Quadro ▾. Mostra cartões com prazo, por mês, com o marcador "Hoje". É diferente do Cronograma (barras), que continua existindo.
 
 **Espiral de projeto.** Aba na Gerência de Projetos, para Capitania, Gerente de Projetos e Desenvolvedor.
