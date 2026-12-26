@@ -2134,7 +2134,7 @@ async function kanbanAcaoMinhaTarefa(id, acao) {
       ? 'Tarefa concluída e aprovada automaticamente.'
       : 'Conclusão solicitada. A coordenação ou gestão responsável fará a análise.';
   }
-  await (ABA === 'tar' ? telaMinhas() : telaIni());
+  await (ABA === 'tar' ? telaMinhas() : ABA === 'ini' ? telaIni() : telaArea());
   nota('gerr', mensagem, true);
 }
 
@@ -3600,16 +3600,8 @@ const statusKanban = s => STATUS_KANBAN[s] || STATUS_KANBAN.pendente;
 // O banco também valida essa regra; o filtro aqui só evita oferecer essas pessoas no seletor.
 const kanbanResponsavelElegivel = (m, espaco = areaAtual()) => {
   if (!m || m.ativo === false || ehContaDesenvolvedor(m)) return false;
-  const cap = ehCapitania(m);
-  if (espaco && espaco.interno === 'capitania') return cap;
-  if (espaco && espaco.interno === 'gerencia_administrativo')
-    return cap || (m.cargo === 'Gerente' && m.gerencia === 'Administrativo');
-  if (espaco && espaco.interno === 'gerencia_projetos')
-    return cap || (m.cargo === 'Gerente' && m.gerencia === 'Projetos');
-  // Em quadros operacionais, a atribuição pode cruzar áreas.
-  // Conselheiros e integrantes da Qualidade continuam inelegíveis.
-  return !sa(m.cargo).includes('conselheir')
-    && ![m.area, m.gerencia, m.cargo].some(v => sa(v).includes('qualidade'));
+  // Em todos os quadros, a atribuição pode cruzar áreas.
+  return true;   // qualquer membro ativo
 };
 const nomeOrigemKanban = area => {
   const interno = Object.values(ESPACOS_GESTAO).find(x => x.area === area);
@@ -7766,7 +7758,7 @@ body:has(#kb) .app.sem-menu>.mbt{left:22px;top:26px;background:#fff;color:#17203
     };
     const desenhar = () => {
       const q = sa(busca.value);
-      const gente = atuais.map(id => ({ id, nome: nomeDir(id) })).concat((fora ? QDIR.filter(m => m.ativo !== false && (area?.interno ? !QMEM.some(y => y.id === m.id) : m.area !== area?.area) && !sa(m.cargo).includes('conselheir') && ![m.area, m.gerencia, m.cargo].some(v => sa(v).includes('qualidade'))) : QMEM.filter(m => area?.interno || m.area === area?.area)).filter(m => !atuais.includes(m.id)))
+      const gente = atuais.map(id => ({ id, nome: nomeDir(id) })).concat((fora ? QDIR.filter(m => m.ativo !== false && (area?.interno ? !QMEM.some(y => y.id === m.id) : m.area !== area?.area)) : QMEM.filter(m => area?.interno || m.area === area?.area)).filter(m => !atuais.includes(m.id)))
         .filter(m => sa(m.nome).includes(q));
       lista.replaceChildren(...gente.map(m => {
         const b = tcBotao(`${avatar(m.nome, 26, FOTOS[m.id])}<span>${esc(m.nome)}</span>${m.id === x.responsavel ? '<small>responsável</small>' : atuais.includes(m.id) ? '<small>✓</small>' : ''}`, () => alternar(m.id));
@@ -8125,7 +8117,7 @@ desenharQuadro = function () {
     if (!sec.classList.contains('tlcard') || podeEditArea(areaAtual()) || !souResp(x) || x.status === 'concluida' || x.tipo === 'anotacoes') return;
     sec.querySelector('.tc-acoes')?.append(tcBotao('Delegar', async () => {
       if (!QDIR.length) QDIR = semContaDesenvolvedor((await sb.rpc('diretorio')).data || []);
-      const caixa = tcNo(`<span class="kxrow"><select aria-label="Delegar para"><option value="">Delegar para…</option>${QDIR.filter(m => m.ativo !== false && m.id !== EU.id && !sa(m.cargo).includes('conselheir')).map(m => `<option value="${m.id}">${esc(m.nome)}</option>`).join('')}</select></span>`);
+      const caixa = tcNo(`<span class="kxrow"><select aria-label="Delegar para"><option value="">Delegar para…</option>${QDIR.filter(m => m.ativo !== false && m.id !== EU.id).map(m => `<option value="${m.id}">${esc(m.nome)}</option>`).join('')}</select></span>`);
       caixa.firstChild.onchange = async e => {
         const r = await sb.rpc('kanban_delegar', { p_cartao: x.id, p_membro: e.target.value });
         if (r.error) return nota('gerr', 'Não consegui delegar: ' + msg(r.error));
@@ -10139,6 +10131,65 @@ desenharQuadro = function () {
     }
     kb.insertBefore(cx, fim);
   });
+};
+</script>
+<style>
+.kdelcol{flex:0 0 290px;position:sticky;left:0;z-index:3;background:#dde1e8;border:1px solid #c5ccd8;border-radius:8px;padding:10px}
+.kdelcol .kc{margin-top:8px;padding:12px}
+.kdelcol .kdel-de{margin:4px 0 8px;font-size:.8rem;color:#4b5563}
+@media (max-width:600px){.kdelcol{position:static}}
+</style>
+<script>
+/* ---------- Coluna "Delegadas": no quadro da própria pessoa, o que ela recebeu em outros quadros ---------- */
+let DELEG = { area: '', lista: [] }, DELEG_ABRIR = null;
+const meuQuadro = () => ehCapitania(EU) ? ESPACOS_GESTAO.gcap.area
+  : EU.cargo === 'Gerente' && EU.gerencia === 'Projetos' ? ESPACOS_GESTAO.gproj.area
+  : EU.cargo === 'Gerente' && EU.gerencia === 'Administrativo' ? Object.values(ESPACOS_GESTAO).find(a => a.interno === 'gerencia_administrativo')?.area
+  : EU.area;
+function desenharDelegadas() {
+  const kb = $('kb');
+  document.querySelectorAll('.kdel-item').forEach(n => n.remove());
+  if (!kb || ARA !== DELEG.area || ARA !== meuQuadro()) return;
+  const oculta = !!lerLocal('delegocultas').v;
+  const opcao = tcNo(`<label class="chk kdel-item" style="margin:0 0 8px"><input type="checkbox" ${oculta ? '' : 'checked'}>Mostrar tarefas delegadas (${DELEG.lista.length})</label>`);
+  opcao.querySelector('input').onchange = e => { gravarLocal('delegocultas', { v: !e.target.checked }); desenharDelegadas(); };
+  kb.before(opcao);
+  if (oculta) return;
+  const cartao = x => {
+    const autor = QDIR.find(m => m.id === (x.delegado_por || x.criado_por));
+    return `<div class="kc" tabindex="0" data-deleg="${x.id}" data-area="${esc(encodeURIComponent(x.area))}"><b>${esc(x.titulo)}</b>
+      <div class="kdel-de">${autor ? esc(autor.nome) + ' · ' + esc(nomeCargo(autor)) : 'Quem delegou não foi registrado'}<br>Origem: ${esc(nomeOrigemKanban(x.area))}</div>
+      <div class="kf"><span class="kst ${(STATUS_KANBAN[x.status || 'pendente'] || [])[1]}">${(STATUS_KANBAN[x.status || 'pendente'] || [''])[0]}</span>${x.prazo_em ? `<span class="meta">Prazo ${esc(kanbanPrazoBr(x.prazo_em))}</span>` : ''}</div></div>`;
+  };
+  const col = tcNo(`<div class="kdelcol kdel-item"><b>Delegadas</b>${DELEG.lista.map(cartao).join('') || '<p class="meta">Nada delegado a você.</p>'}</div>`);
+  col.querySelectorAll('[data-deleg]').forEach(el => {
+    el.onclick = () => { DELEG_ABRIR = [el.dataset.deleg, el.dataset.area]; irPara('tar'); };
+    el.onkeydown = e => { if (e.key === 'Enter') el.click(); };
+  });
+  kb.prepend(col);
+}
+const delegDesenhar = desenharQuadro;
+desenharQuadro = function () { delegDesenhar(); desenharDelegadas(); };
+const delegQuadro = telaQuadro;
+telaQuadro = async function (chave, a) {
+  if (DELEG.area !== a.area) DELEG = { area: '', lista: [] };
+  const busca = a.area === meuQuadro() ? sb.from('kanban_cartoes').select('*').eq('tipo', 'tarefas').eq('modelo', false)
+    .is('arquivado_em', null).neq('status', 'concluida').neq('area', a.area)
+    .or(`responsavel.eq.${EU.id},participantes.cs.{${EU.id}}`).order('prazo_em').limit(50).then(r => r) : null;
+  await delegQuadro(chave, a);
+  if (!busca) return;
+  const r = await busca;
+  if (ABA !== chave || ARA !== a.area) return;
+  if (r.error) return console.warn('Delegadas indisponíveis:', r.error.message);
+  if (!QDIR.length) QDIR = semContaDesenvolvedor((await sb.rpc('diretorio')).data || []);
+  DELEG = { area: a.area, lista: (r.data || []).filter(x => x.delegado_por !== EU.id) };
+  desenharDelegadas();   // só acrescenta a coluna, sem redesenhar o quadro
+};
+const delegMinhas = telaMinhas;
+telaMinhas = async function (...args) {
+  await delegMinhas(...args);
+  const p = DELEG_ABRIR; DELEG_ABRIR = null;
+  if (p && ABA === 'tar') await abrirMinha(...p);
 };
 </script>
 </body>
