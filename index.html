@@ -1779,8 +1779,7 @@ function desenharMem() {
   $('ct').innerHTML = `<section class="cp"><div class="tb">
       <input id="bq" type="search" placeholder="Buscar pelo nome" aria-label="Buscar pelo nome" value="${esc(BUSCA)}" oninput="setBusca(this.value)">
       <select id="fs" aria-label="Filtrar" onchange="setFiltro(this.value)">${optsFiltro()}</select>
-      
-      ${CG.dados_pessoais ? '<button class="sm sec" id="rb" onclick="gerarRelatorio()">Baixar planilha</button>' : ''}</div>
+      </div>
       <p class="meta" id="mc" style="margin:8px 0 0"></p></section>` + (form && '<div class="jan">' + form + '</div>') + '<div id="lista"></div>';
   listaMem();
 }
@@ -1874,36 +1873,6 @@ async function salvarMem(id, b) {
     if (dados) await servidor(Object.assign({ acao: 'dados', id }, dados));
     await telaMem(); await abrirMem(id); nota('gerr', 'Cadastro atualizado.', true);
   } catch (e) { b.disabled = false; er(msg(e)); }
-}
-
-async function gerarRelatorio() {
-  const b = $('rb'); b.disabled = true; b.textContent = 'Gerando…';
-  try {
-    const [pv, ms] = await Promise.all([
-      sb.from('membros_privado').select('membro_id,nascimento_dia,nascimento_mes,ra'),
-      sb.from('membros').select('id,numero,nome,cargo,gerencia,area,ativo,entrada').order('numero')
-    ]);
-    if (pv.error) throw pv.error; if (ms.error) throw ms.error;
-    const P = {}; (pv.data || []).forEach(x => { P[x.membro_id] = x; });
-    const COLS = ['ID UTFalcon', 'Nome', 'Cargo', 'Gerência', 'Área', 'Entrada na equipe', 'Situação', 'RA', 'Aniversário (dia/mês)'];
-    const linhas = semContaDesenvolvedor(ms.data || []).filter(passaFiltro).map(m => {
-      const p = P[m.id] || {};
-      return [m.numero, m.nome, nomeCargo(m), m.gerencia || '', m.area || (lugar(m) === 'Gestão' ? 'Gestão' : ''),
-        mesAno2(m.entrada), m.ativo ? 'Ativo' : 'Inativo', p.ra || '', aniversarioBr(p)];
-    });
-    const dia = new Date(Date.now() - 3 * 3600000).toISOString().slice(0, 10), nome = 'UTFalcon-membros-' + dia;
-    await carregarLib('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js').catch(() => {});
-    if (window.XLSX) {
-      const ws = XLSX.utils.aoa_to_sheet([COLS, ...linhas]);
-      ws['!cols'] = COLS.map((c, i) => ({ wch: Math.min(40, Math.max(c.length + 2, ...linhas.map(l => String(l[i]).length + 2))) }));
-      const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Membros'); XLSX.writeFile(wb, nome + '.xlsx');
-    } else {
-      const csv = '\ufeff' + [COLS, ...linhas].map(l => l.map(c => '"' + String(c).replace(/^[=+\-@]/, "'$&").replace(/"/g, '""') + '"').join(';')).join('\r\n');
-      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' })); a.download = nome + '.csv'; a.click();
-    }
-    nota('gerr', 'Planilha gerada com ' + linhas.length + ' membro(s)' + (FILTRO || BUSCA ? ' (respeitando o filtro)' : '') + '. Ela contém RA e aniversário; compartilhe somente com quem tem autorização.', true);
-  } catch (e) { nota('gerr', 'Não consegui gerar a planilha: ' + msg(e)); }
-  b.disabled = false; b.textContent = 'Baixar planilha';
 }
 
 async function cadastrar() {
@@ -2253,11 +2222,56 @@ async function verPresentes(id) {
   $('d_' + id).innerHTML = `<div class="dp"><h3>Presentes (${l.length})</h3>${l.map(x => `<div class="pr"><b>${esc(x.nome)}</b> <span class="meta">${esc(x.cargo)}${x.area ? ' · ' + esc(x.area) : ''}</span></div>`).join('') || '<p class="meta">Ninguém registrou presença.</p>'}
     <div class="acts"><button class="sm sec" onclick="$('d_${id}').innerHTML=''">Fechar</button></div></div>`;
 }
+// Planilha de presença: uma linha por pessoa e uma coluna por reunião do filtro atual. P = presente, F = falta, J = falta justificada.
+const reunioesDaPlanilha = () => {
+  const hoje = new Date().toLocaleDateString('en-CA');
+  return RL.filter(r => (!REUN_G || grupoReun(r) === REUN_G) && podeLista(r) && r.data <= hoje).sort((a, b) => a.data.localeCompare(b.data));
+};
+async function planilhaPresenca(b) {
+  const reunioes = reunioesDaPlanilha();
+  b.disabled = true; b.textContent = 'Gerando…';
+  try {
+    const [fl, ju] = await Promise.all([sb.rpc('frequencia_lista'), sb.rpc('justificativas_lista')]);
+    if (fl.error) throw fl.error;
+    // Mesma regra de acesso da tela de frequência.
+    const visiveis = new Set(semContaDesenvolvedor(fl.data || []).filter(m => ehCapitania(EU) || (EU.cargo === 'Gerente' ? m.gerencia === EU.gerencia : m.area === EU.area)).map(m => m.membro_id));
+    const justificadas = new Set((ju.data || []).filter(x => x.status === 'Aprovada').map(x => x.reuniao_id + '|' + x.membro_id));
+    const listas = [];
+    for (let i = 0; i < reunioes.length; i += 6) {   // em pequenos lotes, para não sobrecarregar o banco
+      const rs = await Promise.all(reunioes.slice(i, i + 6).map(r => sb.rpc('lista_reuniao', { p_id: r.id })));
+      const falha = rs.find(x => x.error); if (falha) throw falha.error;
+      listas.push(...rs.map(x => x.data || []));
+    }
+    const pessoas = new Map();
+    listas.forEach((lista, n) => lista.filter(x => visiveis.has(x.membro_id)).forEach(x => {
+      if (!pessoas.has(x.membro_id)) pessoas.set(x.membro_id, { nome: x.nome, cargo: x.cargo, area: x.area || '', marcas: [] });
+      const r = reunioes[n];
+      pessoas.get(x.membro_id).marcas[n] = x.presente ? 'P' : justificadas.has(r.id + '|' + x.membro_id) ? 'J' : r.status === 'Encerrada' ? 'F' : '';
+    }));
+    if (!pessoas.size) throw new Error('Não há presenças para mostrar neste filtro.');
+    const COLS = ['Nome', 'Cargo', 'Área', 'Presenças', 'Faltas', 'Justificadas', ...reunioes.map(r => dataBr(r.data) + ' · ' + r.titulo)];
+    const linhas = [...pessoas.values()].sort((x, y) => x.nome.localeCompare(y.nome, 'pt-BR')).map(p => [p.nome, p.cargo, p.area,
+      ...['P', 'F', 'J'].map(c => p.marcas.filter(v => v === c).length), ...reunioes.map((r, n) => p.marcas[n] || '')]);
+    const nome = 'UTFalcon-presenca-' + new Date().toLocaleDateString('en-CA');
+    await carregarLib('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js').catch(() => {});
+    if (window.XLSX) {
+      const ws = XLSX.utils.aoa_to_sheet([COLS, ...linhas]);
+      ws['!cols'] = COLS.map((c, i) => ({ wch: Math.min(40, Math.max(c.length + 2, ...linhas.map(l => String(l[i]).length + 2))) }));
+      const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Presença'); XLSX.writeFile(wb, nome + '.xlsx');
+    } else {
+      const csv = '\ufeff' + [COLS, ...linhas].map(l => l.map(c => '"' + String(c).replace(/^[=+\-@]/, "'$&").replace(/"/g, '""') + '"').join(';')).join('\r\n');
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' })); a.download = nome + '.csv'; a.click();
+    }
+    nota('gerr', 'Planilha de presença gerada.', true);
+  } catch (e) { nota('gerr', 'Não consegui gerar a planilha: ' + msg(e)); }
+  b.disabled = false; b.textContent = 'Baixar planilha de presença';
+}
 function desenharReun() {
   const l = RL.filter(r => !REUN_G || grupoReun(r) === REUN_G);
   const ab = l.filter(r => r.status === 'Aberta'), en = l.filter(r => r.status !== 'Aberta');
   const filtro = `<div class="ev-filtro">${GRUPOS_REUN.map(([k, n]) => `<button class="sm ${REUN_G === k ? '' : 'sec'}" aria-pressed="${REUN_G === k}" onclick="REUN_G='${k}';desenharReun()">${n} (${RL.filter(r => !k || grupoReun(r) === k).length})</button>`).join('')}</div>`;
-  $('ct').innerHTML = filtro + `<section><h3>Abertas (${ab.length})</h3>${ab.map(cardReun).join('') || '<p class="meta">Nenhuma reunião aberta.</p>'}</section>`
+  const baixar = reunioesDaPlanilha().length ? '<div class="novo"><button class="sm sec" onclick="planilhaPresenca(this)">Baixar planilha de presença</button></div>' : '';
+  $('ct').innerHTML = filtro + baixar + `<section><h3>Abertas (${ab.length})</h3>${ab.map(cardReun).join('') || '<p class="meta">Nenhuma reunião aberta.</p>'}</section>`
     + `<section><h3>Encerradas (${en.length})</h3>${en.map(cardReun).join('') || '<p class="meta">Nenhuma reunião encerrada.</p>'}</section>`;
 }
 async function mostrarQR(id) {
