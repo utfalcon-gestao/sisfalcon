@@ -2222,10 +2222,11 @@ async function verPresentes(id) {
   $('d_' + id).innerHTML = `<div class="dp"><h3>Presentes (${l.length})</h3>${l.map(x => `<div class="pr"><b>${esc(x.nome)}</b> <span class="meta">${esc(x.cargo)}${x.area ? ' · ' + esc(x.area) : ''}</span></div>`).join('') || '<p class="meta">Ninguém registrou presença.</p>'}
     <div class="acts"><button class="sm sec" onclick="$('d_${id}').innerHTML=''">Fechar</button></div></div>`;
 }
-// Planilha de presença: uma linha por pessoa e uma coluna por reunião do filtro atual. P = presente, F = falta, J = falta justificada.
+// Planilha de presença: uma linha por pessoa e uma coluna por reunião. P = presente, F = falta, J = falta justificada.
+let REUN_PLAN = [];   // carregadas pela tela "Frequência da equipe"
 const reunioesDaPlanilha = () => {
   const hoje = new Date().toLocaleDateString('en-CA');
-  return RL.filter(r => (!REUN_G || grupoReun(r) === REUN_G) && podeLista(r) && r.data <= hoje).sort((a, b) => a.data.localeCompare(b.data));
+  return REUN_PLAN.filter(r => podeLista(r) && r.data <= hoje).sort((a, b) => a.data.localeCompare(b.data));
 };
 async function planilhaPresenca(b) {
   const reunioes = reunioesDaPlanilha();
@@ -2248,7 +2249,7 @@ async function planilhaPresenca(b) {
       const r = reunioes[n];
       pessoas.get(x.membro_id).marcas[n] = x.presente ? 'P' : justificadas.has(r.id + '|' + x.membro_id) ? 'J' : r.status === 'Encerrada' ? 'F' : '';
     }));
-    if (!pessoas.size) throw new Error('Não há presenças para mostrar neste filtro.');
+    if (!pessoas.size) throw new Error('Não há presenças para mostrar.');
     const COLS = ['Nome', 'Cargo', 'Área', 'Presenças', 'Faltas', 'Justificadas', ...reunioes.map(r => dataBr(r.data) + ' · ' + r.titulo)];
     const linhas = [...pessoas.values()].sort((x, y) => x.nome.localeCompare(y.nome, 'pt-BR')).map(p => [p.nome, p.cargo, p.area,
       ...['P', 'F', 'J'].map(c => p.marcas.filter(v => v === c).length), ...reunioes.map((r, n) => p.marcas[n] || '')]);
@@ -2270,8 +2271,7 @@ function desenharReun() {
   const l = RL.filter(r => !REUN_G || grupoReun(r) === REUN_G);
   const ab = l.filter(r => r.status === 'Aberta'), en = l.filter(r => r.status !== 'Aberta');
   const filtro = `<div class="ev-filtro">${GRUPOS_REUN.map(([k, n]) => `<button class="sm ${REUN_G === k ? '' : 'sec'}" aria-pressed="${REUN_G === k}" onclick="REUN_G='${k}';desenharReun()">${n} (${RL.filter(r => !k || grupoReun(r) === k).length})</button>`).join('')}</div>`;
-  const baixar = reunioesDaPlanilha().length ? '<div class="novo"><button class="sm sec" onclick="planilhaPresenca(this)">Baixar planilha de presença</button></div>' : '';
-  $('ct').innerHTML = filtro + baixar + `<section><h3>Abertas (${ab.length})</h3>${ab.map(cardReun).join('') || '<p class="meta">Nenhuma reunião aberta.</p>'}</section>`
+  $('ct').innerHTML = filtro + `<section><h3>Abertas (${ab.length})</h3>${ab.map(cardReun).join('') || '<p class="meta">Nenhuma reunião aberta.</p>'}</section>`
     + `<section><h3>Encerradas (${en.length})</h3>${en.map(cardReun).join('') || '<p class="meta">Nenhuma reunião encerrada.</p>'}</section>`;
 }
 async function mostrarQR(id) {
@@ -2418,12 +2418,14 @@ const itemFreq = m => { const s = statFreq(m); return `<div class="fi"><div>${av
   <span class="tag ${tagNivel(s.nivel)}">${esc(s.faixa)}</span></div>`; };
 async function telaFreq() {
   const alvo = $('ct');
-  const [fl] = await Promise.all([sb.rpc('frequencia_lista'), carregarFotos()]);
+  const [fl, re] = await Promise.all([sb.rpc('frequencia_lista'), lerReunioes(), carregarFotos()]);
   if (!alvo.isConnected) return;
+  REUN_PLAN = re.data || [];
+  const baixar = reunioesDaPlanilha().length ? '<div class="novo"><button class="sm sec" onclick="planilhaPresenca(this)">Baixar planilha de presença</button></div>' : '';
   if (fl.error) return nota('gerr', fl.error.message);
   const g = {}; semContaDesenvolvedor(fl.data).filter(m => ehCapitania(EU) || (EU.cargo === 'Gerente' ? m.gerencia === EU.gerencia : m.area === EU.area)).forEach(m => (g[grupoDe(m)] = g[grupoDe(m)] || []).push(m));
   const chaves = Object.keys(g).sort((a, b) => a === 'Gestão' ? -1 : b === 'Gestão' ? 1 : a.localeCompare(b, 'pt-BR'));
-  $('ct').innerHTML = `<section><h3>Faixas de frequência</h3>${FAIXAS.map(f => `<div class="top" style="margin-top:8px"><span class="tag n${f.nivel}">${esc(f.rotulo)}</span><span class="meta">${f.min}% ou mais nos últimos ${f.meses} meses</span></div>`).join('')}</section>`
+  $('ct').innerHTML = baixar + `<section><h3>Faixas de frequência</h3>${FAIXAS.map(f => `<div class="top" style="margin-top:8px"><span class="tag n${f.nivel}">${esc(f.rotulo)}</span><span class="meta">${f.min}% ou mais nos últimos ${f.meses} meses</span></div>`).join('')}</section>`
     + (chaves.map(k => `<section><div class="gh"><b>${esc(k)}</b> <span class="meta">${g[k].length}</span></div>${g[k].map(itemFreq).join('')}</section>`).join('') || '<p class="meta">Nenhum membro visível.</p>');
 }
 
@@ -3598,18 +3600,14 @@ const STATUS_KANBAN = {
 };
 const statusKanban = s => STATUS_KANBAN[s] || STATUS_KANBAN.pendente;
 // O banco também valida essa regra; o filtro aqui só evita oferecer essas pessoas no seletor.
+// Quem é "desta área": na Capitania e nas gerências, a própria equipe do quadro; nos demais, quem é da área.
+const doQuadro = (m, a = areaAtual()) => !a?.interno ? m.area === a?.area
+  : ehCapitania(m) && a.interno === 'capitania'
+  || m.cargo === 'Gerente' && ((a.interno === 'gerencia_projetos' && m.gerencia === 'Projetos') || (a.interno === 'gerencia_administrativo' && m.gerencia === 'Administrativo'));
 const kanbanResponsavelElegivel = (m, espaco = areaAtual()) => {
   if (!m || m.ativo === false || ehContaDesenvolvedor(m)) return false;
-  const cap = ehCapitania(m);
-  if (espaco && espaco.interno === 'capitania') return cap;
-  if (espaco && espaco.interno === 'gerencia_administrativo')
-    return cap || (m.cargo === 'Gerente' && m.gerencia === 'Administrativo');
-  if (espaco && espaco.interno === 'gerencia_projetos')
-    return cap || (m.cargo === 'Gerente' && m.gerencia === 'Projetos');
-  // Em quadros operacionais, a atribuição pode cruzar áreas.
-  // Conselheiros e integrantes da Qualidade continuam inelegíveis.
-  return !sa(m.cargo).includes('conselheir')
-    && ![m.area, m.gerencia, m.cargo].some(v => sa(v).includes('qualidade'));
+  // Em todos os quadros, a atribuição pode cruzar áreas.
+  return true;   // qualquer membro ativo
 };
 const nomeOrigemKanban = area => {
   const interno = Object.values(ESPACOS_GESTAO).find(x => x.area === area);
@@ -4044,7 +4042,7 @@ function editarFormularioCartao(id, col) {
   const dis = ed ? '' : 'disabled';
   const responsaveis = QMEM.filter(m => kanbanResponsavelElegivel(m, areaAtual()) || m.id === x.responsavel);
   const responsavelAtual = responsaveis.find(m => m.id === x.responsavel);
-  const incluirOutrasAreasInicial = !!(!areaAtual()?.interno && (responsavelAtual ? responsavelAtual.area !== areaAtual()?.area : !!x.atribuicao_externa));
+  const incluirOutrasAreasInicial = !!(responsavelAtual ? !doQuadro(responsavelAtual) : x.atribuicao_externa);
   const atualForaDoDiretorio = x.responsavel && !QMEM.some(m => m.id === x.responsavel);
   const rotuloResponsavelKanban = m => {
     if (areaAtual()?.interno) return `${m.nome} · ${m.cargo}`;
@@ -4053,10 +4051,10 @@ function editarFormularioCartao(id, col) {
   };
   QF = { id: id || null, col: x.coluna_id, tipoOriginal: tipo, responsavelSelecionado: x.responsavel || '', prazoSelecionado: kanbanDateTimeInput(x.prazo_em), incluirOutrasAreas: incluirOutrasAreasInicial, prioridadeSelecionada: prioridadeKanban(x.prioridade), etiquetasSelecionadas: QCAR_ETQ.filter(e => e.cartao_id === x.id).map(e => e.etiqueta_id) };
   QF.etiquetasIniciais = [...QF.etiquetasSelecionadas];
-  const listaResponsaveisInicial = responsaveis.filter(m => areaAtual()?.interno || QF.incluirOutrasAreas || m.area === areaAtual()?.area);
+  const listaResponsaveisInicial = responsaveis.filter(m => QF.incluirOutrasAreas || doQuadro(m));
   const htmlResponsavel = responsavel => anotacao
     ? '<label>Responsável</label><p class="meta">Não se aplica a anotações.</p>'
-    : `${!areaAtual()?.interno ? `<label class="chk" style="font-size:.88rem"><input type="checkbox" ${QF.incluirOutrasAreas ? 'checked' : ''} ${dis} onchange="kanbanAlternarForaArea(this.checked)"> Permitir responsável de outra área</label>` : ''}<label for="kq_r">Responsável</label><select id="kq_r" ${dis} onchange="QF.responsavelSelecionado=this.value"><option value="">— ninguém</option>${atualForaDoDiretorio ? `<option value="${x.responsavel}" selected>Responsável atual (fora do diretório)</option>` : ''}${listaResponsaveisInicial.map(m => `<option value="${m.id}" ${m.id === responsavel ? 'selected' : ''}>${esc(rotuloResponsavelKanban(m))}</option>`).join('')}</select><p class="meta">${areaAtual()?.interno ? 'Atribua apenas aos membros autorizados deste espaço.' : QF.incluirOutrasAreas ? 'Mostrando todos os membros ativos elegíveis da equipe. Conselheiros e integrantes da Qualidade não recebem atribuições.' : 'Mostrando somente membros ativos elegíveis desta área. Marque a opção acima para incluir pessoas de outras áreas.'}</p>`;
+    : `<label class="chk" style="font-size:.88rem"><input type="checkbox" ${QF.incluirOutrasAreas ? 'checked' : ''} ${dis} onchange="kanbanAlternarForaArea(this.checked)"> Permitir responsável de outra área</label><label for="kq_r">Responsável</label><select id="kq_r" ${dis} onchange="QF.responsavelSelecionado=this.value"><option value="">— ninguém</option>${atualForaDoDiretorio ? `<option value="${x.responsavel}" selected>Responsável atual (fora do diretório)</option>` : ''}${listaResponsaveisInicial.map(m => `<option value="${m.id}" ${m.id === responsavel ? 'selected' : ''}>${esc(rotuloResponsavelKanban(m))}</option>`).join('')}</select><p class="meta">${areaAtual()?.interno ? 'Marque a opção acima para incluir pessoas de fora deste quadro.' : QF.incluirOutrasAreas ? 'Mostrando todos os membros ativos da equipe.' : 'Mostrando somente membros ativos desta área. Marque a opção acima para incluir pessoas de outras áreas.'}</p>`;
   $('kform').innerHTML = `<section>
     <div class="top"><h3>${id ? 'Editar cartão' : (anotacao ? 'Nova anotação' : 'Nova tarefa')}</h3>${id ? `<button class="sm sec" onclick="abrirCartao('${id}')">Voltar aos detalhes</button>` : ''}</div>
     <div class="kdetail-type">${anotacao ? 'Este cartão é uma anotação: não recebe responsável e não entra nas métricas de tarefas.' : 'Esta tarefa terá responsável e acompanhamento de status visível para quem acessa o quadro.'}</div>
@@ -4088,7 +4086,7 @@ function kanbanAlternarForaArea(permitir) {
   QF.incluirOutrasAreas = !!permitir;
   if (!QF.incluirOutrasAreas) {
     const selecionado = QMEM.find(m => m.id === QF.responsavelSelecionado);
-    if (selecionado && selecionado.area !== areaAtual()?.area) QF.responsavelSelecionado = '';
+    if (selecionado && !doQuadro(selecionado)) QF.responsavelSelecionado = '';
   }
   kanbanAtualizarEditorDestino();
 }
@@ -4104,7 +4102,7 @@ function kanbanAtualizarEditorDestino() {
   const ed = podeEditArea(areaAtual());
   const operacao = !areaAtual()?.interno;
   const responsaveisBase = QMEM.filter(m => kanbanResponsavelElegivel(m, areaAtual()));
-  const responsaveis = responsaveisBase.filter(m => !operacao || QF.incluirOutrasAreas || m.area === areaAtual()?.area);
+  const responsaveis = responsaveisBase.filter(m => QF.incluirOutrasAreas || doQuadro(m));
   const selecionadoForaDaLista = atual && !responsaveis.some(m => m.id === atual)
     ? QMEM.find(m => m.id === atual) : null;
   const rotulo = m => {
@@ -4114,7 +4112,7 @@ function kanbanAtualizarEditorDestino() {
   };
   $('kq_responsavel_wrap').innerHTML = anotacao
     ? '<label>Responsável</label><p class="meta">Não se aplica a anotações.</p>'
-    : `${operacao ? `<label class="chk" style="font-size:.88rem"><input type="checkbox" ${QF.incluirOutrasAreas ? 'checked' : ''} ${ed ? '' : 'disabled'} onchange="kanbanAlternarForaArea(this.checked)"> Permitir responsável de outra área</label>` : ''}<label for="kq_r">Responsável</label><select id="kq_r" ${ed ? '' : 'disabled'} onchange="QF.responsavelSelecionado=this.value"><option value="">— ninguém</option>${selecionadoForaDaLista ? `<option value="${selecionadoForaDaLista.id}" selected>${esc(rotulo(selecionadoForaDaLista))}</option>` : atual && !QMEM.some(m => m.id === atual) ? `<option value="${esc(atual)}" selected>Responsável atual (fora do diretório)</option>` : ''}${responsaveis.map(m => `<option value="${m.id}" ${m.id === atual ? 'selected' : ''}>${esc(rotulo(m))}</option>`).join('')}</select><p class="meta">${operacao ? (QF.incluirOutrasAreas ? 'Mostrando todos os membros ativos elegíveis da equipe. Conselheiros e integrantes da Qualidade não recebem atribuições.' : 'Mostrando somente membros ativos elegíveis desta área. Marque a opção acima para incluir pessoas de outras áreas.') : 'Atribua apenas aos membros autorizados deste espaço.'}</p>`;
+    : `<label class="chk" style="font-size:.88rem"><input type="checkbox" ${QF.incluirOutrasAreas ? 'checked' : ''} ${ed ? '' : 'disabled'} onchange="kanbanAlternarForaArea(this.checked)"> Permitir responsável de outra área</label><label for="kq_r">Responsável</label><select id="kq_r" ${ed ? '' : 'disabled'} onchange="QF.responsavelSelecionado=this.value"><option value="">— ninguém</option>${selecionadoForaDaLista ? `<option value="${selecionadoForaDaLista.id}" selected>${esc(rotulo(selecionadoForaDaLista))}</option>` : atual && !QMEM.some(m => m.id === atual) ? `<option value="${esc(atual)}" selected>Responsável atual (fora do diretório)</option>` : ''}${responsaveis.map(m => `<option value="${m.id}" ${m.id === atual ? 'selected' : ''}>${esc(rotulo(m))}</option>`).join('')}</select><p class="meta">${operacao ? (QF.incluirOutrasAreas ? 'Mostrando todos os membros ativos da equipe.' : 'Mostrando somente membros ativos desta área. Marque a opção acima para incluir pessoas de outras áreas.') : 'Marque a opção acima para incluir pessoas de fora deste quadro.'}</p>`;
   if ($('kq_prioridade_wrap')) $('kq_prioridade_wrap').innerHTML = anotacao
     ? '<label>Prioridade</label><p class="meta">Não se aplica a anotações.</p>'
     : `<label for="kq_prioridade">Prioridade</label><select id="kq_prioridade" ${ed ? '' : 'disabled'} onchange="QF.prioridadeSelecionada=this.value"><option value="baixa" ${QF.prioridadeSelecionada === 'baixa' ? 'selected' : ''}>Baixa</option><option value="media" ${QF.prioridadeSelecionada === 'media' ? 'selected' : ''}>Média</option><option value="alta" ${QF.prioridadeSelecionada === 'alta' ? 'selected' : ''}>Alta</option><option value="urgente" ${QF.prioridadeSelecionada === 'urgente' ? 'selected' : ''}>Urgente</option></select>`;
@@ -5277,14 +5275,14 @@ function montarResponsaveis() {
   if (principal && ![...sel.options].some(o => o.value === principal)) sel.add(new Option(nomeDir(principal), principal));
   sel.value = QF.responsavelSelecionado = principal;
   const m = QMEM.find(p => p.id === principal);
-  if (m && !area?.interno && m.area !== area?.area) QF.incluirOutrasAreas = true;
-  const onde = area?.interno ? '' : (QF.onde || 'area');
-  const lista = QMEM.filter(p => !QF.resp.includes(p.id) && (!onde || (p.area === area?.area) === (onde === 'area')));
+  if (m && !doQuadro(m, area)) QF.incluirOutrasAreas = true;
+  const onde = QF.onde || 'area';
+  const lista = QMEM.filter(p => !QF.resp.includes(p.id) && doQuadro(p, area) === (onde === 'area'));
   const aba = (v, t) => `<button type="button" class="sm ${onde === v ? '' : 'sec'}" onclick="QF.onde='${v}';montarResponsaveis()">${t}</button>`;
   wrap.insertAdjacentHTML('beforeend', `<div class="kresp"><label>Responsáveis do cartão</label>
     ${QF.resp.map((id, i) => `<span class="kchip">${esc(nomeDir(id))}${i === 0 && QF.resp.length > 1 ? ' <small>principal</small>' : ''}<button type="button" aria-label="Remover" onclick="QF.resp.splice(${i},1);montarResponsaveis()">×</button></span>`).join('')}
     <button type="button" class="sm sec" aria-expanded="${!!QF.painel}" onclick="QF.painel=!QF.painel;montarResponsaveis()">${QF.resp.length ? '+ Adicionar mais um' : '+ Adicionar responsável'}</button>
-    ${QF.painel ? `<div class="kpainel">${onde ? `<div class="acts">${aba('area', 'Da área')}${aba('equipe', 'Restante da equipe')}</div>` : ''}
+    ${QF.painel ? `<div class="kpainel"><div class="acts">${aba('area', 'Desta área')}${aba('equipe', 'Outras áreas')}</div>
       <div class="klista">${lista.map(p => `<button type="button" onclick="QF.resp.push('${p.id}');QF.painel=false;montarResponsaveis()">${esc(p.nome)}</button>`).join('') || '<p class="meta">Ninguém mais para adicionar.</p>'}</div></div>` : ''}
     <div id="kq_part" hidden>${QF.resp.slice(1).map(id => `<input type="hidden" value="${id}">`).join('')}</div></div>`);
 }
@@ -7766,7 +7764,7 @@ body:has(#kb) .app.sem-menu>.mbt{left:22px;top:26px;background:#fff;color:#17203
     };
     const desenhar = () => {
       const q = sa(busca.value);
-      const gente = atuais.map(id => ({ id, nome: nomeDir(id) })).concat((fora ? QDIR.filter(m => m.ativo !== false && (area?.interno ? !QMEM.some(y => y.id === m.id) : m.area !== area?.area) && !sa(m.cargo).includes('conselheir') && ![m.area, m.gerencia, m.cargo].some(v => sa(v).includes('qualidade'))) : QMEM.filter(m => area?.interno || m.area === area?.area)).filter(m => !atuais.includes(m.id)))
+      const gente = atuais.map(id => ({ id, nome: nomeDir(id) })).concat((fora ? QDIR.filter(m => m.ativo !== false && !doQuadro(m, area)) : QMEM.filter(m => doQuadro(m, area))).filter(m => !atuais.includes(m.id)))
         .filter(m => sa(m.nome).includes(q));
       lista.replaceChildren(...gente.map(m => {
         const b = tcBotao(`${avatar(m.nome, 26, FOTOS[m.id])}<span>${esc(m.nome)}</span>${m.id === x.responsavel ? '<small>responsável</small>' : atuais.includes(m.id) ? '<small>✓</small>' : ''}`, () => alternar(m.id));
@@ -8125,7 +8123,7 @@ desenharQuadro = function () {
     if (!sec.classList.contains('tlcard') || podeEditArea(areaAtual()) || !souResp(x) || x.status === 'concluida' || x.tipo === 'anotacoes') return;
     sec.querySelector('.tc-acoes')?.append(tcBotao('Delegar', async () => {
       if (!QDIR.length) QDIR = semContaDesenvolvedor((await sb.rpc('diretorio')).data || []);
-      const caixa = tcNo(`<span class="kxrow"><select aria-label="Delegar para"><option value="">Delegar para…</option>${QDIR.filter(m => m.ativo !== false && m.id !== EU.id && !sa(m.cargo).includes('conselheir')).map(m => `<option value="${m.id}">${esc(m.nome)}</option>`).join('')}</select></span>`);
+      const caixa = tcNo(`<span class="kxrow"><select aria-label="Delegar para"><option value="">Delegar para…</option>${QDIR.filter(m => m.ativo !== false && m.id !== EU.id).map(m => `<option value="${m.id}">${esc(m.nome)}</option>`).join('')}</select></span>`);
       caixa.firstChild.onchange = async e => {
         const r = await sb.rpc('kanban_delegar', { p_cartao: x.id, p_membro: e.target.value });
         if (r.error) return nota('gerr', 'Não consegui delegar: ' + msg(r.error));
