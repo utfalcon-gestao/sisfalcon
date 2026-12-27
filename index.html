@@ -972,6 +972,19 @@ button.cf-mes:hover{background:#fff7ed}
 #cal .calh{padding-right:200px}
 @media(max-width:860px){#ct>.fixo{grid-template-rows:auto auto 520px}#ct>.fixo>.c-tar{grid-row:1}#ct>.fixo>.ver{grid-row:2;margin:0}#ct>.fixo>[data-id="prox"],#ct>.fixo>[data-id="cal"]{grid-row:3}#cal .calh{padding-right:0}}
 </style>
+<style>/* Início: esperando por você + pulso */
+.main .hero>#b_pend{order:9;width:100%;margin:0;max-height:84px;overflow-y:auto}.main .hero>#b_pend:empty{display:none}
+.main .hero #b_pend section{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0;padding:0;border:0;background:none;min-height:0}
+.main .hero #b_pend h3{margin:0 4px 0 0;font-size:.9rem;color:var(--ord)}
+.main .hero #b_pend .pr{display:flex;align-items:center;gap:10px;margin:0;padding:4px 6px 4px 12px;border:1px solid var(--or);border-radius:99px;background:#fff;font-size:.82rem}
+.main .hero #b_pend .pr button{margin:0;padding:2px 10px;font-size:.74rem}
+#ct>#b_pulso{flex:none}#b_pulso:empty{display:none}
+.pulso{display:flex;align-items:center;gap:8px;overflow-x:auto;margin-bottom:12px;padding-bottom:2px}.pulso>b{flex:none;font-size:.9rem;margin-right:4px}
+.pulso button{flex:1 0 150px;max-width:240px;text-align:left;background:#fff;color:var(--ink);border:1px solid var(--line);border-left:4px solid #9ca3af;border-radius:8px;padding:6px 10px}
+.pulso button:hover{background:#fff7ed;color:var(--ink);border-color:var(--or)}.pulso button.ruim{border-left-color:var(--err)}
+.pulso span,.pulso small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pulso small{color:var(--mut);font-weight:400}.pulso .ruim small{color:var(--err)}
+.main .hero{flex-wrap:wrap}.main .hero>div:not(.hs):not(#b_pend){flex:1;min-width:240px}.main .hero>#b_pend{flex:0 0 100%}
+</style>
 </head>
 <body>
 <div id="app"><div class="boot" role="status">Carregando…</div></div>
@@ -1537,7 +1550,7 @@ function casca() {
 
 /* ---------- Início: blocos em posições fixas ---------- */
 const htmlFixo = () => `<div class="fixo">
-  <div class="c-tar"><div id="h_tar"><section class="tl"><h3>Minhas tarefas</h3></section></div><div class="bloco" id="b_pend"></div></div>
+  <div class="c-tar"><div id="h_tar"><section class="tl"><h3>Minhas tarefas</h3></section></div></div>
   <div class="ver"><button class="sec sm" data-v="lista" onclick="verIni('lista')">Lista</button><button class="sec sm" data-v="cal" onclick="verIni('cal')">Calendário</button></div>
   <div data-id="prox"><div class="wb"><section id="prox"></section></div></div>
   <div data-id="cal"><div class="wb"><section id="cal"></section></div></div>
@@ -1629,8 +1642,8 @@ async function telaIni() {
   const qr = ULT ? caixaRes(ULT) : ''; ULT = null;
   const mem = memoriaIni(), antes = mem.blocos;
   alvo.innerHTML = `<div class="hero">${avatar(EU.nome, 56, FOTOS[EU.id])}<div><b class="hi">Olá, ${esc(EU.nome.split(' ')[0])}. Vamos trabalhar?</b>
-    <span class="meta">${esc(dt.charAt(0).toUpperCase() + dt.slice(1))} · ${esc(nomeCargo(EU))}${lugar(EU) ? ' · ' + esc(lugar(EU)) : ''}</span><div id="h_foco">${mem.foco || ''}</div>${EH_DEV ? '<button class="sino perfil-dev" onclick="devPerfil()">⇄ Alternar perfil</button>' : ''}</div><button class="sino aviso" title="Notificações" aria-label="Notificações" onclick="verAvisos()">🔔</button><div class="hs"><span id="h_freq">${antes.h_freq ?? '<span class="hn"></span>'.repeat(4)}</span></div>${passaro('hp')}</div>
-    ${qr}<div class="bloco" id="b_reun">${antes.b_reun || ''}</div>${htmlFixo()}<div id="kextra" class="jan"></div><div id="kform" class="jan"></div>`;
+    <span class="meta">${esc(dt.charAt(0).toUpperCase() + dt.slice(1))} · ${esc(nomeCargo(EU))}${lugar(EU) ? ' · ' + esc(lugar(EU)) : ''}</span><div id="h_foco">${mem.foco || ''}</div>${EH_DEV ? '<button class="sino perfil-dev" onclick="devPerfil()">⇄ Alternar perfil</button>' : ''}</div><button class="sino aviso" title="Notificações" aria-label="Notificações" onclick="verAvisos()">🔔</button><div class="hs"><span id="h_freq">${antes.h_freq ?? '<span class="hn"></span>'.repeat(4)}</span></div>${passaro('hp')}<div class="bloco" id="b_pend"></div></div>
+    ${qr}<div class="bloco" id="b_reun">${antes.b_reun || ''}</div><div id="b_pulso">${antes.b_pulso || ''}</div>${htmlFixo()}<div id="kextra" class="jan"></div><div id="kform" class="jan"></div>`;
   $('b_pend').innerHTML = antes.b_pend || ''; let ver = 'lista'; try { ver = localStorage.getItem('ini_ver') || ver; } catch (e) {} verIni(ver); if (antes.h_tar) $('h_tar').innerHTML = antes.h_tar;
 
   ALVO = '';
@@ -1689,7 +1702,7 @@ async function telaIni() {
     fixo.style.visibility = 'hidden';
     Promise.race([Promise.allSettled([reunAberta, MENC_P]), new Promise(f => setTimeout(f, 2000))]).then(() => { fixo.style.visibility = ''; });
   }
-  await Promise.all([doBanco, agenda, reunAberta, por('h_freq', iniFrequencia), por('h_tar', iniTarefas), por('b_pend', iniPendencias)]);
+  await Promise.all([doBanco, agenda, reunAberta, por('h_freq', iniFrequencia), por('h_tar', iniTarefas), por('b_pend', iniPendencias), por('b_pulso', iniPulso)]);
 }
 
 // Feriados e datas da equipe, calculados para qualquer ano (as móveis partem da Páscoa).
@@ -2166,6 +2179,22 @@ async function iniTarefas() {
     <div class="tl-l">${lista || '<p class="meta">Nenhuma tarefa em aberto.</p>'}</div></section>`;
 }
 
+// Pulso da equipe: só leitura, nas mesmas áreas da Visão dos quadros.
+async function iniPulso() {
+  const quadros = quadrosDoPainelKanban();
+  if (!quadros.length) return '';
+  const [r, ...fora] = await Promise.all([
+    sb.from('kanban_cartoes').select('id,area,prazo_em,status').in('area', quadros.map(q => q.area)).eq('tipo', 'tarefas').eq('modelo', false).is('arquivado_em', null).neq('status', 'concluida'),
+    ...quadros.map(q => foraDaContagem(q.area))]);
+  if (r.error) throw r.error;
+  const oculto = new Set(fora.flat().map(x => x.id));
+  const itens = quadros.map(q => {
+    const c = (r.data || []).filter(x => x.area === q.area && !oculto.has(x.id));
+    return { q, n: c.length, t: c.filter(x => x.status !== 'aguardando_aprovacao' && x.prazo_em && kanbanPrazoVencido(x.prazo_em)).length };
+  }).filter(x => x.n).sort((a, b) => b.t - a.t || b.n - a.n);
+  return itens.length ? `<div class="pulso"><b>Pulso da equipe</b>${itens.map(({ q, n, t }) => `<button class="${t ? 'ruim' : ''}" onclick="abrirQuadroPorCodigo(decodeURIComponent('${recCod(q.area)}'))"><span>${esc(nomeOrigemKanban(q.area))}</span><small>${n} ${n === 1 ? 'aberta' : 'abertas'}${t ? ` · ${t} ${t === 1 ? 'atrasada' : 'atrasadas'}` : ''}</small></button>`).join('')}</div>` : '';
+}
+
 async function iniPendencias() {
   // Capitania, gerentes e coordenadores veem quantas tarefas aguardam aprovação
   // nos quadros em que possuem autoridade para decidir.
@@ -2190,7 +2219,7 @@ async function iniPendencias() {
     + (ps.count ? linha(`${ps.count} ${ps.count === 1 ? 'passagem' : 'passagens'} de cargos em andamento`, "irPara('pass')", 'Abrir') : '')
     + (pj ? linha(`${pj} ${pj === 1 ? 'justificativa' : 'justificativas'} aguardando análise`, "irPara('just')", 'Analisar') : '')
     + (pt ? linha(`${pt} ${pt === 1 ? 'registro' : 'registros'} de trajetória ou honraria aguardando aprovação`, "irPara('aprov')", 'Analisar') : '');
-  return l ? `<section><h3>Pendências</h3>${l}</section>` : '';
+  return l ? `<section><h3>Esperando por você</h3>${l}</section>` : '';
 }
 
 async function telaQuadros() {
