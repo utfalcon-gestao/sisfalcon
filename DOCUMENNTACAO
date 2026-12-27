@@ -55,6 +55,8 @@ No banco há travas `RESTRICTIVE` de leitura: uma liberação nova só funciona 
 
 **Excluir o quadro principal (pedido em 27/12/2026).** Só quando existe outro quadro na área; ⋯ > "Excluir quadro". Os cartões dele (arquivados e ocultos também) são movidos para a coluna escolhida; anotações levam a coluna junto. Sem colunas, o principal some e o quadro seguinte aparece primeiro.
 
+**Documentos e buscas (pedido em 27/12/2026).** O topo de Documentos é o título ou caminho com a busca pequena à direita (sem o cabeçalho repetido). Há "Grade" e "Lista", escolha guardada só no navegador. As buscas de Membros e dos acessos também são pequenas.
+
 **Linha do tempo.** Em Quadro ▾. Mostra cartões com prazo, por mês, com o marcador "Hoje". É diferente do Cronograma (barras), que continua existindo.
 
 **Espiral de projeto.** Aba na Gerência de Projetos, para Capitania, Gerente de Projetos e Desenvolvedor.
