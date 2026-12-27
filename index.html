@@ -1918,9 +1918,9 @@ function ligarTunel(painel) {
     g.save(); g.globalAlpha = forte;
     // referência do ângulo de ataque: horizontal e linha da corda, saindo do bordo de fuga
     const fuga = P(2, 0), raio = CORDA * S * 1.12;
-    g.setLineDash([4, 5]); g.lineWidth = 1; g.strokeStyle = 'rgba(255,255,255,.55)';
+    g.setLineDash([4, 5]); g.lineWidth = 1; g.strokeStyle = 'rgba(255,255,255,.28)';
     g.beginPath(); g.moveTo(fuga[0], fuga[1]); g.lineTo(fuga[0] - raio, fuga[1]); g.moveTo(fuga[0], fuga[1]); g.lineTo(fuga[0] - raio * c, fuga[1] - raio * s); g.stroke();
-    g.setLineDash([]); g.beginPath(); g.arc(fuga[0], fuga[1], raio - 8, Math.PI, Math.PI + al, al < 0); g.stroke();
+    g.setLineDash([]);
     // a nervura
     caminho(perfil); g.closePath();
     g.shadowColor = 'rgba(80,28,0,.45)'; g.shadowBlur = 28; g.shadowOffsetY = 12;
@@ -1951,6 +1951,7 @@ function ligarTunel(painel) {
   }
   const mover = e => {
     if (e.pointerType === 'touch') return;
+    leitura.classList.add('usou');
     const r = painel.getBoundingClientRect();
     alvo = Math.max(-3, Math.min(12, 14 - (e.clientY - r.top) / r.height * 17));
   };
@@ -11195,5 +11196,24 @@ telaQuadro = async function (chave, a) {
   };
 })();
 </script>
+<style>/* Refinamentos visuais (27/12/2026). Para desfazer, basta apagar este bloco. */
+.ix-leitura.usou>span:first-child{display:none}
+.ix-anel .m{stroke:#8a3803;opacity:.55;stroke-linecap:round}
+.ix-ev,.ix-ev.um{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;white-space:normal;overflow:hidden;overflow-wrap:break-word;hyphens:auto;font-size:.66rem;line-height:1.25}
+.ix-ev.um{-webkit-line-clamp:3}
+.ix-lista,.ix #prox .plist{padding-bottom:26px;-webkit-mask-image:linear-gradient(#000 calc(100% - 26px),transparent);mask-image:linear-gradient(#000 calc(100% - 26px),transparent)}
+@supports selector(::-webkit-scrollbar){
+  .ix-lista,.ix #prox .plist,.side nav{scrollbar-width:auto;scrollbar-color:auto}
+  .ix-lista::-webkit-scrollbar,.ix #prox .plist::-webkit-scrollbar,.side nav::-webkit-scrollbar{width:6px}
+  .ix-lista::-webkit-scrollbar-button,.ix #prox .plist::-webkit-scrollbar-button,.side nav::-webkit-scrollbar-button{display:none}
+  .ix-lista::-webkit-scrollbar-thumb,.ix #prox .plist::-webkit-scrollbar-thumb{background:#cfd4dc;border-radius:9px}
+  .side nav::-webkit-scrollbar-thumb{background:rgba(255,255,255,.18);border-radius:9px}
+}
+@media(min-width:861px){
+  .side>svg.logo{height:52px;margin-bottom:6px}
+  .side nav .nv{min-height:0;padding-top:7px;padding-bottom:7px;margin-top:1px;margin-bottom:1px}
+  .side nav .grp{margin-top:8px;padding-top:4px;padding-bottom:4px}
+}
+</style>
 </body>
 </html>
