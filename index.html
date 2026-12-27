@@ -2967,26 +2967,32 @@ const BIB_TAMANHO = 60;
 let CATS = ['Estatuto social', 'Regimento interno', 'Atas', 'Outros'];
 const podeDocs = () => !!(CG.documentos || ['Capitão', 'Vice-capitão'].includes(EU.cargo) || (EU.cargo === 'Gerente' && ['Administrativo', 'Projetos'].includes(EU.gerencia)));
 let DOCS = [], DOCNOVO = false, DOCS_MAIS = false, DOCS_CARREGANDO = false;
-async function telaDocs(reiniciar = true) {
+async function telaDocs() {
   if (DOCS_CARREGANDO) return;
   const alvo = $('ct');
-  if (reiniciar) DOCS = [];
   DOCS_CARREGANDO = true;
   try {
-    const [d, c] = await Promise.all([
-      sb.from('documentos').select('id,categoria,titulo,url,criado_em').order('criado_em', { ascending: false }).order('id', { ascending: false }).range(0, 999),
-      reiniciar ? sb.from('documento_categorias').select('nome').order('criado_em') : Promise.resolve({ data: null, error: null })]);
+    const ler = ordem => Promise.all([
+      sb.from('documentos').select('id,categoria,titulo,url,criado_em' + ordem).order('criado_em', { ascending: false }).range(0, 999),
+      sb.from('documento_categorias').select('nome' + ordem).order('criado_em')]);
+    let [d, c] = await ler(',ordem');
+    COM_ORDEM = !d.error && !c.error;
+    if (!COM_ORDEM) [d, c] = await ler('');   // sem o documentos_ordem.sql, a tela funciona sem ordenar
     if (!alvo.isConnected) return;
-    if (d.error) return nota('gerr', d.error.message);
-    if (reiniciar && !c.error && c.data && c.data.length) CATS = c.data.map(x => x.nome);
-    const lote = d.data || [];
-    DOCS = lote;
+    if (d.error) return nota('gerr', msg(d.error));
+    if (!c.error && c.data && c.data.length) { CATS = c.data.map(x => x.nome); CORD = Object.fromEntries(c.data.map(x => [x.nome, x.ordem])); }
+    DOCS = d.data || [];
     desenharDocs();
   } finally { DOCS_CARREGANDO = false; }
 }
 /* Pastas: a categoria é o caminho ("Atas/2026"), sem coluna nova no banco. */
 let DPASTA = '', DBUSCA = '', DEDIT = null;
-const SEM_PERMISSAO_DOCS = 'O banco não deixou alterar. Confira se o arquivo documentos_editar.sql já foi rodado.';
+// Quando o banco bloqueia sem dizer o motivo, pergunta a ele onde está o problema.
+async function semPermissao() {
+  const r = await sb.rpc('pode_gerir_documentos');
+  if (r.error) return 'Bloqueado (1): o documentos_editar.sql não está aplicado. ' + r.error.message;
+  return r.data ? 'Bloqueado (2): seu cargo está liberado, mas outra regra do banco impediu. Rode diagnostico_documentos.sql.' : 'Bloqueado (3): o banco não reconheceu seu cargo. Rode diagnostico_documentos.sql.';
+}
 const nomePasta = p => p.split('/').pop();
 const RAIZ = 'Sem pasta';   // categoria dos documentos soltos no início; não aparece como pasta
 function pastasDocs() {
@@ -2995,48 +3001,48 @@ function pastasDocs() {
   s.delete(RAIZ);
   return [...s];
 }
-const filhasDe = p => pastasDocs().filter(c => c.startsWith(p ? p + '/' : '') && c !== p && !c.slice(p ? p.length + 1 : 0).includes('/')).sort((a, b) => a.localeCompare(b, 'pt-BR'));
 const qtdDocs = p => DOCS.filter(d => d.categoria === p || d.categoria.startsWith(p + '/')).length;
-function abrirPastaDoc(i) { DPASTA = i < 0 ? '' : pastasDocs()[i]; DBUSCA = ''; desenharDocs(); }
-const linkPasta = (p, rotulo, classe) => `<button type="button" class="${classe}" data-pasta="${esc(p)}" ${p && classe === 'dpasta' && podeDocs() ? 'draggable="true"' : ''} onclick="abrirPastaDoc(${p ? pastasDocs().indexOf(p) : -1})">${rotulo}</button>`;
-function linhaDoc(d) {
-  return `<div class="pr top" ${podeDocs() ? `draggable="true" data-doc="${d.id}"` : ''}><span><b>📄 ${esc(d.titulo)}</b><br><span class="meta">${DBUSCA && d.categoria !== RAIZ ? esc(d.categoria.replaceAll('/', ' › ')) + ' · ' : ''}${origemLink(d.url)} · ${new Date(d.criado_em).toLocaleDateString('pt-BR')}</span></span>
-    <span class="acts" style="margin:0"><a class="btnl sm" href="${hrefSeguro(d.url)}" target="_blank" rel="noopener noreferrer">Abrir</a>${podeDocs() ? `<button class="sm sec" onclick="moverDocJanela('${d.id}')">Mover</button><button class="sm sec" onclick="DEDIT='${d.id}';DOCNOVO=true;desenharDocs()">Editar</button><button class="sm bad" onclick="rmDoc('${d.id}')">Remover</button>` : ''}</span></div>`;
-}
+let COM_ORDEM = false, CORD = {};
+const num = v => v ?? 1e9;
+const filhasDe = p => pastasDocs().filter(c => c.startsWith(p ? p + '/' : '') && c !== p && !c.slice(p ? p.length + 1 : 0).includes('/'))
+  .sort((a, b) => num(CORD[a]) - num(CORD[b]) || a.localeCompare(b, 'pt-BR'));
+const docsDe = p => DOCS.filter(d => d.categoria === (p || RAIZ)).sort((a, b) => num(a.ordem) - num(b.ordem) || String(b.criado_em).localeCompare(String(a.criado_em)));
+const iconeDoc = u => /\/spreadsheets\//.test(u) ? '📊' : /\/presentation\//.test(u) ? '📽️' : /drive\/folders/.test(u) ? '🗂️' : /github\.com|gitlab\.com/.test(u) ? '💻' : '📄';
+const botaoMais = nome => podeDocs() ? `<button type="button" class="dmais" aria-label="Opções de ${esc(nome)}" title="Opções">⋮</button>` : '';
+const tilePasta = p => `<div class="dtile dpasta" data-pasta="${esc(p)}" ${podeDocs() ? 'draggable="true"' : ''}><button type="button" class="dabre" title="${esc(nomePasta(p))}"><span aria-hidden="true">📁</span><b>${esc(nomePasta(p))}</b></button>${botaoMais(nomePasta(p))}</div>`;
+const tileDoc = d => `<div class="dtile" data-doc="${d.id}" ${podeDocs() ? 'draggable="true"' : ''}><a class="dabre" draggable="false" href="${hrefSeguro(d.url)}" target="_blank" rel="noopener noreferrer" title="${esc(d.titulo)}"><span aria-hidden="true">${iconeDoc(d.url)}</span><b>${esc(d.titulo)}</b></a>${botaoMais(d.titulo)}</div>`;
 function listaDocs() {
   const q = DBUSCA.trim().toLowerCase();
-  if (q) {
-    const l = DOCS.filter(d => (d.titulo + ' ' + d.categoria).toLowerCase().includes(q));
-    return `<section>${l.map(linhaDoc).join('') || '<p class="meta">Nada encontrado.</p>'}</section>`;
-  }
-  const filhas = filhasDe(DPASTA), docs = DOCS.filter(d => d.categoria === (DPASTA || RAIZ));
-  const grade = filhas.length ? `<div class="dpastas">${filhas.map(p => linkPasta(p, `<span aria-hidden="true">📁</span><b>${esc(nomePasta(p))}</b><small>${qtdDocs(p)} documento(s)</small>`, 'dpasta')).join('')}</div>` : '';
-  const arquivos = docs.length ? `<section>${docs.map(linhaDoc).join('')}</section>` : '';
-  return grade + arquivos || '<section><p class="meta">Esta pasta está vazia.</p></section>';
+  const pastas = q ? pastasDocs().filter(p => nomePasta(p).toLowerCase().includes(q)) : filhasDe(DPASTA);
+  const docs = q ? DOCS.filter(d => d.titulo.toLowerCase().includes(q)) : docsDe(DPASTA);
+  const bloco = (titulo, itens) => itens.length ? `<h3 class="dsec">${titulo}</h3><div class="dgrade">${itens.join('')}</div>` : '';
+  return bloco('Pastas', pastas.map(tilePasta)) + bloco('Arquivos', docs.map(tileDoc)) || `<p class="meta">${q ? 'Nada encontrado.' : 'Esta pasta está vazia.'}</p>`;
 }
 function desenharDocs() {
+  fecharMenuDoc();
   const pode = podeDocs();
   if (DPASTA && !pastasDocs().includes(DPASTA)) DPASTA = '';
   const partes = DPASTA ? DPASTA.split('/') : [];
-  const trilha = `<nav class="dtrilha" aria-label="Caminho">${linkPasta('', 'Documentos', 'dlink')}${partes.map((n, i) => ' › ' + linkPasta(partes.slice(0, i + 1).join('/'), esc(n), 'dlink')).join('')}</nav>`;
-  const botoes = pode ? `<div class="acts" style="margin:0"><button class="sm" onclick="DEDIT=null;DOCNOVO=true;desenharDocs()">+ Documento</button><button class="sm sec" onclick="novaPastaDoc()">+ ${DPASTA ? 'Subpasta' : 'Pasta'}</button>${DPASTA ? '<button class="sm sec" onclick="renomearPastaDoc()">Renomear pasta</button><button class="sm sec" onclick="moverPastaJanela()">Mover pasta</button><button class="sm bad" onclick="excluirPastaDoc()">Excluir pasta</button>' : ''}</div>` : '';
+  const elo = (p, rotulo) => `<button type="button" class="dlink" data-pasta="${esc(p)}">${rotulo}</button>`;
+  const trilha = `<nav class="dtrilha" aria-label="Caminho">${elo('', 'Documentos')}${partes.map((n, i) => ' › ' + elo(partes.slice(0, i + 1).join('/'), esc(n))).join('')}</nav>`;
+  const botoes = pode ? `<div class="acts" style="margin:0"><button class="sm" onclick="DEDIT=null;DOCNOVO=true;desenharDocs()">+ Documento</button><button class="sm sec" onclick="novaPastaDoc()">+ Pasta</button></div>` : '';
   const x = DEDIT && DOCS.find(d => d.id === DEDIT), atual = x ? x.categoria : DPASTA || RAIZ;
   const form = pode && DOCNOVO ? `<div class="jan"><section><h3>${x ? 'Editar documento' : 'Novo documento'}</h3><p class="meta">Cole o link do Google Drive ou do GitHub (com acesso para quem tem o link).</p>
     <label for="dc">Pasta</label><select id="dc"><option value="${RAIZ}" ${atual === RAIZ ? 'selected' : ''}>Início (sem pasta)</option>${pastasDocs().sort((a, b) => a.localeCompare(b, 'pt-BR')).map(c => `<option value="${esc(c)}" ${c === atual ? 'selected' : ''}>${esc(c.replaceAll('/', ' › '))}</option>`).join('')}</select>
-    <label for="dt">Título</label><input id="dt" maxlength="120" value="${esc(x ? x.titulo : '')}" placeholder="Ex.: Ata da reunião geral de 12/03">
+    <label for="dt">Título</label><input id="dt" maxlength="120" value="${esc(x ? x.titulo : '')}">
     <label for="du">Link (começa com https://)</label><input id="du" type="url" maxlength="600" value="${esc(x ? x.url : '')}">
     <p id="de" class="err"></p><div class="acts"><button onclick="addDoc()">${x ? 'Salvar' : 'Adicionar'}</button><button class="sec" onclick="DOCNOVO=false;DEDIT=null;desenharDocs()">Cancelar</button></div></section></div>` : '';
   $('ct').innerHTML = `<div class="dtopo">${trilha}${botoes}</div><input type="search" id="dbusca" placeholder="Buscar em todas as pastas" aria-label="Buscar documentos" value="${esc(DBUSCA)}">${form}<div id="dlista">${listaDocs()}</div>`;
-  $('dbusca').oninput = e => { DBUSCA = e.target.value; $('dlista').innerHTML = listaDocs(); };
+  $('dbusca').oninput = e => { DBUSCA = e.target.value; fecharMenuDoc(); $('dlista').innerHTML = listaDocs(); };
 }
 async function addDoc() {
   const url = $('du').value.trim(), t = $('dt').value.trim(), cat = $('dc').value;
   if (t.length < 2) return nota('de', 'Informe o título.');
   if (!/^https:\/\/\S+$/i.test(url)) return nota('de', 'O link precisa começar com https://');
-  if (!CATS.includes(cat)) { const r = await sb.from('documento_categorias').insert({ nome: cat }); if (r.error && !/duplicate/i.test(r.error.message)) return nota('de', 'Não consegui criar a pasta: ' + msg(r.error)); }
+  if (!CATS.includes(cat)) { const r = await sb.from('documento_categorias').insert({ nome: cat }); if (r.error && !/duplicate/i.test(r.error.message)) return nota('de', 'Não consegui criar a pasta: ' + r.error.message); }
   const dados = { categoria: cat, titulo: t, url };
   const r = DEDIT ? await sb.from('documentos').update(dados).eq('id', DEDIT).select('id') : await sb.from('documentos').insert({ ...dados, criado_por: EU.id }).select('id');
-  if (r.error || !r.data.length) return nota('de', r.error ? 'Não consegui salvar: ' + msg(r.error) : SEM_PERMISSAO_DOCS);
+  if (r.error || !r.data.length) return nota('de', r.error ? 'Não consegui salvar: ' + r.error.message : await semPermissao());
   DOCNOVO = false; DEDIT = null; DPASTA = cat === RAIZ ? '' : cat; await telaDocs();
 }
 async function rmDoc(id) {
@@ -3060,7 +3066,7 @@ async function novaPastaDoc() {
   const caminho = await pedirNomePasta(DPASTA, '');
   if (!caminho) return;
   const r = await sb.from('documento_categorias').insert({ nome: caminho });
-  if (r.error) return nota('gerr', 'Não consegui criar a pasta: ' + msg(r.error));
+  if (r.error) return nota('gerr', 'Não consegui criar a pasta: ' + r.error.message);
   await telaDocs(); DPASTA = caminho; desenharDocs();
 }
 async function renomearPastaDoc() {
@@ -3073,14 +3079,14 @@ async function trocarCaminho(velho, novo) {
   const trocar = c => novo + c.slice(velho.length);
   if (afetadas.some(c => trocar(c).length > 40)) return nota('gerr', 'O caminho ficaria com mais de 40 caracteres. Use nomes de pasta mais curtos.');
   for (const c of afetadas) {
-    const i = await sb.from('documento_categorias').insert({ nome: trocar(c) });
-    if (i.error && !/duplicate/i.test(i.error.message)) return nota('gerr', msg(i.error));
+    const i = await sb.from('documento_categorias').insert({ nome: trocar(c), ...(COM_ORDEM ? { ordem: CORD[c] ?? null } : {}) });
+    if (i.error && !/duplicate/i.test(i.error.message)) return nota('gerr', i.error.message);
     if (DOCS.some(d => d.categoria === c)) {
       const u = await sb.from('documentos').update({ categoria: trocar(c) }).eq('categoria', c).select('id');
-      if (u.error || !u.data.length) return nota('gerr', u.error ? msg(u.error) : SEM_PERMISSAO_DOCS);
+      if (u.error || !u.data.length) return nota('gerr', u.error ? u.error.message : await semPermissao());
     }
     const a = await sb.from('documento_categorias').delete().eq('nome', c).select('nome');
-    if (a.error || (CATS.includes(c) && !a.data.length)) { await telaDocs(); return nota('gerr', a.error ? msg(a.error) : SEM_PERMISSAO_DOCS); }
+    if (a.error || (CATS.includes(c) && !a.data.length)) { await telaDocs(); return nota('gerr', a.error ? a.error.message : await semPermissao()); }
   }
   await telaDocs();
   return true;
@@ -3091,9 +3097,9 @@ async function moverDoc(id, destino) {
   const d = DOCS.find(x => x.id === id);
   destino ||= RAIZ;
   if (!d || d.categoria === destino) return;
-  if (!CATS.includes(destino)) { const i = await sb.from('documento_categorias').insert({ nome: destino }); if (i.error && !/duplicate/i.test(i.error.message)) return nota('gerr', msg(i.error)); }
+  if (!CATS.includes(destino)) { const i = await sb.from('documento_categorias').insert({ nome: destino }); if (i.error && !/duplicate/i.test(i.error.message)) return nota('gerr', i.error.message); }
   const u = await sb.from('documentos').update({ categoria: destino }).eq('id', id).select('id');
-  if (u.error || !u.data.length) return nota('gerr', u.error ? msg(u.error) : SEM_PERMISSAO_DOCS);
+  if (u.error || !u.data.length) return nota('gerr', u.error ? u.error.message : await semPermissao());
   await telaDocs();
 }
 async function moverPasta(pasta, destino) {
@@ -3118,32 +3124,87 @@ function moverPastaJanela() {
   const p = DPASTA, pai = p.split('/').slice(0, -1).join('/');
   janelaMover('Mover pasta', ['', ...pastasDocs()].filter(c => c !== pai && c !== p && !c.startsWith(p + '/')), { pasta: p });
 }
-let DARRASTA = null;
-const alvoPasta = e => DARRASTA && e.target.closest?.('#ct [data-pasta]');
-document.addEventListener('dragstart', e => {
-  const el = e.target.closest?.('#ct [data-doc], #ct .dpasta[draggable]');
-  if (!el) return;
-  DARRASTA = el.dataset.doc ? { doc: el.dataset.doc } : { pasta: el.dataset.pasta };
-  e.dataTransfer.setData('text/plain', el.dataset.doc || el.dataset.pasta);
-});
-document.addEventListener('dragover', e => { const a = alvoPasta(e); if (a) { e.preventDefault(); a.classList.add('dsolta'); } });
-document.addEventListener('dragleave', e => { const a = alvoPasta(e); if (a && !a.contains(e.relatedTarget)) a.classList.remove('dsolta'); });
-document.addEventListener('drop', e => {
-  const a = alvoPasta(e);
-  if (!a) return;
-  e.preventDefault(); a.classList.remove('dsolta');
-  const item = DARRASTA; DARRASTA = null; mover(item, a.dataset.pasta);
-});
-document.addEventListener('dragend', () => { DARRASTA = null; });
-async function excluirPastaDoc() {
-  const p = DPASTA;
-  if (qtdDocs(p) || filhasDe(p).length) return nota('gerr', 'Só dá para excluir pasta vazia. Mova ou remova o que está dentro.');
-  if (!await confirmar(`Excluir a pasta "${nomePasta(p)}"?`)) return;
-  const r = await sb.from('documento_categorias').delete().eq('nome', p).select('nome');
-  if (r.error || !r.data.length) return nota('gerr', r.error ? msg(r.error) : SEM_PERMISSAO_DOCS);
-  DPASTA = p.split('/').slice(0, -1).join('/'); await telaDocs();
+/* ---------- Ordem (vale para todos) ---------- */
+const itemDe = el => el.dataset.doc ? { doc: el.dataset.doc } : { pasta: el.dataset.pasta };
+const paiDe = p => p.split('/').slice(0, -1).join('/');
+const irmaos = item => item.doc ? docsDe(DPASTA).map(d => d.id) : filhasDe(paiDe(item.pasta));
+async function ordenar(item, posicao) {
+  if (!COM_ORDEM) return nota('gerr', 'Para mudar a ordem, rode o arquivo documentos_ordem.sql no Supabase.');
+  const id = item.doc || item.pasta, lista = irmaos(item).filter(x => x !== id);
+  lista.splice(posicao, 0, id);
+  for (const [n, chave] of lista.entries()) {
+    const d = item.doc && DOCS.find(x => x.id === chave);
+    if ((item.doc ? d.ordem : CORD[chave]) === n) continue;
+    if (!item.doc && !CATS.includes(chave)) { await sb.from('documento_categorias').insert({ nome: chave }); CATS.push(chave); }
+    const r = item.doc ? await sb.from('documentos').update({ ordem: n }).eq('id', chave).select('id')
+      : await sb.from('documento_categorias').update({ ordem: n }).eq('nome', chave).select('nome');
+    if (r.error || !r.data.length) { await telaDocs(); return nota('gerr', r.error ? r.error.message : await semPermissao()); }
+    if (d) d.ordem = n; else CORD[chave] = n;
+  }
+  desenharDocs();
 }
-document.head.insertAdjacentHTML('beforeend', `<style>.dtopo{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}.dtrilha{font-weight:700}#ct .dlink{background:none;border:0;padding:2px 4px;color:inherit;font:inherit;cursor:pointer;text-decoration:underline}#dbusca{margin-bottom:12px}.dpastas{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px;margin-bottom:16px}#ct .dpasta{display:grid;justify-items:start;gap:4px;text-align:left;background:#fff;color:#172033;border:1px solid var(--line);border-radius:12px;padding:14px;margin:0;cursor:pointer}#ct .dpasta:hover{border-color:#E8710A}.dpasta span{font-size:1.6rem}.dpasta small{color:var(--mut);font-weight:400}#ct .dsolta{outline:2px dashed #E8710A;background:#fff4e8}[data-doc],.dpasta[draggable]{cursor:grab}</style>`);
+/* ---------- Menu de opções (⋮ ou botão direito) ---------- */
+function fecharMenuDoc() { document.querySelector('.dmenu')?.remove(); }
+function menuDoc(tile, x, y) {
+  fecharMenuDoc();
+  if (!podeDocs()) return;
+  const item = itemDe(tile), d = item.doc && DOCS.find(q => q.id === item.doc);
+  const l = DBUSCA ? [] : irmaos(item), pos = l.indexOf(item.doc || item.pasta);
+  const naPasta = async f => { const volta = DPASTA; DPASTA = item.pasta; await f(); if (DPASTA === item.pasta) { DPASTA = volta; desenharDocs(); } };
+  const op = [
+    ['Abrir', () => d ? window.open(hrefSeguro(d.url), '_blank', 'noopener') : (DPASTA = item.pasta, DBUSCA = '', desenharDocs())],
+    d ? ['Editar', () => { DEDIT = d.id; DOCNOVO = true; desenharDocs(); }] : ['Renomear', () => naPasta(renomearPastaDoc)],
+    ['Mover para…', () => d ? moverDocJanela(d.id) : (naPasta(async () => {}), janelaMover('Mover pasta', ['', ...pastasDocs()].filter(c => c !== paiDe(item.pasta) && c !== item.pasta && !c.startsWith(item.pasta + '/')), item))],
+    pos > 0 && ['← Antes', () => ordenar(item, pos - 1)],
+    pos >= 0 && pos < l.length - 1 && ['Depois →', () => ordenar(item, pos + 1)],
+    d ? ['Remover', () => rmDoc(d.id)] : ['Excluir', () => naPasta(excluirPastaDoc)]
+  ].filter(Boolean);
+  const m = document.createElement('div'); m.className = 'dmenu';
+  op.forEach(([n, f]) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = n; b.onclick = () => { fecharMenuDoc(); f(); }; m.append(b); });
+  document.body.append(m);
+  m.style.left = Math.max(8, Math.min(x, innerWidth - m.offsetWidth - 8)) + 'px';
+  m.style.top = Math.max(8, Math.min(y, innerHeight - m.offsetHeight - 8)) + 'px';
+}
+document.addEventListener('pointerdown', e => { if (!e.target.closest('.dmenu')) fecharMenuDoc(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') fecharMenuDoc(); });
+document.addEventListener('scroll', fecharMenuDoc, true);
+document.addEventListener('contextmenu', e => { const t = e.target.closest?.('#ct .dtile'); if (t && podeDocs()) { e.preventDefault(); menuDoc(t, e.clientX, e.clientY); } });
+document.addEventListener('click', e => {
+  const mais = e.target.closest?.('#ct .dmais');
+  if (mais) { const r = mais.getBoundingClientRect(); return menuDoc(mais.parentElement, r.left, r.bottom + 4); }
+  const alvo = e.target.closest?.('#ct .dpasta .dabre, #ct .dlink');
+  if (alvo) { DPASTA = alvo.closest('[data-pasta]').dataset.pasta; DBUSCA = ''; desenharDocs(); }
+});
+/* ---------- Arrastar: nas bordas muda a ordem, no meio da pasta guarda dentro ---------- */
+let DARRASTA = null;
+function onde(e) {
+  const el = DARRASTA && e.target.closest?.('#ct .dtile, #ct .dlink');
+  if (!el) return null;
+  if (el.matches('.dlink')) return { el, zona: 'dentro' };
+  const alvo = itemDe(el), mesmo = DARRASTA.doc ? alvo.doc : alvo.pasta !== undefined;
+  if ((alvo.doc || alvo.pasta) === (DARRASTA.doc || DARRASTA.pasta)) return null;
+  const r = el.getBoundingClientRect(), f = (e.clientX - r.left) / r.width;
+  if (alvo.pasta !== undefined && (DARRASTA.doc || (f > .25 && f < .75) || paiDe(alvo.pasta) !== paiDe(DARRASTA.pasta))) return { el, zona: 'dentro' };
+  return mesmo && !DBUSCA ? { el, zona: f < .5 ? 'antes' : 'depois' } : null;
+}
+const limpar = () => document.querySelectorAll('.dsolta, .dantes, .ddepois').forEach(el => el.classList.remove('dsolta', 'dantes', 'ddepois'));
+document.addEventListener('dragstart', e => {
+  const el = e.target.closest?.('#ct .dtile[draggable]');
+  if (!el) return;
+  fecharMenuDoc(); DARRASTA = itemDe(el);
+  e.dataTransfer.setData('text/plain', DARRASTA.doc || DARRASTA.pasta);
+});
+document.addEventListener('dragover', e => { if (!DARRASTA) return; limpar(); const o = onde(e); if (o) { e.preventDefault(); o.el.classList.add(o.zona === 'dentro' ? 'dsolta' : 'd' + o.zona); } });
+document.addEventListener('drop', async e => {
+  const o = onde(e), item = DARRASTA; limpar();
+  if (!o) return;
+  e.preventDefault(); DARRASTA = null;
+  if (o.zona === 'dentro') return mover(item, o.el.dataset.pasta);
+  const lista = irmaos(item).filter(x => x !== (item.doc || item.pasta)), alvo = o.el.dataset.doc || o.el.dataset.pasta;
+  if (!DMOVENDO && lista.includes(alvo)) { DMOVENDO = true; try { await ordenar(item, lista.indexOf(alvo) + (o.zona === 'depois' ? 1 : 0)); } finally { DMOVENDO = false; } }
+});
+document.addEventListener('dragend', () => { DARRASTA = null; limpar(); });
+document.head.insertAdjacentHTML('beforeend', `<style>.dtopo{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}.dtrilha{font-weight:700}#ct .dlink{background:none;border:0;padding:4px 6px;color:inherit;font:inherit;cursor:pointer;border-radius:6px}#dbusca{margin-bottom:12px}.dsec{font-size:.8rem;color:var(--mut);margin:14px 0 8px}.dgrade{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:8px}.dtile{position:relative;border:2px solid transparent;border-radius:12px}.dtile:hover,.dtile:focus-within{background:#fff;border-color:var(--line)}#ct .dabre{display:flex;flex-direction:column;align-items:center;gap:6px;width:100%;box-sizing:border-box;margin:0;padding:14px 6px 10px;background:none;border:0;color:#172033;text-decoration:none;cursor:pointer;font:inherit}.dabre span{font-size:2.6rem;line-height:1}.dabre b{font-size:.82rem;font-weight:600;text-align:center;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}#ct .dmais{position:absolute;top:2px;right:2px;margin:0;padding:2px 8px;background:none;border:0;color:var(--mut);font-size:1.1rem;cursor:pointer;opacity:0}.dtile:hover .dmais,#ct .dmais:focus{opacity:1}@media(hover:none){#ct .dmais{opacity:1}}#ct .dsolta{border:2px dashed #E8710A;background:#fff4e8}#ct .dantes{box-shadow:-5px 0 0 #E8710A}#ct .ddepois{box-shadow:5px 0 0 #E8710A}.dmenu{position:fixed;z-index:200;display:grid;min-width:170px;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px #0002;padding:4px}.dmenu button{background:none;border:0;color:#172033;text-align:left;padding:8px 12px;margin:0;border-radius:6px;cursor:pointer}.dmenu button:hover{background:#f3f4f6}</style>`);
 
 /* ---------- Códigos (repositórios GitHub, pastas de código): todos veem, só a gestão mexe ---------- */
 const podeCod = () => ['Capitão', 'Vice-capitão', 'Gerente'].includes(EU.cargo);
