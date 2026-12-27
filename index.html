@@ -3009,13 +3009,16 @@ const filhasDe = p => pastasDocs().filter(c => c.startsWith(p ? p + '/' : '') &&
 const docsDe = p => DOCS.filter(d => d.categoria === (p || RAIZ)).sort((a, b) => num(a.ordem) - num(b.ordem) || String(b.criado_em).localeCompare(String(a.criado_em)));
 const iconeDoc = u => /\/spreadsheets\//.test(u) ? '📊' : /\/presentation\//.test(u) ? '📽️' : /drive\/folders/.test(u) ? '🗂️' : /github\.com|gitlab\.com/.test(u) ? '💻' : '📄';
 const botaoMais = nome => podeDocs() ? `<button type="button" class="dmais" aria-label="Opções de ${esc(nome)}" title="Opções">⋮</button>` : '';
+const docsEmLista = () => !!lerLocal('docsvisao').lista;
+function verDocs(lista) { gravarLocal('docsvisao', { lista }); desenharDocs(); }
+const infoDoc = d => [/\/spreadsheets\//.test(d.url) ? 'Planilha' : /\/presentation\//.test(d.url) ? 'Apresentação' : /drive\/folders/.test(d.url) ? 'Pasta do Drive' : /github\.com|gitlab\.com/.test(d.url) ? 'Código' : /\/document\//.test(d.url) ? 'Documento' : 'Link', d.criado_em ? 'adicionado em ' + new Date(d.criado_em).toLocaleDateString('pt-BR') : ''].filter(Boolean).join(', ');
 const tilePasta = p => `<div class="dtile dpasta" data-pasta="${esc(p)}" ${podeDocs() ? 'draggable="true"' : ''}><button type="button" class="dabre"><span aria-hidden="true">📁</span><b>${esc(nomePasta(p))}</b></button>${botaoMais(nomePasta(p))}</div>`;
-const tileDoc = d => `<div class="dtile" data-doc="${d.id}" ${podeDocs() ? 'draggable="true"' : ''}><a class="dabre" draggable="false" href="${hrefSeguro(d.url)}" target="_blank" rel="noopener noreferrer"><span aria-hidden="true">${iconeDoc(d.url)}</span><b>${esc(d.titulo)}</b></a>${botaoMais(d.titulo)}</div>`;
+const tileDoc = d => `<div class="dtile" data-doc="${d.id}" ${podeDocs() ? 'draggable="true"' : ''}><a class="dabre" draggable="false" href="${hrefSeguro(d.url)}" target="_blank" rel="noopener noreferrer"><span aria-hidden="true">${iconeDoc(d.url)}</span><b>${esc(d.titulo)}</b><small>${infoDoc(d)}</small></a>${botaoMais(d.titulo)}</div>`;
 function listaDocs() {
   const q = DBUSCA.trim().toLowerCase();
   const pastas = q ? pastasDocs().filter(p => nomePasta(p).toLowerCase().includes(q)) : filhasDe(DPASTA);
   const docs = q ? DOCS.filter(d => d.titulo.toLowerCase().includes(q)) : docsDe(DPASTA);
-  const bloco = (titulo, itens) => itens.length ? `<h3 class="dsec">${titulo}</h3><div class="dgrade">${itens.join('')}</div>` : '';
+  const bloco = (titulo, itens) => itens.length ? `<h3 class="dsec">${titulo}</h3><div class="dgrade${docsEmLista() ? ' emlista' : ''}">${itens.join('')}</div>` : '';
   return bloco('Pastas', pastas.map(tilePasta)) + bloco('Arquivos', docs.map(tileDoc)) || `<p class="meta">${q ? 'Nada encontrado.' : 'Esta pasta está vazia.'}</p>`;
 }
 function desenharDocs() {
@@ -3033,7 +3036,7 @@ function desenharDocs() {
     <label for="dt">Título</label><input id="dt" maxlength="120" value="${esc(x ? x.titulo : '')}">
     <label for="du">Link (começa com https://)</label><input id="du" type="url" maxlength="600" value="${esc(x ? x.url : '')}">
     <p id="de" class="err"></p><div class="acts"><button onclick="addDoc()">${x ? 'Salvar' : 'Adicionar'}</button><button class="sec" onclick="DOCNOVO=false;DEDIT=null;desenharDocs()">Cancelar</button></div></section></div>` : '';
-  $('ct').innerHTML = `<div class="dtopo">${trilha}</div><input type="search" id="dbusca" placeholder="Buscar em todas as pastas" aria-label="Buscar documentos" value="${esc(DBUSCA)}">${botoes}${form}<div id="dlista">${listaDocs()}</div>`;
+  $('ct').innerHTML = `<div class="dtopo">${trilha}<input type="search" id="dbusca" placeholder="Buscar" title="Buscar em todas as pastas" aria-label="Buscar em todas as pastas" value="${esc(DBUSCA)}"></div><div class="dbarra">${botoes}<div class="dvisao" role="group" aria-label="Visualização">${[[false, 'Grade'], [true, 'Lista']].map(([v, n]) => `<button type="button" aria-pressed="${docsEmLista() === v}" onclick="verDocs(${v})">${n}</button>`).join('')}</div></div>${form}<div id="dlista">${listaDocs()}</div>`;
   $('dbusca').oninput = e => { DBUSCA = e.target.value; fecharMenuDoc(); $('dlista').innerHTML = listaDocs(); };
 }
 async function addDoc() {
@@ -3185,7 +3188,7 @@ function onde(e) {
   if (el.matches('.dlink')) return { el, zona: 'dentro' };
   const alvo = itemDe(el), mesmo = DARRASTA.doc ? alvo.doc : alvo.pasta !== undefined;
   if ((alvo.doc || alvo.pasta) === (DARRASTA.doc || DARRASTA.pasta)) return null;
-  const r = el.getBoundingClientRect(), f = (e.clientX - r.left) / r.width;
+  const r = el.getBoundingClientRect(), f = el.closest('.emlista') ? (e.clientY - r.top) / r.height : (e.clientX - r.left) / r.width;
   if (alvo.pasta !== undefined && (DARRASTA.doc || (f > .25 && f < .75) || paiDe(alvo.pasta) !== paiDe(DARRASTA.pasta))) return { el, zona: 'dentro' };
   return mesmo && !DBUSCA ? { el, zona: f < .5 ? 'antes' : 'depois' } : null;
 }
@@ -10624,6 +10627,25 @@ telaQuadro = async function (chave, a) {
 #ct .dbotoes button:hover{border-color:var(--or);box-shadow:0 0 0 2px rgba(232,113,10,.25)}
 #ct .dtrilha .dlink:hover,#ct .dvoltar:hover{color:var(--ord);border-color:var(--or)}
 @media(prefers-reduced-motion:reduce){#ct .dtile .dabre{transition:none}}
+.phd[data-aba=docs]{display:none!important}
+#ct .dtopo #dbusca{width:220px;max-width:100%;margin:0 0 0 auto;padding:7px 12px}
+#ct .dbarra{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:4px 0}
+#ct .dbarra .dbotoes{margin:0}
+#ct .dvisao{display:flex;gap:2px;margin-left:auto;padding:2px;border:1px solid var(--line);border-radius:999px;background:#fff}
+#ct .dvisao button{width:auto;min-height:0;margin:0;padding:5px 12px;border:0;border-radius:999px;background:none;color:#172033;cursor:pointer}
+#ct .dvisao button[aria-pressed=true]{background:#172033;color:#fff}
+#ct .dabre small{display:none}
+#ct .dgrade.emlista{display:flex;flex-direction:column;gap:4px}
+#ct .emlista .dtile{height:auto}
+#ct .emlista .dtile .dabre{flex-direction:row;min-height:48px;gap:12px;padding:8px 48px 8px 12px;background:#fff;border-color:var(--line);transform:none}
+#ct .emlista .dabre span{font-size:1.4rem}
+#ct .emlista .dabre b{flex:1;min-width:0;text-align:left}
+#ct .emlista .dabre small{display:block;color:var(--mut);font-size:.76rem;text-align:right}
+#ct .emlista .dmais{opacity:1;top:50%;right:8px;transform:translateY(-50%)}
+#ct .emlista .dtile[data-nome]:hover::after{display:none}
+#ct .emlista .dantes{box-shadow:0 -4px 0 #E8710A}#ct .emlista .ddepois{box-shadow:0 4px 0 #E8710A}
+/* Buscas de Membros e dos acessos também pequenas */
+.tb input#bq,.tb input#aq{flex:0 1 220px}
 </style>
 <style>
 .ksem .jan,.ksem .jan *{animation:none!important;transition:none!important}
