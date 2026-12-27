@@ -3063,6 +3063,7 @@ async function novaPastaDoc() {
 }
 async function renomearPastaDoc() {
   const velho = DPASTA, novo = await pedirNomePasta(velho.split('/').slice(0, -1).join('/'), nomePasta(velho), velho);
+  if (novo && novo !== velho && novo.toLowerCase() === velho.toLowerCase()) return nota('gerr', 'Mudar só maiúsculas e minúsculas não é possível. Use outro nome.');
   if (novo && novo !== velho && await trocarCaminho(velho, novo)) { DPASTA = novo; desenharDocs(); }
 }
 async function trocarCaminho(velho, novo) {
