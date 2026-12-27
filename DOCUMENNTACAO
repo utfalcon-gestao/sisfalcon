@@ -55,7 +55,9 @@ No banco há travas `RESTRICTIVE` de leitura: uma liberação nova só funciona 
 
 **Excluir o quadro principal (pedido em 27/12/2026).** Só quando existe outro quadro na área; ⋯ > "Excluir quadro". Os cartões dele (arquivados e ocultos também) são movidos para a coluna escolhida; anotações levam a coluna junto. Sem colunas, o principal some e o quadro seguinte aparece primeiro.
 
-**Documentos e buscas (pedido em 27/12/2026).** O topo de Documentos é o título ou caminho com a busca pequena à direita (sem o cabeçalho repetido). Há "Grade" e "Lista", escolha guardada só no navegador. As buscas de Membros e dos acessos também são pequenas.
+**Documentos e buscas (pedido em 27/12/2026).** O topo de Documentos é o título ou caminho sem o cabeçalho repetido; a busca, arredondada, fica centralizada na linha dos botões (+ Documento, + Pasta, Grade/Lista). Há "Grade" e "Lista", escolha guardada só no navegador. As buscas de Membros e dos acessos também são pequenas.
+
+**Acessos (pedido em 27/12/2026).** Mesmo formato de Documentos: pastas, links, Grade/Lista, busca e menu ⋮. Saíram o filtro por tipo e os tópicos; um botão transforma os tópicos antigos em pastas. Post-its (três tamanhos, quatro cores) ficam presos a um item ou soltos ao lado, sem setas, em `area_memoria.layout.notas` (`layout` também nas áreas internas). "Como a gente faz" e notas de tópico viram post-its.
 
 **Linha do tempo.** Em Quadro ▾. Mostra cartões com prazo, por mês, com o marcador "Hoje". É diferente do Cronograma (barras), que continua existindo.
 
@@ -102,7 +104,7 @@ Excluir grupo: só o grupo (colunas ficam) ou o grupo com colunas e cartões. Ex
 
 **Cache do quadro.** Os cartões ficam guardados no navegador e só os alterados são baixados (`atualizado_em`). Sair da conta limpa. Colunas, etiquetas e outras telas continuam baixando tudo.
 
-**Editar cartão.** Tudo na própria janela (título: clicar nele; prioridade, objetivo, datas, membros). O formulário antigo ficou só para criar cartão. O prazo se altera pelo botão "Datas e prazos" (pedido em 27/12/2026); o campo "Prazo" é só informativo, sem lápis nem clique.
+**Editar cartão.** Tudo na própria janela (título: clicar nele; prioridade, objetivo, datas, membros). O formulário antigo ficou só para criar cartão. O prazo se altera pelo botão "Prazos" (os botões de "Adicionar ao cartão" usam ícones de linha, sem emoji) (pedido em 27/12/2026); o campo "Prazo" é só informativo, sem lápis nem clique.
 
 **Excluir cartão.** No menu ⋯ do cartão, para quem pode editar a área. Arquivar continua sendo a opção reversível. Excluir coluna só apaga cartões se a pessoa escolher isso.
 
