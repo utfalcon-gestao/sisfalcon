@@ -931,23 +931,25 @@ button.cf-mes:hover{background:#fff7ed}
 @media(max-width:1250px) and (min-width:861px){.main .fixo{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:minmax(0,1fr) minmax(0,1fr)}.fixo>[data-id="cal"]{grid-column:2;grid-row:1/3}.fixo>.c-tar{grid-column:1;grid-row:1}.fixo>[data-id="prox"]{grid-column:1;grid-row:2}}
 @media(max-width:860px){.main .fixo{grid-template-columns:minmax(0,1fr);grid-template-rows:auto 460px 440px}.tl-l{max-height:360px}.main .hero .hs{margin:0}.main .hn{width:auto;flex:1}}
 </style>
-<style>/* Início: ajustes de leiaute */
-.main .hero>svg.hp{display:none}.main .hero .hs{margin:0}
+<style>/* Início: colunas no padrão do Trello */
+.main .hero>svg.hp{display:block;height:54px;top:auto;bottom:12px;right:14px;opacity:.55}.main .hero .hs{margin:0 76px 0 0}
 .main .hero .sino{display:table;margin:8px 0 0}
-.main .fixo{grid-template-columns:minmax(0,5fr) minmax(0,7fr)}
-@media(min-width:861px){.main .fixo{grid-template-rows:auto minmax(0,1fr)}
-.main .fixo>.c-tar{grid-column:1;grid-row:1;max-height:calc((100vh - 60px)*.5)}
-.main .fixo>[data-id="prox"]{grid-column:1;grid-row:2;min-height:0}
-.main .fixo>[data-id="cal"]{grid-column:2;grid-row:1/3}}
+#ct>.fixo{grid-template-columns:minmax(0,3.2fr) minmax(0,3.6fr) minmax(0,5.2fr);gap:12px}
+.fixo>.c-tar{max-height:100%}
 #h_tar{flex:0 1 auto;display:flex;flex-direction:column;min-height:0}
-.tl{height:auto;min-height:0;flex:0 1 auto;padding:12px 14px}.tl-l{flex:0 1 auto}
-.tl .st{height:36px;flex-direction:row;gap:5px;justify-content:center}.tl .st b{font-size:1rem}
-.tk{padding:6px 11px;margin-top:5px}.tk span{display:flex;align-items:baseline;gap:8px;flex:1}
-.tk b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}.tk small{flex:none}
-#prox .pa{padding:7px 10px;margin-top:6px}#prox .pdt{width:40px;height:42px}
-.main #cal .cpe{gap:8px}.main #cal .cpe label{border:1px solid var(--line);border-radius:99px;padding:3px 10px}
-.main #cal .cn{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.25}
-@media(max-width:860px){.main .fixo{grid-template-columns:minmax(0,1fr);grid-template-rows:auto 460px 440px}.tk span{display:block}.tk b{white-space:normal;display:block}.main #cal .cn{display:none}}
+.main .fixo .tl,.main .fixo #prox{background:#eceef2;border:0;border-top:4px solid #9ca3af;border-radius:12px;padding:10px;box-shadow:none}
+.main .fixo .tl{border-top-color:var(--or);height:auto;min-height:0;flex:0 1 auto}.tl-l{flex:0 1 auto}
+.main .fixo #prox{height:100cqh;box-sizing:border-box}
+.tl .st{border:0;box-shadow:0 1px 2px rgba(23,32,51,.08)}
+.main .fixo .tk,.main .fixo #prox .pa{border:2px solid transparent;border-radius:8px;background:#fff;box-shadow:0 1px 2px rgba(23,32,51,.12)}
+.main .fixo .tk:hover,.main .fixo #prox .pa.ir:hover{border-color:var(--or)}
+.main .fixo #prox .pa{padding:8px 10px;margin:0 0 7px}.main .fixo #prox .pdt{width:40px;height:42px}
+.main .fixo #prox .pmes{border:0;margin:4px 2px 6px;padding:0}
+.main .fixo #cal{border-radius:12px}.main #cal .cpe{gap:8px}
+.main #cal .cpe label{border:1px solid var(--line);border-radius:99px;padding:3px 10px}
+.main #cal .cn{white-space:normal;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;line-height:1.25;overflow-wrap:anywhere}
+@media(max-width:1250px) and (min-width:861px){#ct>.fixo{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);grid-template-rows:minmax(0,1fr) minmax(0,1fr)}.fixo>.c-tar{grid-column:1;grid-row:1}.fixo>[data-id="prox"]{grid-column:1;grid-row:2}.fixo>[data-id="cal"]{grid-column:2;grid-row:1/3}}
+@media(max-width:860px){#ct>.fixo,.main .fixo{grid-template-columns:minmax(0,1fr);grid-template-rows:auto 460px 440px}.main .hero .hs{margin:0}.main .hero>svg.hp{display:none}.main #cal .cn{display:none}}
 </style>
 </head>
 <body>
