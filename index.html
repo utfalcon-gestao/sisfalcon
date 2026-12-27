@@ -906,6 +906,31 @@ button.cf-mes:hover{background:#fff7ed}
 .pac .err:empty{display:none}
 .pac .pc-l>*{flex-basis:200px}
 </style>
+<style>/* Início claro (27/12/2026) */
+.main .hero{background:#fff;color:var(--ink);border:1px solid var(--line);border-radius:12px;min-height:0;padding:12px 18px;flex-wrap:wrap}
+.main .hero .meta{color:var(--mut)}.main .hero .hi{font-size:1.25rem}
+.main .hero>svg.hp{height:64px;top:auto;bottom:0;right:4px;opacity:.18}
+.main .hero .sino{display:inline-block;margin:6px 6px 0 0;color:var(--ink);border-color:var(--line);background:#fff}
+.main .hero>div:not(.hs){flex:1;min-width:240px}.main .hero .hs{order:0;width:auto;margin:0 60px 0 0;display:flex}
+.main .hero #h_freq{display:flex;gap:8px;flex-wrap:wrap}
+.main .hn{width:112px;height:62px;border:1px solid var(--line);background:#fff;color:var(--ink)}.main .hn.sit{width:140px}
+.main .hn.j{background:#fef3c7;color:#92400e}.main .hn.v{background:#fef2f2;color:var(--err)}
+.main .fixo{grid-template-columns:minmax(0,3fr) minmax(0,3.5fr) minmax(0,4.5fr)}
+.c-tar{display:flex;flex-direction:column;gap:12px;min-height:0;min-width:0}
+#h_tar{flex:1;min-height:0}.tl{height:100%;display:flex;flex-direction:column;gap:8px;margin:0;padding:14px}
+.tl h3{margin:0}.tl-h{display:flex;justify-content:space-between;align-items:center}
+.tl .ht-p{display:flex;align-items:center;gap:8px}.tl .kprog{flex:1}
+.tl .ht-s{display:grid;grid-template-columns:repeat(auto-fit,minmax(72px,1fr));gap:6px}.tl .st{height:48px;font-size:.66rem;align-items:center;background:#fff;border:1px solid var(--line)}
+.tl .st.ruim{background:#fef2f2;color:var(--err)}.tl .st.logo{background:#fff4e8;color:var(--ord)}
+.tl-l{flex:1;min-height:0;overflow-y:auto}
+.tk{display:flex;width:100%;justify-content:space-between;align-items:center;gap:10px;text-align:left;background:#fff;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:9px 11px;margin-top:6px}
+.tk:hover{background:#fff7ed;color:var(--ink);border-color:var(--or)}.tk span{min-width:0}.tk b,.tk small{display:block}.tk small{color:var(--mut);font-weight:400}
+.tk em{flex:none;font-style:normal;font-size:.76rem;color:var(--mut)}.tk em.ruim{color:var(--err);font-weight:700}
+.c-tar>#b_pend{margin:0;max-height:40%;overflow-y:auto}.c-tar>#b_pend:empty{display:none}.c-tar>#b_pend section{margin:0}
+#cal .cpe{justify-content:center;margin:0 0 8px}#cal .calh{gap:6px}#cal .calh b{flex:1;text-align:center}
+@media(max-width:1250px) and (min-width:861px){.main .fixo{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:minmax(0,1fr) minmax(0,1fr)}.fixo>[data-id="cal"]{grid-column:2;grid-row:1/3}.fixo>.c-tar{grid-column:1;grid-row:1}.fixo>[data-id="prox"]{grid-column:1;grid-row:2}}
+@media(max-width:860px){.main .fixo{grid-template-columns:minmax(0,1fr);grid-template-rows:auto 460px 440px}.tl-l{max-height:360px}.main .hero .hs{margin:0}.main .hn{width:auto;flex:1}}
+</style>
 </head>
 <body>
 <div id="app"><div class="boot" role="status">Carregando…</div></div>
@@ -1471,8 +1496,10 @@ function casca() {
 
 /* ---------- Início: blocos em posições fixas ---------- */
 const htmlFixo = () => `<div class="fixo">
+  <div class="c-tar"><div id="h_tar"><section class="tl"><h3>Minhas tarefas</h3></section></div><div class="bloco" id="b_pend"></div></div>
+  <div data-id="prox"><div class="wb"><section id="prox"></section></div></div>
   <div data-id="cal"><div class="wb"><section id="cal"></section></div></div>
-  <div class="lado"><div data-id="prox"><div class="wb"><section id="prox"></section></div></div><div class="bloco" id="b_pend"></div></div></div>`;
+  </div>`;
 
 /* ---------- Início ---------- */
 // O que o Início já carregou fica na memória: voltar para ele mostra tudo na hora e depois só atualiza.
@@ -1537,6 +1564,7 @@ const hh = e => String(e.hora || '').slice(0, 5);
 const linkOk = l => /^https:\/\//i.test(String(l || ''));
 const hrefSeguro = u => linkOk(u) ? esc(u) : '#';   // só deixa abrir endereços https
 const btnMeet = e => linkOk(e.link_meet) ? `<a class="btnl sm" href="${esc(e.link_meet)}" target="_blank" rel="noopener">Entrar no Google Meet</a>` : '';
+const irHoje = () => { CAL = new Date(); CAL.setDate(1); ALVO = ''; desenharCal(); };
 const mudaMes = n => { CAL.setMonth(CAL.getMonth() + n); ALVO = ''; desenharCal(); };
 
 // Eventos da agenda "UTFalcon Geral" do Google, lidos pela função "agenda" do Supabase.
@@ -1558,9 +1586,9 @@ async function telaIni() {
   const qr = ULT ? caixaRes(ULT) : ''; ULT = null;
   const mem = memoriaIni(), antes = mem.blocos;
   alvo.innerHTML = `<div class="hero">${avatar(EU.nome, 56, FOTOS[EU.id])}<div><b class="hi">Olá, ${esc(EU.nome.split(' ')[0])}. Vamos trabalhar?</b>
-    <span class="meta">${esc(dt.charAt(0).toUpperCase() + dt.slice(1))} · ${esc(nomeCargo(EU))}${lugar(EU) ? ' · ' + esc(lugar(EU)) : ''}</span><button class="sino" onclick="verAvisos()">🔔 Notificações</button>${EH_DEV ? '<button class="sino perfil-dev" onclick="devPerfil()">⇄ Alternar perfil</button>' : ''}</div><div class="hs"><span id="h_freq">${antes.h_freq ?? '<span class="hn"></span>'.repeat(4)}</span><span id="h_tar">${antes.h_tar ?? '<span class="ht"></span>'}</span></div>${passaro('hp')}</div>
+    <span class="meta">${esc(dt.charAt(0).toUpperCase() + dt.slice(1))} · ${esc(nomeCargo(EU))}${lugar(EU) ? ' · ' + esc(lugar(EU)) : ''}</span><button class="sino" onclick="verAvisos()">🔔 Notificações</button>${EH_DEV ? '<button class="sino perfil-dev" onclick="devPerfil()">⇄ Alternar perfil</button>' : ''}</div><div class="hs"><span id="h_freq">${antes.h_freq ?? '<span class="hn"></span>'.repeat(4)}</span></div>${passaro('hp')}</div>
     ${qr}<div class="bloco" id="b_reun">${antes.b_reun || ''}</div>${htmlFixo()}<div id="kextra" class="jan"></div><div id="kform" class="jan"></div>`;
-  $('b_pend').innerHTML = antes.b_pend || '';
+  $('b_pend').innerHTML = antes.b_pend || ''; if (antes.h_tar) $('h_tar').innerHTML = antes.h_tar;
 
   ALVO = '';
   const chave = 'agenda:' + EU.id;
@@ -1609,7 +1637,7 @@ async function telaIni() {
   }).catch(e => { if (alvo.isConnected && !agendaEv) { AGERR = msg(e); agendaEv = []; juntar(); } });
 
   const por = (id, fn) => fn().then(html => { if (alvo.isConnected) { antes[id] = html; $(id).innerHTML = html; } })
-    .catch(e => { if (alvo.isConnected) $(id).innerHTML = id.startsWith('h_') ? '' : `<section><p class="err">Não consegui carregar este bloco: ${esc(msg(e))}</p></section>`;
+    .catch(e => { if (alvo.isConnected) $(id).innerHTML = id === 'h_freq' ? '' : `<section><p class="err">Não consegui carregar este bloco: ${esc(msg(e))}</p></section>`;
       if (id.startsWith('h_')) nota('gerr', 'Não consegui carregar seus números: ' + msg(e)); });
   // Na primeira vez, o calendário só aparece depois dos avisos que ficam acima dele, para nada pular de lugar.
   const primeira = !('b_reun' in antes), fixo = alvo.querySelector('.fixo');
@@ -1654,21 +1682,24 @@ function desenharCal() {
   }
   if (!$('cal')) return;
   $('cal').innerHTML = `<div class="calh"><button class="sec sm" aria-label="Mês anterior" onclick="mudaMes(-1)">‹</button>
-    <b>${CAL.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })}</b><button class="sec sm" aria-label="Próximo mês" onclick="mudaMes(1)">›</button></div>
-    <div class="cg">${['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'].map(x => `<span>${x}</span>`).join('')}${c}</div>
-    <div class="cpe">${AGERR ? `<span class="err">${esc(AGERR)}</span>` : ''}<label><input type="checkbox" ${PRZ_VER ? 'checked' : ''} onchange="PRZ_VER=this.checked;desenharCal()">Prazos de tarefas</label><label><input type="checkbox" ${ANIV_VER ? 'checked' : ''} onchange="ANIV_VER=this.checked;desenharCal()">Aniversários</label><label><input type="checkbox" ${FER_VER ? 'checked' : ''} onchange="FER_VER=this.checked;desenharCal()">Feriados</label>${MARCOS_CAL.length ? `<label><input type="checkbox" ${CRON_VER ? 'checked' : ''} onchange="CRON_VER=this.checked;desenharCal()">Cronograma</label>` : ''}</div>`;
+    <b>${CAL.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })}</b><button class="sec sm" aria-label="Próximo mês" onclick="mudaMes(1)">›</button><button class="sec sm" onclick="irHoje()">Hoje</button></div>
+    <div class="cpe">${AGERR ? `<span class="err">${esc(AGERR)}</span>` : ''}<label><input type="checkbox" ${PRZ_VER ? 'checked' : ''} onchange="PRZ_VER=this.checked;desenharCal()">Prazos de tarefas</label><label><input type="checkbox" ${ANIV_VER ? 'checked' : ''} onchange="ANIV_VER=this.checked;desenharCal()">Aniversários</label><label><input type="checkbox" ${FER_VER ? 'checked' : ''} onchange="FER_VER=this.checked;desenharCal()">Feriados</label>${MARCOS_CAL.length ? `<label><input type="checkbox" ${CRON_VER ? 'checked' : ''} onchange="CRON_VER=this.checked;desenharCal()">Cronograma</label>` : ''}</div>
+    <div class="cg">${['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'].map(x => `<span>${x}</span>`).join('')}${c}</div>`;
   const hojeIso = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
   const mesIso = `${y}-${String(m + 1).padStart(2, '0')}`;
-  const desde = mesIso + '-01';   // o mês inteiro, para dar para voltar aos dias que já passaram
+  const base = mesIso > hojeIso.slice(0, 7) ? mesIso + '-01' : hojeIso, desde = ALVO && ALVO < base ? ALVO : base;
+  const domingo = d => { const x = new Date(String(d).slice(0, 10) + 'T12:00'); x.setDate(x.getDate() - x.getDay()); return x; };
+  const semana = d => { const i = domingo(d), n = Math.round((i - domingo(hojeIso)) / 6048e5), f = new Date(i); f.setDate(f.getDate() + 6);
+    const c = x => x.toLocaleDateString('pt-BR', { day: 'numeric', month: 'short' }); return n === 0 ? 'Esta semana' : n === 1 ? 'Próxima semana' : c(i) + ' a ' + c(f); };   // o mês inteiro, para dar para voltar aos dias que já passaram
   const prazos = PRZ_VER ? PRZ.map(x => ({ data: isoDe(x.prazo_em), titulo: x.titulo, id: x.id, area: x.area, escopo: 'Prazo · ' + nomeOrigemKanban(x.area), cor: corArea(x.area) })) : [];
   const prox = [...EVT, ...prazos, ...extras].filter(e => String(e.data) >= desde).sort((a, b) => String(a.data).localeCompare(String(b.data))).slice(0, 80);
   const antes = $('prox').querySelector('.plist'), rolagem = antes && antes.dataset.mes === mesIso ? antes.scrollTop : null;
   $('prox').innerHTML = `<h3>Próximas atividades</h3><div class="plist" data-mes="${mesIso}">` + (prox.map((e, i) => {
     const p = String(e.data).split('-');
-    const novoMes = String(e.data).slice(0, 7) !== (i ? String(prox[i - 1].data).slice(0, 7) : mesIso);
-    return (novoMes ? `<div class="pmes">${new Date(p[0], p[1] - 1, 1).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })}</div>` : '') + `<div data-d="${e.data}" class="pa${e.id ? ` ir" role="button" tabindex="0" onclick="abrirMinha('${e.id}','${encodeURIComponent(e.area).replace(/'/g, '%27')}')" onkeydown="if(event.target===this&&(event.key==='Enter'||event.key===' ')){event.preventDefault();this.click()}` : ''}"><div class="pdt" style="border-color:${e.cor || corDe(e)}"><b>${+p[2]}</b><span>${MESES[+p[1] - 1]}</span></div>
+    const nova = !i || semana(e.data) !== semana(prox[i - 1].data);
+    return (nova ? `<div class="pmes">${semana(e.data)}</div>` : '') + `<div data-d="${e.data}" ${!e.id && linkOk(e.link_meet) ? `onclick="if(!event.target.closest('a'))window.open('${hrefSeguro(e.link_meet)}','_blank','noopener')" style="cursor:pointer"` : ''} class="pa${e.id ? ` ir" role="button" tabindex="0" onclick="abrirMinha('${e.id}','${encodeURIComponent(e.area).replace(/'/g, '%27')}')" onkeydown="if(event.target===this&&(event.key==='Enter'||event.key===' ')){event.preventDefault();this.click()}` : ''}"><div class="pdt" style="border-color:${e.cor || corDe(e)}"><b>${+p[2]}</b><span>${MESES[+p[1] - 1]}</span></div>
       <div><b>${esc(nomeAtv(e))}</b><div class="meta">${hh(e) ? esc(hh(e)) + ' · ' : ''}${esc(e.escopo || 'Geral')}</div>
-      ${e.descricao ? `<div class="meta pd">${esc(e.descricao)}</div>` : ''}${btnMeet(e) ? `<div style="margin-top:6px">${btnMeet(e)}</div>` : ''}</div>${e.id ? btnQuadro(e.id, e.area) : ''}</div>`;
+      ${e.descricao ? `<div class="meta pd">${esc(e.descricao)}</div>` : ''}${btnMeet(e) ? `<div style="margin-top:6px">${btnMeet(e)}</div>` : ''}</div>${e.id && podeAbrirQuadro(e.area) ? `<button class="sec sm irq" title="Ir para o quadro" aria-label="Ir para o quadro" onclick="event.stopPropagation();irAoQuadro('${e.id}','${recCod(e.area)}')">↗</button>` : ''}</div>`;
   }).join('') || '<p class="meta">Nenhuma atividade marcada.</p>') + '</div>';
   // Sem dia clicado, a lista começa em hoje (ou no início do mês); ao redesenhar, fica onde estava.
   if (ALVO) rolarPara(ALVO);
@@ -1686,7 +1717,7 @@ function rolarPara(iso, suave) {
   l.scrollTo({ top: topo, behavior: suave ? 'smooth' : 'auto' });
 }
 function irDia(iso) {
-  ALVO = iso;
+  ALVO = iso; desenharCal();
   document.querySelectorAll('.cd').forEach(x => x.classList.toggle('sel', x.dataset.d === iso));
   rolarPara(iso, true);
   if (matchMedia('(max-width:860px)').matches) $('prox').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -2052,14 +2083,14 @@ async function iniFrequencia() {
   if (!eu) return '';
   const st = statFreq(eu), semJus = (fa.data || []).filter(f => !f.status).length;
   const pc = m => st.janelas[m].pct == null ? '—' : st.janelas[m].pct + '%';
-  const seis = st.janelas[6].pct == null ? 'f' : st.janelas[6].pct >= 50 ? 'a' : 'v';   // 50% em 6 meses é o mínimo para votar
-  return numero(pc(12), 'últimos 12 meses', 'f', 'falt') + numero(pc(6), 'últimos 6 meses', seis, 'falt')
-    + numero(esc(st.faixa), 'situação', 'sit ' + (st.nivel == null ? '' : st.nivel >= 2 ? 'a' : st.nivel === 1 ? 'j' : 'v'), 'falt')
-    + numero(semJus, semJus === 1 ? 'falta sem just.' : 'faltas sem just.', 'j', 'falt');
+  const seis = st.janelas[6].pct != null && st.janelas[6].pct < 50 ? 'v' : '';   // 50% em 6 meses é o mínimo para votar
+  return numero(pc(12), 'últimos 12 meses', '', 'falt') + numero(pc(6), 'últimos 6 meses', seis, 'falt')
+    + numero(esc(st.faixa), 'situação', 'sit ' + (st.nivel == null || st.nivel >= 2 ? '' : st.nivel === 1 ? 'j' : 'v'), 'falt')
+    + numero(semJus, semJus === 1 ? 'falta sem just.' : 'faltas sem just.', semJus ? 'j' : '', 'falt');
 }
 async function iniTarefas() {
   const pRep = sb.from('kanban_reprovacoes').select('id').eq('membro_id', EU.id).then(r => r);   // vai junto, sem esperar na fila
-  const tr = await sb.from('kanban_cartoes').select('id,status,prazo_em')
+  const tr = await sb.from('kanban_cartoes').select('id,status,prazo_em,titulo,area')
     .eq('tipo', 'tarefas').or(`responsavel.eq.${EU.id},participantes.cs.{${EU.id}}`).or('arquivado_em.is.null,status.eq.concluida').eq('modelo', false);
   if (tr.error) throw tr.error;
   const t = tr.data || [], total = t.length, feitas = t.filter(x => x.status === 'concluida').length, pct = total ? Math.round(feitas * 100 / total) : 0;
@@ -2072,9 +2103,16 @@ async function iniTarefas() {
   const devolvidas = (hist.data || []).filter(h => /conclu/.test(h.acao) && !vistos.has(h.cartao_id) && vistos.add(h.cartao_id) && h.acao === 'conclusao_devolvida').length;
   const reprovadas = (await pRep).data?.length || 0;
   const st = (n, nome, cls) => `<span class="st ${n ? cls : 'zero'}"><b>${n}</b>${nome}</span>`;
-  return `<button class="ht" onclick="irPara('tar')"><span class="ht-e"><span class="ht-l"><b>Minhas tarefas</b><em>${total - feitas} em aberto</em></span>
-    <span class="ht-p"><span class="kprog"><i style="width:${pct}%"></i></span>${pct}%</span></span>
-    <span class="ht-s">${st(feitas, 'concluídas', 'ok')}${st(vencidas, 'atrasadas', 'ruim')}${st(em24, 'vencem 24h', 'logo')}${semAprovacao() && !devolvidas ? '' : st(devolvidas, 'devolvidas', 'ruim')}${semAprovacao() && !reprovadas ? '' : st(reprovadas, 'reprovadas', 'ruim')}</span></button>`;
+  const fim = x => x.prazo_em ? new Date(x.prazo_em).getTime() : Infinity;
+  const lista = t.filter(x => x.status !== 'concluida').sort((a, b) => fim(a) - fim(b)).map(x => {
+    const espera = x.status === 'aguardando_aprovacao', tarde = !espera && x.prazo_em && kanbanPrazoVencido(x.prazo_em);
+    const quando = x.prazo_em ? isoDe(x.prazo_em).split('-').reverse().slice(0, 2).join('/') : 'sem prazo';
+    return `<button class="tk" onclick="abrirMinha('${x.id}','${recCod(x.area)}')"><span><b>${esc(x.titulo)}</b><small>${esc(nomeOrigemKanban(x.area))}${espera ? ' · em aprovação' : ''}</small></span><em class="${tarde ? 'ruim' : ''}">${quando}</em></button>`;
+  }).join('');
+  return `<section class="tl"><div class="tl-h"><h3>Minhas tarefas</h3><button class="sec sm" onclick="irPara('tar')">Ver todas</button></div>
+    <div class="ht-p"><span class="kprog"><i style="width:${pct}%"></i></span>${pct}%</div>
+    <div class="ht-s">${st(total - feitas, 'em aberto', '')}${st(feitas, 'concluídas', '')}${st(vencidas, 'atrasadas', 'ruim')}${st(em24, 'vencem 24h', 'logo')}${semAprovacao() && !devolvidas ? '' : st(devolvidas, 'devolvidas', 'ruim')}${semAprovacao() && !reprovadas ? '' : st(reprovadas, 'reprovadas', 'ruim')}</div>
+    <div class="tl-l">${lista || '<p class="meta">Nenhuma tarefa em aberto.</p>'}</div></section>`;
 }
 
 async function iniPendencias() {
