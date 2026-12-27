@@ -951,6 +951,27 @@ button.cf-mes:hover{background:#fff7ed}
 @media(max-width:1250px) and (min-width:861px){#ct>.fixo{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);grid-template-rows:minmax(0,1fr) minmax(0,1fr)}.fixo>.c-tar{grid-column:1;grid-row:1}.fixo>[data-id="prox"]{grid-column:1;grid-row:2}.fixo>[data-id="cal"]{grid-column:2;grid-row:1/3}}
 @media(max-width:860px){#ct>.fixo,.main .fixo{grid-template-columns:minmax(0,1fr);grid-template-rows:auto 460px 440px}.main .hero .hs{margin:0}.main .hero>svg.hp{display:none}.main #cal .cn{display:none}}
 </style>
+<style>/* Início: foco + lista ou calendário */
+.main .hero{min-height:138px;padding:18px 22px;background:linear-gradient(100deg,#fff 55%,#fff4e8);border-radius:16px}
+.main .hero .hi{font-size:1.6rem}.main .hero>svg.hp{height:230px;top:-48px;right:-28px;bottom:auto;opacity:.9}
+.main .hero .hs{margin:0 170px 0 0}
+.main .hero>.sino.aviso{position:absolute;z-index:2;top:10px;right:12px;margin:0;padding:6px 9px;font-size:1rem}
+.foco{display:block;text-align:left;margin-top:10px;padding:7px 14px;border:0;border-left:4px solid var(--or);border-radius:8px;background:#fff4e8;color:var(--ink);max-width:520px}
+.foco:hover{background:#ffe9d1;color:var(--ink)}.foco small{display:block;color:var(--ord);font-weight:600}.foco b{display:block;font-size:1.02rem}
+#ct>.fixo{grid-template-columns:minmax(0,5fr) minmax(0,7fr);grid-template-rows:auto minmax(0,1fr);row-gap:8px}
+#ct>.fixo>.c-tar{grid-column:1;grid-row:1/3}
+#ct>.fixo>.ver{grid-column:2;grid-row:1;display:flex;justify-content:flex-end;gap:4px}
+.ver button[aria-pressed="true"]{background:#fff4e8;border-color:var(--or);color:var(--ord)}
+#ct>.fixo>[data-id="prox"],#ct>.fixo>[data-id="cal"]{grid-column:2;grid-row:2;min-height:0}
+#ct>.fixo>[data-id="cal"],#ct>.fixo.vcal>[data-id="prox"]{display:none}#ct>.fixo.vcal>[data-id="cal"]{display:block}
+.main .fixo #h_tar{flex:1 1 0}.main .fixo #h_tar .tl{height:100%;box-sizing:border-box;flex:1}.tl-l{flex:1 1 0}
+@media(max-width:860px){#ct>.fixo{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto 520px}#ct>.fixo>.c-tar{grid-row:1;grid-column:1}#ct>.fixo>.ver{grid-row:2;grid-column:1}#ct>.fixo>[data-id="prox"],#ct>.fixo>[data-id="cal"]{grid-row:3;grid-column:1}.main .fixo #h_tar{flex:none}.tl-l{flex:none}.main .hero .hs{margin:0}.main .hero>svg.hp{display:none}}
+#ct>.fixo{grid-template-rows:minmax(0,1fr)}
+#ct>.fixo>.c-tar{grid-row:1}#ct>.fixo>[data-id="prox"],#ct>.fixo>[data-id="cal"]{grid-row:1}
+#ct>.fixo>.ver{grid-row:1;align-self:start;justify-self:end;z-index:3;margin:11px 10px 0 0}
+#cal .calh{padding-right:200px}
+@media(max-width:860px){#ct>.fixo{grid-template-rows:auto auto 520px}#ct>.fixo>.c-tar{grid-row:1}#ct>.fixo>.ver{grid-row:2;margin:0}#ct>.fixo>[data-id="prox"],#ct>.fixo>[data-id="cal"]{grid-row:3}#cal .calh{padding-right:0}}
+</style>
 </head>
 <body>
 <div id="app"><div class="boot" role="status">Carregando…</div></div>
@@ -1517,6 +1538,7 @@ function casca() {
 /* ---------- Início: blocos em posições fixas ---------- */
 const htmlFixo = () => `<div class="fixo">
   <div class="c-tar"><div id="h_tar"><section class="tl"><h3>Minhas tarefas</h3></section></div><div class="bloco" id="b_pend"></div></div>
+  <div class="ver"><button class="sec sm" data-v="lista" onclick="verIni('lista')">Lista</button><button class="sec sm" data-v="cal" onclick="verIni('cal')">Calendário</button></div>
   <div data-id="prox"><div class="wb"><section id="prox"></section></div></div>
   <div data-id="cal"><div class="wb"><section id="cal"></section></div></div>
   </div>`;
@@ -1584,6 +1606,7 @@ const hh = e => String(e.hora || '').slice(0, 5);
 const linkOk = l => /^https:\/\//i.test(String(l || ''));
 const hrefSeguro = u => linkOk(u) ? esc(u) : '#';   // só deixa abrir endereços https
 const btnMeet = e => linkOk(e.link_meet) ? `<a class="btnl sm" href="${esc(e.link_meet)}" target="_blank" rel="noopener">Entrar no Google Meet</a>` : '';
+const verIni = v => { try { localStorage.setItem('ini_ver', v); } catch (e) {} const f = document.querySelector('#ct .fixo'); if (!f) return; f.classList.toggle('vcal', v === 'cal'); f.querySelectorAll('.ver button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === v)); };
 const irHoje = () => { CAL = new Date(); CAL.setDate(1); ALVO = ''; desenharCal(); };
 const mudaMes = n => { CAL.setMonth(CAL.getMonth() + n); ALVO = ''; desenharCal(); };
 
@@ -1606,9 +1629,9 @@ async function telaIni() {
   const qr = ULT ? caixaRes(ULT) : ''; ULT = null;
   const mem = memoriaIni(), antes = mem.blocos;
   alvo.innerHTML = `<div class="hero">${avatar(EU.nome, 56, FOTOS[EU.id])}<div><b class="hi">Olá, ${esc(EU.nome.split(' ')[0])}. Vamos trabalhar?</b>
-    <span class="meta">${esc(dt.charAt(0).toUpperCase() + dt.slice(1))} · ${esc(nomeCargo(EU))}${lugar(EU) ? ' · ' + esc(lugar(EU)) : ''}</span><button class="sino" onclick="verAvisos()">🔔 Notificações</button>${EH_DEV ? '<button class="sino perfil-dev" onclick="devPerfil()">⇄ Alternar perfil</button>' : ''}</div><div class="hs"><span id="h_freq">${antes.h_freq ?? '<span class="hn"></span>'.repeat(4)}</span></div>${passaro('hp')}</div>
+    <span class="meta">${esc(dt.charAt(0).toUpperCase() + dt.slice(1))} · ${esc(nomeCargo(EU))}${lugar(EU) ? ' · ' + esc(lugar(EU)) : ''}</span><div id="h_foco">${mem.foco || ''}</div>${EH_DEV ? '<button class="sino perfil-dev" onclick="devPerfil()">⇄ Alternar perfil</button>' : ''}</div><button class="sino aviso" title="Notificações" aria-label="Notificações" onclick="verAvisos()">🔔</button><div class="hs"><span id="h_freq">${antes.h_freq ?? '<span class="hn"></span>'.repeat(4)}</span></div>${passaro('hp')}</div>
     ${qr}<div class="bloco" id="b_reun">${antes.b_reun || ''}</div>${htmlFixo()}<div id="kextra" class="jan"></div><div id="kform" class="jan"></div>`;
-  $('b_pend').innerHTML = antes.b_pend || ''; if (antes.h_tar) $('h_tar').innerHTML = antes.h_tar;
+  $('b_pend').innerHTML = antes.b_pend || ''; let ver = 'lista'; try { ver = localStorage.getItem('ini_ver') || ver; } catch (e) {} verIni(ver); if (antes.h_tar) $('h_tar').innerHTML = antes.h_tar;
 
   ALVO = '';
   const chave = 'agenda:' + EU.id;
@@ -1737,7 +1760,7 @@ function rolarPara(iso, suave) {
   l.scrollTo({ top: topo, behavior: suave ? 'smooth' : 'auto' });
 }
 function irDia(iso) {
-  ALVO = iso; desenharCal();
+  ALVO = iso; verIni('lista'); desenharCal();
   document.querySelectorAll('.cd').forEach(x => x.classList.toggle('sel', x.dataset.d === iso));
   rolarPara(iso, true);
   if (matchMedia('(max-width:860px)').matches) $('prox').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -2105,7 +2128,7 @@ async function iniFrequencia() {
   const pc = m => st.janelas[m].pct == null ? '—' : st.janelas[m].pct + '%';
   const seis = st.janelas[6].pct != null && st.janelas[6].pct < 50 ? 'v' : '';   // 50% em 6 meses é o mínimo para votar
   return numero(pc(12), 'últimos 12 meses', '', 'falt') + numero(pc(6), 'últimos 6 meses', seis, 'falt')
-    + numero(esc(st.faixa), 'situação', 'sit ' + (st.nivel == null || st.nivel >= 2 ? '' : st.nivel === 1 ? 'j' : 'v'), 'falt')
+    + numero(`<span title="${esc(st.faixa)}">${esc({ 3: 'Em dia', 2: 'Pode votar', 1: 'Atenção' }[st.nivel] || st.faixa)}</span>`, 'sua situação', 'sit ' + (st.nivel == null || st.nivel >= 2 ? '' : st.nivel === 1 ? 'j' : 'v'), 'falt')
     + numero(semJus, semJus === 1 ? 'falta sem just.' : 'faltas sem just.', semJus ? 'j' : '', 'falt');
 }
 async function iniTarefas() {
@@ -2129,6 +2152,14 @@ async function iniTarefas() {
     const quando = x.prazo_em ? isoDe(x.prazo_em).split('-').reverse().slice(0, 2).join('/') : 'sem prazo';
     return `<button class="tk" onclick="abrirMinha('${x.id}','${recCod(x.area)}')"><span><b>${esc(x.titulo)}</b><small>${esc(nomeOrigemKanban(x.area))}${espera ? ' · em aprovação' : ''}</small></span><em class="${tarde ? 'ruim' : ''}">${quando}</em></button>`;
   }).join('');
+  const px = t.filter(x => !['concluida', 'aguardando_aprovacao'].includes(x.status) && x.prazo_em).sort((a, b) => fim(a) - fim(b))[0];
+  let foco = '';
+  if (px) {
+    const dias = Math.round((new Date(isoDe(px.prazo_em)) - new Date(hojeIso())) / 864e5);
+    const q = kanbanPrazoVencido(px.prazo_em) ? 'atrasada' : dias <= 0 ? 'vence hoje' : dias === 1 ? 'vence amanhã' : 'vence em ' + dias + ' dias';
+    foco = `<button class="foco" onclick="abrirMinha('${px.id}','${recCod(px.area)}')"><small>Sua próxima entrega ${q}</small><b>${esc(px.titulo)}</b></button>`;
+  }
+  memoriaIni().foco = foco; if ($('h_foco')) $('h_foco').innerHTML = foco;
   return `<section class="tl"><div class="tl-h"><h3>Minhas tarefas</h3><button class="sec sm" onclick="irPara('tar')">Ver todas</button></div>
     <div class="ht-p"><span class="kprog"><i style="width:${pct}%"></i></span>${pct}%</div>
     <div class="ht-s">${st(total - feitas, 'em aberto', '')}${st(feitas, 'concluídas', '')}${st(vencidas, 'atrasadas', 'ruim')}${st(em24, 'vencem 24h', 'logo')}${semAprovacao() && !devolvidas ? '' : st(devolvidas, 'devolvidas', 'ruim')}${semAprovacao() && !reprovadas ? '' : st(reprovadas, 'reprovadas', 'ruim')}</div>
