@@ -3026,14 +3026,14 @@ function desenharDocs() {
   const elo = (p, rotulo, classe = '') => `<button type="button" class="dlink ${classe}" data-pasta="${esc(p)}">${rotulo}</button>`;
   // Dentro de uma pasta: botão de voltar, o caminho em cima e o nome da pasta atual em destaque.
   const trilha = !partes.length ? '<h2 class="datual">Documentos</h2>' : `<div class="dnav">${elo(paiDe(DPASTA), '←', 'dvoltar')}<div><nav class="dtrilha" aria-label="Caminho">${elo('', 'Documentos')}${partes.slice(0, -1).map((n, i) => '<span aria-hidden="true">›</span>' + elo(partes.slice(0, i + 1).join('/'), esc(n))).join('')}<span aria-hidden="true">›</span></nav><h2 class="datual">📂 ${esc(partes.at(-1))}</h2></div></div>`;
-  const botoes = pode ? `<div class="acts" style="margin:0"><button class="sm" onclick="DEDIT=null;DOCNOVO=true;desenharDocs()">+ Documento</button><button class="sm sec" onclick="novaPastaDoc()">+ Pasta</button></div>` : '';
+  const botoes = pode ? `<div class="acts dbotoes"><button class="sm" onclick="DEDIT=null;DOCNOVO=true;desenharDocs()">+ Documento</button><button class="sm sec" onclick="novaPastaDoc()">+ Pasta</button></div>` : '';
   const x = DEDIT && DOCS.find(d => d.id === DEDIT), atual = x ? x.categoria : DPASTA || RAIZ;
   const form = pode && DOCNOVO ? `<div class="jan"><section><h3>${x ? 'Editar documento' : 'Novo documento'}</h3><p class="meta">Cole o link do Google Drive ou do GitHub (com acesso para quem tem o link).</p>
     <label for="dc">Pasta</label><select id="dc"><option value="${RAIZ}" ${atual === RAIZ ? 'selected' : ''}>Início (sem pasta)</option>${pastasDocs().sort((a, b) => a.localeCompare(b, 'pt-BR')).map(c => `<option value="${esc(c)}" ${c === atual ? 'selected' : ''}>${esc(c.replaceAll('/', ' › '))}</option>`).join('')}</select>
     <label for="dt">Título</label><input id="dt" maxlength="120" value="${esc(x ? x.titulo : '')}">
     <label for="du">Link (começa com https://)</label><input id="du" type="url" maxlength="600" value="${esc(x ? x.url : '')}">
     <p id="de" class="err"></p><div class="acts"><button onclick="addDoc()">${x ? 'Salvar' : 'Adicionar'}</button><button class="sec" onclick="DOCNOVO=false;DEDIT=null;desenharDocs()">Cancelar</button></div></section></div>` : '';
-  $('ct').innerHTML = `<div class="dtopo">${trilha}${botoes}</div><input type="search" id="dbusca" placeholder="Buscar em todas as pastas" aria-label="Buscar documentos" value="${esc(DBUSCA)}">${form}<div id="dlista">${listaDocs()}</div>`;
+  $('ct').innerHTML = `<div class="dtopo">${trilha}</div><input type="search" id="dbusca" placeholder="Buscar em todas as pastas" aria-label="Buscar documentos" value="${esc(DBUSCA)}">${botoes}${form}<div id="dlista">${listaDocs()}</div>`;
   $('dbusca').oninput = e => { DBUSCA = e.target.value; fecharMenuDoc(); $('dlista').innerHTML = listaDocs(); };
 }
 async function addDoc() {
@@ -3153,7 +3153,8 @@ function menuDoc(tile, x, y) {
   const l = DBUSCA ? [] : irmaos(item), pos = l.indexOf(item.doc || item.pasta);
   const naPasta = async f => { const volta = DPASTA; DPASTA = item.pasta; await f(); if (DPASTA === item.pasta) { DPASTA = volta; desenharDocs(); } };
   const op = [
-    ['Abrir', () => d ? window.open(hrefSeguro(d.url), '_blank', 'noopener') : (DPASTA = item.pasta, DBUSCA = '', desenharDocs())],
+    ...(d ? [['Abrir em nova aba', () => window.open(hrefSeguro(d.url), '_blank', 'noopener')]] : []),
+    ['Abrir', () => d ? (lerAqui(hrefSeguro(d.url), d.titulo) || window.open(hrefSeguro(d.url), '_blank', 'noopener')) : (DPASTA = item.pasta, DBUSCA = '', desenharDocs())],
     d ? ['Editar', () => { DEDIT = d.id; DOCNOVO = true; desenharDocs(); }] : ['Renomear', () => naPasta(renomearPastaDoc)],
     ['Mover para…', () => d ? moverDocJanela(d.id) : (naPasta(async () => {}), janelaMover('Mover pasta', ['', ...pastasDocs()].filter(c => c !== paiDe(item.pasta) && c !== item.pasta && !c.startsWith(item.pasta + '/')), item))],
     pos > 0 && ['← Antes', () => ordenar(item, pos - 1)],
@@ -3175,11 +3176,6 @@ document.addEventListener('click', e => {
   if (mais) { const r = mais.getBoundingClientRect(); return menuDoc(mais.parentElement, r.left, r.bottom + 4); }
   const alvo = e.target.closest?.('#ct .dpasta .dabre, #ct .dlink');
   if (alvo) { DPASTA = alvo.closest('[data-pasta]').dataset.pasta; DBUSCA = ''; desenharDocs(); }
-});
-// Nome cortado aparece inteiro ao passar o mouse.
-document.addEventListener('mouseover', e => {
-  const t = e.target.closest?.('#ct .dtile'), b = t?.querySelector('b');
-  if (b && b.scrollHeight > b.clientHeight + 1) { t.dataset.nome = b.textContent; t.classList.toggle('dfim', t.getBoundingClientRect().left + 248 > innerWidth); }
 });
 /* ---------- Arrastar: nas bordas muda a ordem, no meio da pasta guarda dentro ---------- */
 let DARRASTA = null;
@@ -10497,5 +10493,102 @@ telaQuadro = async function (chave, a) {
   desenharDelegadas();   // só acrescenta a coluna, sem redesenhar o quadro
 };
 </script>
+<script>
+/* ===== Janela de leitura: links do Drive, Miro, Figma e YouTube abrem dentro do site ===== */
+(() => {
+  const previa = u => {
+    let a; try { a = new URL(u, location.href); } catch (e) { return ''; }
+    if (a.protocol !== 'https:') return '';
+    const h = a.hostname.replace(/^www\./, ''), p = a.pathname; let m;
+    if (h === 'drive.google.com') {
+      const id = (p.match(/\/file\/(?:u\/\d+\/)?d\/([\w-]+)/) || [])[1] || (p === '/open' && a.searchParams.get('id'));
+      const rk = a.searchParams.get('resourcekey');
+      return id ? `https://drive.google.com/file/d/${encodeURIComponent(id)}/preview${rk ? '?resourcekey=' + encodeURIComponent(rk) : ''}` : '';
+    }
+    if (h === 'docs.google.com' && (m = p.match(/\/(document|spreadsheets|presentation)\/(?:u\/\d+\/)?d\/([\w-]{20,})/))) return `https://docs.google.com/${m[1]}/d/${m[2]}/preview`;
+    if (h === 'miro.com' && (m = p.match(/^\/app\/board\/([^/]+)/))) return `https://miro.com/app/live-embed/${m[1]}/`;
+    if (h === 'figma.com' && /^\/(file|design|board|proto)\//.test(p)) return 'https://www.figma.com/embed?embed_host=share&url=' + encodeURIComponent(a.href);
+    const v = h === 'youtu.be' ? p.slice(1) : h === 'youtube.com' && p === '/watch' ? a.searchParams.get('v') : '';
+    return v && /^[\w-]+$/.test(v) ? 'https://www.youtube.com/embed/' + v : '';
+  };
+  const css = document.createElement('style');
+  css.textContent = `.lv{width:min(1100px,96vw);height:92vh;height:92dvh;max-width:none;max-height:none;padding:0;border:0;border-radius:12px;overflow:hidden;background:#fff;color:#1d2330}
+.lv[open]{display:flex;flex-direction:column}.lv::backdrop{background:rgba(10,15,30,.7)}
+.lv header{display:flex;gap:8px;align-items:center;padding:8px 10px;margin:0;position:static}
+.lv b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.9rem}
+.lv header a,.lv header button,.lv-fora{all:unset;cursor:pointer;padding:6px 10px;border-radius:8px;background:#eef0f4;color:#1d2330;font-size:.82rem;font-weight:600;white-space:nowrap}
+.lv header :focus-visible,.lv-fora:focus-visible{outline:2px solid #E8710A}
+.lv iframe{flex:1;width:100%;border:0}.lv small{padding:5px 10px;color:#5f6878}
+.lv-fora{position:fixed;z-index:2147483647;box-shadow:0 2px 8px #0005;padding:3px 8px}`;
+  document.head.append(css);
+
+  let fora;   // botãozinho ↗ que aparece ao passar o mouse: abre direto, sem a janela
+  const some = () => { fora?.remove(); fora = null; };
+  const linkDe = e => e.target.closest?.('a[href]');
+  document.addEventListener('mouseover', e => {
+    if (fora && fora.contains(e.target)) return;
+    const l = linkDe(e);
+    if (!l || l.closest('.lv') || l.ownerSVGElement || !previa(l.href)) return;
+    some();
+    const r = l.getBoundingClientRect();
+    fora = document.createElement('a');
+    Object.assign(fora, { className: 'lv-fora', href: l.href, target: '_blank', rel: 'noopener noreferrer', textContent: '↗', title: 'Abrir direto em outra aba' });
+    fora.setAttribute('aria-label', fora.title);
+    fora.style.left = Math.max(0, l.matches('.dabre') ? r.left + 4 : r.right - 30) + 'px';
+    fora.style.top = Math.max(0, l.matches('.dabre') ? r.top + 4 : r.top - 8) + 'px';
+    fora.onclick = e => { e.stopPropagation(); setTimeout(some); };
+    (l.closest('dialog') || document.body).append(fora);
+    const vigia = ev => {
+      const dentro = [l, fora].some(x => x?.isConnected && (x.contains(ev.target)));
+      if (!dentro) { some(); document.removeEventListener('mouseover', vigia); }
+    };
+    document.addEventListener('mouseover', vigia);
+  });
+  addEventListener('scroll', some, true);
+
+  window.lerAqui = (url, titulo) => {
+    const src = previa(url); if (!src) return false;
+    some();
+    const d = document.createElement('dialog');
+    d.className = 'lv';
+    d.innerHTML = '<header><b></b><a target="_blank" rel="noopener noreferrer">Abrir em nova aba ↗</a><button type="button">Fechar</button></header><iframe allow="fullscreen; clipboard-write" allowfullscreen></iframe><small>Se aparecer em branco ou pedir acesso, use “Abrir em nova aba”.</small>';
+    d.querySelector('b').textContent = d.querySelector('b').title = titulo || 'Documento';
+    d.querySelector('a').href = url;
+    d.querySelector('iframe').src = src;
+    d.querySelector('iframe').title = titulo || 'Documento';
+    d.querySelector('button').onclick = () => d.close();
+    ['click', 'mousedown', 'pointerdown', 'keydown'].forEach(t => d.addEventListener(t, e => e.stopPropagation()));
+    d.onclick = e => { e.stopPropagation(); if (e.target === d) d.close(); };
+    d.onclose = () => d.remove();
+    document.body.append(d); d.showModal();
+    return true;
+  };
+  // Ctrl, Shift, Cmd e botão do meio continuam abrindo em outra aba, como sempre
+  window.addEventListener('click', e => {
+    const l = linkDe(e);
+    if (!l || e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || l.closest('.lv,.lv-fora') || l.ownerSVGElement) return;
+    const nome = (l.querySelector('b')?.textContent || l.textContent || '').trim();
+    if (lerAqui(l.href, nome.length > 2 ? nome : '')) { e.preventDefault(); e.stopPropagation(); }
+  }, true);
+  window.addEventListener('keydown', e => {
+    const d = document.querySelector('dialog.lv');
+    if (d && e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); d.close(); }
+  }, true);
+})();
+</script>
+<style>
+#ct .dtile{height:132px;border:0;background:none}
+#ct .dtile:hover,#ct .dtile:focus-within{z-index:5;background:none}
+#ct .dtile .dabre{min-height:132px;border:1px solid transparent;border-radius:14px;transition:transform .15s ease}
+#ct .dtile:hover .dabre,#ct .dtile .dabre:focus-visible{background:#fff;border-color:#f3c596;box-shadow:0 8px 20px rgba(23,32,51,.14);transform:scale(1.07)}
+#ct .dtile:hover .dabre b,#ct .dtile .dabre:focus-visible b{display:block;overflow:visible}
+#ct .dmais{z-index:2}
+#ct .dbotoes{display:flex;gap:8px;margin:10px 0 4px}
+#ct .dbotoes button{margin:0;padding:9px 18px;border-radius:999px;font-weight:600;background:#172033;border:1px solid #172033;color:#fff}
+#ct .dbotoes button.sec{background:#fff;border-color:var(--line);color:#172033}
+#ct .dbotoes button:hover{border-color:var(--or);box-shadow:0 0 0 2px rgba(232,113,10,.25)}
+#ct .dtrilha .dlink:hover,#ct .dvoltar:hover{color:var(--ord);border-color:var(--or)}
+@media(prefers-reduced-motion:reduce){#ct .dtile .dabre{transition:none}}
+</style>
 </body>
 </html>
