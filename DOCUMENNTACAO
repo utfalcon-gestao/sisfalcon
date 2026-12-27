@@ -31,7 +31,13 @@ No banco há travas `RESTRICTIVE` de leitura: uma liberação nova só funciona 
 
 **Planilhas.** Membros não exporta planilha (removida a pedido). Em "Reuniões e marcos", "Baixar planilha de presença" gera, para quem registra presença, as reuniões do filtro atual até hoje (P, F, J), com as mesmas pessoas da tela de frequência.
 
-**Delegadas (pedido em 26/12/2026).** Qualquer pessoa pode ser responsável ou participante em qualquer quadro, inclusive Capitania e gerências, também Conselheiro e Qualidade (pedido em 26/12/2026). No banco, depende do `liberar_atribuicao.sql` (criado, falta rodar). Atribuir continua exigindo prazo. Em todos os quadros, a coluna "Delegadas" mostra os cartões abertos que a equipe daquele quadro recebeu em outros, com quem delegou, cargo, para quem e origem. Vem ligada; dá para desmarcar. Quem vê o quadro vê esses cartões (convidado vê só os dele), sem acesso ao resto do quadro de origem. O nome de quem delegou depende do `delegacao.sql`.
+**Delegadas (pedido em 26/12/2026).** Qualquer pessoa pode ser responsável ou participante em qualquer quadro, inclusive Capitania e gerências, também Conselheiro e Qualidade (pedido em 26/12/2026). No banco, depende do `liberar_atribuicao.sql` (criado, falta rodar). Atribuir a outra pessoa continua exigindo prazo. Em todos os quadros, a coluna "Delegadas" mostra os cartões abertos que a equipe daquele quadro recebeu em outros, com quem delegou, cargo, para quem e origem. Vem ligada; dá para desmarcar. Quem vê o quadro vê esses cartões (convidado vê só os dele), sem acesso ao resto do quadro de origem. O nome de quem delegou depende do `delegacao.sql`.
+
+**Quem cria é responsável (pedido em 27/12/2026).** Criação rápida, "Mais opções", cópia e Espiral/Miro já colocam quem criou como responsável (anotações e modelos não). Se o banco recusar, o cartão é criado sem responsável, com aviso. O prazo é opcional quando só o próprio criador está no cartão; atribuir a outra pessoa continua exigindo prazo. O prazo também pode ser definido dentro de "Membros".
+
+**Etiquetas do cartão.** Toda tarefa mostra status (inclusive "A fazer") e prioridade (inclusive Baixa e Média).
+
+**Documentos (27/12/2026).** Organizados em pastas e subpastas: a categoria guarda o caminho ("Atas/2026"), até 40 caracteres. Quem gerencia documentos cria, renomeia e exclui pasta (só vazia) e edita documento (título, link e pasta). Editar e excluir dependem do `documentos_editar.sql`, que também troca "Regulamento geral" por "Regimento interno".
 
 **Listas de membros do cartão.** "Desta área" mostra só quem é do quadro (na Capitania: Capitão e Vice; na gerência: o gerente; nos demais: membros da área). Todos os outros ficam em "Outra área"/"Outras áreas".
 
@@ -137,7 +143,7 @@ Os registros antigos seguem guardados no banco; apagar só a pedido.
 - Demandas padrão da espiral, para reaproveitar no ano seguinte.
 
 ## 7. SQL já criados (SQL Editor do Supabase)
-`permissoes.sql`, `liberar_leitura.sql`, `espiral.sql`, `desligar_historico.sql`, `resumo_espiral.sql`, `mapa_mental.sql`, `cache_cartoes.sql`, `categoria_evento.sql`, `reabrir_envio.sql` (os dois últimos: criados, falta rodar).
+`permissoes.sql`, `liberar_leitura.sql`, `espiral.sql`, `desligar_historico.sql`, `resumo_espiral.sql`, `mapa_mental.sql`, `cache_cartoes.sql`, `categoria_evento.sql`, `reabrir_envio.sql` (os dois últimos: criados, falta rodar), `documentos_editar.sql` (criado, falta rodar).
 
 ## 8. Economia de espaço (vale para toda mudança)
 Plano gratuito (conferido em dez/2026): 500 MB de banco, 1 GB de arquivos e 5 GB de tráfego (egress).
