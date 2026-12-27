@@ -3407,10 +3407,8 @@ function notasAntigas(l) {
 const notasArea = () => LAYOUT.notas || notasAntigas(LAYOUT);
 const salvarNotas = mudar => salvarLayout(l => { if (!l.notas) l.notas = notasAntigas(l); mudar(l); });
 function htmlNota(n, ed) {
-  return `<div class="pit pit-${TAM_NOTA[n.tam] ? n.tam : 'm'}" style="--p:${(CORES_NOTA[n.cor] || CORES_NOTA.amarelo)[1]}"><div class="pit-t">${comLinks(n.texto)}</div>${ed && LAYOUT_OK ? `<div class="pit-a"><button type="button" title="Alternar tamanho" aria-label="Alternar tamanho, agora ${TAM_NOTA[n.tam] || 'Médio'}" onclick="tamanhoNota('${n.id}')">⤢</button><button type="button" aria-label="Editar post-it" title="Editar" onclick="formPostit('${n.id}')">${icS('edit')}</button><button type="button" aria-label="Excluir post-it" title="Excluir" onclick="excluirNota('${n.id}')">${icS('del')}</button></div>` : ''}</div>`;
-}
-function tamanhoNota(id) {
-  return salvarNotas(l => { const n = l.notas.find(x => x.id === id); if (n) n.tam = { p: 'm', m: 'g', g: 'p' }[n.tam] || 'g'; });
+  const mexe = ed && LAYOUT_OK, medida = +n.w && +n.h ? `width:${+n.w}px;height:${+n.h}px;` : '';
+  return `<div class="pit pit-${TAM_NOTA[n.tam] ? n.tam : 'm'}" ${mexe ? `data-pit="${n.id}"` : ''} style="${medida}--p:${(CORES_NOTA[n.cor] || CORES_NOTA.amarelo)[1]}"><span class="pit-fita" aria-hidden="true"></span><div class="pit-t">${comLinks(n.texto)}</div>${mexe ? `<div class="pit-a"><button type="button" aria-label="Editar post-it" title="Editar" onclick="formPostit('${n.id}')">${icS('edit')}</button><button type="button" aria-label="Excluir post-it" title="Excluir" onclick="excluirNota('${n.id}')">${icS('del')}</button></div><span class="pit-canto" title="Puxe para mudar o tamanho"></span>` : ''}</div>`;
 }
 async function excluirNota(id) {
   if (!await confirmar('Excluir este post-it?')) return;
@@ -3432,7 +3430,7 @@ function formPostit(id, item) {
 function salvarPostit(id) {
   const dados = { texto: $('pt_x').value.trim(), item: $('pt_i').value, tam: $('pt_t').value, cor: $('pt_c').value };
   if (!dados.texto) return nota('af_e', 'Escreva a anotação.');
-  return salvarNotas(l => { const n = l.notas.find(x => x.id === id); if (n) Object.assign(n, dados); else l.notas.push({ id: 'p' + Date.now().toString(36), ...dados }); });
+  return salvarNotas(l => { const n = l.notas.find(x => x.id === id); if (n) { if (dados.tam !== (n.tam || 'm')) { delete n.w; delete n.h; } Object.assign(n, dados); } else l.notas.push({ id: 'p' + Date.now().toString(36), ...dados }); });
 }
 // Tópicos antigos que alguém organizou: os criados ou renomeados pela equipe e os links arrastados.
 function gruposAntigos() {
@@ -3480,9 +3478,7 @@ function listaArea() {
     const corpo = `<span aria-hidden="true">${pasta ? '📁' : iconeDoc(x.url || '')}</span><b>${esc(x.nome)}</b><small>${esc(info)}</small>`;
     const t = `<div class="dtile" data-ac data-id="${x.id}" ${pasta ? 'data-pasta="1"' : ''} ${ed ? 'draggable="true"' : ''} title="${esc(x.descricao || '')}">${pasta ? `<button type="button" class="dabre" draggable="false" onclick="abrirPasta('${x.id}')">${corpo}</button>` : `<a class="dabre" draggable="false" href="${hrefSeguro(x.url)}" target="_blank" rel="noopener noreferrer">${corpo}</a>`}${ed ? `<button type="button" class="dmais" aria-label="Opções de ${esc(x.nome)}" title="Opções">⋮</button>` : ''}</div>`;
     const presas = notas.filter(n => n.item === x.id);
-    if (!presas.length) return t;
-    const largo = presas.some(n => n.tam === 'g') ? 'g' : presas.some(n => n.tam !== 'p') ? 'm' : 'p';
-    return `<div class="acpar acpar-${largo}">${t}<div class="pits">${presas.map(n => htmlNota(n, ed)).join('')}</div></div>`;
+    return presas.length ? `<div class="acpar">${t}<div class="pits">${presas.map(n => htmlNota(n, ed)).join('')}</div></div>` : t;
   };
   const bloco = (titulo, l) => l.length ? `<h3 class="dsec">${titulo}</h3><div class="dgrade${docsEmLista() ? ' emlista' : ''}">${l.map(tile).join('')}</div>` : '';
   const corpo = bloco('Pastas', itens.filter(x => x.tipo === 'pasta')) + bloco('Arquivos', itens.filter(x => x.tipo !== 'pasta')) || `<p class="meta">${q ? 'Nada encontrado.' : 'Esta pasta está vazia.'}</p>`;
@@ -3511,6 +3507,55 @@ function menuAcesso(tile, x, y) {
 }
 document.addEventListener('contextmenu', e => { const t = e.target.closest?.('#ct .dtile[data-ac]'); if (t && podeEditArea(areaAtual())) { e.preventDefault(); menuAcesso(t, e.clientX, e.clientY); } });
 document.addEventListener('click', e => { const m = e.target.closest?.('#ct .dtile[data-ac] .dmais'); if (m) { const r = m.getBoundingClientRect(); menuAcesso(m.parentElement, r.left, r.bottom + 4); } });
+// Post-it: arrastar até um item prende; puxar o canto muda o tamanho. Usa ponteiro, para valer também no toque.
+const limitar = v => Math.min(600, Math.max(120, Math.round(v)));
+document.addEventListener('dragstart', e => { if (e.target.closest?.('#ct .pit')) e.preventDefault(); });
+document.addEventListener('pointerdown', e => {
+  const pit = e.target.closest?.('#ct .pit[data-pit]');
+  if (!pit || e.button || e.target.closest('button, a') || !LAYOUT_OK || !podeEditArea(areaAtual())) return;
+  const canto = e.target.closest('.pit-canto');
+  if (!canto && e.pointerType === 'touch' && !e.target.closest('.pit-fita')) return;   // no toque, o resto do papel rola a tela
+  e.preventDefault();
+  const id = pit.dataset.pit, r = pit.getBoundingClientRect(), x0 = e.clientX, y0 = e.clientY;
+  let copia = null, alvo = null, mexeu = false;
+  const sob = ev => {
+    const el = document.elementFromPoint(ev.clientX, ev.clientY);
+    return el?.closest('#ct .dtile[data-ac]') || el?.closest('#ct .acpar')?.querySelector('.dtile') || (el?.closest('#alst') ? $('alst') : null);
+  };
+  const mover = ev => {
+    const dx = ev.clientX - x0, dy = ev.clientY - y0;
+    if (!mexeu && Math.hypot(dx, dy) < 6) return;
+    mexeu = true;
+    if (canto) { pit.style.width = limitar(r.width + dx) + 'px'; pit.style.height = limitar(r.height + dy) + 'px'; return; }
+    if (!copia) {
+      copia = pit.cloneNode(true); copia.classList.add('pit-voa');
+      Object.assign(copia.style, { width: r.width + 'px', height: r.height + 'px' });
+      $('ct').append(copia); pit.style.opacity = '.3';
+    }
+    Object.assign(copia.style, { left: r.left + dx + 'px', top: r.top + dy + 'px' });
+    if (ev.clientY < 60) scrollBy(0, -14); else if (ev.clientY > innerHeight - 60) scrollBy(0, 14);
+    alvo?.classList.remove('dsolta'); alvo = sob(ev);
+    if (alvo?.dataset.id) alvo.classList.add('dsolta');
+  };
+  const fim = ev => {
+    removeEventListener('pointermove', mover); removeEventListener('pointerup', fim); removeEventListener('pointercancel', fim);
+    copia?.remove(); pit.style.opacity = ''; alvo?.classList.remove('dsolta');
+    if (!mexeu) return;
+    if (ev.type === 'pointercancel') return listaArea();
+    if (canto) {
+      const w = limitar(parseFloat(pit.style.width)), h = limitar(parseFloat(pit.style.height));
+      return salvarNotas(l => { const n = l.notas.find(x => x.id === id); if (n) Object.assign(n, { w, h }); });
+    }
+    const destino = sob(ev); if (!destino) return;
+    const item = destino.dataset.id || '';
+    // Solto só aparece na raiz: dentro de pasta ou na busca, largar no vazio não muda nada.
+    if (!item && (PASTA || AQ.trim())) return;
+    if ((notasArea().find(n => n.id === id)?.item || '') === item) return;
+    return salvarNotas(l => { const n = l.notas.find(x => x.id === id); if (n) n.item = item; });
+  };
+  addEventListener('pointermove', mover); addEventListener('pointerup', fim); addEventListener('pointercancel', fim);
+});
+
 function ligaArrastoArq() {
   const el = $('alst'); let id = null;
   const destinoDe = e => {
@@ -10629,21 +10674,32 @@ telaQuadro = async function (chave, a) {
 #ct .emlista .dantes{box-shadow:0 -4px 0 #E8710A}#ct .emlista .ddepois{box-shadow:0 4px 0 #E8710A}
 #ct .dbarra .dbotoes button{height:40px;padding-block:0}
 @media(max-width:700px){#ct .dbarra{grid-template-columns:1fr auto}#ct .dbarra #dbusca{grid-column:1/-1;grid-row:1}}
-#ct .pits{display:flex;flex-direction:column;gap:10px;min-width:0}
-#ct .pit{background:var(--p);color:#172033;border-radius:4px;padding:10px 12px 4px;box-shadow:0 4px 10px #17203326;overflow-wrap:anywhere;white-space:pre-wrap}
+#ct .pits{display:flex;flex-direction:column;gap:16px;min-width:0}
 #ct .pit a{color:#172033}
-#ct .pit-p{font-size:.76rem}#ct .pit-m{font-size:.9rem;min-height:110px}#ct .pit-g{font-size:1.05rem;min-height:200px}
-#ct .pit-a{display:flex;justify-content:flex-end;gap:2px;white-space:normal}
+#ct .pit-t{overflow-wrap:anywhere}
+#ct .pit-a{display:flex;white-space:normal}
 #ct .pit-a button{width:auto;min-height:0;margin:0;padding:4px 6px;border:0;background:none;color:#172033;cursor:pointer}
-#ct .accols{display:grid;grid-template-columns:minmax(0,1fr) 270px;gap:20px;align-items:start}
-#ct .accols>.pits{margin-top:14px}
-#ct .acpar{display:flex;gap:8px;align-items:flex-start;grid-column:span 2;min-width:0}
-#ct .acpar-m{grid-column:span 3}#ct .acpar-g{grid-column:span 4}
-#ct .acpar>.dtile{flex:0 0 112px}#ct .acpar>.pits{flex:1}
-#ct .emlista .acpar>.dtile{flex:1 1 0}
-#ct .emlista .acpar>.pits{flex:0 0 160px}#ct .emlista .acpar-m>.pits{flex-basis:240px}#ct .emlista .acpar-g>.pits{flex-basis:340px}
-@media(max-width:900px){#ct .accols{grid-template-columns:1fr}#ct .accols>.pits{order:-1}}
-@media(max-width:600px){#ct .acpar{grid-column:1/-1}#ct .emlista .acpar{flex-direction:column;align-items:stretch}#ct .emlista .acpar>.dtile,#ct .emlista .acpar>.pits{flex:none}}
+#ct .pit{position:relative;display:flex;flex-direction:column;box-sizing:border-box;flex:none;max-width:100%;width:220px;height:170px;padding:22px 16px 14px;border-radius:3px 3px 18px 3px;background:linear-gradient(165deg,color-mix(in srgb,var(--p) 65%,#fff),var(--p) 70%);box-shadow:0 1px 2px #17203326,0 10px 18px -8px #17203359;white-space:normal;font-size:.92rem;line-height:1.45}
+#ct .pit-p{width:160px;height:120px;font-size:.82rem}#ct .pit-g{width:300px;height:250px;font-size:1rem}
+#ct .pit-t{flex:1;min-height:0;overflow:auto;white-space:pre-wrap}
+#ct .pit-fita{position:absolute;top:-7px;left:50%;width:64px;height:18px;transform:translateX(-50%) rotate(-2deg);background:#ffffffa6;box-shadow:0 1px 3px #17203326;touch-action:none}
+#ct .pit[data-pit]{cursor:grab;user-select:none}
+#ct .pit-a{position:absolute;top:4px;right:4px;gap:0;opacity:0}
+#ct .pit:hover .pit-a,#ct .pit:focus-within .pit-a{opacity:1}
+#ct .pit-canto{position:absolute;right:0;bottom:0;width:26px;height:26px;cursor:nwse-resize;touch-action:none;border-radius:8px 0 18px 0;background:linear-gradient(135deg,#ffffffb3 50%,#1720331f 50%)}
+@media(hover:none){#ct .pit-a{opacity:1}}
+#ct .pit-voa{position:fixed;z-index:300;margin:0;pointer-events:none;transform:rotate(2deg);box-shadow:0 18px 30px #17203359}
+#ct .pits{align-items:flex-start;padding-top:8px}
+#ct .dgrade:not(.emlista):has(.acpar){display:flex;flex-wrap:wrap;align-items:flex-start}
+#ct .dgrade:not(.emlista):has(.acpar)>.dtile{flex:0 0 112px}
+#ct .acpar{display:flex;gap:10px;align-items:flex-start;min-width:0;max-width:100%}
+#ct .acpar>.dtile{flex:0 0 112px}#ct .acpar>.pits{flex:0 1 auto}
+#ct .emlista .acpar>.dtile{flex:1 1 0;min-width:180px}
+#ct .accols{display:flex;gap:20px;align-items:flex-start}
+#ct .accols>div{flex:1 1 0;min-width:240px}
+#ct .accols>.pits{flex:0 1 auto;max-width:60%;margin-top:14px}
+@media(max-width:900px){#ct .accols{flex-direction:column;align-items:stretch}#ct .accols>.pits{order:-1;max-width:100%}}
+@media(max-width:600px){#ct .emlista .acpar{flex-direction:column;align-items:stretch}#ct .emlista .acpar>.dtile{flex:none}}
 /* Buscas de Membros e dos acessos também pequenas */
 .tb input#bq,.tb input#aq{flex:0 1 220px}
 </style>
