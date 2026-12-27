@@ -3036,7 +3036,7 @@ function desenharDocs() {
     <label for="dt">Título</label><input id="dt" maxlength="120" value="${esc(x ? x.titulo : '')}">
     <label for="du">Link (começa com https://)</label><input id="du" type="url" maxlength="600" value="${esc(x ? x.url : '')}">
     <p id="de" class="err"></p><div class="acts"><button onclick="addDoc()">${x ? 'Salvar' : 'Adicionar'}</button><button class="sec" onclick="DOCNOVO=false;DEDIT=null;desenharDocs()">Cancelar</button></div></section></div>` : '';
-  $('ct').innerHTML = `<div class="dtopo">${trilha}<input type="search" id="dbusca" placeholder="Buscar" title="Buscar em todas as pastas" aria-label="Buscar em todas as pastas" value="${esc(DBUSCA)}"></div><div class="dbarra">${botoes}<div class="dvisao" role="group" aria-label="Visualização">${[[false, 'Grade'], [true, 'Lista']].map(([v, n]) => `<button type="button" aria-pressed="${docsEmLista() === v}" onclick="verDocs(${v})">${n}</button>`).join('')}</div></div>${form}<div id="dlista">${listaDocs()}</div>`;
+  $('ct').innerHTML = `<div class="dtopo">${trilha}</div><div class="dbarra"><div>${botoes}</div><input type="search" id="dbusca" placeholder="Buscar" title="Buscar em todas as pastas" aria-label="Buscar em todas as pastas" value="${esc(DBUSCA)}"><div class="dvisao" role="group" aria-label="Visualização">${[[false, 'Grade'], [true, 'Lista']].map(([v, n]) => `<button type="button" aria-pressed="${docsEmLista() === v}" onclick="verDocs(${v})">${n}</button>`).join('')}</div></div>${form}<div id="dlista">${listaDocs()}</div>`;
   $('dbusca').oninput = e => { DBUSCA = e.target.value; fecharMenuDoc(); $('dlista').innerHTML = listaDocs(); };
 }
 async function addDoc() {
@@ -3173,17 +3173,17 @@ function menuDoc(tile, x, y) {
 document.addEventListener('pointerdown', e => { if (!e.target.closest('.dmenu')) fecharMenuDoc(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') fecharMenuDoc(); });
 document.addEventListener('scroll', fecharMenuDoc, true);
-document.addEventListener('contextmenu', e => { const t = e.target.closest?.('#ct .dtile'); if (t && podeDocs()) { e.preventDefault(); menuDoc(t, e.clientX, e.clientY); } });
+document.addEventListener('contextmenu', e => { const t = e.target.closest?.('#ct .dtile:not([data-ac])'); if (t && podeDocs()) { e.preventDefault(); menuDoc(t, e.clientX, e.clientY); } });
 document.addEventListener('click', e => {
-  const mais = e.target.closest?.('#ct .dmais');
+  const mais = e.target.closest?.('#ct .dtile:not([data-ac]) .dmais');
   if (mais) { const r = mais.getBoundingClientRect(); return menuDoc(mais.parentElement, r.left, r.bottom + 4); }
-  const alvo = e.target.closest?.('#ct .dpasta .dabre, #ct .dlink');
+  const alvo = e.target.closest?.('#ct .dpasta .dabre, #ct .dlink:not([data-ac])');
   if (alvo) { DPASTA = alvo.closest('[data-pasta]').dataset.pasta; DBUSCA = ''; desenharDocs(); }
 });
 /* ---------- Arrastar: nas bordas muda a ordem, no meio da pasta guarda dentro ---------- */
 let DARRASTA = null;
 function onde(e) {
-  const el = DARRASTA && e.target.closest?.('#ct .dtile, #ct .dlink');
+  const el = DARRASTA && e.target.closest?.('#ct .dtile:not([data-ac]), #ct .dlink:not([data-ac])');
   if (!el) return null;
   if (el.matches('.dlink')) return { el, zona: 'dentro' };
   const alvo = itemDe(el), mesmo = DARRASTA.doc ? alvo.doc : alvo.pasta !== undefined;
@@ -3194,7 +3194,7 @@ function onde(e) {
 }
 const limpar = () => document.querySelectorAll('.dsolta, .dantes, .ddepois').forEach(el => el.classList.remove('dsolta', 'dantes', 'ddepois'));
 document.addEventListener('dragstart', e => {
-  const el = e.target.closest?.('#ct .dtile[draggable]');
+  const el = e.target.closest?.('#ct .dtile[draggable]:not([data-ac])');
   if (!el) return;
   fecharMenuDoc(); DARRASTA = itemDe(el);
   e.dataTransfer.setData('text/plain', DARRASTA.doc || DARRASTA.pasta);
@@ -3303,25 +3303,6 @@ const descend = id => ITENS.filter(x => x.pai_id === id).reduce((n, x) => n + 1 
 let MEMORIA = '';
 const tabelaMemoria = () => areaAtual()?.interno ? 'area_memoria_interna' : 'area_memoria';
 const comLinks = t => esc(t).replace(/https:\/\/[^\s<]+/g, u => `<a href="${u}" target="_blank" rel="noopener noreferrer">${u}</a>`);
-function cartaoMemoria(ed) {
-  if (MEMORIA === null) return ed ? '<aside class="acm"><h3>Como a gente faz</h3><p class="meta">Para ativar, rode o arquivo area_memoria.sql no Supabase.</p></aside>' : '';
-  if (!MEMORIA && !ed) return '';
-  return `<aside class="acm"><div class="top"><h3>Como a gente faz</h3>${ed ? `<button class="ib" aria-label="Editar texto" title="Editar" onclick="formMemoria()">${icS('edit')}</button>` : ''}</div>
-    ${MEMORIA ? `<div class="acm-t">${comLinks(MEMORIA)}</div>` : '<p class="meta">Para quem está entrando: onde salvar, como pedir material, com quem falar.</p><button class="sm sec" onclick="formMemoria()">Escrever</button>'}</aside>`;
-}
-function formMemoria() {
-  AFORM = { kind: 'memoria' };
-  $('aform').innerHTML = `<div class="dp" style="margin:12px 0 0"><label for="am_t" style="margin-top:0">Como a gente faz</label>
-    <textarea id="am_t" rows="12" maxlength="3000">${esc(MEMORIA || '')}</textarea>
-    <p class="err" id="af_e"></p><div class="acts" style="margin-top:6px"><button class="sm" onclick="salvarMemoria(this)">Salvar</button><button class="sm sec" onclick="AFORM=null;$('aform').innerHTML=''">Cancelar</button></div></div>`;
-  $('am_t').focus();
-}
-async function salvarMemoria(b) {
-  b.disabled = true;
-  const r = await sb.from(tabelaMemoria()).upsert({ area: ARA, texto: $('am_t').value.trim() }).select('area');
-  if (r.error || !r.data.length) { b.disabled = false; return nota('af_e', r.error ? 'Não consegui salvar: ' + msg(r.error) : 'Sem permissão para editar este texto.'); }
-  AFORM = null; await telaArea();
-}
 // Tópicos dos Acessos: o tipo do link escolhe sozinho; arrastar um card fixa ele em outro tópico.
 // Fica tudo em area_memoria.layout: { topicos: [{id, nome, nota: {titulo, texto}}], onde: {idDoItem: idDoTopico} }
 const TOPICOS_PADRAO = [['pastas', 'Pastas'], ['dia', 'Do dia a dia'], ['ref', 'Referências'], ['cod', 'Código']];
@@ -3330,7 +3311,7 @@ function arrumarLayout(l) {
   const idOk = i => typeof i === 'string' && /^[a-z0-9]+$/.test(i);
   let topicos = Array.isArray(l?.topicos) ? l.topicos.filter(t => t && idOk(t.id)) : [];
   if (!topicos.length) topicos = TOPICOS_PADRAO.map(([id, nome]) => ({ id, nome }));
-  return { topicos, onde: { ...(l?.onde || {}) } };
+  return { topicos, onde: { ...(l?.onde || {}) }, convertido: !!l?.convertido, ...(Array.isArray(l?.notas) ? { notas: l.notas.filter(n => n && /^[a-z0-9]+$/.test(n.id) && typeof n.texto === 'string') } : {}) };
 }
 function topicoDe(x) {
   const tem = id => LAYOUT.topicos.some(t => t.id === id);
@@ -3350,73 +3331,6 @@ async function salvarLayout(mudar) {
   if (r.error || !r.data.length) { nota('gerr', r.error ? 'Não consegui salvar: ' + msg(r.error) : 'Sem permissão para organizar estes acessos.'); return false; }
   AFORM = null; await telaArea(); return true;
 }
-const porNoTopico = (item, top) => salvarLayout(l => { l.onde[item] = top; });
-function moverNota(de, para) {
-  if (de === para) return;
-  return salvarLayout(l => {
-    const x = l.topicos.find(t => t.id === de), y = l.topicos.find(t => t.id === para);
-    if (x && y) [x.nota, y.nota] = [y.nota, x.nota];
-  });
-}
-function moverTopico(id, d) {
-  return salvarLayout(l => {
-    const i = l.topicos.findIndex(t => t.id === id);
-    if (i >= 0 && l.topicos[i + d]) [l.topicos[i], l.topicos[i + d]] = [l.topicos[i + d], l.topicos[i]];
-  });
-}
-function janelaAcesso(kind, id, html, salvar) {
-  AFORM = { kind, id };
-  $('aform').innerHTML = `<div class="dp" style="margin:12px 0 0">${html}<p class="err" id="af_e"></p><div class="acts" style="margin-top:6px"><button class="sm" onclick="${salvar}">Salvar</button><button class="sm sec" onclick="AFORM=null;$('aform').innerHTML=''">Cancelar</button></div></div>`;
-  $('aform').querySelector('input,textarea').focus();
-}
-function formTopico(id) {
-  const t = LAYOUT.topicos.find(t => t.id === id);
-  janelaAcesso('topico', id || null, `<label for="at_n" style="margin-top:0">Nome do tópico</label><input id="at_n" maxlength="40" value="${esc(t?.nome || '')}">
-    ${t && LAYOUT.topicos.length > 1 ? `<p style="margin:10px 0 0"><button class="sm bad" onclick="excluirTopico('${id}')">Excluir tópico</button></p>` : ''}`, `salvarTopico('${id || ''}')`);
-}
-function salvarTopico(id) {
-  const nome = $('at_n').value.trim();
-  if (!nome) return nota('af_e', 'Informe o nome.');
-  return salvarLayout(l => {
-    const t = l.topicos.find(t => t.id === id);
-    if (t) t.nome = nome; else l.topicos.push({ id: 't' + Date.now().toString(36), nome });
-  });
-}
-async function excluirTopico(id) {
-  if (!await confirmar('Excluir este tópico e a nota dele? Os links continuam e voltam para os outros tópicos.')) return;
-  return salvarLayout(l => {
-    l.topicos = l.topicos.filter(t => t.id !== id);
-    Object.keys(l.onde).forEach(k => { if (l.onde[k] === id) delete l.onde[k]; });
-  });
-}
-function formNota(id) {
-  const n = LAYOUT.topicos.find(t => t.id === id)?.nota;
-  janelaAcesso('nota', id, `<label for="an_t" style="margin-top:0">Título da nota</label><input id="an_t" maxlength="60" value="${esc(n?.titulo || '')}" placeholder="Ex.: Antes de pedir arte">
-    <label for="an_x">Texto</label><textarea id="an_x" rows="8" maxlength="1500">${esc(n?.texto || '')}</textarea><p class="meta">Para apagar a nota, deixe o texto vazio.</p>`, `salvarNota('${id}')`);
-}
-function salvarNota(id) {
-  const titulo = $('an_t').value.trim(), texto = $('an_x').value.trim();
-  return salvarLayout(l => { const t = l.topicos.find(t => t.id === id); if (t) t.nota = texto ? { titulo, texto } : undefined; });
-}
-function htmlTopicos(lista, grade, ed) {
-  // os tópicos vazios aparecem no fim (order), para a tela não pular debaixo do mouse no meio do arraste
-  const org = ed && LAYOUT_OK;
-  return '<div class="acl">' + LAYOUT.topicos.map((t, i) => {
-    const l = lista.filter(x => topicoDe(x) === t.id), n = t.nota;
-    const padrao = TOPICOS_PADRAO.some(([id]) => id === t.id);
-    if (!l.length && !n && (!org || PASTA)) return '';
-    const nb = n ? `<aside class="acm acn">
-      <div class="top" ${org ? `draggable="true" data-nota="${t.id}" title="Arraste para outro tópico"` : ''}><h3>${esc(n.titulo || 'Nota')}</h3>${org ? `<button class="ib" aria-label="Editar nota" onclick="formNota('${t.id}')">${icS('edit')}</button>` : ''}</div>
-      <div class="acm-t">${comLinks(n.texto)}</div></aside>` : '';
-    // tópico padrão vazio só aparece enquanto se arrasta um card
-    return `<div class="acsec ${!l.length && !n && padrao ? 'vazio' : ''}" data-top="${t.id}"><div class="acs"><span>${esc(t.nome)}</span>${org ? `<span class="acs-b">
-      ${n ? '' : `<button class="lnk" onclick="formNota('${t.id}')">+ nota</button>`}
-      ${i ? `<button class="ib" aria-label="Subir tópico" onclick="moverTopico('${t.id}',-1)">↑</button>` : ''}${i < LAYOUT.topicos.length - 1 ? `<button class="ib" aria-label="Descer tópico" onclick="moverTopico('${t.id}',1)">↓</button>` : ''}
-      <button class="ib" aria-label="Editar tópico" onclick="formTopico('${t.id}')">${icS('edit')}</button></span>` : ''}</div>
-      <div class="acrow ${nb ? 'com-nota' : ''}">${l.length ? grade(l) : '<div class="acvazio">Arraste um card para cá</div>'}${nb}</div></div>`;
-  }).join('') + '</div>';
-}
-
 async function telaArea() {
   if (ABA === 'tar') return telaMinhas();
   if (ABA === 'ini') return telaIni();
@@ -3481,84 +3395,143 @@ function logoDe(x, px) {
 }
 const iconeArq = (d, px) => `<svg viewBox="0 0 24 24" width="${px}" height="${px}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 
-function desenharArea() {
-  const a = areaAtual(), ed = podeEditArea(a);
-  $('ct').innerHTML = abasArea() + `<section class="cp"><div class="tb">
-      <input id="aq" type="search" placeholder="Buscar nos acessos" aria-label="Buscar nos acessos" value="${esc(AQ)}" oninput="AQ=this.value;listaArea()">
-      <select id="at" aria-label="Filtrar por tipo" onchange="AT=this.value;listaArea()"><option value="">Todos os tipos</option>${todosTipos().map(([k, v]) => `<option value="${esc(k)}" ${k === AT ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select>
-      ${ed ? `<span class="acts" id="abt" style="margin:0"><button class="sm sec" onclick="formArea('pasta')">+ Pasta</button><button class="sm" onclick="formArea('link')">+ Link</button></span>` : ''}
-    </div><div id="aform" class="jan"></div></section><div id="alst"></div>`;
-  listaArea();
-  if (AFORM) { if (AFORM.kind === 'mover') formMover(AFORM.id); else if (AFORM.kind === 'memoria') formMemoria(); else if (AFORM.kind === 'topico') formTopico(AFORM.id); else if (AFORM.kind === 'nota') formNota(AFORM.id); else formArea(AFORM.kind, AFORM.id); }
+/* ---------- Acessos no formato da Biblioteca, com post-its ---------- */
+const CORES_NOTA = { amarelo: ['Amarelo', '#fef08a'], rosa: ['Rosa', '#fbcfe8'], azul: ['Azul', '#bfdbfe'], verde: ['Verde', '#bbf7d0'] };
+const TAM_NOTA = { p: 'Pequeno', m: 'Médio', g: 'Grande' };
+// Enquanto ninguém salvar um post-it, o "Como a gente faz" e as notas dos tópicos aparecem como post-its.
+function notasAntigas(l) {
+  const n = MEMORIA ? [{ id: 'memoria', texto: 'Como a gente faz\n' + MEMORIA, item: '', tam: 'g', cor: 'amarelo' }] : [];
+  l.topicos.forEach(t => { if (t.nota) n.push({ id: 'n' + t.id, texto: [t.nota.titulo || t.nome, t.nota.texto].join('\n'), item: '', tam: 'm', cor: 'azul' }); });
+  return n;
 }
-
+const notasArea = () => LAYOUT.notas || notasAntigas(LAYOUT);
+const salvarNotas = mudar => salvarLayout(l => { if (!l.notas) l.notas = notasAntigas(l); mudar(l); });
+function htmlNota(n, ed) {
+  return `<div class="pit pit-${TAM_NOTA[n.tam] ? n.tam : 'm'}" style="--p:${(CORES_NOTA[n.cor] || CORES_NOTA.amarelo)[1]}"><div class="pit-t">${comLinks(n.texto)}</div>${ed && LAYOUT_OK ? `<div class="pit-a"><button type="button" title="Alternar tamanho" aria-label="Alternar tamanho, agora ${TAM_NOTA[n.tam] || 'Médio'}" onclick="tamanhoNota('${n.id}')">⤢</button><button type="button" aria-label="Editar post-it" title="Editar" onclick="formPostit('${n.id}')">${icS('edit')}</button><button type="button" aria-label="Excluir post-it" title="Excluir" onclick="excluirNota('${n.id}')">${icS('del')}</button></div>` : ''}</div>`;
+}
+function tamanhoNota(id) {
+  return salvarNotas(l => { const n = l.notas.find(x => x.id === id); if (n) n.tam = { p: 'm', m: 'g', g: 'p' }[n.tam] || 'g'; });
+}
+async function excluirNota(id) {
+  if (!await confirmar('Excluir este post-it?')) return;
+  return salvarNotas(l => { l.notas = l.notas.filter(x => x.id !== id); });
+}
+function formPostit(id, item) {
+  const n = notasArea().find(x => x.id === id) || { texto: '', item: item || '', tam: 'm', cor: 'amarelo' };
+  AFORM = { kind: 'postit', id: id || null, item: item || '' };
+  const opc = (lista, atual) => lista.map(([v, r]) => `<option value="${v}" ${v === atual ? 'selected' : ''}>${esc(r)}</option>`).join('');
+  const itens = ITENS.map(x => [x.id, caminho(x.id).map(p => p.nome).join(' / ')]).sort((a, b) => a[1].localeCompare(b[1], 'pt-BR'));
+  $('aform').innerHTML = `<div class="dp" style="margin:12px 0"><label for="pt_x" style="margin-top:0">Anotação</label><textarea id="pt_x" rows="6" maxlength="3200">${esc(n.texto)}</textarea>
+    <label for="pt_i">Preso a</label><select id="pt_i"><option value="">Nada (fica ao lado)</option>${opc(itens, n.item)}</select>
+    <label for="pt_t">Tamanho</label><select id="pt_t">${opc(Object.entries(TAM_NOTA), n.tam)}</select>
+    <label for="pt_c">Cor</label><select id="pt_c">${opc(Object.entries(CORES_NOTA).map(([k, v]) => [k, v[0]]), n.cor)}</select>
+    <p class="err" id="af_e"></p><div class="acts" style="margin-top:6px"><button class="sm" onclick="salvarPostit('${id || ''}')">Salvar</button><button class="sm sec" onclick="AFORM=null;$('aform').innerHTML=''">Cancelar</button></div></div>`;
+  $('pt_x').focus();
+  $('aform').scrollIntoView({ block: 'nearest' });
+}
+function salvarPostit(id) {
+  const dados = { texto: $('pt_x').value.trim(), item: $('pt_i').value, tam: $('pt_t').value, cor: $('pt_c').value };
+  if (!dados.texto) return nota('af_e', 'Escreva a anotação.');
+  return salvarNotas(l => { const n = l.notas.find(x => x.id === id); if (n) Object.assign(n, dados); else l.notas.push({ id: 'p' + Date.now().toString(36), ...dados }); });
+}
+// Tópicos antigos que alguém organizou: os criados ou renomeados pela equipe e os links arrastados.
+function gruposAntigos() {
+  if (!LAYOUT_OK || LAYOUT.convertido) return [];
+  return LAYOUT.topicos.filter(t => t.id !== 'pastas').map(t => {
+    const proprio = !TOPICOS_PADRAO.some(([id, nome]) => id === t.id && nome === t.nome);
+    return { nome: t.nome, itens: ITENS.filter(x => x.tipo !== 'pasta' && !x.pai_id && (proprio ? topicoDe(x) === t.id : LAYOUT.onde[x.id] === t.id)).map(x => x.id) };
+  }).filter(g => g.itens.length);
+}
+async function topicosEmPastas(b) {
+  if (!await confirmar('Criar uma pasta para cada tópico e guardar os links dele dentro?')) return;
+  b.disabled = true;
+  const tabela = tabelaArquivosAtual();
+  for (const g of gruposAntigos()) {
+    let id = ITENS.find(x => x.tipo === 'pasta' && !x.pai_id && sa(x.nome) === sa(g.nome))?.id;
+    if (!id) {
+      const r = await sb.from(tabela).insert({ area: ARA, pai_id: null, tipo: 'pasta', nome: g.nome, url: null }).select('id').single();
+      if (r.error) return nota('gerr', 'Não consegui criar a pasta: ' + msg(r.error));
+      id = r.data.id;
+    }
+    const m = await sb.from(tabela).update({ pai_id: id }).in('id', g.itens).select('id');
+    if (m.error || m.data.length < g.itens.length) return nota('gerr', m.error ? msg(m.error) : 'Alguns links não puderam ser movidos.');
+  }
+  await salvarLayout(l => { l.convertido = true; });
+}
+function desenharArea() {
+  fecharMenuDoc();
+  const ed = podeEditArea(areaAtual());
+  $('ct').innerHTML = abasArea() + `<div class="dtopo" id="atrilha"></div><div class="dbarra"><div>${ed ? `<div class="acts dbotoes"><button class="sm" onclick="formArea('link')">+ Link</button><button class="sm sec" onclick="formArea('pasta')">+ Pasta</button>${LAYOUT_OK ? '<button class="sm sec" onclick="formPostit()">+ Post-it</button>' : ''}</div>` : ''}</div><input type="search" id="dbusca" placeholder="Buscar" aria-label="Buscar nos acessos desta área" value="${esc(AQ)}" oninput="AQ=this.value;listaArea()"><div class="dvisao" role="group" aria-label="Visualização">${[[false, 'Grade'], [true, 'Lista']].map(([v, n]) => `<button type="button" aria-pressed="${docsEmLista() === v}" onclick="gravarLocal('docsvisao',{lista:${v}});desenharArea()">${n}</button>`).join('')}</div></div><div id="aform" class="jan"></div><div id="alst"></div>`;
+  listaArea();
+  if (AFORM) { if (AFORM.kind === 'mover') formMover(AFORM.id); else if (AFORM.kind === 'postit') formPostit(AFORM.id, AFORM.item); else formArea(AFORM.kind, AFORM.id); }
+}
 function listaArea() {
-  const a = areaAtual(), ed = podeEditArea(a), q = sa(AQ.trim()), busca = !!(q || AT);
+  const a = areaAtual(), ed = podeEditArea(a), q = sa(AQ.trim());
   if (PASTA && !itemPor(PASTA)) PASTA = null;
-  const ordem = (x, y) => (x.tipo === 'pasta' ? 0 : 1) - (y.tipo === 'pasta' ? 0 : 1) || x.nome.localeCompare(y.nome, 'pt-BR');
-  const atalhos = busca || PASTA ? [] : ITENS.filter(x => x.destaque && x.tipo !== 'pasta').sort(ordem);
-  const lista = (busca
-    ? ITENS.filter(x => (!AT || (x.tipo !== 'pasta' && estiloDe(x) === AT)) && (!q || sa(x.nome + ' ' + (x.descricao || '')).includes(q)))
-    : ITENS.filter(x => (x.pai_id || null) === PASTA && !atalhos.includes(x))).sort(ordem);
-  if ($('abt')) $('abt').style.display = busca ? 'none' : '';
-  const cartao = (x, grande) => {
-    const pasta = x.tipo === 'pasta', v = visualDe(x), n = ITENS.filter(c => c.pai_id === x.id).length;
-    const info = busca ? caminho(x.pai_id).map(p => p.nome).join(' / ') || rotuloAreaAtual(a) : pasta ? n + (n === 1 ? ' item' : ' itens') : v[0];
-    const corpo = `<span class="abl-i">${logoDe(x, grande ? 30 : 24)}</span><span class="abl-t"><b>${esc(x.nome)}</b>${x.descricao ? `<span class="abl-d">${esc(x.descricao)}</span>` : ''}<small>${esc(info)}</small></span>`;
-    return `<div class="abl ${grande ? 'grande' : ''}" style="--c:${v[1]}" data-id="${x.id}" ${pasta ? 'data-pasta="1"' : ''} ${ed ? 'draggable="true"' : ''}>
-      ${pasta ? `<button class="abl-a" draggable="false" onclick="abrirPasta('${x.id}')">${corpo}</button>` : `<a class="abl-a" draggable="false" href="${hrefSeguro(x.url)}" target="_blank" rel="noopener noreferrer">${corpo}</a>`}
-      ${ed ? `<span class="ara"><button class="ib" aria-label="Mover" onclick="formMover('${x.id}')">${icS('move')}</button><button class="ib" aria-label="Editar" onclick="formArea('${pasta ? 'pasta' : 'link'}','${x.id}')">${icS('edit')}</button><button class="ib del" aria-label="Excluir" onclick="excluirItem('${x.id}')">${icS('del')}</button></span>` : ''}</div>`;
+  const elo = (id, rot, cls = '') => `<button type="button" data-ac class="dlink ${cls}" data-destino="${id}" onclick="abrirPasta(${id ? `'${id}'` : 'null'})">${rot}</button>`;
+  const trilha = PASTA && !q ? caminho(PASTA) : [];
+  $('atrilha').innerHTML = trilha.length ? `<div class="dnav">${elo(trilha.at(-2)?.id || '', '←', 'dvoltar')}<div><nav class="dtrilha" aria-label="Caminho">${[{ id: '', nome: rotuloAreaAtual(a) }, ...trilha.slice(0, -1)].map(p => elo(p.id, esc(p.nome))).join('<span aria-hidden="true">›</span>')}</nav><h2 class="datual">📂 ${esc(trilha.at(-1).nome)}</h2></div></div>` : '';
+  const itens = (q ? ITENS.filter(x => sa(x.nome + ' ' + (x.descricao || '')).includes(q)) : ITENS.filter(x => (x.pai_id || null) === PASTA))
+    .sort((x, y) => !!y.destaque - !!x.destaque || x.nome.localeCompare(y.nome, 'pt-BR'));
+  const notas = notasArea();
+  const tile = x => {
+    const pasta = x.tipo === 'pasta';
+    const info = [q ? caminho(x.pai_id).map(p => p.nome).join(' / ') : '', x.descricao || (pasta ? '' : visualDe(x)[0])].filter(Boolean).join(', ');
+    const corpo = `<span aria-hidden="true">${pasta ? '📁' : iconeDoc(x.url || '')}</span><b>${esc(x.nome)}</b><small>${esc(info)}</small>`;
+    const t = `<div class="dtile" data-ac data-id="${x.id}" ${pasta ? 'data-pasta="1"' : ''} ${ed ? 'draggable="true"' : ''} title="${esc(x.descricao || '')}">${pasta ? `<button type="button" class="dabre" draggable="false" onclick="abrirPasta('${x.id}')">${corpo}</button>` : `<a class="dabre" draggable="false" href="${hrefSeguro(x.url)}" target="_blank" rel="noopener noreferrer">${corpo}</a>`}${ed ? `<button type="button" class="dmais" aria-label="Opções de ${esc(x.nome)}" title="Opções">⋮</button>` : ''}</div>`;
+    const presas = notas.filter(n => n.item === x.id);
+    if (!presas.length) return t;
+    const largo = presas.some(n => n.tam === 'g') ? 'g' : presas.some(n => n.tam !== 'p') ? 'm' : 'p';
+    return `<div class="acpar acpar-${largo}">${t}<div class="pits">${presas.map(n => htmlNota(n, ed)).join('')}</div></div>`;
   };
-  const trilha = busca ? '<span class="meta">Resultados em todos os acessos</span>'
-    : `<span class="abc"><button class="lnk" data-destino="" onclick="abrirPasta(null)">${esc(rotuloAreaAtual(a))}</button>${caminho(PASTA).map((p, i, v) => `<span class="sep">›</span>${i === v.length - 1 ? `<span class="at">${esc(p.nome)}</span>` : `<button class="lnk" data-destino="${p.id}" onclick="abrirPasta('${p.id}')">${esc(p.nome)}</button>`}`).join('')}</span>`;
-  // Na raiz não repete o nome da área (já está no título): a trilha só aparece dentro de pasta ou na busca.
-  const grade = l => `<div class="ablg">${l.map(x => cartao(x)).join('')}</div>`;
-  const corpo = busca ? (lista.length ? grade(lista) : '<p class="meta">Nada encontrado.</p>')
-    : htmlTopicos(lista, grade, ed) + (!ed || PASTA ? '' : LAYOUT_OK ? '<button class="sm sec" onclick="formTopico()">+ Tópico</button>' : '<p class="meta">Para organizar em tópicos, rode o arquivo acessos_topicos.sql no Supabase.</p>');
-  const principal = (atalhos.length ? `<div class="ablg grande">${atalhos.map(x => cartao(x, true)).join('')}</div>` : '')
-    + (busca || PASTA ? `<div class="top" style="margin:6px 0 10px">${trilha}</div>` : '') + corpo;
-  const lado = busca || PASTA ? '' : cartaoMemoria(ed);
-  $('alst').innerHTML = lado ? `<div class="acx"><div>${principal}</div>${lado}</div>` : principal;
+  const bloco = (titulo, l) => l.length ? `<h3 class="dsec">${titulo}</h3><div class="dgrade${docsEmLista() ? ' emlista' : ''}">${l.map(tile).join('')}</div>` : '';
+  const corpo = bloco('Pastas', itens.filter(x => x.tipo === 'pasta')) + bloco('Arquivos', itens.filter(x => x.tipo !== 'pasta')) || `<p class="meta">${q ? 'Nada encontrado.' : 'Esta pasta está vazia.'}</p>`;
+  const soltas = q || PASTA ? [] : notas.filter(n => !n.item || !itemPor(n.item));
+  const converter = ed && !q && !PASTA && gruposAntigos().length ? '<p><button class="sm sec" onclick="topicosEmPastas(this)">Transformar tópicos antigos em pastas</button></p>' : '';
+  const aviso = ed && !LAYOUT_OK ? '<p class="meta">Para usar post-its, rode o arquivo acessos_topicos.sql no Supabase.</p>' : '';
+  $('alst').innerHTML = aviso + converter + (soltas.length ? `<div class="accols"><div>${corpo}</div><aside class="pits" aria-label="Post-its">${soltas.map(n => htmlNota(n, ed)).join('')}</aside></div>` : corpo);
   if (ed) ligaArrastoArq();
 }
+function menuAcesso(tile, x, y) {
+  fecharMenuDoc();
+  const i = itemPor(tile.dataset.id); if (!i) return;
+  const pasta = i.tipo === 'pasta';
+  const op = [
+    ['Abrir', () => pasta ? abrirPasta(i.id) : window.open(hrefSeguro(i.url), '_blank', 'noopener')],
+    ...(LAYOUT_OK ? [['Anotar', () => formPostit('', i.id)]] : []),
+    [pasta ? 'Renomear' : 'Editar', () => formArea(pasta ? 'pasta' : 'link', i.id)],
+    ['Mover para…', () => formMover(i.id)],
+    [pasta ? 'Excluir' : 'Remover', () => excluirItem(i.id)]
+  ];
+  const m = document.createElement('div'); m.className = 'dmenu';
+  op.forEach(([n, f]) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = n; b.onclick = () => { fecharMenuDoc(); f(); }; m.append(b); });
+  document.body.append(m);
+  m.style.left = Math.max(8, Math.min(x, innerWidth - m.offsetWidth - 8)) + 'px';
+  m.style.top = Math.max(8, Math.min(y, innerHeight - m.offsetHeight - 8)) + 'px';
+}
+document.addEventListener('contextmenu', e => { const t = e.target.closest?.('#ct .dtile[data-ac]'); if (t && podeEditArea(areaAtual())) { e.preventDefault(); menuAcesso(t, e.clientX, e.clientY); } });
+document.addEventListener('click', e => { const m = e.target.closest?.('#ct .dtile[data-ac] .dmais'); if (m) { const r = m.getBoundingClientRect(); menuAcesso(m.parentElement, r.left, r.bottom + 4); } });
 function ligaArrastoArq() {
-  const el = $('alst'); let id = null, notaDe = null;
+  const el = $('alst'); let id = null;
   const destinoDe = e => {
-    const d = e.target.closest('.abl[data-pasta], [data-destino]'); if (!d || !id) return undefined;
+    const d = e.target.closest('.dtile[data-pasta], [data-destino]'); if (!d || !id) return undefined;
     const alvo = d.dataset.pasta ? d.dataset.id : d.dataset.destino || null;
     let x = alvo && itemPor(alvo);
     while (x) { if (x.id === id) return undefined; x = x.pai_id && itemPor(x.pai_id); }
-    return alvo === (itemPor(id).pai_id || null) ? undefined : alvo;
+    return alvo === (itemPor(id)?.pai_id || null) ? undefined : alvo;
   };
-  const topicoAlvo = e => {
-    const sec = LAYOUT_OK && e.target.closest('.acsec'); if (!sec) return null;
-    const t = sec.dataset.top;
-    return notaDe ? (t !== notaDe ? sec : null) : id && itemPor(id) && topicoDe(itemPor(id)) !== t ? sec : null;
-  };
-  const limpar = () => { id = null; notaDe = null; el.classList.remove('arrastando'); el.querySelectorAll('.alvo').forEach(x => x.classList.remove('alvo')); };
-  el.ondragstart = e => {
-    limpar();
-    const n = e.target.closest?.('[data-nota]'), c = e.target.closest?.('.abl');
-    notaDe = n ? n.dataset.nota : null; id = c ? c.dataset.id : null;
-    if (!id && !notaDe) return;
-    e.dataTransfer.setData('text/plain', id || notaDe);
-    // um instante depois, senão o navegador cancela o arraste quando a tela muda
-    setTimeout(() => { if (id || notaDe) el.classList.add('arrastando'); }, 0);
-  };
+  const limpar = () => { id = null; el.querySelectorAll('.dsolta').forEach(x => x.classList.remove('dsolta')); };
+  el.ondragstart = e => { limpar(); id = e.target.closest?.('.dtile')?.dataset.id || null; if (id) e.dataTransfer.setData('text/plain', id); };
   el.ondragend = limpar;
   el.ondragover = e => {
-    el.querySelectorAll('.alvo').forEach(x => x.classList.remove('alvo'));
-    if (destinoDe(e) !== undefined) return e.preventDefault();
-    const sec = topicoAlvo(e); if (sec) { e.preventDefault(); sec.classList.add('alvo'); }
+    el.querySelectorAll('.dsolta').forEach(x => x.classList.remove('dsolta'));
+    if (destinoDe(e) !== undefined) { e.preventDefault(); e.target.closest('.dtile')?.classList.add('dsolta'); }
   };
   el.ondrop = async e => {
-    const alvo = destinoDe(e), sec = topicoAlvo(e);
-    if (alvo === undefined && !sec) return;
-    e.preventDefault();
-    const movido = id, daNota = notaDe; limpar();
-    if (alvo === undefined) return daNota ? moverNota(daNota, sec.dataset.top) : porNoTopico(movido, sec.dataset.top);
-    const res = await sb.from(tabelaArquivosAtual()).update({ pai_id: alvo }).eq('id', movido);
-    if (res.error) return nota('gerr', 'Não consegui mover: ' + msg(res.error));
+    const alvo = destinoDe(e); if (alvo === undefined) return;
+    e.preventDefault(); const movido = id; limpar();
+    const r = await sb.from(tabelaArquivosAtual()).update({ pai_id: alvo }).eq('id', movido);
+    if (r.error) return nota('gerr', 'Não consegui mover: ' + msg(r.error));
     await telaArea();
   };
 }
@@ -3579,7 +3552,7 @@ function formArea(kind, id) {
       <label for="af_t">Tipo</label><select id="af_t" onchange="tipoNovoCampo()"><option value="">Outro link</option>${todosTipos().map(([k, v]) => `<option value="${esc(k)}" ${id && estiloDe(x) === k ? 'selected' : ''}>${esc(v)}</option>`).join('')}<option value="+">+ Criar novo tipo…</option></select>
       <input id="af_tn" maxlength="30" placeholder="Nome do novo tipo (ex.: Canva, Planilha)" aria-label="Nome do novo tipo" style="margin-top:8px" hidden>`}
     <label for="af_d">Descrição (opcional)</label><input id="af_d" maxlength="200" value="${esc(x.descricao || '')}">
-    ${pasta ? '' : `<label class="chk"><input type="checkbox" id="af_x" ${x.destaque ? 'checked' : ''}>Mostrar como atalho no topo (ex.: Drive da área)</label>`}
+    ${pasta ? '' : `<label class="chk"><input type="checkbox" id="af_x" ${x.destaque ? 'checked' : ''}>Mostrar entre os primeiros (ex.: Drive da área)</label>`}
     <p class="err" id="af_e"></p><div class="acts" style="margin-top:6px"><button class="sm" onclick="salvarItem(this)">Salvar</button><button class="sm sec" onclick="AFORM=null;$('aform').innerHTML=''">Cancelar</button></div></div>`;
   $('af_n').focus();
 }
@@ -7345,6 +7318,16 @@ const tcTexto = t => esc(t || '').replace(/\[([^\]]+)\]\((https:\/\/[^\s)]+)\)|(
   (m, rot, u, solto, neg, ita) => u || solto ? `<a href="${u || solto}" target="_blank" rel="noopener noreferrer">${rot || solto}</a>` : neg ? `<b>${neg}</b>` : `<i>${ita}</i>`)
   .replace(/(?:^- .*(?:\n|$))+/gm, b => '<ul>' + b.trim().split('\n').map(l => `<li>${l.slice(2)}</li>`).join('') + '</ul>');
 function tcNo(html) { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; }
+// Ícones de linha dos botões de "Adicionar ao cartão".
+const TC_ICO = {
+  etiqueta: '<path d="M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9z"/><path d="M7.5 7.5h.01"/>',
+  prazo: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  checklist: '<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M8 12l3 3 5-6"/>',
+  membros: '<circle cx="9" cy="8" r="3.5"/><path d="M3 20a6 6 0 0 1 12 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5a6 6 0 0 1 3 5.5"/>',
+  link: '<path d="M10 14a4 4 0 0 0 6 .5l3-3a4 4 0 0 0-5.7-5.7l-1.5 1.5M14 10a4 4 0 0 0-6-.5l-3 3a4 4 0 0 0 5.7 5.7l1.5-1.5"/>',
+  local: '<path d="M12 21s7-6 7-11a7 7 0 0 0-14 0c0 5 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/>'
+};
+const tcIco = k => `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;vertical-align:-3px;margin-right:8px">${TC_ICO[k]}</svg>`;
 const tcBotao = (rot, acao, cls = '') => { const b = tcNo(`<button type="button" class="${cls}">${rot}</button>`); b.onclick = acao; return b; };
 async function tcRecarregar(id) { await telaArea(); if (QCAR.some(c => c.id === id)) abrirCartao(id); }
 async function tcGravar(id, dados) {
@@ -7404,15 +7387,15 @@ function tcMontar(sec, x) {
   }) : [tcNo('<p class="meta">Este quadro ainda não tem etiquetas.</p>')]);
   const datas = () => {
     const i = tcNo(`<input type="date" aria-label="Data de início" value="${esc(x.inicio || '')}">`), p = tcNo(`<input type="datetime-local" aria-label="Prazo" value="${esc(x.prazo_em ? kanbanDateTimeInput(x.prazo_em) : '')}">`);
-    abrirMenu('Datas e prazos', [tcNo('<label>Início</label>'), i, tcNo('<label>Prazo</label>'), p, tcBotao('Salvar datas', () => {
+    abrirMenu('Prazos', [tcNo('<label>Início</label>'), i, tcNo('<label>Prazo</label>'), p, tcBotao('Salvar datas', () => {
       const prazo = p.value ? kanbanDateTimeIso(p.value) : null;
       if (x.responsavel && x.responsavel !== EU.id && !prazo) return nota('gerr', 'Uma tarefa com responsável precisa de prazo.');
       tcGravar(id, { inicio: i.value || null, prazo_em: prazo });
     }, 'tc-azul')]);
   };
   if (ed) {
-    barra.append(tcBotao('🏷 Etiquetas', etiquetas, 'tc-contorno'));
-    if (!anot) barra.append(tcBotao('🕒 Datas e prazos', datas, 'tc-contorno'), tcBotao('☑ Checklist', irChk, 'tc-contorno'), tcBotao('👤 Membros', () => editarCartao(id), 'tc-contorno'), tcBotao('🔗 Link', irLink, 'tc-contorno'));
+    barra.append(tcBotao(tcIco('etiqueta') + 'Etiquetas', etiquetas, 'tc-contorno'));
+    if (!anot) barra.append(tcBotao(tcIco('prazo') + 'Prazos', datas, 'tc-contorno'), tcBotao(tcIco('checklist') + 'Checklist', irChk, 'tc-contorno'), tcBotao(tcIco('membros') + 'Membros', () => editarCartao(id), 'tc-contorno'), tcBotao(tcIco('link') + 'Link', irLink, 'tc-contorno'));
   }
   if (ed) d.append(tcNo('<span class="tc-rot">Adicionar ao cartão</span>'));
   d.append(barra);
@@ -8005,7 +7988,7 @@ body:has(#kb) .app.sem-menu>.mbt{left:22px;top:26px;background:#fff;color:#17203
   }
 
   function datas(sec, x, btn) {
-    const p = pop(sec, btn, 'Datas e prazos'), atual = x.prazo_em ? kanbanDateTimeInput(x.prazo_em) : '';
+    const p = pop(sec, btn, 'Prazos'), atual = x.prazo_em ? kanbanDateTimeInput(x.prazo_em) : '';
     const ini = tcNo(`<input type="date" aria-label="Início" value="${esc(x.inicio || '')}">`);
     const dia = tcNo(`<input type="date" aria-label="Dia do prazo" value="${atual.slice(0, 10)}">`), hora = tcNo(`<input type="time" aria-label="Hora do prazo" value="${atual.slice(11, 16) || '23:59'}">`);
     const atalhos = tcNo('<div class="kxrow"></div>');
@@ -8041,7 +8024,7 @@ body:has(#kb) .app.sem-menu>.mbt{left:22px;top:26px;background:#fff;color:#17203
     // Membros e Datas abrem junto do botão clicado, inclusive pelo "+ Adicionar"
     sec.addEventListener('click', e => {
       const b = e.target.closest('.tc-acoes button, .tc-menu button'), t = b?.textContent.trim() || '';
-      const qual = /Membros$/.test(t) ? 'Membros' : /Datas e prazos$/.test(t) ? 'Datas' : null;
+      const qual = /Membros$/.test(t) ? 'Membros' : /Prazos$/.test(t) ? 'Datas' : null;
       if (!qual || !ed) return;
       e.stopPropagation(); e.preventDefault();
       const ancora = b.closest('.tc-menu') ? sec.querySelector('.tc-acoes button') : b;
@@ -8615,7 +8598,7 @@ desenharQuadro = function () {
     m0(sec, x);
     if (!sec.classList.contains('tlcard') || !('lat' in x) || x.tipo === 'anotacoes') return;
     if (x.local) sec.querySelector('.kdetail-meta')?.append(tcNo(`<span><b>Local:</b> <a target="_blank" rel="noopener" href="https://www.openstreetmap.org/?mlat=${x.lat}&mlon=${x.lng}#map=17/${x.lat}/${x.lng}">${esc(x.local)}</a></span>`));
-    if (podeEditArea(areaAtual()) && QCAR.includes(x)) sec.querySelector('.tc-acoes')?.append(tcBotao('📍 Local', () => window.kxLocal(x), 'tc-contorno'));
+    if (podeEditArea(areaAtual()) && QCAR.includes(x)) sec.querySelector('.tc-acoes')?.append(tcBotao(tcIco('local') + 'Local', () => window.kxLocal(x), 'tc-contorno'));
   };
   function ajustar() {
     const el = $('kxv'); if (!el) return;
@@ -10628,10 +10611,10 @@ telaQuadro = async function (chave, a) {
 #ct .dtrilha .dlink:hover,#ct .dvoltar:hover{color:var(--ord);border-color:var(--or)}
 @media(prefers-reduced-motion:reduce){#ct .dtile .dabre{transition:none}}
 .phd[data-aba=docs]{display:none!important}
-#ct .dtopo #dbusca{width:220px;max-width:100%;margin:0 0 0 auto;padding:7px 12px}
-#ct .dbarra{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:4px 0}
+#ct .dbarra #dbusca{width:100%;height:40px;box-sizing:border-box;margin:0;padding:0 18px;border-radius:999px}
+#ct .dbarra{display:grid;grid-template-columns:1fr minmax(0,360px) 1fr;align-items:center;gap:12px;margin:4px 0}
 #ct .dbarra .dbotoes{margin:0}
-#ct .dvisao{display:flex;gap:2px;margin-left:auto;padding:2px;border:1px solid var(--line);border-radius:999px;background:#fff}
+#ct .dvisao{display:flex;gap:2px;justify-self:end;height:40px;box-sizing:border-box;padding:3px;border:1px solid var(--line);border-radius:999px;background:#fff}
 #ct .dvisao button{width:auto;min-height:0;margin:0;padding:5px 12px;border:0;border-radius:999px;background:none;color:#172033;cursor:pointer}
 #ct .dvisao button[aria-pressed=true]{background:#172033;color:#fff}
 #ct .dabre small{display:none}
@@ -10644,6 +10627,23 @@ telaQuadro = async function (chave, a) {
 #ct .emlista .dmais{opacity:1;top:50%;right:8px;transform:translateY(-50%)}
 #ct .emlista .dtile[data-nome]:hover::after{display:none}
 #ct .emlista .dantes{box-shadow:0 -4px 0 #E8710A}#ct .emlista .ddepois{box-shadow:0 4px 0 #E8710A}
+#ct .dbarra .dbotoes button{height:40px;padding-block:0}
+@media(max-width:700px){#ct .dbarra{grid-template-columns:1fr auto}#ct .dbarra #dbusca{grid-column:1/-1;grid-row:1}}
+#ct .pits{display:flex;flex-direction:column;gap:10px;min-width:0}
+#ct .pit{background:var(--p);color:#172033;border-radius:4px;padding:10px 12px 4px;box-shadow:0 4px 10px #17203326;overflow-wrap:anywhere;white-space:pre-wrap}
+#ct .pit a{color:#172033}
+#ct .pit-p{font-size:.76rem}#ct .pit-m{font-size:.9rem;min-height:110px}#ct .pit-g{font-size:1.05rem;min-height:200px}
+#ct .pit-a{display:flex;justify-content:flex-end;gap:2px;white-space:normal}
+#ct .pit-a button{width:auto;min-height:0;margin:0;padding:4px 6px;border:0;background:none;color:#172033;cursor:pointer}
+#ct .accols{display:grid;grid-template-columns:minmax(0,1fr) 270px;gap:20px;align-items:start}
+#ct .accols>.pits{margin-top:14px}
+#ct .acpar{display:flex;gap:8px;align-items:flex-start;grid-column:span 2;min-width:0}
+#ct .acpar-m{grid-column:span 3}#ct .acpar-g{grid-column:span 4}
+#ct .acpar>.dtile{flex:0 0 112px}#ct .acpar>.pits{flex:1}
+#ct .emlista .acpar>.dtile{flex:1 1 0}
+#ct .emlista .acpar>.pits{flex:0 0 160px}#ct .emlista .acpar-m>.pits{flex-basis:240px}#ct .emlista .acpar-g>.pits{flex-basis:340px}
+@media(max-width:900px){#ct .accols{grid-template-columns:1fr}#ct .accols>.pits{order:-1}}
+@media(max-width:600px){#ct .acpar{grid-column:1/-1}#ct .emlista .acpar{flex-direction:column;align-items:stretch}#ct .emlista .acpar>.dtile,#ct .emlista .acpar>.pits{flex:none}}
 /* Buscas de Membros e dos acessos também pequenas */
 .tb input#bq,.tb input#aq{flex:0 1 220px}
 </style>
