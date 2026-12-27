@@ -7946,11 +7946,11 @@ body:has(#kb) .app.sem-menu>.mbt{left:22px;top:26px;background:#fff;color:#17203
     let fora = false; const abas = tcNo('<div class="kxrow"></div>');
     ['Desta área', 'Outra área'].forEach((n, i) => abas.append(tcBotao(n, () => { fora = !!i; desenhar(); }))); p.append(abas, busca, lista);
     if (!QDIR.length) sb.rpc('diretorio').then(r => { QDIR = semContaDesenvolvedor(r.data || []); desenhar(); });
-    if (!x.prazo_em) p.append(tcNo('<p class="meta">Para atribuir a outra pessoa, defina o prazo primeiro.</p>'));
-    p.append(tcBotao(x.prazo_em ? '🕒 Alterar prazo' : '🕒 Definir prazo', () => datas(sec, x, btn), 'tc-azul'));
+    if (!x.prazo_em) p.append(tcNo('<p class="meta">Para atribuir a outra pessoa, clique em “Prazo” no cartão e defina a data.</p>'));
+    
     const alternar = id => {
       const nova = atuais.includes(id) ? atuais.filter(i => i !== id) : [...atuais, id], resp = nova[0] || null;
-      if (id !== EU.id && !atuais.includes(id) && !x.prazo_em) return nota('gerr', 'Defina o prazo em Datas antes de atribuir a tarefa.');
+      if (id !== EU.id && !atuais.includes(id) && !x.prazo_em) return nota('gerr', 'Clique em “Prazo” no cartão e defina a data antes de atribuir.');
       p.style.pointerEvents = 'none'; p.style.opacity = '.6';
       const m = QDIR.concat(QMEM).find(q => q.id === resp);
       const dados = { responsavel: resp, participantes: nova.slice(1) };
@@ -8012,7 +8012,14 @@ body:has(#kb) .app.sem-menu>.mbt{left:22px;top:26px;background:#fff;color:#17203
       const ancora = b.closest('.tc-menu') ? sec.querySelector('.tc-acoes button') : b;
       (qual === 'Membros' ? membros : datas)(sec, x, ancora);
     }, true);
-    const quer = voltar; voltar = null;
+    const campo = ed && !anot && [...sec.querySelectorAll('.kdetail-meta > span')].find(e => e.textContent.trim().startsWith('Prazo'));
+  if (campo) {
+    campo.classList.add('kxprazo'); campo.tabIndex = 0; campo.setAttribute('role', 'button'); campo.title = 'Clique para alterar o prazo';
+    campo.append(' ✎');
+    campo.onclick = () => datas(sec, x, campo);
+    campo.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); campo.click(); } };
+  }
+  const quer = voltar; voltar = null;
     if (quer === 'Membros') setTimeout(() => [...sec.querySelectorAll('.tc-acoes button')].find(b => b.textContent.includes('Membros'))?.click());
   };
 })();
@@ -10538,11 +10545,14 @@ telaQuadro = async function (chave, a) {
     fora.style.top = Math.max(0, l.matches('.dabre') ? r.top + 4 : r.top - 8) + 'px';
     fora.onclick = e => { e.stopPropagation(); setTimeout(some); };
     (l.closest('dialog') || document.body).append(fora);
-    const vigia = ev => {
-      const dentro = [l, fora].some(x => x?.isConnected && (x.contains(ev.target)));
-      if (!dentro) { some(); document.removeEventListener('mouseover', vigia); }
+    const botao = fora, antes = l.getBoundingClientRect();
+    const vigia = () => {
+      if (fora !== botao) return;
+      const agora = l.getBoundingClientRect(), andou = Math.abs(agora.x + agora.width / 2 - antes.x - antes.width / 2) > 8 || Math.abs(agora.y + agora.height / 2 - antes.y - antes.height / 2) > 8;
+      if (!l.isConnected || andou || !(l.matches(':hover') || botao.matches(':hover'))) return some();
+      requestAnimationFrame(vigia);
     };
-    document.addEventListener('mouseover', vigia);
+    requestAnimationFrame(vigia);
   });
   addEventListener('scroll', some, true);
 
@@ -10590,5 +10600,34 @@ telaQuadro = async function (chave, a) {
 #ct .dtrilha .dlink:hover,#ct .dvoltar:hover{color:var(--ord);border-color:var(--or)}
 @media(prefers-reduced-motion:reduce){#ct .dtile .dabre{transition:none}}
 </style>
+<style>
+.kdetail .kxprazo{cursor:pointer;border:1px solid var(--line);border-radius:8px;padding:5px 10px}
+.kdetail .kxprazo:hover,.kdetail .kxprazo:focus-visible{border-color:var(--or);background:rgba(232,113,10,.08)}
+.ksem .jan,.ksem .jan *{animation:none!important;transition:none!important}
+</style>
+<script>
+/* Ao salvar no cartão, uma cópia parada fica na frente enquanto a tela recarrega: nada pisca */
+(() => {
+  const recarregar = tcRecarregar;
+  tcRecarregar = async id => {
+    const sec = $('kform')?.querySelector('section'), janela = sec && (sec.closest('.jan') || sec);
+    if (!janela || document.body.classList.contains('ksem')) return recarregar(id);
+    const copia = janela.cloneNode(true);
+    const rolados = [janela, ...janela.querySelectorAll('*')].map((el, i) => [i, el.scrollTop]).filter(p => p[1]);
+    copia.querySelectorAll('[id]').forEach(el => el.removeAttribute('id')); copia.removeAttribute('id');
+    copia.style.zIndex = 9999; copia.style.pointerEvents = 'none';
+    const rolar = raiz => { const els = [raiz, ...raiz.querySelectorAll('*')]; rolados.forEach(([i, t]) => { if (els[i]) els[i].scrollTop = t; }); };
+    document.body.classList.add('ksem');
+    ($('conteudo') || document.body).append(copia); rolar(copia);
+    try {
+      await recarregar(id);
+      const nova = $('kform')?.querySelector('section');
+      if (nova) rolar(nova.closest('.jan') || nova);
+    } finally {
+      setTimeout(() => { copia.remove(); document.body.classList.remove('ksem'); }, 120);
+    }
+  };
+})();
+</script>
 </body>
 </html>
