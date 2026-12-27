@@ -2965,7 +2965,7 @@ async function cancelarPass() {
 /* ---------- Documentos (links do Drive ou GitHub) ---------- */
 const BIB_TAMANHO = 60;
 let CATS = ['Estatuto social', 'Regimento interno', 'Atas', 'Outros'];
-const podeDocs = () => !!(CG.documentos || (EU.cargo === 'Gerente' && EU.gerencia === 'Administrativo'));
+const podeDocs = () => !!(CG.documentos || ['Capitão', 'Vice-capitão'].includes(EU.cargo) || (EU.cargo === 'Gerente' && ['Administrativo', 'Projetos'].includes(EU.gerencia)));
 let DOCS = [], DOCNOVO = false, DOCS_MAIS = false, DOCS_CARREGANDO = false;
 async function telaDocs(reiniciar = true) {
   if (DOCS_CARREGANDO) return;
@@ -2988,9 +2988,11 @@ async function telaDocs(reiniciar = true) {
 let DPASTA = '', DBUSCA = '', DEDIT = null;
 const SEM_PERMISSAO_DOCS = 'O banco não deixou alterar. Confira se o arquivo documentos_editar.sql já foi rodado.';
 const nomePasta = p => p.split('/').pop();
+const RAIZ = 'Sem pasta';   // categoria dos documentos soltos no início; não aparece como pasta
 function pastasDocs() {
   const s = new Set();
   [...CATS, ...DOCS.map(d => d.categoria)].forEach(c => c.split('/').forEach((_, i, a) => s.add(a.slice(0, i + 1).join('/'))));
+  s.delete(RAIZ);
   return [...s];
 }
 const filhasDe = p => pastasDocs().filter(c => c.startsWith(p ? p + '/' : '') && c !== p && !c.slice(p ? p.length + 1 : 0).includes('/')).sort((a, b) => a.localeCompare(b, 'pt-BR'));
@@ -2998,7 +3000,7 @@ const qtdDocs = p => DOCS.filter(d => d.categoria === p || d.categoria.startsWit
 function abrirPastaDoc(i) { DPASTA = i < 0 ? '' : pastasDocs()[i]; DBUSCA = ''; desenharDocs(); }
 const linkPasta = (p, rotulo, classe) => `<button type="button" class="${classe}" data-pasta="${esc(p)}" ${p && classe === 'dpasta' && podeDocs() ? 'draggable="true"' : ''} onclick="abrirPastaDoc(${p ? pastasDocs().indexOf(p) : -1})">${rotulo}</button>`;
 function linhaDoc(d) {
-  return `<div class="pr top" ${podeDocs() ? `draggable="true" data-doc="${d.id}"` : ''}><span><b>📄 ${esc(d.titulo)}</b><br><span class="meta">${DBUSCA ? esc(d.categoria.replaceAll('/', ' › ')) + ' · ' : ''}${origemLink(d.url)} · ${new Date(d.criado_em).toLocaleDateString('pt-BR')}</span></span>
+  return `<div class="pr top" ${podeDocs() ? `draggable="true" data-doc="${d.id}"` : ''}><span><b>📄 ${esc(d.titulo)}</b><br><span class="meta">${DBUSCA && d.categoria !== RAIZ ? esc(d.categoria.replaceAll('/', ' › ')) + ' · ' : ''}${origemLink(d.url)} · ${new Date(d.criado_em).toLocaleDateString('pt-BR')}</span></span>
     <span class="acts" style="margin:0"><a class="btnl sm" href="${hrefSeguro(d.url)}" target="_blank" rel="noopener noreferrer">Abrir</a>${podeDocs() ? `<button class="sm sec" onclick="moverDocJanela('${d.id}')">Mover</button><button class="sm sec" onclick="DEDIT='${d.id}';DOCNOVO=true;desenharDocs()">Editar</button><button class="sm bad" onclick="rmDoc('${d.id}')">Remover</button>` : ''}</span></div>`;
 }
 function listaDocs() {
@@ -3007,7 +3009,7 @@ function listaDocs() {
     const l = DOCS.filter(d => (d.titulo + ' ' + d.categoria).toLowerCase().includes(q));
     return `<section>${l.map(linhaDoc).join('') || '<p class="meta">Nada encontrado.</p>'}</section>`;
   }
-  const filhas = filhasDe(DPASTA), docs = DOCS.filter(d => d.categoria === DPASTA);
+  const filhas = filhasDe(DPASTA), docs = DOCS.filter(d => d.categoria === (DPASTA || RAIZ));
   const grade = filhas.length ? `<div class="dpastas">${filhas.map(p => linkPasta(p, `<span aria-hidden="true">📁</span><b>${esc(nomePasta(p))}</b><small>${qtdDocs(p)} documento(s)</small>`, 'dpasta')).join('')}</div>` : '';
   const arquivos = docs.length ? `<section>${docs.map(linhaDoc).join('')}</section>` : '';
   return grade + arquivos || '<section><p class="meta">Esta pasta está vazia.</p></section>';
@@ -3018,9 +3020,9 @@ function desenharDocs() {
   const partes = DPASTA ? DPASTA.split('/') : [];
   const trilha = `<nav class="dtrilha" aria-label="Caminho">${linkPasta('', 'Documentos', 'dlink')}${partes.map((n, i) => ' › ' + linkPasta(partes.slice(0, i + 1).join('/'), esc(n), 'dlink')).join('')}</nav>`;
   const botoes = pode ? `<div class="acts" style="margin:0"><button class="sm" onclick="DEDIT=null;DOCNOVO=true;desenharDocs()">+ Documento</button><button class="sm sec" onclick="novaPastaDoc()">+ ${DPASTA ? 'Subpasta' : 'Pasta'}</button>${DPASTA ? '<button class="sm sec" onclick="renomearPastaDoc()">Renomear pasta</button><button class="sm sec" onclick="moverPastaJanela()">Mover pasta</button><button class="sm bad" onclick="excluirPastaDoc()">Excluir pasta</button>' : ''}</div>` : '';
-  const x = DEDIT && DOCS.find(d => d.id === DEDIT), atual = x ? x.categoria : DPASTA;
+  const x = DEDIT && DOCS.find(d => d.id === DEDIT), atual = x ? x.categoria : DPASTA || RAIZ;
   const form = pode && DOCNOVO ? `<div class="jan"><section><h3>${x ? 'Editar documento' : 'Novo documento'}</h3><p class="meta">Cole o link do Google Drive ou do GitHub (com acesso para quem tem o link).</p>
-    <label for="dc">Pasta</label><select id="dc">${pastasDocs().sort((a, b) => a.localeCompare(b, 'pt-BR')).map(c => `<option value="${esc(c)}" ${c === atual ? 'selected' : ''}>${esc(c.replaceAll('/', ' › '))}</option>`).join('')}</select>
+    <label for="dc">Pasta</label><select id="dc"><option value="${RAIZ}" ${atual === RAIZ ? 'selected' : ''}>Início (sem pasta)</option>${pastasDocs().sort((a, b) => a.localeCompare(b, 'pt-BR')).map(c => `<option value="${esc(c)}" ${c === atual ? 'selected' : ''}>${esc(c.replaceAll('/', ' › '))}</option>`).join('')}</select>
     <label for="dt">Título</label><input id="dt" maxlength="120" value="${esc(x ? x.titulo : '')}" placeholder="Ex.: Ata da reunião geral de 12/03">
     <label for="du">Link (começa com https://)</label><input id="du" type="url" maxlength="600" value="${esc(x ? x.url : '')}">
     <p id="de" class="err"></p><div class="acts"><button onclick="addDoc()">${x ? 'Salvar' : 'Adicionar'}</button><button class="sec" onclick="DOCNOVO=false;DEDIT=null;desenharDocs()">Cancelar</button></div></section></div>` : '';
@@ -3031,12 +3033,11 @@ async function addDoc() {
   const url = $('du').value.trim(), t = $('dt').value.trim(), cat = $('dc').value;
   if (t.length < 2) return nota('de', 'Informe o título.');
   if (!/^https:\/\/\S+$/i.test(url)) return nota('de', 'O link precisa começar com https://');
-  if (!cat) return nota('de', 'Crie uma pasta primeiro.');
   if (!CATS.includes(cat)) { const r = await sb.from('documento_categorias').insert({ nome: cat }); if (r.error && !/duplicate/i.test(r.error.message)) return nota('de', 'Não consegui criar a pasta: ' + msg(r.error)); }
   const dados = { categoria: cat, titulo: t, url };
   const r = DEDIT ? await sb.from('documentos').update(dados).eq('id', DEDIT).select('id') : await sb.from('documentos').insert({ ...dados, criado_por: EU.id }).select('id');
   if (r.error || !r.data.length) return nota('de', r.error ? 'Não consegui salvar: ' + msg(r.error) : SEM_PERMISSAO_DOCS);
-  DOCNOVO = false; DEDIT = null; DPASTA = cat; await telaDocs();
+  DOCNOVO = false; DEDIT = null; DPASTA = cat === RAIZ ? '' : cat; await telaDocs();
 }
 async function rmDoc(id) {
   const d = DOCS.find(x => x.id === id);
@@ -3049,6 +3050,7 @@ async function pedirNomePasta(pai, valor, ignorar) {
   const v = await dialogo('Nome da pasta', { entrada: true, valor, ok: 'Salvar' });
   if (!v) return null;
   const n = String(v).trim().replace(/\s+/g, ' '), caminho = (pai ? pai + '/' : '') + n;
+  if (n.toLowerCase() === RAIZ.toLowerCase()) return nota('gerr', 'Esse nome é reservado.'), null;
   if (n.length < 2 || n.includes('/')) return nota('gerr', 'Use pelo menos 2 letras e não use "/".'), null;
   if (caminho.length > 40) return nota('gerr', 'Nome longo demais: o caminho da pasta aceita até 40 caracteres.'), null;
   if (pastasDocs().some(c => c !== ignorar && c.toLowerCase() === caminho.toLowerCase())) return nota('gerr', 'Já existe uma pasta com esse nome.'), null;
@@ -3087,8 +3089,8 @@ async function trocarCaminho(velho, novo) {
 let DMOVENDO = false;
 async function moverDoc(id, destino) {
   const d = DOCS.find(x => x.id === id);
+  destino ||= RAIZ;
   if (!d || d.categoria === destino) return;
-  if (!destino) return nota('gerr', 'Documento precisa ficar dentro de uma pasta.');
   if (!CATS.includes(destino)) { const i = await sb.from('documento_categorias').insert({ nome: destino }); if (i.error && !/duplicate/i.test(i.error.message)) return nota('gerr', msg(i.error)); }
   const u = await sb.from('documentos').update({ categoria: destino }).eq('id', id).select('id');
   if (u.error || !u.data.length) return nota('gerr', u.error ? msg(u.error) : SEM_PERMISSAO_DOCS);
@@ -3111,7 +3113,7 @@ function janelaMover(titulo, destinos, item) {
   $('dlista').insertAdjacentHTML('beforebegin', `<div class="jan"><section><h3>${titulo}</h3><label for="dmv">Para onde?</label><select id="dmv">${destinos.sort((a, b) => a.localeCompare(b, 'pt-BR')).map(c => `<option value="${esc(c)}">${c ? esc(c.replaceAll('/', ' › ')) : 'Início (Documentos)'}</option>`).join('')}</select><div class="acts"><button id="dmv_ok">Mover</button><button class="sec" onclick="desenharDocs()">Cancelar</button></div></section></div>`);
   $('dmv_ok').onclick = () => { const v = $('dmv').value; desenharDocs(); mover(item, v); };
 }
-function moverDocJanela(id) { const d = DOCS.find(x => x.id === id); janelaMover('Mover documento', pastasDocs().filter(c => c !== d.categoria), { doc: id }); }
+function moverDocJanela(id) { const d = DOCS.find(x => x.id === id); janelaMover('Mover documento', ['', ...pastasDocs()].filter(c => (c || RAIZ) !== d.categoria), { doc: id }); }
 function moverPastaJanela() {
   const p = DPASTA, pai = p.split('/').slice(0, -1).join('/');
   janelaMover('Mover pasta', ['', ...pastasDocs()].filter(c => c !== pai && c !== p && !c.startsWith(p + '/')), { pasta: p });
