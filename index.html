@@ -7401,7 +7401,7 @@ function tcMontar(sec, x) {
   }) : [tcNo('<p class="meta">Este quadro ainda não tem etiquetas.</p>')]);
   const datas = () => {
     const i = tcNo(`<input type="date" aria-label="Data de início" value="${esc(x.inicio || '')}">`), p = tcNo(`<input type="datetime-local" aria-label="Prazo" value="${esc(x.prazo_em ? kanbanDateTimeInput(x.prazo_em) : '')}">`);
-    abrirMenu('Datas', [tcNo('<label>Início</label>'), i, tcNo('<label>Prazo</label>'), p, tcBotao('Salvar datas', () => {
+    abrirMenu('Datas e prazos', [tcNo('<label>Início</label>'), i, tcNo('<label>Prazo</label>'), p, tcBotao('Salvar datas', () => {
       const prazo = p.value ? kanbanDateTimeIso(p.value) : null;
       if (x.responsavel && x.responsavel !== EU.id && !prazo) return nota('gerr', 'Uma tarefa com responsável precisa de prazo.');
       tcGravar(id, { inicio: i.value || null, prazo_em: prazo });
@@ -7409,7 +7409,7 @@ function tcMontar(sec, x) {
   };
   if (ed) {
     barra.append(tcBotao('🏷 Etiquetas', etiquetas, 'tc-contorno'));
-    if (!anot) barra.append(tcBotao('🕒 Datas', datas, 'tc-contorno'), tcBotao('☑ Checklist', irChk, 'tc-contorno'), tcBotao('👤 Membros', () => editarCartao(id), 'tc-contorno'), tcBotao('🔗 Link', irLink, 'tc-contorno'));
+    if (!anot) barra.append(tcBotao('🕒 Datas e prazos', datas, 'tc-contorno'), tcBotao('☑ Checklist', irChk, 'tc-contorno'), tcBotao('👤 Membros', () => editarCartao(id), 'tc-contorno'), tcBotao('🔗 Link', irLink, 'tc-contorno'));
   }
   if (ed) d.append(tcNo('<span class="tc-rot">Adicionar ao cartão</span>'));
   d.append(barra);
@@ -7509,13 +7509,18 @@ document.addEventListener('click', e => {
 <script>
 /* ---------- Vários quadros por área ---------- */
 const MQ = { area: '', atual: '', col: [], car: [], vis: null };
+// Quadros da área. O principal (quadro vazio) vem primeiro e some quando não tem mais colunas.
+function mqNomes() {
+  const n = [...new Set(MQ.col.map(c => c.quadro || ''))].sort((a, b) => (b === '') - (a === ''));
+  return n.length ? n : [''];
+}
 const mqDesenhar = desenharQuadro;
 desenharQuadro = function () {
   if (QCOL !== MQ.vis) { MQ.col = QCOL; MQ.car = QCAR; }
   if (MQ.area !== ARA) { MQ.area = ARA; MQ.atual = localStorage.getItem('mq:' + ARA) || ''; }
   const doCartao = id => { const x = MQ.car.find(c => c.id === id), col = x && MQ.col.find(c => c.id === x.coluna_id); return col ? col.quadro || '' : null; };
   if (DESTACAR && doCartao(DESTACAR) !== null) MQ.atual = doCartao(DESTACAR);
-  if (!MQ.col.some(c => (c.quadro || '') === MQ.atual)) MQ.atual = '';
+  if (!mqNomes().includes(MQ.atual)) MQ.atual = mqNomes()[0];
   QCOL = MQ.vis = MQ.col.filter(c => (c.quadro || '') === MQ.atual);
   QCAR = MQ.car.filter(x => QCOL.some(c => c.id === x.coluna_id));
   mqDesenhar();
@@ -7535,7 +7540,7 @@ visao = function () {
   const kb = $('kb'); if (!kb) return;
   $('mqb')?.remove();
   const barra = tcNo('<div id="mqb"></div>');
-  [...new Set(['', ...MQ.col.map(c => c.quadro || '')])].forEach(n => barra.append(tcBotao(esc(n || 'Principal'), () => mqIr(n), n === MQ.atual ? 'sm' : 'sm sec')));
+  mqNomes().forEach(n => barra.append(tcBotao(esc(n || 'Principal'), () => mqIr(n), n === MQ.atual ? 'sm' : 'sm sec')));
   if (podeEditArea(areaAtual())) barra.append(tcBotao('+ Quadro', mqNovo, 'sm sec'));
   (kb.parentElement.querySelector(':scope > section.cp') || kb).before(barra);
 };
@@ -7608,13 +7613,40 @@ async function mqRenomear() {
   await mqIr(nome);
 }
 async function mqExcluir() {
-  const ids = MQ.col.filter(c => c.quadro === MQ.atual).map(c => c.id);
-  const n = await sb.from('kanban_cartoes').select('id', { count: 'exact', head: true }).in('coluna_id', ids);
+  const principal = !MQ.atual, doQuadro = MQ.col.filter(c => (c.quadro || '') === MQ.atual), ids = doQuadro.map(c => c.id);
+  if (principal && mqNomes().length < 2) return nota('gerr', 'Crie outro quadro antes de excluir o principal.');
+  const nome = MQ.atual || Object.assign({}, ...doQuadro.map(c => c.config || {})).titulo || 'Principal';
+  const n = await contarCartoes(ids);
   if (n.error) return nota('gerr', msg(n.error));
-  if (n.count) return nota('gerr', `Este quadro ainda tem ${n.count} cartão(ões), contando arquivados. Mova ou exclua antes.`);
-  if (!await confirmar(`Excluir o quadro “${MQ.atual}” e suas colunas?`)) return;
-  const r = await sb.from('kanban_colunas').delete().in('id', ids);
-  if (r.error) return nota('gerr', msg(r.error));
+  if (n.count && !principal) return nota('gerr', `Este quadro ainda tem ${n.count} cartão(ões), contando arquivados. Mova ou exclua antes.`);
+  if (n.count) {
+    // No principal, os cartões (inclusive arquivados e ocultos da Espiral e do Miro) vão para outro quadro.
+    const destinos = MQ.col.filter(c => c.quadro && c.tipo !== 'anotacoes');
+    if (!destinos.length) return nota('gerr', 'Crie uma coluna de tarefas em outro quadro para receber os cartões.');
+    const { acao, destino } = await escolher(`<b>Excluir o quadro “${esc(nome)}”</b><label>Ele tem ${n.count} cartão(ões), contando arquivados. Mover para<select>${destinos.map(c => `<option value="${c.id}">${esc(c.quadro)} › ${esc(c.nome)}</option>`).join('')}</select></label><button value="mover">Mover e excluir quadro</button>`);
+    if (!acao) return;
+    const quadro = destinos.find(c => c.id === destino).quadro, tarefas = [];
+    for (const c of doQuadro) {
+      if (c.tipo !== 'anotacoes') { tarefas.push(c.id); continue; }
+      // Coluna de anotações com conteúdo muda de quadro inteira, para não virar tarefa.
+      const q = await contarCartoes([c.id]);
+      if (q.error) return nota('gerr', msg(q.error));
+      if (!q.count) { tarefas.push(c.id); continue; }
+      const m = await sb.from('kanban_colunas').update({ quadro }).eq('id', c.id).select('id');
+      if (m.error || !m.data.length) return nota('gerr', m.error ? msg(m.error) : 'Sem permissão para mover a coluna.');
+    }
+    if (tarefas.length) {
+      const up = await sb.from('kanban_cartoes').update({ coluna_id: destino }).in('coluna_id', tarefas);
+      if (up.error) return nota('gerr', 'Não consegui mover os cartões: ' + msg(up.error));
+      const resto = await contarCartoes(tarefas);
+      if (resto.error || resto.count) return nota('gerr', 'Alguns cartões não puderam ser movidos. O quadro foi mantido.');
+    }
+    ids.splice(0, ids.length, ...tarefas);
+  } else if (!await confirmar(`Excluir o quadro “${nome}” e suas colunas?`)) return;
+  if (ids.length) {
+    const r = await sb.from('kanban_colunas').delete().in('id', ids).select('id');
+    if (r.error || r.data.length < ids.length) return nota('gerr', r.error ? msg(r.error) : 'O banco não permitiu excluir o quadro.');
+  }
   await mqIr('');
 }
 const mqVisaoQuadro = visao;
@@ -7627,7 +7659,7 @@ visao = function () {
     if (!i) b.style.marginLeft = 'auto';
     barra.append(b);
   });
-  if (MQ.atual && podeEditArea(areaAtual())) { const m = tcNo('<details class="kmenu"><summary aria-label="Opções do quadro">⋯</summary><div></div></details>'); m.lastChild.append(tcBotao('Renomear quadro', mqRenomear, 'sm sec'), tcBotao('Excluir quadro', mqExcluir, 'sm sec')); barra.append(m); }
+  if ((MQ.atual || mqNomes().length > 1) && podeEditArea(areaAtual())) { const m = tcNo('<details class="kmenu"><summary aria-label="Opções do quadro">⋯</summary><div></div></details>'); if (MQ.atual) m.lastChild.append(tcBotao('Renomear quadro', mqRenomear, 'sm sec')); m.lastChild.append(tcBotao('Excluir quadro', mqExcluir, 'sm sec')); barra.append(m); }
 };
 </script>
 <style>
@@ -7970,7 +8002,7 @@ body:has(#kb) .app.sem-menu>.mbt{left:22px;top:26px;background:#fff;color:#17203
   }
 
   function datas(sec, x, btn) {
-    const p = pop(sec, btn, 'Datas'), atual = x.prazo_em ? kanbanDateTimeInput(x.prazo_em) : '';
+    const p = pop(sec, btn, 'Datas e prazos'), atual = x.prazo_em ? kanbanDateTimeInput(x.prazo_em) : '';
     const ini = tcNo(`<input type="date" aria-label="Início" value="${esc(x.inicio || '')}">`);
     const dia = tcNo(`<input type="date" aria-label="Dia do prazo" value="${atual.slice(0, 10)}">`), hora = tcNo(`<input type="time" aria-label="Hora do prazo" value="${atual.slice(11, 16) || '23:59'}">`);
     const atalhos = tcNo('<div class="kxrow"></div>');
@@ -8006,19 +8038,12 @@ body:has(#kb) .app.sem-menu>.mbt{left:22px;top:26px;background:#fff;color:#17203
     // Membros e Datas abrem junto do botão clicado, inclusive pelo "+ Adicionar"
     sec.addEventListener('click', e => {
       const b = e.target.closest('.tc-acoes button, .tc-menu button'), t = b?.textContent.trim() || '';
-      const qual = /Membros$/.test(t) ? 'Membros' : /Datas$/.test(t) && t !== 'Salvar datas' ? 'Datas' : null;
+      const qual = /Membros$/.test(t) ? 'Membros' : /Datas e prazos$/.test(t) ? 'Datas' : null;
       if (!qual || !ed) return;
       e.stopPropagation(); e.preventDefault();
       const ancora = b.closest('.tc-menu') ? sec.querySelector('.tc-acoes button') : b;
       (qual === 'Membros' ? membros : datas)(sec, x, ancora);
     }, true);
-    const campo = ed && !anot && [...sec.querySelectorAll('.kdetail-meta > span')].find(e => e.textContent.trim().startsWith('Prazo'));
-  if (campo) {
-    campo.classList.add('kxprazo'); campo.tabIndex = 0; campo.setAttribute('role', 'button'); campo.title = 'Clique para alterar o prazo';
-    campo.append(' ✎');
-    campo.onclick = () => datas(sec, x, campo);
-    campo.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); campo.click(); } };
-  }
   const quer = voltar; voltar = null;
     if (quer === 'Membros') setTimeout(() => [...sec.querySelectorAll('.tc-acoes button')].find(b => b.textContent.includes('Membros'))?.click());
   };
@@ -8241,7 +8266,7 @@ desenharQuadro = function () {
     $('kxh')?.remove();
     const h = tcNo('<div id="kxh"></div>'), fim = tcNo('<div class="fim"></div>'), ed = podeEditArea(areaAtual());
     const rotulo = n => n || Object.assign({}, ...MQ.col.filter(c => !c.quadro).map(c => c.config || {})).titulo || 'Principal';
-    [...new Set(['', ...MQ.col.map(c => c.quadro || '')])].forEach(n => {
+    mqNomes().forEach(n => {
       const ativo = n === MQ.atual, b = tcBotao(esc(rotulo(n)), () => {
         if (!ativo) return mqIr(n);
         if (!ed) return;
@@ -8274,7 +8299,7 @@ desenharQuadro = function () {
         Object.entries(MQ_FUNDOS).forEach(([nome, cor]) => { const b = tcBotao('', () => { localStorage.setItem(`mqf:${ARA}:${MQ.atual}`, cor); kxSalvar({ fundo: cor }); mqFundo(); }, 'cor'); b.style.background = cor; b.title = nome; b.setAttribute('aria-label', 'Fundo ' + nome); g.append(b); });
         m.append(g);
       })]);
-      if (ed && MQ.atual) itens.push(['Excluir quadro', mqExcluir]);
+      if (ed && (MQ.atual || mqNomes().length > 1)) itens.push(['Excluir quadro', mqExcluir]);
       popup(h, 'Menu do quadro', itens, true);
     });
     pontos.setAttribute('aria-label', 'Menu do quadro'); direita.append(pontos);
@@ -8931,7 +8956,7 @@ body:has(.esp) .main{padding-bottom:16px!important}
   }
   async function novaDemanda(titulo, etapa, v, nome, cor) {
     let col = COLS.find(c => c.tipo !== 'anotacoes' && (!nome || c.nome === nome));
-    if (!col) { const r = await sb.from('kanban_colunas').insert({ area: ARA, nome: nome || 'Espiral', tipo: 'tarefas', pos: COLS.length + 1 }).select('*').single(); if (r.error) { falha(msg(r.error)); return false; } col = r.data; }
+    if (!col) { const r = await sb.from('kanban_colunas').insert({ area: ARA, nome: nome || 'Espiral', tipo: 'tarefas', pos: COLS.length + 1, ...(COLS.length && COLS.every(c => c.quadro) ? { quadro: COLS[0].quadro } : {}) }).select('*').single(); if (r.error) { falha(msg(r.error)); return false; } col = r.data; }
     const r = await inserirMeu({ area: ARA, coluna_id: col.id, tipo: 'tarefas', titulo: titulo.slice(0, 120), pos: Math.max(0, ...CARS.filter(c => c.coluna_id === col.id).map(c => c.pos || 0)) + 1, espiral_etapa: etapa, espiral_volta: v, ...(cor ? { cor } : {}) });
     if (r.error) { falha(msg(r.error)); return false; }
     return r.data.id;
@@ -10601,8 +10626,6 @@ telaQuadro = async function (chave, a) {
 @media(prefers-reduced-motion:reduce){#ct .dtile .dabre{transition:none}}
 </style>
 <style>
-.kdetail .kxprazo{cursor:pointer;border:1px solid var(--line);border-radius:8px;padding:5px 10px}
-.kdetail .kxprazo:hover,.kdetail .kxprazo:focus-visible{border-color:var(--or);background:rgba(232,113,10,.08)}
 .ksem .jan,.ksem .jan *{animation:none!important;transition:none!important}
 </style>
 <script>
