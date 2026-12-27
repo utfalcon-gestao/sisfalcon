@@ -1445,7 +1445,7 @@ function desenharMenu() { const n = document.querySelector('#sd nav'); if (n) { 
 
 const SUB = { tar: 'Tudo o que está com você, de todas as áreas.', reun: 'Reuniões, eventos e marcos da equipe.', mem: 'Quem faz parte da equipe.',
   quad: 'Andamento das tarefas por quadro.', falt: 'Sua presença nas reuniões e as justificativas.', traj: 'Cargos que você exerceu e honrarias recebidas.', conta: 'Seus dados, foto e senha.',
-  tick: 'Bugs, sugestões e dúvidas sobre o sistema.', docs: 'Estatuto, regulamentos, atas e outros arquivos da equipe.', cod: 'Repositórios e pastas de código da equipe.', nova: 'Marque reuniões, capacitações e outros eventos.',
+  tick: 'Bugs, sugestões e dúvidas sobre o sistema.', docs: 'Estatuto, regimento, atas e outros arquivos da equipe.', cod: 'Repositórios e pastas de código da equipe.', nova: 'Marque reuniões, capacitações e outros eventos.',
   freq: 'Presença dos membros nos últimos 6 e 12 meses.', just: 'Analise as justificativas de falta.', aprov: 'Registros de trajetória e honrarias aguardando decisão.', pass: 'Eleição, cadastro e desligamento de membros.' };
 // "Minha trajetória" é uma aba dentro de Minha conta. O endereço antigo (#traj) continua funcionando.
 let CONTA_VISTA = 'dados';
@@ -2964,66 +2964,130 @@ async function cancelarPass() {
 
 /* ---------- Documentos (links do Drive ou GitHub) ---------- */
 const BIB_TAMANHO = 60;
-let CATS = ['Estatuto social', 'Regulamento geral', 'Atas', 'Outros'];
+let CATS = ['Estatuto social', 'Regimento interno', 'Atas', 'Outros'];
 const podeDocs = () => !!(CG.documentos || (EU.cargo === 'Gerente' && EU.gerencia === 'Administrativo'));
 let DOCS = [], DOCNOVO = false, DOCS_MAIS = false, DOCS_CARREGANDO = false;
 async function telaDocs(reiniciar = true) {
   if (DOCS_CARREGANDO) return;
   const alvo = $('ct');
-  const de = reiniciar ? 0 : DOCS.length;
-  if (reiniciar) { DOCS = []; DOCS_MAIS = false; }
+  if (reiniciar) DOCS = [];
   DOCS_CARREGANDO = true;
   try {
     const [d, c] = await Promise.all([
-      sb.from('documentos').select('id,categoria,titulo,url,criado_em').order('criado_em', { ascending: false }).order('id', { ascending: false }).range(de, de + BIB_TAMANHO),
+      sb.from('documentos').select('id,categoria,titulo,url,criado_em').order('criado_em', { ascending: false }).order('id', { ascending: false }).range(0, 999),
       reiniciar ? sb.from('documento_categorias').select('nome').order('criado_em') : Promise.resolve({ data: null, error: null })]);
     if (!alvo.isConnected) return;
     if (d.error) return nota('gerr', d.error.message);
     if (reiniciar && !c.error && c.data && c.data.length) CATS = c.data.map(x => x.nome);
     const lote = d.data || [];
-    DOCS_MAIS = lote.length > BIB_TAMANHO;
-    DOCS = DOCS.concat(lote.slice(0, BIB_TAMANHO));
+    DOCS = lote;
     desenharDocs();
   } finally { DOCS_CARREGANDO = false; }
 }
-function catNova() { const n = $('dc').value === '__nova', b = $('dcn'); b.style.display = n ? '' : 'none'; if (n) b.focus(); }
+/* Pastas: a categoria é o caminho ("Atas/2026"), sem coluna nova no banco. */
+let DPASTA = '', DBUSCA = '', DEDIT = null;
+const SEM_PERMISSAO_DOCS = 'O banco não deixou alterar. Confira se o arquivo documentos_editar.sql já foi rodado.';
+const nomePasta = p => p.split('/').pop();
+function pastasDocs() {
+  const s = new Set();
+  [...CATS, ...DOCS.map(d => d.categoria)].forEach(c => c.split('/').forEach((_, i, a) => s.add(a.slice(0, i + 1).join('/'))));
+  return [...s];
+}
+const filhasDe = p => pastasDocs().filter(c => c.startsWith(p ? p + '/' : '') && c !== p && !c.slice(p ? p.length + 1 : 0).includes('/')).sort((a, b) => a.localeCompare(b, 'pt-BR'));
+const qtdDocs = p => DOCS.filter(d => d.categoria === p || d.categoria.startsWith(p + '/')).length;
+function abrirPastaDoc(i) { DPASTA = i < 0 ? '' : pastasDocs()[i]; DBUSCA = ''; desenharDocs(); }
+const linkPasta = (p, rotulo, classe) => `<button type="button" class="${classe}" onclick="abrirPastaDoc(${p ? pastasDocs().indexOf(p) : -1})">${rotulo}</button>`;
+function linhaDoc(d) {
+  return `<div class="pr top"><span><b>📄 ${esc(d.titulo)}</b><br><span class="meta">${DBUSCA ? esc(d.categoria.replaceAll('/', ' › ')) + ' · ' : ''}${origemLink(d.url)} · ${new Date(d.criado_em).toLocaleDateString('pt-BR')}</span></span>
+    <span class="acts" style="margin:0"><a class="btnl sm" href="${hrefSeguro(d.url)}" target="_blank" rel="noopener noreferrer">Abrir</a>${podeDocs() ? `<button class="sm sec" onclick="DEDIT='${d.id}';DOCNOVO=true;desenharDocs()">Editar</button><button class="sm bad" onclick="rmDoc('${d.id}')">Remover</button>` : ''}</span></div>`;
+}
+function listaDocs() {
+  const q = DBUSCA.trim().toLowerCase();
+  if (q) {
+    const l = DOCS.filter(d => (d.titulo + ' ' + d.categoria).toLowerCase().includes(q));
+    return `<section>${l.map(linhaDoc).join('') || '<p class="meta">Nada encontrado.</p>'}</section>`;
+  }
+  const filhas = filhasDe(DPASTA), docs = DOCS.filter(d => d.categoria === DPASTA);
+  const grade = filhas.length ? `<div class="dpastas">${filhas.map(p => linkPasta(p, `<span aria-hidden="true">📁</span><b>${esc(nomePasta(p))}</b><small>${qtdDocs(p)} documento(s)</small>`, 'dpasta')).join('')}</div>` : '';
+  const arquivos = docs.length ? `<section>${docs.map(linhaDoc).join('')}</section>` : '';
+  return grade + arquivos || '<section><p class="meta">Esta pasta está vazia.</p></section>';
+}
 function desenharDocs() {
-  const topo = podeDocs() ? `<div class="novo"><button class="sm" onclick="DOCNOVO=!DOCNOVO;desenharDocs()">${DOCNOVO ? 'Fechar' : '+ Novo documento'}</button></div>` : '';
-  const form = podeDocs() && DOCNOVO ? `<section><h3>Novo documento</h3><p class="meta">Cole o link de compartilhamento do Google Drive ou de um repositório do GitHub (o arquivo ou a pasta precisa estar com acesso para quem tem o link).</p>
-    <div class="grid2"><div><label for="dc">Categoria</label><select id="dc" onchange="catNova()">${CATS.map(c => `<option>${esc(c)}</option>`).join('')}<option value="__nova">+ Nova categoria…</option></select>
-      <input id="dcn" maxlength="40" placeholder="Nome da nova categoria" style="display:none;margin-top:8px"></div>
-    <div><label for="dt">Título</label><input id="dt" maxlength="120" placeholder="Ex.: Ata da reunião geral de 12/03"></div></div>
-    <label for="du">Link (começa com https://)</label><input id="du" type="url" maxlength="600" placeholder="https://drive.google.com/... ou https://github.com/...">
-    <p id="de" class="err"></p><div class="acts"><button onclick="addDoc()">Adicionar</button><button class="sec" onclick="DOCNOVO=false;desenharDocs()">Cancelar</button></div></section>` : '';
-  const cats = [...CATS, ...new Set(DOCS.map(d => d.categoria).filter(c => !CATS.includes(c)))];
-  const grupo = c => { const l = DOCS.filter(d => d.categoria === c); return l.length ? `<section class="cp"><h3 style="margin-bottom:4px">${esc(c)}</h3>${l.map(d => `<div class="pr top"><span><b>${esc(d.titulo)}</b> <span class="meta">${new Date(d.criado_em).toLocaleDateString('pt-BR')}</span></span>
-    <span class="acts" style="margin:0"><a class="btnl sm" href="${hrefSeguro(d.url)}" target="_blank" rel="noopener noreferrer">Abrir</a>${podeDocs() ? `<button class="sm bad" onclick="rmDoc('${d.id}')">Remover</button>` : ''}</span></div>`).join('')}</section>` : ''; };
-  const mais = DOCS_MAIS ? '<div class="acts"><button class="sm sec" onclick="telaDocs(false)">Mostrar documentos anteriores</button></div>' : '';
-  $('ct').innerHTML = topo + (form && '<div class="jan">' + form + '</div>') + (cats.map(grupo).join('') || '<section><p class="meta">Nenhum documento disponível ainda.</p></section>') + mais;
+  const pode = podeDocs();
+  if (DPASTA && !pastasDocs().includes(DPASTA)) DPASTA = '';
+  const partes = DPASTA ? DPASTA.split('/') : [];
+  const trilha = `<nav class="dtrilha" aria-label="Caminho">${linkPasta('', 'Documentos', 'dlink')}${partes.map((n, i) => ' › ' + linkPasta(partes.slice(0, i + 1).join('/'), esc(n), 'dlink')).join('')}</nav>`;
+  const botoes = pode ? `<div class="acts" style="margin:0"><button class="sm" onclick="DEDIT=null;DOCNOVO=true;desenharDocs()">+ Documento</button><button class="sm sec" onclick="novaPastaDoc()">+ ${DPASTA ? 'Subpasta' : 'Pasta'}</button>${DPASTA ? '<button class="sm sec" onclick="renomearPastaDoc()">Renomear pasta</button><button class="sm bad" onclick="excluirPastaDoc()">Excluir pasta</button>' : ''}</div>` : '';
+  const x = DEDIT && DOCS.find(d => d.id === DEDIT), atual = x ? x.categoria : DPASTA;
+  const form = pode && DOCNOVO ? `<div class="jan"><section><h3>${x ? 'Editar documento' : 'Novo documento'}</h3><p class="meta">Cole o link do Google Drive ou do GitHub (com acesso para quem tem o link).</p>
+    <label for="dc">Pasta</label><select id="dc">${pastasDocs().sort((a, b) => a.localeCompare(b, 'pt-BR')).map(c => `<option value="${esc(c)}" ${c === atual ? 'selected' : ''}>${esc(c.replaceAll('/', ' › '))}</option>`).join('')}</select>
+    <label for="dt">Título</label><input id="dt" maxlength="120" value="${esc(x ? x.titulo : '')}" placeholder="Ex.: Ata da reunião geral de 12/03">
+    <label for="du">Link (começa com https://)</label><input id="du" type="url" maxlength="600" value="${esc(x ? x.url : '')}">
+    <p id="de" class="err"></p><div class="acts"><button onclick="addDoc()">${x ? 'Salvar' : 'Adicionar'}</button><button class="sec" onclick="DOCNOVO=false;DEDIT=null;desenharDocs()">Cancelar</button></div></section></div>` : '';
+  $('ct').innerHTML = `<div class="dtopo">${trilha}${botoes}</div><input type="search" id="dbusca" placeholder="Buscar em todas as pastas" aria-label="Buscar documentos" value="${esc(DBUSCA)}">${form}<div id="dlista">${listaDocs()}</div>`;
+  $('dbusca').oninput = e => { DBUSCA = e.target.value; $('dlista').innerHTML = listaDocs(); };
 }
 async function addDoc() {
-  const url = $('du').value.trim(), t = $('dt').value.trim();
-  let cat = $('dc').value;
+  const url = $('du').value.trim(), t = $('dt').value.trim(), cat = $('dc').value;
   if (t.length < 2) return nota('de', 'Informe o título.');
   if (!/^https:\/\/\S+$/i.test(url)) return nota('de', 'O link precisa começar com https://');
-  if (cat === '__nova') {
-    cat = $('dcn').value.trim().replace(/\s+/g, ' ');
-    if (cat.length < 2) return nota('de', 'Dê um nome para a nova categoria.');
-    const ja = CATS.find(c => c.toLowerCase() === cat.toLowerCase());
-    if (ja) cat = ja;
-    else { const r = await sb.from('documento_categorias').insert({ nome: cat }); if (r.error) return nota('de', 'Não consegui criar a categoria: ' + r.error.message); }
-  }
-  const { error } = await sb.from('documentos').insert({ categoria: cat, titulo: t, url, criado_por: EU.id });
-  if (error) return nota('de', 'Não consegui adicionar: ' + error.message);
-  DOCNOVO = false; await telaDocs();
+  if (!cat) return nota('de', 'Crie uma pasta primeiro.');
+  if (!CATS.includes(cat)) { const r = await sb.from('documento_categorias').insert({ nome: cat }); if (r.error && !/duplicate/i.test(r.error.message)) return nota('de', 'Não consegui criar a pasta: ' + msg(r.error)); }
+  const dados = { categoria: cat, titulo: t, url };
+  const r = DEDIT ? await sb.from('documentos').update(dados).eq('id', DEDIT).select('id') : await sb.from('documentos').insert({ ...dados, criado_por: EU.id }).select('id');
+  if (r.error || !r.data.length) return nota('de', r.error ? 'Não consegui salvar: ' + msg(r.error) : SEM_PERMISSAO_DOCS);
+  DOCNOVO = false; DEDIT = null; DPASTA = cat; await telaDocs();
 }
 async function rmDoc(id) {
   const d = DOCS.find(x => x.id === id);
   if (!await confirmar('Remover "' + d.titulo + '"? (Só some da lista, o arquivo no Drive continua.)')) return;
   const { error } = await sb.from('documentos').delete().eq('id', id);
-  if (error) return nota('gerr', error.message);
+  if (error) return nota('gerr', msg(error));
   telaDocs();
 }
+async function pedirNomePasta(pai, valor, ignorar) {
+  const v = await dialogo('Nome da pasta', { entrada: true, valor, ok: 'Salvar' });
+  if (!v) return null;
+  const n = String(v).trim().replace(/\s+/g, ' '), caminho = (pai ? pai + '/' : '') + n;
+  if (n.length < 2 || n.includes('/')) return nota('gerr', 'Use pelo menos 2 letras e não use "/".'), null;
+  if (caminho.length > 40) return nota('gerr', 'Nome longo demais: o caminho da pasta aceita até 40 caracteres.'), null;
+  if (pastasDocs().some(c => c !== ignorar && c.toLowerCase() === caminho.toLowerCase())) return nota('gerr', 'Já existe uma pasta com esse nome.'), null;
+  return caminho;
+}
+async function novaPastaDoc() {
+  const caminho = await pedirNomePasta(DPASTA, '');
+  if (!caminho) return;
+  const r = await sb.from('documento_categorias').insert({ nome: caminho });
+  if (r.error) return nota('gerr', 'Não consegui criar a pasta: ' + msg(r.error));
+  await telaDocs(); DPASTA = caminho; desenharDocs();
+}
+async function renomearPastaDoc() {
+  const velho = DPASTA, novo = await pedirNomePasta(velho.split('/').slice(0, -1).join('/'), nomePasta(velho), velho);
+  if (!novo || novo === velho) return;
+  const afetadas = pastasDocs().filter(c => c === velho || c.startsWith(velho + '/'));
+  const trocar = c => novo + c.slice(velho.length);
+  if (afetadas.some(c => trocar(c).length > 40)) return nota('gerr', 'Com esse nome, uma subpasta passa de 40 caracteres.');
+  for (const c of afetadas) {
+    const i = await sb.from('documento_categorias').insert({ nome: trocar(c) });
+    if (i.error && !/duplicate/i.test(i.error.message)) return nota('gerr', msg(i.error));
+    if (DOCS.some(d => d.categoria === c)) {
+      const u = await sb.from('documentos').update({ categoria: trocar(c) }).eq('categoria', c).select('id');
+      if (u.error || !u.data.length) return nota('gerr', u.error ? msg(u.error) : SEM_PERMISSAO_DOCS);
+    }
+    const a = await sb.from('documento_categorias').delete().eq('nome', c);
+    if (a.error) return nota('gerr', msg(a.error));
+  }
+  await telaDocs(); DPASTA = novo; desenharDocs();
+}
+async function excluirPastaDoc() {
+  const p = DPASTA;
+  if (qtdDocs(p) || filhasDe(p).length) return nota('gerr', 'Só dá para excluir pasta vazia. Mova ou remova o que está dentro.');
+  if (!await confirmar(`Excluir a pasta "${nomePasta(p)}"?`)) return;
+  const r = await sb.from('documento_categorias').delete().eq('nome', p).select('nome');
+  if (r.error || !r.data.length) return nota('gerr', r.error ? msg(r.error) : SEM_PERMISSAO_DOCS);
+  DPASTA = p.split('/').slice(0, -1).join('/'); await telaDocs();
+}
+document.head.insertAdjacentHTML('beforeend', `<style>.dtopo{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}.dtrilha{font-weight:700}#ct .dlink{background:none;border:0;padding:2px 4px;color:inherit;font:inherit;cursor:pointer;text-decoration:underline}#dbusca{margin-bottom:12px}.dpastas{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px;margin-bottom:16px}#ct .dpasta{display:grid;justify-items:start;gap:4px;text-align:left;background:#fff;color:#172033;border:1px solid var(--line);border-radius:12px;padding:14px;margin:0;cursor:pointer}#ct .dpasta:hover{border-color:#E8710A}.dpasta span{font-size:1.6rem}.dpasta small{color:var(--mut);font-weight:400}</style>`);
 
 /* ---------- Códigos (repositórios GitHub, pastas de código): todos veem, só a gestão mexe ---------- */
 const podeCod = () => ['Capitão', 'Vice-capitão', 'Gerente'].includes(EU.cargo);
@@ -4234,7 +4298,7 @@ async function salvarCartao(b) {
   if (atribuicaoExterna && !QF.incluirOutrasAreas) return nota('kq_e', 'Marque “Permitir responsável de outra área” para atribuir esta tarefa fora da área.');
   const prazoLocal = anotacao ? '' : ($('kq_prazo') ? $('kq_prazo').value : (QF.prazoSelecionado || ''));
   const prazoIso = anotacao ? null : kanbanDateTimeIso(prazoLocal);
-  if (responsavel && !prazoIso) return nota('kq_e', 'Defina o prazo de conclusão antes de atribuir esta tarefa.');
+  if ([responsavel, ...parts].some(p => p && p !== EU.id) && !prazoIso) return nota('kq_e', 'Defina o prazo de conclusão antes de atribuir esta tarefa.');
   if (prazoLocal && !prazoIso) return nota('kq_e', 'Confira a data e o horário do prazo.');
   const prioridade = anotacao ? 'media' : (($('kq_prioridade') && $('kq_prioridade').value) || QF.prioridadeSelecionada || 'media');
   const etiquetas = (QF.etiquetasSelecionadas || []).filter(id => QETQ.some(e => e.id === id));
@@ -5005,7 +5069,8 @@ desenharQuadro = function () {
   };
 };
 async function copiar(x, extra) {
-  const r = await sb.from('kanban_cartoes').insert({ area: x.area, coluna_id: x.coluna_id, tipo: x.tipo, titulo: x.titulo, objetivo: x.objetivo, cor: x.cor, descricao: x.descricao, link: x.link, links: x.links || [], prioridade: x.prioridade, pos: proxPos(x.coluna_id), ...extra }).select('id').single();
+  const dados = { area: x.area, coluna_id: x.coluna_id, tipo: x.tipo, titulo: x.titulo, objetivo: x.objetivo, cor: x.cor, descricao: x.descricao, link: x.link, links: x.links || [], prioridade: x.prioridade, pos: proxPos(x.coluna_id), ...extra };
+  const r = extra?.modelo ? await sb.from('kanban_cartoes').insert(dados).select('id').single() : await inserirMeu(dados);
   if (r.error) return nota('gerr', msg(r.error));
   const itens = chkDe(x.id).map(i => ({ cartao_id: r.data.id, texto: i.texto, pos: i.pos }));
   if (itens.length) { const c = await sb.from('kanban_checklist_itens').insert(itens); if (c.error) nota('gerr', 'Copiado sem o checklist: ' + msg(c.error)); }
@@ -5267,7 +5332,7 @@ function montarResponsaveis() {
   const wrap = $('kq_responsavel_wrap'), sel = $('kq_r'); if (!QF || !wrap || !sel || sel.disabled) return;
   if (!QF.resp) {
     const x = QCAR.concat(QARQ).find(c => c.id === QF.id);
-    QF.resp = [...new Set([x?.responsavel, ...(x?.participantes || [])].filter(Boolean))];
+    QF.resp = QF.id ? [...new Set([x?.responsavel, ...(x?.participantes || [])].filter(Boolean))] : [EU.id];
   }
   wrap.querySelector('.kresp')?.remove();
   [...wrap.children].forEach(c => { c.style.display = 'none'; });
@@ -6622,10 +6687,10 @@ function enxugar() {
     const x = QCAR.find(c => c.id === el.dataset.id); if (!x) return;
     el.querySelectorAll(':scope > :is(.kd, .kf, .kcard-extra, .kchk-wrap, .kenx)').forEach(e => e.remove());
     const p = chkProg(chkDe(x.id)), fim = ['concluida', 'aguardando_aprovacao'].includes(x.status);
-    const st = { em_andamento: 'Em andamento', aguardando_aprovacao: 'Aguardando aprovação', concluida: 'Concluída' }[x.status];
+    const tarefa = x.tipo !== 'anotacoes', st = tarefa ? esc(kxRotulo(x)) : '';
     const tags = htmlEtiquetas(x.id);
     if (tags) el.insertAdjacentHTML('afterbegin', `<div class="kenx">${tags}</div>`);
-    el.insertAdjacentHTML('beforeend', `<div class="kenx kpe">${st ? `<span class="kst ${x.status}">${st}</span>` : ''}${['alta', 'urgente'].includes(x.prioridade) ? htmlPrioridade(x.prioridade) : ''}
+    el.insertAdjacentHTML('beforeend', `<div class="kenx kpe">${st ? `<span class="kst ${x.status || 'pendente'}">${st}</span>` : ''}${tarefa ? htmlPrioridade(x.prioridade) : ''}
       ${x.descricao ? '<span title="Tem descrição">≡</span>' : ''}${x.link || (x.links || []).length ? '<span title="Tem link">🔗</span>' : ''}${p.t ? `<span title="Checklist">☑ ${p.f}/${p.t}</span>` : ''}
       ${x.prazo_em ? `<span class="${!fim && kanbanPrazoVencido(x.prazo_em) ? 'kdeadline-late' : ''}">🕒 ${esc(kanbanPrazoBr(x.prazo_em).slice(0, 5))}</span>` : ''}
       <span class="kav">${[x.responsavel, ...(x.participantes || [])].filter(Boolean).map(id => `<span title="${esc(nomeDir(id))}">${avatar(nomeDir(id), 22, FOTOS[id])}</span>`).join('')}</span></div>`);
@@ -6639,6 +6704,16 @@ const desenharLimpo = desenharQuadro, filtrarLimpo = filtrarQuadro;
 desenharQuadro = function () { desenharLimpo(); enxugar(); };
 filtrarQuadro = function () { filtrarLimpo(); enxugar(); };
 /* ---------- Criação rápida e atalhos ---------- */
+// Quem cria a tarefa fica como responsável. Se o banco recusar, cria sem responsável e avisa.
+async function inserirMeu(dados) {
+  const gravar = d => sb.from('kanban_cartoes').insert(d).select('id').single();
+  if (dados.tipo === 'anotacoes') return gravar(dados);
+  const r = await gravar({ ...dados, responsavel: EU.id, atribuicao_externa: !areaAtual()?.interno && EU.area !== areaAtual()?.area });
+  if (!r.error) return r;
+  const sem = await gravar(dados);
+  if (!sem.error) aviso('Cartão criado sem responsável: ' + msg(r.error), true);
+  return sem;
+}
 function rapido(b) {
   const col = b?.closest('.kcol')?.dataset.col; if (!col) return;
   document.querySelectorAll('.krapido').forEach(e => { e.nextElementSibling.hidden = false; e.remove(); });
@@ -6651,7 +6726,7 @@ function rapido(b) {
     if (e.key === 'Escape') return fechar();
     const titulo = i.value.trim(); if (e.key !== 'Enter' || !titulo || i.disabled) return;
     i.disabled = true;
-    const r = await sb.from('kanban_cartoes').insert({ area: ARA, coluna_id: col, tipo: (QCOL.find(c => c.id === col) || {}).tipo || 'tarefas', titulo, pos: proxPos(col) });
+    const r = await inserirMeu({ area: ARA, coluna_id: col, tipo: (QCOL.find(c => c.id === col) || {}).tipo || 'tarefas', titulo, pos: proxPos(col) });
     if (r.error) { i.disabled = false; return nota('gerr', 'Não consegui criar: ' + msg(r.error)); }
     await telaArea(); rapido(document.querySelector(`#kb .kcol[data-col="${col}"] .kadd`));
   };
@@ -7209,7 +7284,7 @@ function tcMontar(sec, x) {
     const i = tcNo(`<input type="date" aria-label="Data de início" value="${esc(x.inicio || '')}">`), p = tcNo(`<input type="datetime-local" aria-label="Prazo" value="${esc(x.prazo_em ? kanbanDateTimeInput(x.prazo_em) : '')}">`);
     abrirMenu('Datas', [tcNo('<label>Início</label>'), i, tcNo('<label>Prazo</label>'), p, tcBotao('Salvar datas', () => {
       const prazo = p.value ? kanbanDateTimeIso(p.value) : null;
-      if (x.responsavel && !prazo) return nota('gerr', 'Uma tarefa com responsável precisa de prazo.');
+      if (x.responsavel && x.responsavel !== EU.id && !prazo) return nota('gerr', 'Uma tarefa com responsável precisa de prazo.');
       tcGravar(id, { inicio: i.value || null, prazo_em: prazo });
     }, 'tc-azul')]);
   };
@@ -7752,10 +7827,11 @@ body:has(#kb) .app.sem-menu>.mbt{left:22px;top:26px;background:#fff;color:#17203
     let fora = false; const abas = tcNo('<div class="kxrow"></div>');
     ['Desta área', 'Outra área'].forEach((n, i) => abas.append(tcBotao(n, () => { fora = !!i; desenhar(); }))); p.append(abas, busca, lista);
     if (!QDIR.length) sb.rpc('diretorio').then(r => { QDIR = semContaDesenvolvedor(r.data || []); desenhar(); });
-    if (!x.prazo_em && !x.responsavel) p.append(tcNo('<p class="meta">Defina um prazo em Datas antes de escolher o responsável.</p>'));
+    if (!x.prazo_em) p.append(tcNo('<p class="meta">Para atribuir a outra pessoa, defina o prazo primeiro.</p>'));
+    p.append(tcBotao(x.prazo_em ? '🕒 Alterar prazo' : '🕒 Definir prazo', () => datas(sec, x, btn), 'tc-azul'));
     const alternar = id => {
       const nova = atuais.includes(id) ? atuais.filter(i => i !== id) : [...atuais, id], resp = nova[0] || null;
-      if (resp && !x.prazo_em) return nota('gerr', 'Defina o prazo em Datas antes de atribuir a tarefa.');
+      if (id !== EU.id && !atuais.includes(id) && !x.prazo_em) return nota('gerr', 'Defina o prazo em Datas antes de atribuir a tarefa.');
       p.style.pointerEvents = 'none'; p.style.opacity = '.6';
       const m = QDIR.concat(QMEM).find(q => q.id === resp);
       const dados = { responsavel: resp, participantes: nova.slice(1) };
@@ -7784,7 +7860,7 @@ body:has(#kb) .app.sem-menu>.mbt{left:22px;top:26px;background:#fff;color:#17203
     p.append(tcNo('<label>Prazo</label>'), atalhos, prazo, tcNo('<label>Início (opcional)</label>'), ini,
       tcBotao('Salvar datas', () => {
         const v = dia.value ? kanbanDateTimeIso(`${dia.value}T${hora.value || '23:59'}`) : null;
-        if (x.responsavel && !v) return nota('gerr', 'Uma tarefa com responsável precisa de prazo.');
+        if (x.responsavel && x.responsavel !== EU.id && !v) return nota('gerr', 'Uma tarefa com responsável precisa de prazo.');
         gravar(x.id, { inicio: ini.value || null, prazo_em: v });
       }, 'tc-azul'));
   }
@@ -8110,7 +8186,7 @@ desenharQuadro = function () {
       campo.onblur = () => {
         if (campo.value === antes) return;
         const v = campo.value ? kanbanDateTimeIso(`${campo.value}T${x.prazo_em ? kanbanDateTimeInput(x.prazo_em).slice(11, 16) : '23:59'}`) : null;
-        if (!v && x.responsavel) { nota('gerr', 'Uma tarefa com responsável precisa de prazo.'); return visao(); }
+        if (!v && x.responsavel && x.responsavel !== EU.id) { nota('gerr', 'Uma tarefa com responsável precisa de prazo.'); return visao(); }
         mudar(id, { prazo_em: v });
       };
     });
@@ -8730,7 +8806,7 @@ body:has(.esp) .main{padding-bottom:16px!important}
   async function novaDemanda(titulo, etapa, v, nome, cor) {
     let col = COLS.find(c => c.tipo !== 'anotacoes' && (!nome || c.nome === nome));
     if (!col) { const r = await sb.from('kanban_colunas').insert({ area: ARA, nome: nome || 'Espiral', tipo: 'tarefas', pos: COLS.length + 1 }).select('*').single(); if (r.error) { falha(msg(r.error)); return false; } col = r.data; }
-    const r = await sb.from('kanban_cartoes').insert({ area: ARA, coluna_id: col.id, tipo: 'tarefas', titulo: titulo.slice(0, 120), pos: Math.max(0, ...CARS.filter(c => c.coluna_id === col.id).map(c => c.pos || 0)) + 1, espiral_etapa: etapa, espiral_volta: v, ...(cor ? { cor } : {}) }).select('id').single();
+    const r = await inserirMeu({ area: ARA, coluna_id: col.id, tipo: 'tarefas', titulo: titulo.slice(0, 120), pos: Math.max(0, ...CARS.filter(c => c.coluna_id === col.id).map(c => c.pos || 0)) + 1, espiral_etapa: etapa, espiral_volta: v, ...(cor ? { cor } : {}) });
     if (r.error) { falha(msg(r.error)); return false; }
     return r.data.id;
   }
@@ -10207,12 +10283,12 @@ function desenharDelegadas() {
     const autor = QDIR.find(m => m.id === (x.delegado_por || x.criado_por));
     const gente = [x.responsavel, ...(x.participantes || [])].filter(Boolean);
     const aberta = ['pendente', 'em_andamento'].includes(x.status || 'pendente');
-    const st = { em_andamento: 'Em andamento', aguardando_aprovacao: 'Aguardando aprovação' }[x.status];
+    const st = x.tipo === 'anotacoes' ? '' : esc(kxRotulo(x));
     return `<div ${attrCor('kc', x.cor)} tabindex="0" draggable="false" data-deleg="${x.id}" data-area="${esc(encodeURIComponent(x.area))}">
       <b>${aberta && souResp(x) ? '<i class="dlo" role="button" tabindex="0" title="Concluir" aria-label="Concluir"></i>' : ''}${esc(x.titulo)}</b>
       <button type="button" class="dll" title="Abrir cartão" aria-label="Abrir cartão">${icS('edit')}</button>
       <div class="kdel-de">${autor ? esc(autor.nome) + ' · ' + esc(nomeCargo(autor)) : 'Quem delegou não foi registrado'}<br>Para: ${esc(gente.map(nomeDir).join(', '))}<br>Origem: ${esc(nomeOrigemKanban(x.area))}</div>
-      <div class="kenx kpe">${st ? `<span class="kst ${x.status}">${st}</span>` : ''}${['alta', 'urgente'].includes(x.prioridade) ? htmlPrioridade(x.prioridade) : ''}${x.prazo_em ? `<span class="${aberta && kanbanPrazoVencido(x.prazo_em) ? 'kdeadline-late' : ''}">🕒 ${esc(kanbanPrazoBr(x.prazo_em).slice(0, 5))}</span>` : ''}
+      <div class="kenx kpe">${st ? `<span class="kst ${x.status || 'pendente'}">${st}</span>` : ''}${x.tipo === 'anotacoes' ? '' : htmlPrioridade(x.prioridade)}${x.prazo_em ? `<span class="${aberta && kanbanPrazoVencido(x.prazo_em) ? 'kdeadline-late' : ''}">🕒 ${esc(kanbanPrazoBr(x.prazo_em).slice(0, 5))}</span>` : ''}
         <span class="kav">${gente.map(id => `<span title="${esc(nomeDir(id))}">${avatar(nomeDir(id), 22, FOTOS[id])}</span>`).join('')}</span></div></div>`;
   };
   const col = tcNo(`<div class="kdelcol kdel-item"><b>Delegadas</b>${DELEG.lista.map(cartao).join('') || '<p class="meta">Nada delegado a este quadro.</p>'}</div>`);
