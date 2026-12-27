@@ -906,84 +906,45 @@ button.cf-mes:hover{background:#fff7ed}
 .pac .err:empty{display:none}
 .pac .pc-l>*{flex-basis:200px}
 </style>
-<style>/* Início claro (27/12/2026) */
-.main .hero{background:#fff;color:var(--ink);border:1px solid var(--line);border-radius:12px;min-height:0;padding:12px 18px;flex-wrap:wrap}
-.main .hero .meta{color:var(--mut)}.main .hero .hi{font-size:1.25rem}
-.main .hero>svg.hp{height:64px;top:auto;bottom:0;right:4px;opacity:.18}
-.main .hero .sino{display:inline-block;margin:6px 6px 0 0;color:var(--ink);border-color:var(--line);background:#fff}
-.main .hero>div:not(.hs){flex:1;min-width:240px}.main .hero .hs{order:0;width:auto;margin:0 60px 0 0;display:flex}
-.main .hero #h_freq{display:flex;gap:8px;flex-wrap:wrap}
-.main .hn{width:112px;height:62px;border:1px solid var(--line);background:#fff;color:var(--ink)}.main .hn.sit{width:140px}
+<style>/* Início (27/12/2026) */
+.main .hero{display:flex;flex-wrap:wrap;align-items:center;gap:18px;background:none;color:var(--ink);border:0;border-radius:0;min-height:0;padding:2px 56px 4px 0;overflow:hidden}
+.main .hero .meta{color:var(--mut)}.main .hero .hi{font-size:1.75rem;letter-spacing:-.02em}
+.main .hero>div:not(.hs):not(#h_foco){flex:1;min-width:250px}
+.main .hero>svg.hp{display:none}
+.main .hero .hs{order:0;width:auto;margin:0;display:flex;flex-wrap:wrap;gap:8px}.main .hero #h_freq{display:flex;gap:8px;flex-wrap:wrap}
+.main .hn{width:108px;height:70px;border:1px solid var(--line);background:#fff;color:var(--ink)}.main .hn.sit{width:120px}
 .main .hn.j{background:#fef3c7;color:#92400e}.main .hn.v{background:#fef2f2;color:var(--err)}
-.main .fixo{grid-template-columns:minmax(0,3fr) minmax(0,3.5fr) minmax(0,4.5fr)}
-.c-tar{display:flex;flex-direction:column;gap:12px;min-height:0;min-width:0}
-#h_tar{flex:1;min-height:0}.tl{height:100%;display:flex;flex-direction:column;gap:8px;margin:0;padding:14px}
-.tl h3{margin:0}.tl-h{display:flex;justify-content:space-between;align-items:center}
-.tl .ht-p{display:flex;align-items:center;gap:8px}.tl .kprog{flex:1}
-.tl .ht-s{display:grid;grid-template-columns:repeat(auto-fit,minmax(72px,1fr));gap:6px}.tl .st{height:48px;font-size:.66rem;align-items:center;background:#fff;border:1px solid var(--line)}
-.tl .st.ruim{background:#fef2f2;color:var(--err)}.tl .st.logo{background:#fff4e8;color:var(--ord)}
-.tl-l{flex:1;min-height:0;overflow-y:auto}
-.tk{display:flex;width:100%;justify-content:space-between;align-items:center;gap:10px;text-align:left;background:#fff;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:9px 11px;margin-top:6px}
-.tk:hover{background:#fff7ed;color:var(--ink);border-color:var(--or)}.tk span{min-width:0}.tk b,.tk small{display:block}.tk small{color:var(--mut);font-weight:400}
-.tk em{flex:none;font-style:normal;font-size:.76rem;color:var(--mut)}.tk em.ruim{color:var(--err);font-weight:700}
-.c-tar>#b_pend{margin:0;max-height:40%;overflow-y:auto}.c-tar>#b_pend:empty{display:none}.c-tar>#b_pend section{margin:0}
-#cal .cpe{justify-content:center;margin:0 0 8px}#cal .calh{gap:6px}#cal .calh b{flex:1;text-align:center}
-@media(max-width:1250px) and (min-width:861px){.main .fixo{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:minmax(0,1fr) minmax(0,1fr)}.fixo>[data-id="cal"]{grid-column:2;grid-row:1/3}.fixo>.c-tar{grid-column:1;grid-row:1}.fixo>[data-id="prox"]{grid-column:1;grid-row:2}}
-@media(max-width:860px){.main .fixo{grid-template-columns:minmax(0,1fr);grid-template-rows:auto 460px 440px}.tl-l{max-height:360px}.main .hero .hs{margin:0}.main .hn{width:auto;flex:1}}
-</style>
-<style>/* Início: colunas no padrão do Trello */
-.main .hero>svg.hp{display:block;height:54px;top:auto;bottom:12px;right:14px;opacity:.55}.main .hero .hs{margin:0 76px 0 0}
-.main .hero .sino{display:table;margin:8px 0 0}
-#ct>.fixo{grid-template-columns:minmax(0,3.2fr) minmax(0,3.6fr) minmax(0,5.2fr);gap:12px}
-.fixo>.c-tar{max-height:100%}
-#h_tar{flex:0 1 auto;display:flex;flex-direction:column;min-height:0}
-.main .fixo .tl,.main .fixo #prox{background:#eceef2;border:0;border-top:4px solid #9ca3af;border-radius:12px;padding:10px;box-shadow:none}
-.main .fixo .tl{border-top-color:var(--or);height:auto;min-height:0;flex:0 1 auto}.tl-l{flex:0 1 auto}
-.main .fixo #prox{height:100cqh;box-sizing:border-box}
-.tl .st{border:0;box-shadow:0 1px 2px rgba(23,32,51,.08)}
-.main .fixo .tk,.main .fixo #prox .pa{border:2px solid transparent;border-radius:8px;background:#fff;box-shadow:0 1px 2px rgba(23,32,51,.12)}
-.main .fixo .tk:hover,.main .fixo #prox .pa.ir:hover{border-color:var(--or)}
-.main .fixo #prox .pa{padding:8px 10px;margin:0 0 7px}.main .fixo #prox .pdt{width:40px;height:42px}
-.main .fixo #prox .pmes{border:0;margin:4px 2px 6px;padding:0}
-.main .fixo #cal{border-radius:12px}.main #cal .cpe{gap:8px}
-.main #cal .cpe label{border:1px solid var(--line);border-radius:99px;padding:3px 10px}
-.main #cal .cn{white-space:normal;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;line-height:1.25;overflow-wrap:anywhere}
-@media(max-width:1250px) and (min-width:861px){#ct>.fixo{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);grid-template-rows:minmax(0,1fr) minmax(0,1fr)}.fixo>.c-tar{grid-column:1;grid-row:1}.fixo>[data-id="prox"]{grid-column:1;grid-row:2}.fixo>[data-id="cal"]{grid-column:2;grid-row:1/3}}
-@media(max-width:860px){#ct>.fixo,.main .fixo{grid-template-columns:minmax(0,1fr);grid-template-rows:auto 460px 440px}.main .hero .hs{margin:0}.main .hero>svg.hp{display:none}.main #cal .cn{display:none}}
-</style>
-<style>/* Início: foco + lista ou calendário */
-.main .hero{min-height:138px;padding:18px 22px;background:linear-gradient(100deg,#fff 55%,#fff4e8);border-radius:16px}
-.main .hero .hi{font-size:1.6rem}.main .hero>svg.hp{height:230px;top:-48px;right:-28px;bottom:auto;opacity:.9}
-.main .hero .hs{margin:0 170px 0 0}
-.main .hero>.sino.aviso{position:absolute;z-index:2;top:10px;right:12px;margin:0;padding:6px 9px;font-size:1rem}
-.foco{display:block;text-align:left;margin-top:10px;padding:7px 14px;border:0;border-left:4px solid var(--or);border-radius:8px;background:#fff4e8;color:var(--ink);max-width:520px}
-.foco:hover{background:#ffe9d1;color:var(--ink)}.foco small{display:block;color:var(--ord);font-weight:600}.foco b{display:block;font-size:1.02rem}
-#ct>.fixo{grid-template-columns:minmax(0,5fr) minmax(0,7fr);grid-template-rows:auto minmax(0,1fr);row-gap:8px}
-#ct>.fixo>.c-tar{grid-column:1;grid-row:1/3}
-#ct>.fixo>.ver{grid-column:2;grid-row:1;display:flex;justify-content:flex-end;gap:4px}
+.main .hero>.sino.aviso{position:absolute;z-index:2;top:50%;right:0;transform:translateY(-50%);margin:0;padding:8px 10px;background:#fff;color:var(--ink);border:1px solid var(--line);font-size:1rem}
+.main .hero .sino.perfil-dev{color:var(--ink);border-color:var(--line)}
+.foco{display:block;text-align:left;width:340px;min-height:70px;padding:10px 18px;border:0;border-radius:12px;background:var(--ord);color:#fff}
+.foco:hover{background:#96440a;color:#fff}.foco small{display:block;font-weight:600}.foco b{display:block;font-size:1.1rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#ct>#b_pend{flex:none;margin:8px 0 0}#b_pend:empty{display:none}
+#b_pend section{display:flex;align-items:stretch;gap:8px;overflow-x:auto;margin:0;padding:0 0 2px;border:0;background:none}#b_pend h3{flex:none;align-self:center;margin:0 4px 0 0;font-size:.9rem}
+#b_pend .pr{flex:1 0 220px;max-width:360px;display:flex;justify-content:space-between;align-items:center;gap:10px;margin:0;padding:7px 10px;border:1px solid var(--line);border-left:4px solid var(--or);border-radius:8px;background:#fff;font-size:.82rem}
+#b_pend .pr button{flex:none;margin:0;padding:3px 10px;font-size:.74rem}
+#ct>.fixo{margin-top:12px;gap:12px;grid-template-columns:minmax(0,4fr) minmax(0,5.2fr) minmax(0,3.3fr);grid-template-rows:minmax(0,1fr)}
+#ct>.fixo>.c-tar{grid-column:1;grid-row:1;min-height:0;min-width:0;display:flex;flex-direction:column}
+#ct>.fixo>[data-id="prox"],#ct>.fixo>[data-id="cal"]{grid-column:2;grid-row:1;min-height:0}
+#ct>.fixo>#b_pulso{grid-column:3;grid-row:1;min-height:0;min-width:0}
+#ct>.fixo>.ver{grid-column:2;grid-row:1;align-self:start;justify-self:end;z-index:3;display:flex;gap:4px;margin:11px 10px 0 0}
 .ver button[aria-pressed="true"]{background:#fff4e8;border-color:var(--or);color:var(--ord)}
-#ct>.fixo>[data-id="prox"],#ct>.fixo>[data-id="cal"]{grid-column:2;grid-row:2;min-height:0}
 #ct>.fixo>[data-id="cal"],#ct>.fixo.vcal>[data-id="prox"]{display:none}#ct>.fixo.vcal>[data-id="cal"]{display:block}
-.main .fixo #h_tar{flex:1 1 0}.main .fixo #h_tar .tl{height:100%;box-sizing:border-box;flex:1}.tl-l{flex:1 1 0}
-@media(max-width:860px){#ct>.fixo{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto 520px}#ct>.fixo>.c-tar{grid-row:1;grid-column:1}#ct>.fixo>.ver{grid-row:2;grid-column:1}#ct>.fixo>[data-id="prox"],#ct>.fixo>[data-id="cal"]{grid-row:3;grid-column:1}.main .fixo #h_tar{flex:none}.tl-l{flex:none}.main .hero .hs{margin:0}.main .hero>svg.hp{display:none}}
-#ct>.fixo{grid-template-rows:minmax(0,1fr)}
-#ct>.fixo>.c-tar{grid-row:1}#ct>.fixo>[data-id="prox"],#ct>.fixo>[data-id="cal"]{grid-row:1}
-#ct>.fixo>.ver{grid-row:1;align-self:start;justify-self:end;z-index:3;margin:11px 10px 0 0}
-#cal .calh{padding-right:200px}
-@media(max-width:860px){#ct>.fixo{grid-template-rows:auto auto 520px}#ct>.fixo>.c-tar{grid-row:1}#ct>.fixo>.ver{grid-row:2;margin:0}#ct>.fixo>[data-id="prox"],#ct>.fixo>[data-id="cal"]{grid-row:3}#cal .calh{padding-right:0}}
-</style>
-<style>/* Início: esperando por você + pulso */
-.main .hero>#b_pend{order:9;width:100%;margin:0;max-height:84px;overflow-y:auto}.main .hero>#b_pend:empty{display:none}
-.main .hero #b_pend section{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0;padding:0;border:0;background:none;min-height:0}
-.main .hero #b_pend h3{margin:0 4px 0 0;font-size:.9rem;color:var(--ord)}
-.main .hero #b_pend .pr{display:flex;align-items:center;gap:10px;margin:0;padding:4px 6px 4px 12px;border:1px solid var(--or);border-radius:99px;background:#fff;font-size:.82rem}
-.main .hero #b_pend .pr button{margin:0;padding:2px 10px;font-size:.74rem}
-#ct>#b_pulso{flex:none}#b_pulso:empty{display:none}
-.pulso{display:flex;align-items:center;gap:8px;overflow-x:auto;margin-bottom:12px;padding-bottom:2px}.pulso>b{flex:none;font-size:.9rem;margin-right:4px}
-.pulso button{flex:1 0 150px;max-width:240px;text-align:left;background:#fff;color:var(--ink);border:1px solid var(--line);border-left:4px solid #9ca3af;border-radius:8px;padding:6px 10px}
-.pulso button:hover{background:#fff7ed;color:var(--ink);border-color:var(--or)}.pulso button.ruim{border-left-color:var(--err)}
-.pulso span,.pulso small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pulso small{color:var(--mut);font-weight:400}.pulso .ruim small{color:var(--err)}
-.main .hero{flex-wrap:wrap}.main .hero>div:not(.hs):not(#b_pend){flex:1;min-width:240px}.main .hero>#b_pend{flex:0 0 100%}
+#h_tar{height:100%;min-height:0}.tl,.rk,.main .fixo #prox{box-sizing:border-box;background:#eceef2;border:0;border-radius:12px;padding:10px;margin:0;box-shadow:none}
+.tl,.rk{height:100%;display:flex;flex-direction:column;gap:8px}.tl h3,.rk h3{margin:0}.tl-h{display:flex;justify-content:space-between;align-items:center}
+.tl .ht-p{display:flex;align-items:center;gap:8px}.tl .kprog{flex:1}
+.tl .ht-s{display:grid;grid-template-columns:repeat(auto-fit,minmax(70px,1fr));gap:6px}.tl .st{height:46px;font-size:.66rem;align-items:center;border:0;background:#fff}.tl .st.ruim{background:#fef2f2;color:var(--err)}.tl .st.logo{background:#fff4e8;color:var(--ord)}
+.tl-l,.rk-l{flex:1;min-height:0;overflow-y:auto}
+.tk,.rk-l button,.main .fixo #prox .pa{border:2px solid transparent;border-radius:8px;background:#fff;color:var(--ink);box-shadow:0 1px 2px rgba(23,32,51,.12);text-align:left}
+.tk:hover,.rk-l button:not(:disabled):hover,.main .fixo #prox .pa.ir:hover{border-color:var(--or);background:#fff;color:var(--ink)}
+.tk{display:flex;width:100%;justify-content:space-between;align-items:center;gap:10px;padding:8px 11px;margin-bottom:6px}.tk span{min-width:0}.tk b,.tk small{display:block}.tk small{color:var(--mut);font-weight:400}.tk em{flex:none;font-style:normal;font-size:.76rem;color:var(--mut)}.tk em.ruim{color:var(--err);font-weight:700}
+.main .fixo #prox{height:100cqh}.main .fixo #prox .pa{padding:8px 10px;margin:0 0 7px}.main .fixo #prox .pdt{width:40px;height:42px}.main .fixo #prox .pmes{border:0;margin:4px 2px 6px;padding:0}
+.rk-l button{display:flex;width:100%;gap:10px;align-items:center;padding:9px 10px;margin-bottom:6px;opacity:1}.rk-l i{flex:none;width:30px;font:700 1.1rem var(--disp);color:var(--mut)}.rk-l .top3 i{color:var(--ord);font-size:1.35rem}
+.rk-l span{flex:1;min-width:0}.rk-l b,.rk-l small,.rk-l u{display:block}.rk-l small{color:var(--mut);font-weight:400}.rk-l u{height:6px;margin-top:5px;border-radius:9px;background:#eceef2;text-decoration:none}.rk-l s{display:block;height:100%;border-radius:9px;background:var(--or);text-decoration:none}
+.main .fixo #cal{border-radius:12px}#cal .calh{gap:6px;padding-right:190px}#cal .calh b{flex:1;text-align:center}
+.main #cal .cpe{justify-content:center;gap:8px;margin:0 0 8px}.main #cal .cpe label{border:1px solid var(--line);border-radius:99px;padding:3px 10px}
+.main #cal .cn{white-space:normal;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;line-height:1.25;overflow-wrap:anywhere}
+@media(max-width:1250px) and (min-width:861px){#ct>.fixo{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);grid-template-rows:minmax(0,1fr) minmax(0,1fr)}#ct>.fixo>#b_pulso{grid-column:1;grid-row:2}#ct>.fixo>[data-id="prox"],#ct>.fixo>[data-id="cal"]{grid-row:1/3}#ct>.fixo>.ver{grid-row:1}}
+@media(max-width:860px){.foco{width:100%}#ct>.fixo{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto 520px auto}#ct>.fixo>.c-tar{grid-row:1}#ct>.fixo>.ver{grid-column:1;grid-row:2;margin:0}#ct>.fixo>[data-id="prox"],#ct>.fixo>[data-id="cal"]{grid-column:1;grid-row:3}#ct>.fixo>#b_pulso{grid-column:1;grid-row:4}.tl-l,.rk-l{flex:none;max-height:360px}.tl,.rk,#h_tar{height:auto}#cal .calh{padding-right:0}.main #cal .cn{display:none}}
 </style>
 </head>
 <body>
@@ -1554,6 +1515,7 @@ const htmlFixo = () => `<div class="fixo">
   <div class="ver"><button class="sec sm" data-v="lista" onclick="verIni('lista')">Lista</button><button class="sec sm" data-v="cal" onclick="verIni('cal')">Calendário</button></div>
   <div data-id="prox"><div class="wb"><section id="prox"></section></div></div>
   <div data-id="cal"><div class="wb"><section id="cal"></section></div></div>
+  <div id="b_pulso"></div>
   </div>`;
 
 /* ---------- Início ---------- */
@@ -1642,9 +1604,9 @@ async function telaIni() {
   const qr = ULT ? caixaRes(ULT) : ''; ULT = null;
   const mem = memoriaIni(), antes = mem.blocos;
   alvo.innerHTML = `<div class="hero">${avatar(EU.nome, 56, FOTOS[EU.id])}<div><b class="hi">Olá, ${esc(EU.nome.split(' ')[0])}. Vamos trabalhar?</b>
-    <span class="meta">${esc(dt.charAt(0).toUpperCase() + dt.slice(1))} · ${esc(nomeCargo(EU))}${lugar(EU) ? ' · ' + esc(lugar(EU)) : ''}</span><div id="h_foco">${mem.foco || ''}</div>${EH_DEV ? '<button class="sino perfil-dev" onclick="devPerfil()">⇄ Alternar perfil</button>' : ''}</div><button class="sino aviso" title="Notificações" aria-label="Notificações" onclick="verAvisos()">🔔</button><div class="hs"><span id="h_freq">${antes.h_freq ?? '<span class="hn"></span>'.repeat(4)}</span></div>${passaro('hp')}<div class="bloco" id="b_pend"></div></div>
-    ${qr}<div class="bloco" id="b_reun">${antes.b_reun || ''}</div><div id="b_pulso">${antes.b_pulso || ''}</div>${htmlFixo()}<div id="kextra" class="jan"></div><div id="kform" class="jan"></div>`;
-  $('b_pend').innerHTML = antes.b_pend || ''; let ver = 'lista'; try { ver = localStorage.getItem('ini_ver') || ver; } catch (e) {} verIni(ver); if (antes.h_tar) $('h_tar').innerHTML = antes.h_tar;
+    <span class="meta">${esc(dt.charAt(0).toUpperCase() + dt.slice(1))} · ${esc(nomeCargo(EU))}${lugar(EU) ? ' · ' + esc(lugar(EU)) : ''}</span>${EH_DEV ? '<button class="sino perfil-dev" onclick="devPerfil()">⇄ Alternar perfil</button>' : ''}</div><button class="sino aviso" title="Notificações" aria-label="Notificações" onclick="verAvisos()">🔔</button><div id="h_foco">${mem.foco || ''}</div><div class="hs"><span id="h_freq">${antes.h_freq ?? '<span class="hn"></span>'.repeat(4)}</span></div>${passaro('hp')}</div>
+    ${qr}<div class="bloco" id="b_reun">${antes.b_reun || ''}</div><div class="bloco" id="b_pend"></div>${htmlFixo()}<div id="kextra" class="jan"></div><div id="kform" class="jan"></div>`;
+  $('b_pend').innerHTML = antes.b_pend || ''; $('b_pulso').innerHTML = antes.b_pulso || ''; let ver = 'lista'; try { ver = localStorage.getItem('ini_ver') || ver; } catch (e) {} verIni(ver); if (antes.h_tar) $('h_tar').innerHTML = antes.h_tar;
 
   ALVO = '';
   const chave = 'agenda:' + EU.id;
@@ -2179,20 +2141,22 @@ async function iniTarefas() {
     <div class="tl-l">${lista || '<p class="meta">Nenhuma tarefa em aberto.</p>'}</div></section>`;
 }
 
-// Pulso da equipe: só leitura, nas mesmas áreas da Visão dos quadros.
+// Ranking: só totais por área, sem nomes de pessoas. A função pulso_equipe (pulso_equipe.sql) libera esses dois números a todo membro.
 async function iniPulso() {
-  const quadros = quadrosDoPainelKanban();
-  if (!quadros.length) return '';
-  const [r, ...fora] = await Promise.all([
-    sb.from('kanban_cartoes').select('id,area,prazo_em,status').in('area', quadros.map(q => q.area)).eq('tipo', 'tarefas').eq('modelo', false).is('arquivado_em', null).neq('status', 'concluida'),
-    ...quadros.map(q => foraDaContagem(q.area))]);
-  if (r.error) throw r.error;
-  const oculto = new Set(fora.flat().map(x => x.id));
-  const itens = quadros.map(q => {
-    const c = (r.data || []).filter(x => x.area === q.area && !oculto.has(x.id));
-    return { q, n: c.length, t: c.filter(x => x.status !== 'aguardando_aprovacao' && x.prazo_em && kanbanPrazoVencido(x.prazo_em)).length };
-  }).filter(x => x.n).sort((a, b) => b.t - a.t || b.n - a.n);
-  return itens.length ? `<div class="pulso"><b>Pulso da equipe</b>${itens.map(({ q, n, t }) => `<button class="${t ? 'ruim' : ''}" onclick="abrirQuadroPorCodigo(decodeURIComponent('${recCod(q.area)}'))"><span>${esc(nomeOrigemKanban(q.area))}</span><small>${n} ${n === 1 ? 'aberta' : 'abertas'}${t ? ` · ${t} ${t === 1 ? 'atrasada' : 'atrasadas'}` : ''}</small></button>`).join('')}</div>` : '';
+  const r = await sb.rpc('pulso_equipe');
+  let l = r.data, parcial = !!r.error;
+  if (parcial) l = await Promise.all(quadrosDoPainelKanban().map(async q => {   // sem o SQL: só as áreas que a pessoa já vê
+    const c = () => sb.from('kanban_cartoes').select('id', { count: 'exact', head: true }).eq('area', q.area).eq('tipo', 'tarefas').eq('modelo', false);
+    const [t, f, fora] = await Promise.all([c().or('arquivado_em.is.null,status.eq.concluida'), c().eq('status', 'concluida'), foraDaContagem(q.area)]);
+    if (t.error || f.error) throw (t.error || f.error);
+    return { area: q.area, abertas: (t.count || 0) - fora.length, concluidas: (f.count || 0) - fora.filter(x => x.status === 'concluida').length };
+  }));
+  const pct = x => x.abertas ? Math.round(x.concluidas * 100 / x.abertas) : 0;
+  l = (l || []).filter(x => x.abertas > 0).sort((a, b) => b.concluidas - a.concluidas || pct(b) - pct(a));
+  return `<section class="rk"><h3>Ranking da equipe</h3>${parcial && (EH_DEV || ehCapitania(EU)) ? '<p class="meta">Falta rodar pulso_equipe.sql para todos verem todas as áreas.</p>' : ''}<div class="rk-l">${l.map((x, i) => {
+    const abre = podeAbrirQuadro(x.area);
+    return `<button class="${i < 3 ? 'top3' : ''}" ${abre ? `onclick="abrirQuadroPorCodigo(decodeURIComponent('${recCod(x.area)}'))"` : 'disabled'}><i>${i + 1}º</i><span><b>${esc(nomeOrigemKanban(x.area))}</b><small>${x.concluidas} de ${x.abertas} concluídas</small><u><s style="width:${pct(x)}%"></s></u></span></button>`;
+  }).join('') || '<p class="meta">Ainda não há tarefas.</p>'}</div></section>`;
 }
 
 async function iniPendencias() {
