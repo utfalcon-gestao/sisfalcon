@@ -1708,83 +1708,85 @@ function casca() {
 }
 
 /* ---------- Hangar 3D e busca de telas ---------- */
+var PAINEL = 'aviao'; try { PAINEL = localStorage.getItem('ini_painel') || PAINEL; } catch (e) {}
+function trocarPainel(v) { PAINEL = v; try { localStorage.setItem('ini_painel', v); } catch (e) {} casca(); }
+const botoesPainel = () => `<div class="ix-vista">${[['aviao', 'Avião'], ['perfil', 'Perfil']].map(([v, t]) => `<button aria-pressed="${PAINEL === v}" onclick="trocarPainel('${v}')">${t}</button>`).join('')}</div>`;
+function ligarPainel(voo) { if (PAINEL === 'perfil') { voo.classList.add('perfil'); ligarTunel(voo); } else ligarHangar(voo); }
+// Biplano da equipe em traço de CAD, com linhas escondidas apagadas.
 function ligarHangar(voo) {
   const c = voo.querySelector('.ix-tunel'), g = c.getContext('2d'), vao = voo.querySelector('.ix-vao');
-  const calmo = matchMedia('(prefers-reduced-motion:reduce)').matches, ini = performance.now();
-  let mx = .5, my = .5, sx = .5, sy = .5, giro = -1e4;
-  vao.title = 'Clique para o biplano dar um giro';
+  const calmo = matchMedia('(prefers-reduced-motion:reduce)').matches;
+  let mx = .5, my = .5, sx = .5, sy = .5;
   voo.onpointermove = e => { const r = voo.getBoundingClientRect(); mx = (e.clientX - r.left) / r.width; my = (e.clientY - r.top) / r.height; };
   voo.onpointerleave = () => { mx = my = .5; };
-  voo.onclick = e => { if (!e.target.closest('button,a')) giro = performance.now(); };
-  const BR = [255, 248, 236], LA = [132, 50, 4], ES = [66, 28, 8], S = [];
-  const face = (p, cor = BR, a = 1) => S.push({ p, cor, a });
-  const barra = (p, q, w = 2.5, cor = BR) => S.push({ p: [p, q], cor, w });
-  const disco = (x, y, z, r) => Array.from({ length: 12 }, (_, i) => [x + r * Math.cos(i * .5236), y + r * Math.sin(i * .5236), z]);
-  const Z = [-2.6, -2.4, -1.7, -.85, 0, .85, 1.7, 2.4, 2.6], U = [[0, 0], [.12, .07], [.45, .085], [1, 0]];
-  for (const [x0, y] of [[-.85, .82], [-.55, -.22]]) for (let i = 0; i < 8; i++) {
-    const sec = z => { const k = Math.abs(z) > 2.5 ? .6 : 1; return U.map(([u, e]) => [x0 + (1 - k) * .35 + u * .85 * k, y + e, z]); };
-    const a = sec(Z[i]), b = sec(Z[i + 1]);
-    for (let j = 0; j < 3; j++) face([a[j], a[j + 1], b[j + 1], b[j]], i === 0 || i === 7 ? LA : BR);
+  const S = [];
+  const face = (p, o = {}) => S.push({ p, ...o });
+  const linha = (a, b, w = 1.2) => S.push({ p: [a, b], w });
+  const roda = (x, y, z, r) => Array.from({ length: 16 }, (_, i) => [x + r * Math.cos(i * .3927), y + r * Math.sin(i * .3927), z]);
+  const Z = [-3, -2.85, -2.35, -2.2, -2.1, -1.95, -1.35, -.75, 0, .75, 1.35, 2.1, 2.85, 3];
+  for (const [x, y, cima] of [[-.55, .85, true], [-.5, -.25, false]]) {
+    for (let i = 0; i < Z.length - 1; i++) {
+      const a = Z[i], b = Z[i + 1], k = z => Math.abs(z) === 3 ? .1 : 0, tinta = cima ? a === -2.35 || a === -2.1 : Math.abs(a + b) < 1;
+      face([[x + k(a), y, a], [x + .65 - k(a), y, a], [x + .65 - k(b), y, b], [x + k(b), y, b]],
+        { tinta, bordas: [1, 3, ...(i === 0 || tinta ? [0] : []), ...(i === Z.length - 2 || tinta ? [2] : [])] });
+    }
+    for (const z of [-3, 3]) face([[x + .1, y, z], [x + .34, y + .18, z], [x + .52, y + .18, z], [x + .6, y, z]]);
   }
-  const E = [[-1.35, .23, .24, 0], [-1.05, .31, .32, 0], [-.35, .3, .34, .02], [.45, .24, .29, .05], [1.45, .11, .15, .09], [2.2, .025, .06, .12]];
-  const aro = ([x, w, a, y]) => Array.from({ length: 10 }, (_, i) => [x, y + a * Math.sin(i * .6283), w * Math.cos(i * .6283)]);
-  E.slice(1).forEach((e, i) => { const a = aro(E[i]), b = aro(e); a.forEach((p, j) => face([p, a[(j + 1) % 10], b[(j + 1) % 10], b[j]], i === 0 || i === 3 ? LA : BR)); });
-  face(aro(E[0]), ES);
-  face([[1.7, .14, 0], [1.95, .14, -1], [2.35, .14, -.95], [2.3, .14, 0], [2.35, .14, .95], [1.95, .14, 1]]);
-  face([[1.55, .18, 0], [2.05, .85, 0], [2.4, .82, 0], [2.32, .1, 0]], LA);
-  face(disco(.1, 0, 0, .2).map(([x, y]) => [x, .39, y * .7]), ES);
-  for (const l of [-1, 1]) {
-    const z = 1.7 * l;
-    barra([-.4, -.18, z], [-.65, .85, z], 3.5); barra([.05, -.2, z], [-.2, .84, z], 3.5);
-    barra([-.4, -.18, z], [-.55, .84, .24 * l], 1); barra([-.6, .2, .24 * l], [-.65, .84, z], 1);
-    barra([-.75, .28, .24 * l], [-.65, .85, .24 * l]); barra([-.15, .3, .24 * l], [-.2, .84, .24 * l]);
-    barra([-.85, -.26, .12 * l], [-.8, -.72, .5 * l], 3.5); barra([-.3, -.26, .12 * l], [-.8, -.72, .5 * l]);
-    face(disco(-.8, -.74, .55 * l, .2), ES); face(disco(-.8, -.74, .57 * l, .07));
+  const caixa = (x0, x1, a0, b0, w0, a1, b1, w1, trelica) => {
+    const p = [[x0, a0, -w0], [x0, b0, -w0], [x0, b0, w0], [x0, a0, w0], [x1, a1, -w1], [x1, b1, -w1], [x1, b1, w1], [x1, a1, w1]];
+    for (const f of [[0, 1, 2, 3], [4, 5, 6, 7], [1, 5, 6, 2], [0, 4, 7, 3], [0, 4, 5, 1], [3, 7, 6, 2]]) {
+      const q = f.map(i => p[i]), lado = trelica && f[1] === (f[0] ? 7 : 4) && (f[2] === 5 || f[2] === 6);
+      face(q, lado ? { extra: Array.from({ length: 7 }, (_, i) => { const u = i / 6, m = i % 2 ? q[3] : q[0], n = i % 2 ? q[2] : q[1]; return m.map((v, j) => v + (n[j] - v) * u); }) } : {});
+    }
+  };
+  caixa(-1.2, .35, -.2, .22, .2, -.08, .14, .11, true);
+  caixa(-1.42, -1.2, -.08, .12, .08, -.08, .12, .1);
+  for (const s of [-.17, .17]) {
+    for (const x of [-.52, -.08]) linha([x, .2, s], [x, .85, s], 1.6);
+    linha([-.52, .2, s], [-.08, .52, s], .8); linha([-.08, .52, s], [-.52, .85, s], .8);
   }
-  barra([-.8, -.72, -.5], [-.8, -.72, .5]);
-  const ar = Array.from({ length: 60 }, (_, i) => ({ x: i * .618 % 1 * 12, y: i * .414 % 1 * 3 - 1.3, z: i * .732 % 1 * 8 - 4 }));
-  const quadro = () => {
+  for (const x of [-.52, -.08]) { linha([x, .2, -.17], [x, .52, .17], .8); linha([x, .52, .17], [x, .85, -.17], .8); }
+  linha([.35, .09, 0], [1.9, .22, 0], 1.5); linha([.35, -.03, 0], [1.9, .17, 0], 1.5);
+  face([[1.85, .2, -.85], [2.3, .2, -.85], [2.3, .2, .85], [1.85, .2, .85]]);
+  for (const z of [-.85, .85]) face([[1.86, .06, z], [1.93, .66, z], [2.02, .73, z], [2.3, .73, z], [2.39, .62, z], [2.36, .06, z]], { texto: '16', extra: [[2.25, .08, z], [2.25, .72, z]] });
+  for (const s of [-1, 1]) {
+    linha([-.55, -.25, .2 * s], [-.55, -.66, .45 * s], 2); linha([-.3, -.25, .2 * s], [-.55, -.66, .45 * s]);
+    face(roda(-.55, -.68, .48 * s, .14)); face(roda(-.55, -.68, .49 * s, .05));
+  }
+  linha([-.55, -.66, -.45], [-.55, -.66, .45]);
+  linha([-1.05, -.18, 0], [-1.08, -.66, 0], 2); face(roda(-1.08, -.69, 0, .12));
+  const quadro = ms => {
     if (!c.isConnected) return;
-    const agora = performance.now(), t = calmo ? 0 : agora / 1000, r = voo.getBoundingClientRect(), v = vao.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1);
+    const t = calmo ? 0 : ms / 1000, r = voo.getBoundingClientRect(), v = vao.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1);
     if (c.width !== Math.round(r.width * d) || c.height !== Math.round(r.height * d)) { c.width = Math.round(r.width * d); c.height = Math.round(r.height * d); }
     g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, r.width, r.height);
     sx += (mx - sx) * .06; sy += (my - sy) * .06;
-    const chega = calmo ? 0 : (1 - Math.min(1, (agora - ini) / 1800)) ** 3, q = Math.min(1, (agora - giro) / 1400);
-    const rola = !calmo && q < 1 ? 6.2832 * q * q * (3 - 2 * q) : Math.sin(t * .9) * .07;
-    const yaw = .7 + Math.sin(t * .35) * .18 + (sx - .5) * 1.4, inc = .28 + (sy - .5) * .6, tem = v.width > 150;
-    const cx = (tem ? v.left - r.left + v.width / 2 : r.width * .8) + chega * r.width * .6;
-    const cy = r.height * (tem ? .5 : .24) + Math.sin(t * 1.3) * 3, s = tem ? Math.min(v.width / 5, r.height / 2.8) : Math.min(r.width / 14, 46);
-    const R = ([x, y, z], k = rola) => {
-      const y1 = (y - .3) * Math.cos(k) - z * Math.sin(k) + .3, z1 = (y - .3) * Math.sin(k) + z * Math.cos(k); x -= .4;
-      const a = x * Math.cos(yaw) - z1 * Math.sin(yaw), b = x * Math.sin(yaw) + z1 * Math.cos(yaw);
-      const u = y1 * Math.cos(inc) + b * Math.sin(inc), w = b * Math.cos(inc) - y1 * Math.sin(inc), f = 9 / (9 + w);
-      return [cx + a * s * f, cy - (u - .25) * s * f, w, a, u];
-    };
+    const yaw = 2.45 + Math.sin(t * .3) * .14 + (sx - .5) * 1.3, inc = .26 + (sy - .5) * .5, tem = v.width > 150;
+    const cx = tem ? v.left - r.left + v.width / 2 : r.width * .78, cy = r.height * (tem ? .5 : .24);
+    const s = tem ? Math.min(v.width / 7, r.height / 3.5) : Math.min(r.width / 14, 40);
+    const gira = (x, y, z) => { const b = x * Math.sin(yaw) + z * Math.cos(yaw); return [x * Math.cos(yaw) - z * Math.sin(yaw), y * Math.cos(inc) + b * Math.sin(inc), b * Math.cos(inc) - y * Math.sin(inc)]; };
+    const P = ([x, y, z]) => { const [a, u, w] = gira(x - .4, y, z), f = 14 / (14 + w); return [cx + a * s * f, cy - (u - .15) * s * f, w]; };
     const caminho = p => { g.beginPath(); p.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); };
-    const risco = (p, a, w) => { caminho(p); g.strokeStyle = `rgba(255,255,255,${a})`; g.lineWidth = w; g.stroke(); };
-    const luz = g.createRadialGradient(cx, cy, 0, cx, cy, s * 3.4);
-    luz.addColorStop(0, 'rgba(255,205,130,.5)'); luz.addColorStop(1, 'rgba(255,205,130,0)');
-    g.fillStyle = luz; g.fillRect(0, 0, r.width, r.height);
-    g.lineCap = g.lineJoin = 'round';
-    for (const p of ar) { const x = (p.x + t * 2.4) % 12 - 5; risco([R([x - .5, p.y, p.z], 0), R([x, p.y, p.z], 0)], .2, 1); }
-    for (const z of [-2.6, 2.6]) {
-      const ponto = i => { const l = i * .16, raio = .02 + l * .035; return R([-.2 + l, .82 + raio * Math.sin(l * 5 - t * 10), z + raio * Math.cos(l * 5 - t * 10)]); };
-      for (let i = 1; i <= 30; i++) risco([ponto(i - 1), ponto(i)], .85 * (1 - i / 30), 1.6);
-    }
-    const pa = t * 19, helice = [{ p: disco(0, 0, 0, .62).map(([x, y]) => [-1.45, y, x]), cor: BR, a: .16 }];
-    for (const k of [0, 3.1416]) helice.push({ p: [[-1.46, 0, 0], [-1.46, .62 * Math.sin(pa + k), .62 * Math.cos(pa + k)]], cor: BR, w: 4 });
-    S.concat(helice).map(o => { const p = o.p.map(n => R(n)); return { o, p, f: p.reduce((a, n) => a + n[2], 0) / p.length }; })
+    g.lineCap = g.lineJoin = 'round'; g.globalAlpha = tem ? 1 : .6; g.strokeStyle = 'rgba(255,255,255,.5)'; g.lineWidth = 1;
+    g.setLineDash([12, 4, 2, 4]); caminho([P([-1.95, .02, 0]), P([2.8, .02, 0])]); g.stroke(); g.setLineDash([]);
+    const pa = t * 7, helice = [0, Math.PI].map(k => ({ p: [[.06, .02], [.3, .07], [.56, .04], [.56, -.02], [.3, -.04], [.06, -.02]].map(([l, q]) => [-1.5, .02 + l * Math.cos(pa + k) - q * Math.sin(pa + k), l * Math.sin(pa + k) + q * Math.cos(pa + k)]) }));
+    S.concat(helice).map(o => { const p = o.p.map(P); return { o, p, f: p.reduce((a, q) => a + q[2], 0) / p.length }; })
       .sort((a, b) => b.f - a.f).forEach(({ o, p }) => {
-        let claro = 1;
-        if (!o.w) {
-          const n = p.length, A = [3, 4, 2].map(i => p[2][i] - p[0][i]), B = [3, 4, 2].map(i => p[n - 1][i] - p[1][i]);
-          const N = [A[1] * B[2] - A[2] * B[1], A[2] * B[0] - A[0] * B[2], A[0] * B[1] - A[1] * B[0]];
-          claro = .56 + .44 * Math.abs(-.3 * N[0] + .75 * N[1] - .59 * N[2]) / (Math.hypot(...N) || 1);
-        }
-        const cor = `rgb(${o.cor.map(n => Math.min(255, n * claro) | 0)})`;
-        g.globalAlpha = (o.a ?? 1) * (tem ? 1 : .55); caminho(p); g.strokeStyle = cor;
-        if (o.w) { g.lineWidth = o.w * s / 60; g.stroke(); } else { g.closePath(); g.fillStyle = g.strokeStyle = cor; g.fill(); g.lineWidth = .7; g.stroke(); }
+        caminho(p); g.strokeStyle = '#fff';
+        if (o.w) { g.lineWidth = o.w; g.stroke(); return; }
+        g.closePath();
+        g.globalCompositeOperation = 'destination-out'; g.fillStyle = '#000'; g.fill();
+        g.globalCompositeOperation = 'source-over'; g.fillStyle = o.tinta ? 'rgba(75,25,0,.6)' : 'rgba(255,255,255,.08)'; g.fill();
+        g.lineWidth = 1.2; g.beginPath();
+        for (const i of o.bordas || p.map((_, i) => i)) { const a = p[i], b = p[(i + 1) % p.length]; g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); }
+        g.stroke();
+        if (o.extra) { caminho(o.extra.map(P)); g.lineWidth = .8; g.stroke(); }
+        if (o.texto) { const m = P([2.08, .38, o.p[0][2]]); g.fillStyle = '#fff'; g.font = `700 ${Math.round(s * .24)}px Saira,sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(o.texto, m[0], m[1]); }
       });
+    if (tem) {
+      const ox = v.left - r.left + 22, oy = r.height - 22; g.font = '600 10px Inter,sans-serif'; g.fillStyle = '#fff'; g.lineWidth = 1.2;
+      for (const [nome, eixo] of [['x', [1, 0, 0]], ['y', [0, 1, 0]], ['z', [0, 0, 1]]]) { const [a, u] = gira(...eixo); caminho([[ox, oy], [ox + a * 16, oy - u * 16]]); g.stroke(); g.fillText(nome, ox + a * 23, oy - u * 23); }
+    }
     g.globalAlpha = 1;
     if (!calmo) requestAnimationFrame(quadro);
   };
@@ -2107,13 +2109,13 @@ async function telaIni() {
       <div class="ix-eu"><div class="ix-ola">${avatar(EU.nome, 60, FOTOS[EU.id])}<div><h2 class="ix-hi">Olá, ${esc(EU.nome.split(' ')[0])}. Vamos trabalhar?</h2>
         <p class="ix-data">${esc(dt.charAt(0).toUpperCase() + dt.slice(1))}<span>${esc(nomeCargo(EU))}</span>${onde ? `<span>${esc(onde)}</span>` : ''}</p></div></div><div id="h_foco">${mem.foco || ''}</div></div>
       <div class="ix-vao" aria-hidden="true"></div>
-      <div class="ix-lado"><div class="ix-acoes">${EH_DEV ? '<button class="sino perfil-dev" onclick="devPerfil()">⇄<span>Alternar perfil</span></button>' : ''}<button class="sino aviso" title="Notificações" aria-label="Notificações" onclick="verAvisos()">${ic('sino')}</button></div>
+      <div class="ix-lado"><div class="ix-acoes">${botoesPainel()}${EH_DEV ? '<button class="sino perfil-dev" onclick="devPerfil()">⇄<span>Alternar perfil</span></button>' : ''}<button class="sino aviso" title="Notificações" aria-label="Notificações" onclick="verAvisos()">${ic('sino')}</button></div>
         <div class="ix-inst"><span id="h_freq">${antes.h_freq ?? '<span class="ix-i ix-vz"></span>'.repeat(4)}</span></div></div>
       <p class="ix-leitura" title="Simulação ilustrativa de escoamento ideal"></p>
     </div>
     ${qr}<div class="bloco" id="b_reun">${antes.b_reun || ''}</div><section class="ix-rota" id="ix_rota" aria-label="Próximos 14 dias"></section><div class="bloco" id="b_pend"></div>${htmlFixo()}</div><div id="kextra" class="jan"></div><div id="kform" class="jan"></div>`;
   $('b_pend').innerHTML = antes.b_pend || ''; $('b_pulso').innerHTML = antes.b_pulso || ''; let ver = 'lista'; try { ver = localStorage.getItem('ini_ver') || ver; } catch (e) {} verIni(ver); if (antes.h_tar) $('h_tar').innerHTML = antes.h_tar;
-  desenharRota(); pintarContagem(); ligarHangar(alvo.querySelector('.ix-voo'));
+  desenharRota(); pintarContagem(); ligarPainel(alvo.querySelector('.ix-voo'));
 
   ALVO = '';
   const chave = 'agenda:' + EU.id;
@@ -11414,7 +11416,7 @@ html body .side .nv.on svg{background:#e8710a;color:#fff}
 .ira div button:first-child,.ira div button:hover{background:#fff1e0;color:#8a3803}
 .main:has(.ix){background:linear-gradient(rgba(184,84,8,.055) 1px,transparent 1px) 0 0/28px 28px,linear-gradient(90deg,rgba(184,84,8,.055) 1px,transparent 1px) 0 0/28px 28px}
 html body .ix .ix-voo{min-height:clamp(270px,36vh,390px)}
-.ix .ix-leitura{display:none}
+.ix .ix-voo:not(.perfil) .ix-leitura{display:none}
 html body .ix .ix-hi{font-size:clamp(1.8rem,2.7vw,3.1rem);letter-spacing:-.015em}
 html body .ix button.ix-i{background:rgba(255,255,255,.13);border:1px solid rgba(255,255,255,.35);color:#fff;backdrop-filter:blur(9px)}
 html body .ix .ix-i small{color:#ffecd8}
@@ -11483,7 +11485,13 @@ html body .ix button.ix-i,html body .ix .ix-i.ix-vz{height:58px}
 html body .ix .ix-inst .ix-anel,html body .ix .ix-inst .ix-anel svg{width:50px;height:50px}
 html body .ix .ix-inst .ix-anel svg{stroke-width:4.5}
 html body .ix .ix-inst .ix-anel b{font-size:11px!important;letter-spacing:-.02em;line-height:1}
-html body .ix .ix-vao{cursor:pointer;align-self:stretch}
+html body .ix .ix-vao{align-self:stretch}
+html body .ix .ix-voo.perfil{min-height:clamp(200px,24vh,236px)}
+html body .ix .ix-acoes{display:flex;justify-content:flex-end;align-items:center;gap:8px}
+.ix-vista{display:flex;padding:2px;border:1px solid rgba(255,255,255,.4);border-radius:99px}
+html body .ix .ix-vista button{margin:0;min-height:0;padding:4px 11px;border:0;border-radius:99px;background:transparent;color:#fff;font-size:.74rem;font-weight:600}
+html body .ix .ix-vista button[aria-pressed=true]{background:#fff;color:#8a3803}
+@media(min-width:861px) and (orientation:portrait){html body .ix .ix-ola{padding-right:190px}}
 </style>
 </body>
 </html>
