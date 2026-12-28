@@ -1214,7 +1214,8 @@ const ICO = {
   just: '<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/>',
   tick: '<path d="M3 9a2 2 0 0 0 0 6v3a1 1 0 0 0 1 1h16a1 1 0 0 0 1-1v-3a2 2 0 0 0 0-6V6a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1z"/><path d="M13 6v2M13 11v2M13 16v2"/>',
   pass: '<path d="M7 8h12l-3-3M17 16H5l3 3"/>',
-  menu: '<path d="M4 7h16M4 12h16M4 17h16"/>'
+  menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
+  sair: '<path d="M11 4H5v16h6M15 8l4 4-4 4M19 12H9"/>'
 };
 const ICONE_AREA = [[/aero/, 'asa'], [/el[eé]tr|eletr/, 'raio'], [/estrut/, 'estrutura'], [/market|comunica|m[ií]dia/, 'megafone'], [/financ|patroc|capta/, 'moeda'], [/desempenho|est[aá]bil|controle/, 'medidor'], [/carga|mec[aâ]n|manufat|constru/, 'engrenagem']];
 function iconeDe(a) {
@@ -1651,7 +1652,7 @@ function htmlMenu() {
     + (aberto(a[3]) ? `<button class="nv ${a[0] === ABA ? 'on' : ''}" ${a[0] === ABA ? 'aria-current="page"' : ''} onclick="irPara('${a[0]}');gaveta(false)">${ic(iconeDe(a))}<span>${esc(a[1])}</span></button>` : '')).join('');
 }
 function alternarGrupo(b) { GRUPOS[b.dataset.g] = b.getAttribute('aria-expanded') !== 'true'; gravarLocal('grupos', GRUPOS); desenharMenu(); }
-function desenharMenu() { const n = document.querySelector('#sd nav'); if (n) { const t = n.scrollTop; n.innerHTML = htmlMenu(); n.scrollTop = t; } }
+function desenharMenu() { const n = document.querySelector('#sd nav'); if (!n) return; const h = htmlMenu(); if (h === n._html) return; const t = n.scrollTop; n.innerHTML = n._html = h; n.scrollTop = t; }
 
 const SUB = { tar: 'Tudo o que está com você, de todas as áreas.', reun: 'Reuniões, eventos e marcos da equipe.', mem: 'Quem faz parte da equipe.',
   quad: 'Andamento das tarefas por quadro.', falt: 'Sua presença nas reuniões e as justificativas.', traj: 'Cargos que você exerceu e honrarias recebidas.', conta: 'Seus dados, foto e senha.',
@@ -1661,18 +1662,45 @@ const SUB = { tar: 'Tudo o que está com você, de todas as áreas.', reun: 'Reu
 let CONTA_VISTA = 'dados';
 function setContaVista(v) { CONTA_VISTA = v; casca(); }
 const abasConta = () => `<div class="cabas">${[['dados', 'Meus dados'], ['traj', 'Trajetória']].map(([v, n]) => `<button class="sm ${CONTA_VISTA === v ? '' : 'sec'}" aria-pressed="${CONTA_VISTA === v}" onclick="setContaVista('${v}')">${n}</button>`).join('')}</div>`;
+/* ---------- Menu: o mesmo vento do Início, desviando do passarinho ---------- */
+const VENTO_MENU = (() => {
+  const R = 27, cx = 38, cy = 44;
+  return [-44, -32, -22, -13, -5, 5, 13, 22, 32, 44].map(h => {
+    const pts = [], a = Math.abs(h);
+    for (let x = -5; x <= 230; x += 5) {
+      const dx = x - cx;
+      let lo = Math.sqrt(Math.max(0, R * R - dx * dx)), hi = a + R;
+      for (let n = 0; n < 20; n++) { const y = (lo + hi) / 2; if (y - R * R * y / (dx * dx + y * y) < a) lo = y; else hi = y; }
+      pts.push(x + ' ' + (cy + Math.sign(h) * lo).toFixed(1));
+    }
+    return { d: 'M' + pts.join('L'), perto: a < 20 };
+  });
+})();
+const marcaMenu = () => `<button class="mn-topo" aria-label="Ir para o Início" onclick="irPara('ini');gaveta(false)">
+  <svg class="mn-vento" viewBox="0 0 222 88" preserveAspectRatio="xMinYMid slice" aria-hidden="true" style="--t:-${(performance.now() / 1000 % 600).toFixed(2)}s">${VENTO_MENU.map((l, i) =>
+    `<path d="${l.d}"/><path class="r" d="${l.d}" style="--f:${(i * .618 % 1 * 3).toFixed(2)}s;--v:${l.perto ? 2.2 : 3.2}s"/>`).join('')}</svg>
+  ${passaro('mn-ave')}<span class="mn-nome"><b>UTFalcon</b><small>Aerodesign</small></span></button>`;
+// A marcação laranja sai do item anterior e voa até o novo.
+function voarMenu(de) {
+  const on = document.querySelector('#sd .nv.on');
+  if (!on || de == null) return;
+  const d = de - on.getBoundingClientRect().top;
+  if (d) { on.style.setProperty('--de', d + 'px'); on.classList.add('voa'); }
+}
 function casca() {
   if (ABA === 'traj') { ABA = 'conta'; CONTA_VISTA = 'traj'; history.replaceState(null, '', location.pathname + '#conta'); }
   else if (ABA !== 'conta') CONTA_VISTA = 'dados';
   const nav = htmlMenu(), rolagem = document.querySelector('#sd nav')?.scrollTop || 0;
-  app.innerHTML = `<div class="mbar"><button class="ham" aria-label="Abrir menu" onclick="gaveta(true)">${ic('menu')}</button><img class="logo" src="${LOGO}" alt="UTFalcon">${avatar(EU.nome, 34, FOTOS[EU.id])}</div>
+  const marcaAntes = document.querySelector('#sd .nv.on')?.getBoundingClientRect().top;
+  app.innerHTML = `<div class="mbar"><button class="ham" aria-label="Abrir menu" onclick="gaveta(true)">${ic('menu')}</button><span class="mb-marca">${passaro('mn-ave')}<b>UTFalcon</b></span>${avatar(EU.nome, 34, FOTOS[EU.id])}</div>
     <div class="scrim" id="sc" onclick="gaveta(false)"></div>
-    <div class="app"><button class="mbt" id="mbt" title="Menu" aria-label="Menu" onclick="alternarMenu()">${ic('menu')}</button><aside class="side" id="sd">${passaro('logo')}<nav>${nav}</nav>
-      <div class="usr"><button class="me ${ABA === 'conta' ? 'on' : ''}" onclick="irPara('conta')">${avatar(EU.nome, 38, FOTOS[EU.id])}<span><b>${esc(EU.nome)}</b><small>${esc(nomeCargo(EU))}</small></span></button>
-      <div class="usr-b"><button class="sec sm ${ABA === 'tick' ? 'on' : ''}" onclick="irPara('tick');gaveta(false)">Tickets</button><button class="sec sm" onclick="sair()">Sair</button></div></div></aside>
+    <div class="app"><button class="mbt" id="mbt" title="Menu" aria-label="Menu" onclick="alternarMenu()">${ic('menu')}</button><aside class="side" id="sd">${marcaMenu()}<nav>${nav}</nav>
+      <div class="usr"><button class="me ${ABA === 'conta' ? 'on' : ''}" onclick="irPara('conta')">${avatar(EU.nome, 38, FOTOS[EU.id])}<span><b>${esc(EU.nome)}</b><small>${esc(nomeCargo(EU))}</small></span><i class="me-seta" aria-hidden="true">›</i></button>
+      <div class="usr-b"><button class="sec sm ${ABA === 'tick' ? 'on' : ''}" onclick="irPara('tick');gaveta(false)">${ic('tick')}Tickets</button><button class="sec sm" onclick="sair()">${ic('sair')}Sair</button></div></div></aside>
     <main class="main" id="conteudo"><div class="phd" data-aba="${esc(ABA)}"><i class="phd-i">${ic(iconeDe([ABA]))}</i><div><h1>${tituloAba()}</h1>${SUB[ABA] ? `<p>${SUB[ABA]}</p>` : ''}</div>${ABA === 'conta' ? abasConta() : ''}</div><p class="err" id="gerr" role="alert"></p><div id="ct"><span class="sk"></span><span class="sk alto"></span></div></main></div>`;
-  document.querySelector('#sd nav').scrollTop = rolagem;
-  ajustarMenu();
+  const navEl = document.querySelector('#sd nav');
+  navEl._html = nav; navEl.scrollTop = rolagem;
+  ajustarMenu(); voarMenu(marcaAntes);
   vigiarAltura();
   document.title = (ESPACOS_GESTAO[ABA]?.nome || (ABA.startsWith('ar:') ? (AREAS[+ABA.slice(3)] || {}).area : TIT[ABA]) || 'Gestão') + ' · UTFalcon';
   if (ABA.startsWith('ar:') || ESPACOS_GESTAO[ABA]) return telaArea();
@@ -7431,26 +7459,6 @@ document.head.insertAdjacentHTML('beforeend', '<style>.kvis{display:flex;gap:6px
 .kprogq .meta{margin:0;padding-left:10px;border-left:1px solid var(--line);font-weight:400}
 /* blocos de Minhas tarefas alinhados: a classe "ok" das mensagens empurrava o de concluídas para baixo */
 .ht .st{margin:0}
-/* menu lateral grafite, a mesma cor da faixa do Início */
-.side{background:var(--graf);border-right-color:var(--graf);scrollbar-color:#4b4e55 transparent}
-.side nav{scrollbar-color:#4b4e55 transparent}
-.side>svg.logo{width:auto;height:72px}
-.side>svg.logo [fill="#939495"],.side>svg.logo [fill="#d35c2c"],.side>svg.logo [fill="#eebb38"],.side>svg.logo [fill="#cb2229"]{fill:#fff}
-.side>svg.logo [fill="#57585b"],.side>svg.logo [fill="#6d6e71"]{fill:#dfe1e5}
-.side>svg.logo [fill="#3c3d3f"]{fill:#c3c6cd}
-.side>svg.logo [fill="#000"]{fill:#a9adb5}
-.side .grp,.side button.grp:hover{color:#9ca3af;background:transparent}
-.side button.grp:hover{color:#fff}
-.side .nv{color:#d1d5db}
-.side .nv:hover{background:#26282d;color:#fff}
-.side .nv.on{background:#33261b;color:#ffb36b}
-.side .nv.on svg{color:var(--or)}
-.side .usr{border-top-color:#33353b}
-.side .me{color:#fff}.side .me small{color:#9ca3af}
-.side .me:hover{background:#26282d}
-.side .usr-b button.sec{background:transparent;color:#e5e7eb;border-color:#4b4e55}
-.side .usr-b button.sec:hover{background:#26282d}
-.side .usr .on{background:#33261b;color:#ffb36b;border-color:var(--or)}
 /* topo de Reuniões claro: a faixa escura é só do Início */
 .ev-topo{background:#fff;color:var(--ink);border:1px solid var(--line);box-shadow:var(--sh)}
 .ev-n b{color:var(--ord)}.ev-n span{color:var(--mut)}
@@ -11203,17 +11211,89 @@ telaQuadro = async function (chave, a) {
 .ix-ev.um{-webkit-line-clamp:3}
 .ix-lista,.ix #prox .plist{padding-bottom:26px;-webkit-mask-image:linear-gradient(#000 calc(100% - 26px),transparent);mask-image:linear-gradient(#000 calc(100% - 26px),transparent)}
 @supports selector(::-webkit-scrollbar){
-  .ix-lista,.ix #prox .plist,.side nav{scrollbar-width:auto;scrollbar-color:auto}
-  .ix-lista::-webkit-scrollbar,.ix #prox .plist::-webkit-scrollbar,.side nav::-webkit-scrollbar{width:6px}
-  .ix-lista::-webkit-scrollbar-button,.ix #prox .plist::-webkit-scrollbar-button,.side nav::-webkit-scrollbar-button{display:none}
+  .ix-lista,.ix #prox .plist{scrollbar-width:auto;scrollbar-color:auto}
+  .ix-lista::-webkit-scrollbar,.ix #prox .plist::-webkit-scrollbar{width:6px}
+  .ix-lista::-webkit-scrollbar-button,.ix #prox .plist::-webkit-scrollbar-button{display:none}
   .ix-lista::-webkit-scrollbar-thumb,.ix #prox .plist::-webkit-scrollbar-thumb{background:#cfd4dc;border-radius:9px}
-  .side nav::-webkit-scrollbar-thumb{background:rgba(255,255,255,.18);border-radius:9px}
 }
+</style>
+<style>/* Menu lateral (27/12/2026): cartão claro com o topo de túnel de vento, como o Início. */
+.side{background:#fff;border:1px solid #dde1e8;box-shadow:0 1px 2px rgba(23,32,51,.08);padding:8px;overflow:hidden}
+.side .mn-topo{position:relative;isolation:isolate;overflow:hidden;flex:none;display:flex;align-items:center;gap:9px;width:100%;height:88px;min-height:0;margin:0 0 6px;padding:0 10px;border:0;border-radius:16px;color:#fff;text-align:left;
+  background:radial-gradient(90% 130% at 70% 0%,rgba(255,176,74,.6),rgba(255,176,74,0) 62%),linear-gradient(102deg,#853503 0%,#ad4d06 34%,#d96a08 70%,#ee8a1a 100%);box-shadow:0 14px 24px -18px rgba(168,74,5,.9)}
+.mn-vento{position:absolute;inset:0;width:100%;height:100%;z-index:-1;fill:none;stroke-linecap:round}
+.mn-vento path{stroke:rgba(255,246,232,.16);stroke-width:1}
+.mn-vento path.r{stroke:rgba(255,246,232,.6);stroke-width:1.5;stroke-dasharray:20 52;animation:mnvento var(--v) linear infinite;animation-delay:calc(var(--t) - var(--f))}
+.side .mn-topo:hover .mn-vento path.r{stroke:#fff}
+@keyframes mnvento{from{stroke-dashoffset:72}to{stroke-dashoffset:0}}
+.mn-ave{width:56px;height:auto;flex:none;filter:drop-shadow(0 3px 6px rgba(70,25,0,.45))}
+.mn-ave [fill]{fill:#fff}
+.mn-ave [fill="#57585b"],.mn-ave [fill="#6d6e71"]{fill:#ffe9d2}
+.mn-ave [fill="#3c3d3f"]{fill:#ffd6ab}
+.mn-ave [fill="#000"]{fill:#f7bd85}
+.mn-nome{display:block;line-height:1.1;text-shadow:0 2px 10px rgba(80,30,0,.6)}
+.mn-nome b{display:block;font-family:Saira,Inter,sans-serif;font-size:1.22rem;font-weight:700;font-stretch:108%}
+.mn-nome small{display:block;font-size:.62rem;font-weight:600;letter-spacing:.2em;text-transform:uppercase;color:#ffe3c6}
+
+.side nav{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;isolation:isolate;padding:0 2px 24px;scrollbar-width:thin;scrollbar-color:#d5d9e1 transparent;-webkit-mask-image:linear-gradient(#000 calc(100% - 24px),transparent);mask-image:linear-gradient(#000 calc(100% - 24px),transparent)}
+.side button.grp{display:flex;align-items:center;justify-content:flex-start;gap:8px;width:100%;min-height:0;margin:10px 0 3px;padding:3px 8px;background:none;border:0;font-family:Saira,Inter,sans-serif;font-size:.69rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;text-align:left;color:#838c9d}
+.side nav .grp:first-child{margin-top:2px}
+.side button.grp:hover{color:#b85408;background:none}
+.side button.grp::before{content:"";order:1;flex:1;min-width:8px;height:1px;background:linear-gradient(90deg,#dfe3ea,rgba(223,227,234,.2))}
+.side button.grp::after,.side button.grp[aria-expanded="true"]::after{content:"";order:2;flex:none;width:5px;height:5px;margin-right:2px;border:solid currentColor;border-width:0 2px 2px 0;rotate:-45deg;transition:rotate .2s}
+.side button.grp[aria-expanded="true"]::after{rotate:45deg;translate:0 -2px}
+
+.side .nv{position:relative;display:flex;align-items:center;gap:10px;width:100%;min-height:0;margin:0 0 2px;padding:3px 8px 3px 4px;border:0;border-radius:12px;background:transparent;color:#3b4559;font-size:.89rem;font-weight:500;line-height:1.25;box-shadow:none;transition:background-color .15s,color .15s,translate .15s}
+.side .nv svg{width:29px;height:29px;flex:none;box-sizing:border-box;padding:6px;border-radius:9px;background:#f3f4f7;color:#677083;transition:background-color .15s,color .15s}
+.side .nv:hover{background:#fff4e8;color:#8a3803;translate:2px 0}
+.side .nv:hover svg{background:#ffe6cb;color:#b85408}
+.side .nv.on,.side .nv.on:hover{background:transparent;color:#fff;font-weight:700;box-shadow:none;translate:none}
+.side .nv.on::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:12px;background:linear-gradient(102deg,#a94a05,#d96a08 62%,#ee8a1a);box-shadow:0 8px 14px -8px rgba(168,74,5,.85)}
+.side .nv.on::after{content:"";position:absolute;z-index:-1;right:7px;top:11px;bottom:11px;width:34px;opacity:.4;background:linear-gradient(90deg,transparent,#fff) right top/24px 1.5px no-repeat,linear-gradient(90deg,transparent,#fff) left center/28px 1.5px no-repeat,linear-gradient(90deg,transparent,#fff) right 3px bottom/18px 1.5px no-repeat}
+.side .nv.on svg{background:#fff;color:#d96a08}
+.side .nv.on.voa{animation:mncor .42s ease}
+.side .nv.on.voa::before{animation:mnvoa .42s cubic-bezier(.22,.8,.24,1)}
+@keyframes mnvoa{from{translate:0 var(--de)}}
+@keyframes mncor{0%,35%{color:#3b4559}}
+
+.side .usr{flex:none;margin:4px 0 0;padding:8px;gap:7px;border:1px solid #f6d6b4;border-radius:16px;background:linear-gradient(160deg,#fff8f0,#ffefdd)}
+.side .me{display:flex;align-items:center;gap:10px;min-height:0;padding:3px 4px;border:0;border-radius:11px;background:transparent;color:#172033}
+.side .me>span:not(.bdg){min-width:0;flex:1}
+.side .me b{max-width:none}
+.side .me small{display:block;color:#a14a06;font-weight:600}
+.side .me-seta{flex:none;font-style:normal;font-size:1.25rem;line-height:1;color:#c98a54;transition:translate .15s}
+.side .me:hover{background:#fff}
+.side .me:hover .me-seta{translate:3px 0}
+.side .usr .on{background:#fff;box-shadow:0 0 0 2px var(--or)}
+.side .usr-b button{display:flex;align-items:center;justify-content:center;gap:6px}
+.side .usr-b button svg{width:15px;height:15px;flex:none}
+.side .usr-b button.sec{background:#fff;color:#3b4559;border:1px solid #efd9c2;border-radius:10px}
+.side .usr-b button.sec:hover{background:#fff;color:#b85408;border-color:var(--or)}
+.side .usr-b button.sec.on{background:var(--ord);color:#fff;border-color:var(--ord);box-shadow:none}
+
+.mb-marca{display:flex;align-items:center;gap:9px;margin-right:auto;font-family:Saira,Inter,sans-serif;font-size:1.1rem;font-weight:700}
+.mb-marca .mn-ave{width:40px}
+
 @media(min-width:861px){
-  .side>svg.logo{height:52px;margin-bottom:6px}
-  .side nav .nv{min-height:0;padding-top:7px;padding-bottom:7px;margin-top:1px;margin-bottom:1px}
-  .side nav .grp{margin-top:8px;padding-top:4px;padding-bottom:4px}
+  .app>.side{width:238px;margin:14px 0 14px 14px;top:14px;height:calc(100vh - 28px);height:calc(100dvh - 28px);border-radius:22px}
+  .app.sem-menu>.side{transform:translateX(calc(-100% - 14px))}
+  .app:not(.sem-menu)>.mbt{left:204px;top:32px;width:30px;height:30px;border-radius:9px;background:rgba(122,48,0,.55);color:#fff}
+  .app:not(.sem-menu)>.mbt:hover{background:rgba(122,48,0,.85);color:#fff}
+  .app:not(.sem-menu)>.mbt svg{width:17px;height:17px}
 }
+@media(min-width:861px) and (max-height:780px){
+  .side .mn-topo{height:66px;margin-bottom:2px}.side .mn-ave{width:46px}.app:not(.sem-menu)>.mbt{top:30px}
+  .side button.grp{margin-top:6px}
+  .side .nv{padding-top:1px;padding-bottom:1px;margin-bottom:1px}.side .nv svg{width:27px;height:27px;padding:5px}
+  .side .usr{padding:6px;gap:5px}
+}
+@media(max-width:860px){
+  .mbar{color:#fff;border-bottom:0;background:linear-gradient(102deg,#853503 0%,#c25c07 55%,#ee8a1a 100%)}
+  .mbar .ham{color:#fff}.mbar .ham:hover{background:rgba(255,255,255,.18)}
+  .side{width:min(84vw,300px);border:0;border-radius:0 22px 22px 0;padding:calc(8px + env(safe-area-inset-top)) 8px calc(8px + env(safe-area-inset-bottom))}
+  .side .nv{padding-top:7px;padding-bottom:7px}
+}
+@media(prefers-reduced-motion:reduce){.mn-vento path.r,.side .nv.on.voa,.side .nv.on.voa::before{animation:none}}
 </style>
 </body>
 </html>
