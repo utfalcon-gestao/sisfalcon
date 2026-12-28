@@ -1787,13 +1787,13 @@ function voarMenu(de) {
   const d = de - on.getBoundingClientRect().top;
   if (d) { on.style.setProperty('--de', d + 'px'); on.classList.add('voa'); }
 }
-const SECOES = { ini: '#ufp-main', reun: '.ix-ag', tar: '#ufp-task-paths', falt: '#ufp-presence-orbit', quad: '#ufp-quadros' };
+const SECOES = { ini: '.ix-voo', reun: '.ix-ag', tar: '#ufp-task-paths', falt: '#ufp-presence-orbit', quad: '#ufp-quadros' };
 function irSecao(id) {
   if (ABA !== 'ini') irPara('ini');
   const rolar = n => {
     const el = document.querySelector(SECOES[id]);
     if (!el) { if (n < 30) setTimeout(() => rolar(n + 1), 100); return; }
-    scrollTo({ top: id === 'ini' ? 0 : el.getBoundingClientRect().top + scrollY - 84, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    scrollTo({ top: el.getBoundingClientRect().top + scrollY - (id === 'ini' ? 74 : 84), behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   };
   rolar(0);
 }
@@ -2860,7 +2860,7 @@ async function iniTarefas() {
   }
   const px = t.filter(x => !['concluida', 'aguardando_aprovacao'].includes(x.status) && x.prazo_em).sort((a, b) => fim(a) - fim(b))[0];
   const foco = px ? `<button class="ix-prox" data-ate="${fim(px)}" onclick="abrirMinha('${px.id}','${recCod(px.area)}')"><span class="ix-prox-l">Sua próxima entrega vence em</span><span class="ix-prox-t">${esc(px.titulo)}</span>
-      <span class="ix-cron">${['dias', 'h', 'min', 's'].map(u => `<span><b>00</b><small>${u}</small></span>`).join('')}</span><span class="ix-trilha" aria-hidden="true"><svg viewBox="-12 -11 24 22"><path d="M11 0c0-1-1-1.6-2.5-1.6h-5.5l-5-8.4h-2.6l2.6 8.4h-5l-2.5-3.4h-1.5l1.3 5-1.3 5h1.5l2.5-3.4h5l-2.6 8.4h2.6l5-8.4h5.5c1.5 0 2.5-.6 2.5-1.6z"/></svg></span></button>`
+      <span class="ix-cron">${['dias', 'h', 'min', 's'].map(u => `<span><b>00</b><small>${u}</small></span>`).join('')}</span><span class="ix-trilha" aria-hidden="true"><svg viewBox="-12 -11 24 22"><circle r="7"/></svg></span></button>`
     : '<p class="ix-livre">Nenhuma entrega com prazo no seu nome agora.</p>';
   memoriaIni().foco = foco; if ($('h_foco')) { $('h_foco').innerHTML = foco; pintarContagem(); }
   return `<section class="ix-p"><div class="ix-cab"><h3>Minhas tarefas</h3><button class="sec sm" onclick="irPara('tar')">Ver todas</button></div>
@@ -12978,12 +12978,7 @@ setInterval(gota,500);
 <script>
 (()=>{
 addEventListener('scroll',()=>{const q=document.getElementById('ufp-quadros');if(innerWidth<1000||!q||!q.offsetParent)return;const max=q.getBoundingClientRect().top+scrollY-66;if(scrollY>max+1)scrollTo({top:max,behavior:'instant'})},{passive:true});
-const passo=()=>{const kb=document.getElementById('kb');if(!kb)return;const k='v8f:'+(typeof ARA!=='undefined'?ARA:'');let c='';try{c=localStorage.getItem(k)||''}catch(e){}
-c?kb.style.setProperty('--v8f',c):kb.style.removeProperty('--v8f');
-if(kb.previousElementSibling?.className==='v8-fundo')return;
-const d=document.createElement('div');d.className='v8-fundo';d.append('Cor do fundo');
-['','#4f9cf9','#ff8a3d','#34c38f','#9b7bff','#64748b'].forEach(v=>{const b=document.createElement('button');b.type='button';b.title=v?'Usar esta cor':'Sem cor';b.setAttribute('aria-label',b.title+' '+v);b.style.setProperty('background',v||'transparent','important');b.onclick=()=>{try{localStorage.setItem(k,v)}catch(e){}passo()};d.append(b)});kb.before(d)};
-setInterval(passo,600);
+
 })();
 </script>
 <script>
@@ -12993,10 +12988,68 @@ setInterval(()=>{const ct=document.getElementById('ct');if(!ct)return;
   t.classList.add('tabs9');t.dataset.nome=document.querySelector('.phd h1')?.textContent||'';
   for(let p=t.parentElement;p&&p!==ct;p=p.parentElement)p.classList.add('x9')});
  const kb=document.getElementById('kb');let c='';
- if(kb){try{c=localStorage.getItem('v8f:'+(typeof ARA!=='undefined'?ARA:''))||''}catch(e){}
+ if(kb){
   const m=kb.style.getPropertyValue('--mq-fundo').trim();if(!c&&m&&m!=='#f4f5f7')c=m}
  c?h.style.setProperty('--bg9',c):h.style.removeProperty('--bg9');h.toggleAttribute('data-bg9',!!c)},200);
 document.addEventListener('click',e=>{if(h.classList.contains('emb')&&e.target.closest('[onclick^="setVista"]'))scrollTo(0,0)},true)})();
+</script>
+<style id="utf-v10">
+html[data-tema=escuro]{--sf:#13151c;--bd:#ffffff14;--hv:#ffffff1f}
+html[data-tema=claro]{--sf:#fff;--bd:#0f172a1a;--hv:#0f172a12}
+html[data-tema] :is(#app,#a#b#c) :is(.ix-voo,.ix-rota,.ix-p,#kxh,.tabs9,.kbox,#kb>.kcol,.jan>*){background:var(--sf)!important;border:1px solid var(--bd)!important;border-radius:18px!important;box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+html[data-tema] :is(#app,#a#b#c) :is(.kprog,.kprogq,.kovprog,.ix-prog,.ix-tk-rota,.ufp-route-progress) i{min-width:0!important}
+html[data-tema] :is(#app,#a#b#c) :is(.kprog,.kprogq,.kovprog,.ix-prog,.ix-tk-rota,.ufp-route-progress) i::before,html[data-tema] :is(#app,#a#b#c) :is(.kprog,.kprogq,.kovprog,.ix-prog,.ix-tk-rota,.ufp-route-progress) i::after{display:none!important}
+html[data-tema] :is(#app,#a#b#c) .ufp-nav::before{background:var(--hv)!important;border:1px solid var(--bd);box-shadow:inset 0 1px 0 #ffffff30!important}
+html[data-tema] :is(#app,#a#b#c) .ufp-nav .ufp-navlink{background:transparent!important;box-shadow:none!important;text-shadow:none!important}
+html[data-tema=claro] :is(#app,#a#b#c) .ufp-nav .ufp-navlink{color:#14223f!important}
+html[data-tema] :is(#app,#a#b#c) .ufp-menu-trigger{background:transparent!important;border:1px solid var(--bd)!important;border-radius:10px!important;box-shadow:none!important;backdrop-filter:none!important}
+html[data-tema] :is(#app,#a#b#c) .ufp-menu-trigger:hover{background:var(--hv)!important}
+html[data-tema] :is(#app,#a#b#c) .ufp-side{background:var(--sf)!important;border:0!important;border-left:1px solid var(--bd)!important;border-radius:0!important;box-shadow:-12px 0 32px #0003!important;backdrop-filter:none!important}
+html[data-tema] :is(#app,#a#b#c) .ufp-side :is(svg,i,small){color:inherit!important;opacity:.55!important}
+html[data-tema] :is(#app,#a#b#c) .ufp-menu-heading small{display:none!important}
+html[data-tema] :is(#app,#a#b#c) .ufp-side :is(.nv,.ufp-menu-account,.ufp-menu-footer button,.ufp-menu-close){background:transparent!important;border:0!important;border-radius:8px!important;box-shadow:none!important;min-height:38px!important;font-weight:600}
+html[data-tema] :is(#app,#a#b#c) .ufp-side nav>*{transform:none!important}
+html[data-tema] :is(#app,#a#b#c) .ufp-side :is(.nv,.ufp-menu-account,.ufp-menu-footer button,.ufp-menu-close):hover,html[data-tema] :is(#app,#a#b#c) .ufp-side .nv.on{background:var(--hv)!important}
+html[data-tema] :is(#app,#a#b#c) .ufp-side :is(.ufp-menu-account,.ufp-menu-footer button){border:1px solid var(--bd)!important}
+@media(min-width:1100px){
+html[data-tema] :is(#app,#a#b#c) .ix .ix-voo{padding:14px 22px!important;min-height:0!important;margin:0!important;row-gap:6px!important}
+html[data-tema] :is(#app,#a#b#c) .ix-voo :is(.ix-leitura,.ix-vao){display:none!important}
+html[data-tema] :is(#app,#a#b#c) .ix-ola>:first-child{width:44px!important;height:44px!important}
+html[data-tema] :is(#app,#a#b#c) .ix-hi{font-size:1.4rem!important;margin:0!important}
+html[data-tema] :is(#app,#a#b#c) .ix-data,html[data-tema] :is(#app,#a#b#c) .ix-prox{margin:0!important}
+html[data-tema] :is(#app,#a#b#c) .ix .ix-rota{padding:8px 10px!important;margin:8px 0!important}
+html[data-tema] :is(#app,#a#b#c) .ix .ix-grade{height:clamp(400px,calc(100dvh - 420px),620px);grid-template-rows:minmax(0,1fr);margin-top:0!important}
+html[data-tema] :is(#app,#a#b#c) .ix .ix-grade>*{min-height:0!important;height:100%!important}
+html[data-tema] :is(#app,#a#b#c) .ix .ix-grade .ix-p{height:100%!important;overflow:auto!important}
+}
+html[data-tema] :is(#app,#a#b#c) .ix .ix-ag>.ver{position:static!important;align-self:stretch!important;margin:0 0 8px!important}
+html[data-tema] :is(#app,#a#b#c) .ix .ix-ag>.ver button{flex:1}
+html[data-tema] :is(#app,#a#b#c) .ix-ag :is([data-id],#cal,.calh){margin-top:0!important;padding-top:0!important}
+html[data-tema] :is(#app,#a#b#c) .ix-ag .cpe{margin:6px 0!important}
+html[data-tema] :is(#app,#a#b#c) .cg{gap:4px!important;text-align:center}
+html[data-tema] :is(#app,#a#b#c) .cg .cd.cd.cd{background:transparent!important;border:0!important;box-shadow:none!important;border-radius:12px!important;min-height:42px!important;padding:0!important;justify-content:center;align-items:center}
+html[data-tema] :is(#app,#a#b#c) .cg .cd b{font-size:15px;font-weight:500;text-align:center}
+html[data-tema] :is(#app,#a#b#c) .cg .cd em.cn,html[data-tema] :is(#app,#a#b#c) .cg .cd.cd::after{display:none!important}
+html[data-tema] :is(#app,#a#b#c) .cg .cd.cd.cd.fds{opacity:.55}
+html[data-tema] :is(#app,#a#b#c) .cg .cd.cd.cd.ev{background:color-mix(in srgb,var(--k) 34%,transparent)!important;opacity:1}
+html[data-tema] :is(#app,#a#b#c) .cg .cd.cd.cd.fer{background:#e8667d40!important;opacity:1}
+html[data-tema] :is(#app,#a#b#c) .cg .cd.cd.cd.hj{background:#f36b1c!important;color:#fff!important;opacity:1}
+html.emb:is(#a#b#c#d,[data-tema]),html.emb:is(#a#b#c#d,[data-tema]) body{background:transparent!important}
+html.emb:is(#a#b#c#d,[data-tema]) body::before,html.emb:is(#a#b#c#d,[data-tema]) body::after,html.emb:is(#a#b#c#d,[data-tema]) :is(.ufp-sky,.ufp-rays){display:none!important}
+html.emb[data-tema] :is(#app,#a#b#c) :is(.ufp-shell,.ufp-app-frame,#ufp-main,.ufp-persp,#ufp-workspace,#conteudo,#ct){background:transparent!important}
+html[data-tema] :is(#app,#a#b#c) :is(#kb,#a#b#c){background:transparent!important}
+html[data-tema] :is(#app,#a#b#c) #ufp-quadros{position:relative;isolation:isolate;overflow:visible!important}
+html[data-tema] :is(#app,#a#b#c) #ufp-quadros::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(transparent,color-mix(in srgb,var(--tint,transparent) 24%,transparent) 140px,color-mix(in srgb,var(--tint,transparent) 36%,transparent))}
+html[data-tema] :is(#app,#a#b#c) #ufp-quadros iframe{background:transparent!important}
+html[data-bg9][data-tema]:not(.emb) :is(#app,#a#b#c) #ct{background:linear-gradient(transparent,color-mix(in srgb,var(--bg9) 36%,transparent) 160px)!important}
+</style>
+<script id="utf-v10js">
+(()=>{
+const vivo={'#fde6d0':'#ff8a3d','#dbeafe':'#4f9cf9','#dcfce7':'#34c38f','#ede9fe':'#9b7bff','#4b5263':'#64748b'};
+const cal=()=>document.querySelectorAll('.cg .cd:not(.ev)').forEach(d=>{const e=[...d.querySelectorAll('em.cn')];if(!e.length)return;d.classList.add('ev');d.style.setProperty('--k',e[0].style.getPropertyValue('--k'));d.title=e.map(x=>x.textContent).join('\n')});
+new MutationObserver(cal).observe(document.documentElement,{childList:true,subtree:true});cal();
+setInterval(()=>{const s=document.getElementById('ufp-quadros');if(!s)return;let c='';try{c=s.querySelector('iframe').contentDocument.documentElement.style.getPropertyValue('--bg9').trim()}catch(e){}s.style.setProperty('--tint',vivo[c]||c||'transparent')},300);
+})();
 </script>
 </body>
 </html>
