@@ -11380,8 +11380,69 @@ html body .ix .ix-hi{font-size:clamp(1.8rem,2.7vw,3.1rem);letter-spacing:-.015em
 html body .ix button.ix-i{background:rgba(255,255,255,.13);border:1px solid rgba(255,255,255,.35);color:#fff;backdrop-filter:blur(9px)}
 html body .ix .ix-i small{color:#ffecd8}
 html body .ix .ix-anel .t{stroke:rgba(255,255,255,.22)}html body .ix .ix-i:not(.v) .ix-anel .f{stroke:#fff}
-html body .ix .ix-anel,html body .ix .ix-anel :not(circle){color:#fff;fill:#fff}
+html body .ix .ix-anel{color:#fff}
 html body .ix .ix-grade .ix-p,html body .ix .ix-rota{box-shadow:0 18px 34px -24px rgba(168,74,5,.6);border-color:#ecdfd3}
+/* Compacto: cabe na tela */
+html body .side .mn-topo{height:62px;justify-content:center;gap:10px;padding:0}
+html body .side .mn-ave{width:44px}
+html body .side .nv{padding-top:1px;padding-bottom:1px;margin-bottom:1px;font-size:.84rem}
+html body .side .nv svg{width:24px;height:24px;padding:4.5px}
+html body .side button.grp{margin:5px 0 1px}
+html body .side .usr{padding:5px;gap:4px}
+html body .side .usr-b button{min-height:0;padding-top:4px;padding-bottom:4px}
+html body .ix{gap:10px}
+html body .ix .ix-voo{min-height:0;padding:12px 14px 12px 18px;border-radius:18px}
+html body .ix .ix-eu{gap:8px}
+html body .ix .ix-ola{gap:10px}
+html body .ix .ix-ola .bdg{width:42px!important;height:42px!important}
+html body .ix .ix-hi{font-size:clamp(1.1rem,1.45vw,1.55rem)}
+html body .ix .ix-data{margin-top:3px;font-size:.76rem}
+html body .ix #h_foco{min-height:0}
+html body .ix button.ix-prox{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:10px;align-items:center;min-height:0;padding:6px 10px;border-radius:12px}
+html body .ix .ix-prox-l{grid-column:1;font-size:.7rem}
+html body .ix .ix-prox-t{grid-column:1;font-size:.9rem}
+html body .ix .ix-cron{grid-column:2;grid-row:1/3;margin:0;gap:4px}
+html body .ix .ix-cron span{padding:2px 5px;border-radius:7px}
+html body .ix .ix-cron b{font-size:.95rem}
+html body .ix .ix-lado{gap:6px}
+html body .ix .ix-inst{gap:6px}
+html body .ix button.ix-i,html body .ix .ix-i.ix-vz{height:46px;padding:3px 8px;gap:7px;border-radius:11px}
+html body .ix .ix-anel,html body .ix .ix-anel svg{width:36px;height:36px}
+html body .ix .ix-anel b{font-size:.62rem}
+html body .ix .ix-i>b{min-width:36px;font-size:1.3rem}
+html body .ix .ix-i.sit>b{font-size:.68rem;gap:3px}
+html body .ix .ix-i.sit>b::before{width:11px;height:11px;box-shadow:0 0 0 3px #d1fae5}
+html body .ix .ix-i small{font-size:.68rem}
+html body .ix .ix-dia{min-height:72px}
+html body .ix .ix-ev{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html body .ix .ix-ev.um{display:-webkit-box;white-space:normal;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+html body .ix .ix-st{gap:4px}
+html body .ix .ix-st>*{min-height:0;height:auto;padding:3px 2px;border-radius:8px}
+html body .ix .ix-st b{font-size:.95rem}
+html body .ix .ix-tk{min-height:0;padding:5px 8px}
+html body .ix .ix-stub{min-height:0;padding-top:3px;padding-bottom:3px}
+html body .ix .ix-stub b{font-size:1rem}
+@media(min-width:861px){
+html body .ix>.ix-grade{flex:1 1 0;min-height:220px}
+html body .ix{height:calc(100dvh - 28px)}
+}
+@media(min-width:861px) and (orientation:portrait){
+html body .app:not(.sem-menu){grid-template-columns:212px minmax(0,1fr)}
+html body .app>.side{width:212px}
+html body .main:has(.ix){padding-left:12px;padding-right:12px}
+html body .ix .ix-voo{grid-template-columns:minmax(0,1fr);row-gap:8px}
+html body .ix .ix-vao{display:none}
+html body .ix .ix-ola{padding-right:52px}
+html body .ix .ix-acoes{position:absolute;top:12px;right:12px}
+html body .ix .ix-inst{grid-template-columns:repeat(4,minmax(0,1fr))}
+html body .ix .ix-rota{overflow:visible}
+html body .ix .ix-dias{grid-template-columns:repeat(7,minmax(0,1fr));min-width:0;width:auto;overflow:visible;row-gap:6px}
+html body .ix>.ix-grade{grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);grid-template-rows:minmax(0,1fr) minmax(0,230px)}
+html body .ix .ix-grade>.c-tar{grid-column:1;grid-row:1}
+html body .ix .ix-grade>.ix-ag{grid-column:2;grid-row:1}
+html body .ix .ix-grade>#b_pulso{grid-column:1/-1;grid-row:2}
+html body .ix .ix-ag>.ver{position:static;align-self:flex-end}
+}
 </style>
 </body>
 </html>
