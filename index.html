@@ -12627,6 +12627,33 @@ html[data-tema][data-tema] #ct .twside-i .tw-h{flex-wrap:wrap;row-gap:0}
 html[data-tema="claro"][data-tema] .ix-hi{text-shadow:none!important}
 html[data-tema][data-tema] #ct button{transition:translate .15s,filter .15s}
 html[data-tema][data-tema] #ct button:active{translate:0 1px;filter:brightness(.94)}
+/* vidro líquido e ajustes das capturas */
+html[data-tema][data-tema] :is(#ct button.sm,#ct button.sec,.ufp-btn,.ufp-menu-trigger,.ufp-tema){border:0!important;border-radius:999px!important;background:linear-gradient(180deg,#ffffff1c,#ffffff05)!important;color:var(--ink)!important;backdrop-filter:blur(14px) saturate(180%);box-shadow:inset 0 1px 1px #ffffff8c,inset 0 -1px 1px #ffffff59,inset 0 0 12px #ffffff12,0 8px 22px -12px #000!important;transition:scale .4s cubic-bezier(.3,1.8,.5,1),filter .2s}
+html[data-tema="claro"][data-tema] :is(#ct button.sm,#ct button.sec,.ufp-btn,.ufp-menu-trigger,.ufp-tema){background:linear-gradient(180deg,#ffffffe6,#ffffff80)!important;box-shadow:inset 0 1px 1px #fff,0 0 0 1px #14223f14,0 8px 22px -12px #14223f66!important}
+html[data-tema][data-tema] :is(#ct button.sm:not(.sec),.ufp-btn.ufp-hot){background:linear-gradient(180deg,#ff8f45e6,#e8590ce6)!important;color:#fff!important}
+html[data-tema][data-tema] :is(#ct button.sm,#ct button.sec,.ufp-btn,.ufp-menu-trigger,.ufp-tema):hover{scale:1.03;filter:brightness(1.1)}
+html[data-tema][data-tema] :is(#ct button.sm,#ct button.sec,.ufp-btn,.ufp-menu-trigger,.ufp-tema):active{scale:.95}
+html[data-tema][data-tema] #ct :has(>button[onclick^="setVista"]){display:flex;gap:2px;align-items:center}
+html[data-tema][data-tema] #ct button.sm[onclick^="setVista"]{height:34px;min-height:0;padding:0 16px!important}
+html[data-tema][data-tema] #ct button.sm.sec[onclick^="setVista"]{background:none!important;box-shadow:none!important;color:var(--mut)!important}
+html[data-tema][data-tema] #ct button:is(.kadd,.knew){background:none!important;box-shadow:none!important;backdrop-filter:none;border:0!important;border-radius:10px!important;color:var(--mut)!important;text-align:left}
+html[data-tema][data-tema] #ct button:is(.kadd,.knew):hover{background:#ff6a1f1f!important;color:var(--ink)!important;scale:1}
+html[data-tema][data-tema] .ufp-shell .ufp-header,html[data-tema][data-tema] .ufp-shell .ufp-header :has(>.ufp-navlink){background:none!important;border:0!important;box-shadow:none!important;backdrop-filter:none!important}
+html[data-tema][data-tema] .ufp-shell .ufp-header.solid::before{content:"";position:absolute;inset:0 0 -20px;z-index:-1;pointer-events:none;background:linear-gradient(var(--ufp-bg) 60%,transparent)}
+.ufp-voo{display:none!important}
+html[data-tema][data-tema] .ufp-shell .ufp-planet::after{content:"";position:absolute;inset:-2px;border-radius:50%;padding:3px;pointer-events:none;background:conic-gradient(from var(--anel,-30deg),#0000,#ff6a1f 22deg,#fff2df 28deg,#0000 29deg);mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);filter:drop-shadow(0 0 8px #ff6a1f)}
+@media(min-width:861px){html[data-tema][data-tema] #ufp-main.ufp-home #ct .ix-grade{grid-template-rows:540px!important}html[data-tema][data-tema] #ufp-main.ufp-home #ct .ix-grade>*{height:540px!important;max-height:540px!important;min-height:0!important}html[data-tema][data-tema] #ufp-main.ufp-home #ct .ix-grade>* .ix-p:not(.ix-ag){height:100%!important}}
+html[data-tema][data-tema] #ufp-main #ct .ix-ag{display:flex;flex-direction:column;max-height:540px!important}
+html[data-tema][data-tema] #ct .ix .ix-ag>.ver{position:static;align-self:flex-end;margin-bottom:8px}
+html[data-tema][data-tema] #ct .ix-ag>[data-id]{overflow:auto!important;min-height:0}
+html[data-tema][data-tema] #ct .ix-ag>[data-id="prox"]{padding-bottom:52px}
+html[data-tema][data-tema] #ct button.utf-freq,html[data-tema][data-tema] #ct button.utf-freq:hover{background:none!important;box-shadow:none!important;filter:none}
+html[data-tema][data-tema] #ct button.utf-freq:hover i{text-decoration:underline}
+html[data-tema="escuro"][data-tema] #ct svg circle[fill^="#1"]{fill:#f1eeed}
+html[data-tema][data-tema] .ufp-stage-inner .ufp-persp.ufp-wrap:has(.kb){width:calc(100% - 32px)!important;max-width:none!important}
+#ct{animation:utf-in .35s ease}@keyframes utf-in{from{opacity:0}}
+#utf-rota{display:none!important}
+html[data-tema][data-tema] #ufp-main #ct button.sm[onclick^="setVista"]:not(.sec),html[data-tema][data-tema] #ufp-main #ct button.sm[onclick^="setVista"]:not(.sec) *{color:#fff!important;-webkit-text-fill-color:#fff}
 </style>
 <script id="utf-tema-js">
 (()=>{
@@ -12674,5 +12701,6 @@ pintar();
 new MutationObserver(l=>{if(!fila&&l.some(m=>[...m.addedNodes].some(n=>n!==alvo&&(n.nodeName==='STYLE'||n.querySelector?.('style')))))fila=setTimeout(pintar,50)}).observe(R,{childList:true,subtree:true});
 })();
 </script>
+<script>addEventListener('scroll',()=>document.querySelectorAll('.ufp-planet').forEach(p=>p.style.setProperty('--anel',(scrollY*.2-30)+'deg')),{passive:true})</script>
 </body>
 </html>
