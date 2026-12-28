@@ -12662,7 +12662,7 @@ const pref=sel=>sel.split(/,(?![^()]*\))/).map(x=>{x=x.trim();const t=`html[data
 const andar=regras=>{let o='';for(const r of regras){
   if(r.selectorText){const st=r.style,ac=forte(['background','background-color','background-image'].map(p=>st.getPropertyValue(p)).join(' '));let d='';
     for(const p of P){const v=st.getPropertyValue(p);if(v)d+=p+':'+troca(v,p,ac)+(st.getPropertyPriority(p)?'!important':'')+';'}
-    for(const p of st)if(p.startsWith('--')){const v=st.getPropertyValue(p).trim(),x=ler(v);if(x&&v.match(RX)?.[0]===v)d+=p+':'+troca(v,hsl(x)[2]<.5?'color':'background',false)+';'}
+    for(const p of st)if(p.startsWith('--')){const v=st.getPropertyValue(p).trim(),x=ler(v);if(x&&v.match(RX)?.[0]===v)d+=p+':'+troca(v,/bg|card|surf|paper/.test(p)?'background':/line|bord|-tl$/.test(p)?'border-color':/ink|mut|txt|text|^--t[kgp]$/.test(p)?'color':hsl(x)[2]<.5?'color':'background',false)+';'}
     if(d)o+=pref(r.selectorText)+'{'+d+'}'}
   else if(r.media){const i=andar(r.cssRules);if(i)o+='@media '+r.media.mediaText+'{'+i+'}'}
   else if(r.conditionText&&r.cssRules){const i=andar(r.cssRules);if(i)o+='@supports '+r.conditionText+'{'+i+'}'}
