@@ -1806,7 +1806,7 @@ addEventListener('scroll', () => {
 function secaoQuadros() {
   const q = abas().filter(a => a[0].startsWith('ar:') || ESPACOS_GESTAO[a[0]]);
   if (q.length === 1) return `<section class="ufp-block ufp-wrap ufp-quadros" id="ufp-quadros"><button class="utf-um" onclick="irPara('${q[0][0]}')">${ic(iconeDe(q[0]))}<span><small>Seu quadro</small><b>${esc(q[0][1])}</b></span><i>Abrir quadro →</i></button></section>`;
-  return q.length ? `<section class="ufp-block ufp-wrap ufp-quadros" id="ufp-quadros"><span class="ufp-kicker">ONDE O TRABALHO ACONTECE</span><h2>Quadros</h2><div class="utf-q">${q.map(a => `<button onclick="irPara('${a[0]}')">${ic(iconeDe(a))}<b>${esc(a[1])}</b><i aria-hidden="true">↗</i></button>`).join('')}</div></section>` : '';
+  return q.length ? `<section class="ufp-block ufp-wrap ufp-quadros" id="ufp-quadros"><span class="ufp-kicker">ONDE O TRABALHO ACONTECE</span><h2>Trello</h2><div class="utf-q">${q.map(a => `<button onclick="irPara('${a[0]}')">${ic(iconeDe(a))}<b>${esc(a[1])}</b><i aria-hidden="true">↗</i></button>`).join('')}</div></section>` : '';
 }
 function linksTopo() {
   const disponiveis = new Set(abas().map(a => a[0]));
@@ -1815,7 +1815,7 @@ function linksTopo() {
     ['reun', 'Reuniões'],
     ['tar', 'Tarefas'],
     ['falt', 'Presença'],
-    ['quad', 'Quadros']
+    ['quad', 'Trello']
   ].filter(([id]) => disponiveis.has(id) || (id === 'quad' && abas().some(a => a[0].startsWith('ar:') || ESPACOS_GESTAO[a[0]])));
   const meus = abas().filter(a => a[0].startsWith('ar:') || ESPACOS_GESTAO[a[0]]), um = meus.length === 1 ? meus[0][0] : '';
   return itens.map(([id, nome]) => {
@@ -1826,7 +1826,7 @@ function linksTopo() {
 }
 function linksPainel() {
   const disponiveis = new Set(abas().map(a => a[0]));
-  const itens = [['ini','Painel'],['tar','Tarefas'],['falt','Presença'],['reun','Reuniões'],['quad','Quadros']]
+  const itens = [['ini','Painel'],['tar','Tarefas'],['falt','Presença'],['reun','Reuniões'],['quad','Trello']]
     .filter(([id]) => disponiveis.has(id));
   return itens.map(([id,nome]) => `<button class="ufp-tab ${ABA === id || (id === 'quad' && (ABA.startsWith('ar:') || !!ESPACOS_GESTAO[ABA])) ? 'active' : ''}" ${ABA === id ? 'aria-current="page"' : ''} onclick="irPara('${id}')">${esc(nome)}</button>`).join('');
 }
@@ -12607,8 +12607,8 @@ html[data-tema][data-tema] .ufp-dash{will-change:auto!important;backface-visibil
 html[data-tema][data-tema] .ufp-persp:has(.jan:not(:empty)){perspective:none!important;animation:none!important}
 html[data-tema][data-tema] .ufp-dash:has(.jan:not(:empty)){transform:none!important}
 /* botões de vidro */
-html[data-tema][data-tema] :is(.ufp-btn,.ufp-menu-trigger,.ufp-tema,#ct button.sec,#ct button.sm){border-radius:999px!important;border:1px solid #ffffff1f!important;background:linear-gradient(180deg,#ffffff24,#ffffff0a)!important;box-shadow:inset 1px 1px 1px -.5px #ffffffb3,inset -1px -1px 1px -.5px #ffffff73,inset 0 0 14px #ffffff12,0 8px 22px -12px #000c!important;backdrop-filter:blur(14px) saturate(1.6);-webkit-backdrop-filter:blur(14px) saturate(1.6)}
-html[data-tema][data-tema] :is(.ufp-btn.ufp-hot,#ct button.sm:not(.sec)){border-color:#ffffff33!important;background:linear-gradient(180deg,#ff9650eb,#ec5810e0)!important;color:#fff!important;box-shadow:inset 1px 1px 1px -.5px #ffffffe6,inset -1px -1px 1px -.5px #ffffff99,0 10px 26px -12px #f2671fcc!important}
+html[data-tema][data-tema] :is(.ufp-btn,.ufp-menu-trigger,.ufp-tema){border-radius:999px!important;border:1px solid #ffffff1f!important;background:linear-gradient(180deg,#ffffff24,#ffffff0a)!important;box-shadow:inset 1px 1px 1px -.5px #ffffffb3,inset -1px -1px 1px -.5px #ffffff73,inset 0 0 14px #ffffff12,0 8px 22px -12px #000c!important;backdrop-filter:blur(14px) saturate(1.6);-webkit-backdrop-filter:blur(14px) saturate(1.6)}
+html[data-tema][data-tema] :is(.ufp-btn.ufp-hot){border-color:#ffffff33!important;background:linear-gradient(180deg,#ff9650eb,#ec5810e0)!important;color:#fff!important;box-shadow:inset 1px 1px 1px -.5px #ffffffe6,inset -1px -1px 1px -.5px #ffffff99,0 10px 26px -12px #f2671fcc!important}
 /* tema claro: céu de dia */
 html[data-tema="claro"][data-tema] .ufp-shell{--ufp-bg:#eef4fb;--ufp-card:#fff;--ufp-line:#14223f1a;--ufp-ink:#14223f;--ufp-muted:#5a6b86}
 html[data-tema="claro"][data-tema] body,html[data-tema="claro"][data-tema] .ufp-shell{background:#f5f8fc!important}
@@ -12617,8 +12617,8 @@ html[data-tema="claro"][data-tema] .ufp-rays{display:none}
 html[data-tema="claro"][data-tema] .ufp-shell .ufp-planet{background:#f5f8fc!important;box-shadow:0 -2px 0 #fff,0 -14px 44px #ff9a5577,0 -60px 140px #ffd7b5aa,inset 0 36px 70px #ffc79a80,inset 0 130px 180px #c3daf6aa!important}
 html[data-tema="claro"][data-tema] .ufp-stage-home .ufp-sky:before{background:radial-gradient(closest-side,#fff,#fff0) 6% 42%/280px 76px no-repeat,radial-gradient(closest-side,#fff,#fff0) 93% 26%/340px 86px no-repeat,radial-gradient(closest-side,#fff,#fff0) 76% 64%/220px 60px no-repeat!important;animation:utf-nuvem 14s ease-in-out infinite alternate!important}
 @keyframes utf-nuvem{to{translate:46px 0}}
-html[data-tema="claro"][data-tema] :is(.ufp-btn,.ufp-menu-trigger,.ufp-tema,#ct button.sec,#ct button.sm){border-color:#14223f14!important;background:linear-gradient(180deg,#ffffffcc,#ffffff73)!important;color:#14223f!important;box-shadow:inset 1px 1px 1px #fff,inset -1px -1px 1px #fff,inset 0 0 14px #ffffffb3,0 9px 22px -12px #2850968c!important}
-html[data-tema="claro"][data-tema] :is(.ufp-btn.ufp-hot,#ct button.sm:not(.sec)){background:linear-gradient(180deg,#ff8f45,#ee5d12)!important;color:#fff!important;box-shadow:inset 1px 1px 1px -.5px #fff,inset -1px -1px 1px -.5px #ffffffb3,0 10px 24px -10px #f2671faa!important}
+html[data-tema="claro"][data-tema] :is(.ufp-btn,.ufp-menu-trigger,.ufp-tema){border-color:#14223f14!important;background:linear-gradient(180deg,#ffffffcc,#ffffff73)!important;color:#14223f!important;box-shadow:inset 1px 1px 1px #fff,inset -1px -1px 1px #fff,inset 0 0 14px #ffffffb3,0 9px 22px -12px #2850968c!important}
+html[data-tema="claro"][data-tema] :is(.ufp-btn.ufp-hot){background:linear-gradient(180deg,#ff8f45,#ee5d12)!important;color:#fff!important;box-shadow:inset 1px 1px 1px -.5px #fff,inset -1px -1px 1px -.5px #ffffffb3,0 10px 24px -10px #f2671faa!important}
 /* revisão 28/12: leitura na Comunidade, lista de pessoas e saudação */
 html[data-tema="escuro"][data-tema] #ct :is(.tw-layout,.tw-layout *){--tk:#f1eeed;--tg:#a39da1;--tl:#ffffff1c}
 html[data-tema="escuro"][data-tema] #ct :is(.tw,.twt .twm,.twt .twm button){background:#12131a}
@@ -12628,11 +12628,11 @@ html[data-tema="claro"][data-tema] .ix-hi{text-shadow:none!important}
 html[data-tema][data-tema] #ct button{transition:translate .15s,filter .15s}
 html[data-tema][data-tema] #ct button:active{translate:0 1px;filter:brightness(.94)}
 /* vidro líquido e ajustes das capturas */
-html[data-tema][data-tema] :is(#ct button.sm,#ct button.sec,.ufp-btn,.ufp-menu-trigger,.ufp-tema){border:0!important;border-radius:999px!important;background:linear-gradient(180deg,#ffffff1c,#ffffff05)!important;color:var(--ink)!important;backdrop-filter:blur(14px) saturate(180%);box-shadow:inset 0 1px 1px #ffffff8c,inset 0 -1px 1px #ffffff59,inset 0 0 12px #ffffff12,0 8px 22px -12px #000!important;transition:scale .4s cubic-bezier(.3,1.8,.5,1),filter .2s}
-html[data-tema="claro"][data-tema] :is(#ct button.sm,#ct button.sec,.ufp-btn,.ufp-menu-trigger,.ufp-tema){background:linear-gradient(180deg,#ffffffe6,#ffffff80)!important;box-shadow:inset 0 1px 1px #fff,0 0 0 1px #14223f14,0 8px 22px -12px #14223f66!important}
-html[data-tema][data-tema] :is(#ct button.sm:not(.sec),.ufp-btn.ufp-hot){background:linear-gradient(180deg,#ff8f45e6,#e8590ce6)!important;color:#fff!important}
-html[data-tema][data-tema] :is(#ct button.sm,#ct button.sec,.ufp-btn,.ufp-menu-trigger,.ufp-tema):hover{scale:1.03;filter:brightness(1.1)}
-html[data-tema][data-tema] :is(#ct button.sm,#ct button.sec,.ufp-btn,.ufp-menu-trigger,.ufp-tema):active{scale:.95}
+html[data-tema][data-tema] :is(.ufp-btn,.ufp-menu-trigger,.ufp-tema){border:0!important;border-radius:999px!important;background:linear-gradient(180deg,#ffffff1c,#ffffff05)!important;color:var(--ink)!important;backdrop-filter:blur(14px) saturate(180%);box-shadow:inset 0 1px 1px #ffffff8c,inset 0 -1px 1px #ffffff59,inset 0 0 12px #ffffff12,0 8px 22px -12px #000!important;transition:scale .4s cubic-bezier(.3,1.8,.5,1),filter .2s}
+html[data-tema="claro"][data-tema] :is(.ufp-btn,.ufp-menu-trigger,.ufp-tema){background:linear-gradient(180deg,#ffffffe6,#ffffff80)!important;box-shadow:inset 0 1px 1px #fff,0 0 0 1px #14223f14,0 8px 22px -12px #14223f66!important}
+html[data-tema][data-tema] :is(.ufp-btn.ufp-hot){background:linear-gradient(180deg,#ff8f45e6,#e8590ce6)!important;color:#fff!important}
+html[data-tema][data-tema] :is(.ufp-btn,.ufp-menu-trigger,.ufp-tema):hover{scale:1.03;filter:brightness(1.1)}
+html[data-tema][data-tema] :is(.ufp-btn,.ufp-menu-trigger,.ufp-tema):active{scale:.95}
 html[data-tema][data-tema] #ct :has(>button[onclick^="setVista"]){display:flex;gap:2px;align-items:center}
 html[data-tema][data-tema] #ct button.sm[onclick^="setVista"]{height:34px;min-height:0;padding:0 16px!important}
 html[data-tema][data-tema] #ct button.sm.sec[onclick^="setVista"]{background:none!important;box-shadow:none!important;color:var(--mut)!important}
@@ -12654,6 +12654,34 @@ html[data-tema][data-tema] .ufp-stage-inner .ufp-persp.ufp-wrap:has(.kb){width:c
 #ct{animation:utf-in .35s ease}@keyframes utf-in{from{opacity:0}}
 #utf-rota{display:none!important}
 html[data-tema][data-tema] #ufp-main #ct button.sm[onclick^="setVista"]:not(.sec),html[data-tema][data-tema] #ufp-main #ct button.sm[onclick^="setVista"]:not(.sec) *{color:#fff!important;-webkit-text-fill-color:#fff}
+
+#ct button:is(.sm,.sec){border-radius:10px}
+html[data-tema][data-tema] #ct button[onclick^="excluir"]{background:none!important;border:1px solid #ef444480!important;color:#ef4444!important;box-shadow:none!important}
+html[data-tema][data-tema] .ufp-shell .ufp-header .ufp-header-inner :has(>.ufp-navlink){background:#ffffff0d!important;border-radius:999px!important;padding:4px!important;box-shadow:inset 0 1px 3px #0007,inset 0 -1px 0 #ffffff33!important}
+html[data-tema][data-tema] .ufp-shell .ufp-header .ufp-navlink{position:relative;z-index:1;border-radius:999px!important;background:none!important;box-shadow:none!important}
+html[data-tema][data-tema] .ufp-shell .ufp-header .ufp-navlink.ativo{color:var(--ufp-ink)!important}
+html[data-tema][data-tema] .ufp-shell .ufp-header .ufp-navlink.ativo::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:999px;background:linear-gradient(180deg,#ffffff30,#ffffff12);box-shadow:inset 0 1px 1px #ffffff8c,inset 0 -1px 1px #ffffff47,0 6px 16px -8px #000}
+html[data-tema="claro"][data-tema] .ufp-header .ufp-header-inner :has(>.ufp-navlink){background:#14223f0f!important;box-shadow:inset 0 1px 3px #14223f26,inset 0 -1px 0 #fff!important}
+html[data-tema="claro"][data-tema] .ufp-header .ufp-navlink.ativo::before{background:#fff;box-shadow:0 0 0 1px #14223f12,0 6px 14px -8px #14223f80}
+html[data-tema][data-tema] .ufp-header-inner>:first-child,html[data-tema][data-tema] .ufp-header-inner>:first-child:hover{background:none!important;box-shadow:none!important;border:0!important;filter:none!important;scale:1!important}
+.grp::after{content:"⌄"!important;border:0!important;background:none!important;width:auto!important;height:auto!important;transform:none!important}.grp[aria-expanded="false"]::after{content:"›"!important}
+html[data-tema][data-tema] .ix-voo canvas{visibility:hidden}.ix-voo{position:relative}
+html[data-tema][data-tema] .ix-voo::after{content:"";position:absolute;top:14px;right:24px;width:min(340px,40%);aspect-ratio:34/11;pointer-events:none;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 340 110' fill='none' stroke='%23ff8a3d' stroke-linecap='round'%3E%3Cstyle%3E.f%7Bstroke-dasharray:22 14;animation:f 1.6s linear infinite%7D@keyframes f%7Bto%7Bstroke-dashoffset:-36%7D%7D%3C/style%3E%3Cpath stroke-width='2' d='M60 62C72 36 160 34 292 62C200 66 90 80 60 62Z'/%3E%3Cpath class='f' opacity='.5' d='M0 44C60 44 90 18 165 20S270 46 340 46M0 24C80 24 110 4 180 6S290 26 340 26M0 80C60 80 90 88 170 84S280 72 340 72M0 100C90 100 130 104 200 100S300 90 340 90'/%3E%3C/svg%3E") center/contain no-repeat;opacity:.8}
+html[data-tema="claro"][data-tema] .ufp-kicker{color:#c2410c!important}html[data-tema="claro"][data-tema] .utf-aro{border-color:#ea580c8c!important}
+html[data-tema="claro"][data-tema] #ct .kb>*:not(.kadd-area){background:#ffffffc7!important;box-shadow:0 12px 30px -20px #14223f66}
+@media(min-width:861px){
+.nv:is([onclick*="'ini'"],[onclick*="'reun'"],[onclick*="'tar'"],[onclick*="'falt'"]){display:none!important}
+html[data-tema][data-tema] .ufp-shell section.ufp-stage.ufp-stage-inner[id]{padding-top:4px!important}
+html[data-tema][data-tema] #ufp-main:not(.ufp-home){padding-bottom:0!important;min-height:0!important}html[data-tema][data-tema] :is(#ufp-main:not(.ufp-home) .ufp-stage-inner,#ufp-main:not(.ufp-home) .ufp-dash){min-height:0!important;margin-bottom:0!important;padding-bottom:0!important}
+html[data-tema][data-tema] .ufp-stage-inner .ufp-sky{opacity:.3}
+html[data-tema][data-tema] .ufp-stage-inner #conteudo>.phd{margin:0 0 6px}
+html[data-tema][data-tema] .ufp-stage-inner #conteudo>.phd h1{font-size:21px!important}
+html[data-tema][data-tema] .ufp-stage-inner #ct .kb{overflow:auto hidden!important;align-items:flex-start}
+html[data-tema][data-tema] .ufp-stage-inner #ct .kb>*{max-height:100%;overflow-y:auto;scrollbar-width:thin}
+}
+html[data-tema][data-tema] #sc{position:fixed!important;inset:0!important}html[data-tema][data-tema] .ufp-shell #sd{position:fixed!important;top:0!important;bottom:0!important;height:auto!important}
+@media(min-width:861px){html:has(.ufp-stage-inner .kb){overflow:hidden!important}}
+html[data-tema][data-tema] #ufp-main #ct button.sm[onclick^="setVista"]:not(.sec){background:#d9530a!important;border-radius:999px!important}
 </style>
 <script id="utf-tema-js">
 (()=>{
@@ -12702,5 +12730,9 @@ new MutationObserver(l=>{if(!fila&&l.some(m=>[...m.addedNodes].some(n=>n!==alvo&
 })();
 </script>
 <script>addEventListener('scroll',()=>document.querySelectorAll('.ufp-planet').forEach(p=>p.style.setProperty('--anel',(scrollY*.2-30)+'deg')),{passive:true})</script>
+<script>(()=>{let X,p=0;const app=document.getElementById('app');
+const roda=()=>{p=0;const a=app.querySelector('.ufp-navlink.ativo');if(a&&!a.dataset.v){a.dataset.v=1;const x=a.offsetLeft;if(X!=null&&X!==x)a.animate([{translate:(X-x)+'px 0'},{translate:'0 0'}],{duration:420,easing:'cubic-bezier(.3,1.35,.5,1)',pseudoElement:'::before'});X=x}
+const k=app.querySelector('.ufp-stage-inner #ct .kb');if(k){const h=innerWidth>860?Math.max(260,innerHeight-k.getBoundingClientRect().top-scrollY-8)+'px':'';if(k.style.height!==h)k.style.height=h}};
+const pede=()=>{p=p||requestAnimationFrame(roda)};addEventListener('resize',pede);new MutationObserver(pede).observe(app,{childList:true,subtree:true});pede()})()</script>
 </body>
 </html>
