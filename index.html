@@ -1736,7 +1736,12 @@ function ligarHangar(voo) {
     }
   };
   caixa(-1.2, .35, -.2, .22, .2, -.08, .14, .11, true);
-  caixa(-1.42, -1.2, -.08, .12, .08, -.08, .12, .1);
+  const tubo = (x0, x1, r0, r1, cor) => {
+    const v = (x, r, j) => [x, .02 + r * Math.sin(j * .4488), r * Math.cos(j * .4488)];
+    for (let i = 0; i < 14; i++) face([v(x0, r0, i), v(x0, r0, i + 1), v(x1, r1, i + 1), v(x1, r1, i)], { cor, bordas: [0, 2] });
+    face(Array.from({ length: 14 }, (_, i) => v(x1, r1, i)), { cor, bordas: [] });
+  };
+  tubo(-1.38, -1.2, .12, .13, [92, 100, 120]); tubo(-1.49, -1.38, .03, .03, AL); tubo(-1.64, -1.49, .004, .08, [240, 112, 8]);
   for (const s of [-.17, .17]) {
     for (const x of [-.52, -.08]) linha([x, .2, s], [x, .85, s], 1.6);
     linha([-.52, .2, s], [-.08, .52, s], .8); linha([-.08, .52, s], [-.52, .85, s], .8);
@@ -1744,12 +1749,12 @@ function ligarHangar(voo) {
   for (const x of [-.52, -.08]) { linha([x, .2, -.17], [x, .52, .17], .8); linha([x, .52, .17], [x, .85, -.17], .8); }
   linha([.35, .09, 0], [1.9, .22, 0], 3); linha([.35, -.03, 0], [1.9, .17, 0], 3);
   face([[1.85, .2, -.85], [2.3, .2, -.85], [2.3, .2, .85], [1.85, .2, .85]]);
-  for (const z of [-.85, .85]) face([[1.86, .06, z], [1.93, .66, z], [2.02, .73, z], [2.3, .73, z], [2.39, .62, z], [2.36, .06, z]], { texto: '16', extra: [[2.25, .08, z], [2.25, .72, z]] });
+  for (const z of [-.85, .85]) face([[1.86, .06, z], [1.93, .66, z], [2.02, .73, z], [2.3, .73, z], [2.39, .62, z], [2.36, .06, z]], { texto: '16', extra: [[2.3, .08, z], [2.3, .72, z]] });
   for (const s of [-1, 1]) {
-    linha([-.55, -.25, .2 * s], [-.55, -.66, .45 * s], 2); linha([-.3, -.25, .2 * s], [-.55, -.66, .45 * s]);
-    face(roda(-.55, -.68, .48 * s, .14)); face(roda(-.55, -.68, .49 * s, .05), { cor: AL });
+    linha([-.2, -.25, .2 * s], [0, -.66, .45 * s], 2); linha([.1, -.25, .2 * s], [0, -.66, .45 * s]);
+    face(roda(0, -.68, .48 * s, .14)); face(roda(0, -.68, .49 * s, .05), { cor: AL });
   }
-  linha([-.55, -.66, -.45], [-.55, -.66, .45]);
+  linha([0, -.66, -.45], [0, -.66, .45]);
   linha([-1.05, -.18, 0], [-1.08, -.66, 0], 2); face(roda(-1.08, -.69, 0, .12));
   const quadro = ms => {
     if (!c.isConnected) return;
@@ -1768,7 +1773,7 @@ function ligarHangar(voo) {
     g.filter = 'blur(7px)'; g.fillStyle = 'rgba(30,42,80,.2)';
     for (const [x0, x1, z] of [[-.55, .1, 3], [-1.4, 2.3, .18], [1.85, 2.35, .85]]) { caminho([chao(x0, -z), chao(x1, -z), chao(x1, z), chao(x0, z)]); g.fill(); }
     g.filter = 'none';
-    const pa = t * 9, helice = [0, Math.PI].map(k => ({ cor: [150, 98, 52], p: [[.06, .03], [.3, .08], [.56, .04], [.56, -.02], [.3, -.04], [.06, -.03]].map(([l, q]) => [-1.5, .02 + l * Math.cos(pa + k) - q * Math.sin(pa + k), l * Math.sin(pa + k) + q * Math.cos(pa + k)]) }));
+    const pa = t * 9, helice = [0, Math.PI].map(k => ({ cor: [150, 98, 52], p: [[.03, .03], [.3, .08], [.56, .04], [.56, -.02], [.3, -.04], [.03, -.03]].map(([l, q]) => [-1.5, .02 + l * Math.cos(pa + k) - q * Math.sin(pa + k), l * Math.sin(pa + k) + q * Math.cos(pa + k)]) }));
     S.concat(helice).map(o => { const p = o.p.map(P); return { o, p, f: p.reduce((a, q) => a + q[2], 0) / p.length }; })
       .sort((a, b) => b.f - a.f).forEach(({ o, p }) => {
         caminho(p);
@@ -1783,12 +1788,25 @@ function ligarHangar(voo) {
         for (const i of o.bordas || p.map((_, i) => i)) { const a = p[i], b = p[(i + 1) % p.length]; g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); }
         g.stroke();
         if (o.extra) { caminho(o.extra.map(P)); g.strokeStyle = o.texto ? '#f07008' : 'rgba(30,40,66,.65)'; g.lineWidth = o.texto ? s * .07 : 1; g.stroke(); }
-        if (o.texto) { const m = P([2.06, .4, o.p[0][2]]); g.fillStyle = '#fff'; g.font = `700 ${Math.round(s * .24)}px Saira,sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(o.texto, m[0], m[1]); }
+        if (o.texto) {
+          const z = o.p[0][2], m = P([2.07, .4, z]), ex = P([1.07, .4, z]), ey = P([2.07, -.6, z]);
+          g.save(); g.transform((ex[0] - m[0]) / 100, (ex[1] - m[1]) / 100, (ey[0] - m[0]) / 100, (ey[1] - m[1]) / 100, m[0], m[1]);
+          g.fillStyle = '#fff'; g.font = '700 27px Saira,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(o.texto, 0, 0); g.restore();
+        }
       });
     if (!calmo) requestAnimationFrame(quadro);
   };
   requestAnimationFrame(quadro);
 }
+let NO_MENU = false;
+addEventListener('pointermove', e => {
+  const m = e.pointerType === 'mouse' && e.target.closest?.('.side');
+  if (!m && !NO_MENU) return;
+  NO_MENU = !!m;
+  const calmo = matchMedia('(prefers-reduced-motion:reduce)').matches;
+  document.querySelectorAll('#sd .nv svg').forEach(i => { const r = i.getBoundingClientRect(); i.style.scale = m && !calmo ? 1 + .25 * Math.max(0, 1 - Math.abs(e.clientY - r.top - r.height / 2) / 70) : ''; });
+  if (m) { const r = m.getBoundingClientRect(); m.style.setProperty('--mx', e.clientX - r.left + 'px'); m.style.setProperty('--my', e.clientY - r.top + 'px'); }
+}, { passive: true });
 function irA() {
   if (document.querySelector('.ira')) return;
   const d = document.createElement('dialog'); d.className = 'ira';
@@ -11429,19 +11447,6 @@ html body .ix .ix-ag>.ver{position:static;align-self:flex-end}
 
 /* Estúdio claro (28/12/2026) */
 body:has(.ix){background:radial-gradient(55% 45% at 100% 0,rgba(240,112,8,.13),transparent) fixed,radial-gradient(50% 55% at 10% 100%,rgba(70,100,190,.14),transparent) fixed,radial-gradient(#cbd3e3 1px,transparent 1.5px) 0 0/22px 22px,#f5f7fc}
-html body .app>.side{border:0;background:linear-gradient(180deg,#1b2845,#121b31);box-shadow:0 24px 40px -24px rgba(18,27,49,.8)}
-html body .side .mn-topo{height:88px;flex-direction:column;justify-content:center;align-items:center;gap:3px;padding:0;text-align:center;background:none}
-html body .side .mn-vento{display:none}html body .side .mn-ave{width:58px}html body .side .mn-nome small{padding-left:.2em;color:#ffab5e}
-html body .side button.grp{color:#8593b5}html body .side button.grp::before{background:rgba(255,255,255,.1)}
-html body .side .nv{color:#c6cee0}html body .side .nv svg{background:rgba(255,255,255,.06);color:#a3afca}
-html body .side .nv:hover{background:rgba(255,255,255,.07);color:#fff}
-html body .side .nv.on,html body .side .nv.on:hover{background:transparent;color:#fff}
-html body .side .nv.on::before{background:linear-gradient(90deg,rgba(240,112,8,.38),rgba(240,112,8,.08));box-shadow:inset 3px 0 0 #f07008}
-html body .side .nv.on::after{display:none}html body .side .nv.on svg{background:#f07008;color:#fff}
-@keyframes mncor{0%,35%{color:#c6cee0}}
-html body .side .usr{background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.1)}
-html body .side .me{color:#fff}html body .side .me small{color:#ffab5e}
-html body .side .usr-b button{background:rgba(255,255,255,.08);border-color:transparent;color:#e6eaf4}
 html body .ix .ix-voo{display:grid;grid-template-columns:minmax(330px,410px) minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;grid-template-areas:"ola vao" "foco lado";column-gap:0;row-gap:0;height:clamp(240px,29vh,300px);min-height:0;padding:16px 20px 10px;color:#172033;border:1px solid #e3e8f2;border-radius:22px;background:radial-gradient(60% 100% at 68% 30%,#fff 30%,transparent),linear-gradient(120deg,#fff,#eef2fb 65%,#fff1e3);box-shadow:0 24px 44px -32px rgba(27,40,69,.55)}
 html body .ix .ix-eu{display:contents}
 html body .ix .ix-ola{grid-area:ola;align-self:start;gap:12px}
@@ -11475,6 +11480,28 @@ html body .ix .ix-voo{grid-template-columns:minmax(0,1fr);grid-template-rows:aut
 html body .ix .ix-ola{padding-right:48px}
 }
 @media(min-width:861px) and (orientation:portrait){html body .app>.side{width:212px}}
+/* Menu: plano de voo */
+html body .app>.side{border:1px solid #e3e8f2;background:radial-gradient(200px circle at var(--mx,50%) var(--my,-300px),rgba(240,112,8,.17),transparent),rgba(255,255,255,.88);box-shadow:0 24px 44px -30px rgba(27,40,69,.5)}
+html body .side .mn-topo{height:88px;flex-direction:column;justify-content:center;align-items:center;gap:3px;padding:0;text-align:center;background:none;color:#172033}
+html body .side .mn-vento{display:none}
+html body .side .mn-ave{width:58px;filter:drop-shadow(0 6px 7px rgba(240,112,8,.35))}
+html body .side .mn-ave [fill]{fill:#f07008}
+html body .side .mn-ave [fill="#57585b"],html body .side .mn-ave [fill="#6d6e71"]{fill:#ff9a33}
+html body .side .mn-ave [fill="#3c3d3f"]{fill:#cf5f04}html body .side .mn-ave [fill="#000"]{fill:#a84b03}
+html body .side .mn-nome{text-shadow:none}html body .side .mn-nome small{padding-left:.2em;color:#d96206}
+html body .side button.grp{color:#8a93a8}html body .side button.grp::before{background:#e6eaf3}
+html body .side .nv{color:#343e55;border-radius:99px}
+html body .side .nv svg{border-radius:50%;background:#fff;border:1.5px solid #f4bd87;padding:5px;color:#c25a05;transition:scale .12s}
+html body .side .nv::after{content:"";position:absolute;z-index:-1;left:17.5px;top:-3px;bottom:-3px;width:0;right:auto;opacity:1;background:none;border-left:2px dashed #f4bd87}
+html body .side .nv:hover{background:rgba(240,112,8,.09);color:#8a3803}
+html body .side .nv.on,html body .side .nv.on:hover{background:transparent;color:#fff}
+html body .side .nv.on::before{border-radius:99px;background:linear-gradient(100deg,#e26604,#ff9522);box-shadow:0 10px 18px -8px rgba(240,112,8,.85)}
+html body .side .nv.on::after{display:none}
+html body .side .nv.on svg{background:#fff;border-color:#fff;color:#e8710a}
+@keyframes mncor{0%,35%{color:#343e55}}
+html body .side .usr{background:#f4f6fb;border-color:#e3e8f2}
+html body .side .me{color:#172033}html body .side .me small{color:#d96206}
+html body .side .usr-b button{background:#fff;border-color:#e3e8f2;color:#172033}
 </style>
 </body>
 </html>
