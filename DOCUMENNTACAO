@@ -16,6 +16,8 @@ Guarde junto do `index.html` e anexe os dois ao pedir ajuda.
 - Telas novas usam `podeVerArea`, `podeEditArea` ou `podeVerEspacoInterno`. A mesma regra precisa existir no Supabase.
 - Quadro, cartões, balões, menus e janelas são claros: nada de fundo preto (o menu lateral segue escuro). Cartão novo ou parecido reaproveita o estilo do cartão do quadro.
 - Nomes na tela: aba do quadro é "Trello" e a do mapa mental é "Miro" (no código segue `quadro` e `mapa`).
+- Exceção visual aprovada para a página inicial Brasa: os cartões-resumo de 'Suas tarefas em rota' são componentes da vitrine e seguem o fundo escuro da prévia; cartões do Trello/Miro, balões, menus e janelas continuam claros.
+
 - Economizar espaço no Supabase em toda mudança (plano gratuito): ver seção 8.
 - Não limitar a liberdade do Gerente de Projetos de personalizar a espiral.
 
@@ -108,6 +110,9 @@ Excluir grupo: só o grupo (colunas ficam) ou o grupo com colunas e cartões. Ex
 
 **Excluir cartão.** No menu ⋯ do cartão, para quem pode editar a área. Arquivar continua sendo a opção reversível. Excluir coluna só apaga cartões se a pessoa escolher isso.
 
+
+**Nova interface Brasa (28/12/2026).** A prévia `previa_utfalcon.html` passa a ser a referência estrutural do produto: cabeçalho horizontal, abertura escura, horizonte luminoso e painel central. O sistema real (autenticação, navegação, áreas, Trello/Miro, Espiral, reuniões, membros, documentos e demais telas) é renderizado dentro desse painel; não se usa dado fictício da prévia. O menu completo abre pelo cabeçalho e conserva a filtragem por `abas()`/permissões. Conteúdo operacional, quadros, cartões, balões, menus e janelas permanecem claros; o painel de navegação lateral permanece escuro. As regras de acesso, recursos desligados e consultas Supabase não mudam.
+
 ## 3. Desligado (não religar sem pedir)
 
 | Função | Motivo | Como religar |
@@ -167,3 +172,125 @@ Plano gratuito (conferido em dez/2026): 500 MB de banco, 1 GB de arquivos e 5 GB
 
 ## Como registrar
 Coisa pausada vai na seção 4; desligada, na 3; ideia, na 6; regra específica, na 2. Uma linha curta basta.
+
+## 9. Identidade visual (28/12/2026)
+- Aplicada uma camada visual inspirada na prévia Brasa e no vídeo de referência: moldura escura, iluminação âmbar/laranja, tipografia Mulish e painel inicial com horizonte luminoso.
+- Menu lateral escuro. Telas de trabalho continuam em superfícies claras; Trello, cartões de tarefa, Miro, menus e janelas não recebem fundo preto.
+- A alteração é visual. Não foram modificados autenticação, cargos, permissões, consultas, tabelas, RPCs, Edge Functions, e-mails ou dados do Supabase. Recursos desligados e itens em stand-by continuam no mesmo estado.
+- Ajustado o Trello para seguir a regra da seção 2: as colunas crescem com os cartões, a página faz a rolagem vertical e o quadro mantém a rolagem horizontal. O Miro continua ajustando sua área de trabalho à janela.
+- Nenhum SQL foi executado. As pendências de teste da seção 5 permanecem válidas.
+
+## 10. Revisão da interface Brasa (28/12/2026)
+- A estrutura visual foi refeita tomando `previa_utfalcon.html` como referência principal: cabeçalho horizontal, hero central, raios, horizonte com varredura luminosa, painel em perspectiva, faixa contínua e layout responsivo.
+- As animações de entrada, raios, horizonte, elevação do painel, faixa, voo orbital e efeitos de presença foram incorporadas com nomes próprios para não colidir com animações do sistema. O painel também reage à rolagem com perspectiva; o halo reage ao ponteiro.
+- Abaixo do painel foram reconstruídas as seções da prévia “Cada tarefa tem uma rota” e “Sua presença em órbita”. Elas usam os mesmos resultados de tarefas e frequência já carregados pelo Início (sem consultas extras e sem números fictícios). As ações abrem os cartões/telas reais do sistema.
+- Os atalhos do topo e do painel chamam as rotas reais do sistema e são filtrados por `abas()`. A navegação completa continua disponível em “Explorar”.
+- O conteúdo operacional é renderizado pelas funções existentes (`telaIni`, `telaMinhas`, `telaFalt`, `telaQuadros` etc.), usando os dados e permissões do sistema. Não foram copiados os dados fictícios nem o formulário de justificativa da prévia.
+- A preferência `prefers-reduced-motion` desativa as animações e o movimento 3D.
+- A validação realizada é estática (HTML/CSS/JavaScript). O teste de autenticação, navegação com perfis e operações Supabase exige `config.js` e ambiente conectado; não foi possível executá-lo nesta sessão.
+
+
+## 11. Ajustes após revisão visual das capturas (28/12/2026)
+- Removida a repetição de navegação no interior do painel: os atalhos ficam apenas no cabeçalho superior; o painel interno tem somente o título contextual “Seu painel”.
+- O retrato do membro fica somente no cartão de boas-vindas do Início. Cabeçalho e menu “Explorar” não repetem a foto; a gaveta lateral também não repete o banner de marca. O acesso a “Minha conta” permanece disponível dentro do menu.
+- Corrigido o contraste do Início: calendário e painéis de resumo usam superfícies escuras coerentes com a prévia; cartões de tarefas e itens que seguem o padrão claro do quadro permanecem claros.
+- Centralizado explicitamente o hero e garantida a largura total do novo invólucro para não herdar colunas do layout antigo.
+- A gaveta começa fechada, atualiza `aria-expanded`/`aria-hidden`, fecha com Escape ou clique no fundo e suspende a perspectiva 3D enquanto estiver aberta. A sobreposição foi suavizada.
+- O efeito de perspectiva por rolagem aplica-se somente ao Início. Nas telas internas, a moldura permanece estável. Animações de entrada dos painéis de resumo não dependem mais do progresso parcial da rolagem, evitando conteúdo temporariamente esmaecido.
+- Nenhuma regra de acesso, lógica de negócio, consulta, tabela, RPC, Edge Function, e-mail ou dado foi alterado.
+- Validação visual estática feita com Chromium headless em estrutura de demonstração local; autenticação e operações no Supabase continuam dependendo do `config.js` e do ambiente conectado.
+
+
+## 12. Correções posteriores às capturas (28/12/2026)
+- Corrigida a herança de cor dos cartões brancos de tarefas no Início: texto, prazo, origem e estados agora mantêm contraste escuro, preservando o padrão visual dos cartões do Trello.
+- Cartões de tarefas pendentes também recebem texto escuro explícito.
+- Controles Lista/Calendário harmonizados com o painel escuro e destaque laranja para a opção ativa.
+- Rótulo de leitura/escoamento reposicionado dentro dos limites do painel, sem corte na margem esquerda.
+- Em telas de até 860 px, a grade do Início não reserva mais 540 px fixos para a agenda; a altura passa a acompanhar o conteúdo, com rolagem interna apenas quando necessária.
+- Em celular estreito, cartões de tarefas ajustam colunas, espaçamentos e dimensões do marcador de prazo.
+- Na agenda móvel, removida a altura mínima artificial do contêiner interno; o painel acompanha a quantidade de atividades e limita a rolagem apenas quando há conteúdo excedente.
+
+
+## 13. Correção de alinhamento e altura do painel (28/12/2026)
+- Corrigida a especificidade do reset de `section`, que removia a margem automática do hero e o deixava desalinhado. O hero da prévia volta a ficar centralizado na janela.
+- No Início, removida a altura fixa de `100vh` do painel antigo e o crescimento forçado das colunas; os blocos passam a acompanhar o conteúdo, evitando grandes áreas vazias.
+- Cartões de tarefa/atividade e ranking mantêm superfície clara, agora em tom quente suave e com texto escuro legível, conforme a regra visual da seção 1.
+- Os números do cronômetro deixam de usar pequenos retângulos brancos isolados e passam a usar superfícies escuras coerentes com o painel Brasa.
+- A foto de perfil permanece apenas no cartão de boas-vindas do Início; não há avatar no cabeçalho externo nem no menu Explorar. A foto ainda aparece nas telas próprias de conta/comunidade quando necessário.
+- Verificação visual realizada em Chromium com uma página de teste isolada e conteúdo demonstrativo. Não equivale a teste autenticado no Supabase; login, permissões e dados conectados ainda precisam ser verificados no ambiente real.
+
+
+## 14. Ajuste final da cascata visual (28/12/2026)
+- As correções finais de alinhamento e componentes do Início foram colocadas depois dos estilos legados, pois os estilos antigos são injetados posteriormente no documento e venciam as primeiras tentativas de correção.
+- O hero fica centralizado em relação à janela, alinhado ao painel da prévia.
+- No desktop, as colunas do painel deixam de esticar até a altura do maior bloco; cada cartão acompanha seu conteúdo, reduzindo espaços vazios.
+- Os itens da agenda passam a usar fundo claro quente com texto escuro efetivo (antes havia uma regra posterior recolocando fundo escuro).
+
+
+## 15. Correção da agenda no desktop (28/12/2026)
+- Corrigido o contêiner interno de “Próximas atividades”: o `flex: 1` sem altura definida podia reduzir o conteúdo a zero no desktop. Agora a lista mede o próprio conteúdo e a alternância Lista/Calendário permanece respeitada.
+
+
+## 16. Correção do SVG orbital (28/12/2026)
+- Removido o preenchimento preto indevido do círculo interno de frequência; o elemento agora é somente uma órbita pontilhada animada.
+
+
+## 17. Lapidação da página inicial Brasa (28/12/2026)
+- Corrigida a centralização das seções abaixo do painel: o reset global de `section` removia a margem automática de `.ufp-wrap`, fazendo as áreas de tarefas e frequência encostarem à esquerda.
+- O título de “Cada tarefa tem uma rota” volta a ficar centralizado como na prévia, preservando o atalho para todas as tarefas.
+- Os cartões de rota passam a usar linhas escuras com trilha/etapas laranja, acompanhando a prévia; isso não altera o estilo dos cartões reais do Trello/Miro.
+- O quadro de avisos deixa de esticar quando está vazio e cresce somente quando há avisos reais.
+- O bloco orbital recebe o cartão e o gradiente da prévia.
+- Unificado o mapeamento de etapas da rota para reconhecer `em_andamento`, `Em andamento`, `em revisão` e `Em revisão`, além de `aguardando_aprovacao`; antes alguns estados podiam aparecer incorretamente como “A fazer”.
+- Validação estática concluída: HTML analisado, scripts JavaScript verificados por sintaxe e blocos CSS analisados sem erros de parsing. A tentativa de validação visual em Chromium foi bloqueada pelo ambiente ao abrir arquivos locais/localhost; portanto, a renderização final e os fluxos autenticados ainda precisam ser conferidos no navegador do projeto e no Supabase conectado.
+
+## 18. Aviãozinho e animações (28/12/2026)
+- A seta laranja do horizonte virou um avião com hélice e rastro; os pontos da órbita de presença também são aviões.
+- Novos: barra de rolagem com avião, avião de papel ao clicar nos botões e abas da interface Brasa, estrelas, brilho no botão principal, luz que segue o ponteiro nos blocos, entrada das seções e contagem dos números de presença.
+- Blocos `utfalcon-voo-v1` (estilo) e o script logo depois, no fim do `index.html`. `prefers-reduced-motion` desliga os movimentos.
+- Só visual: nada de acesso, consultas ou Supabase. Falta conferir no navegador e no celular.
+
+
+## 19. Ajustes da abertura, topo e menu (28/12/2026, pedido)
+- Avião sem hélice; entra e sai fora da tela, sem reinício visível.
+- Topo centralizado; Painel, Reuniões, Tarefas, Presença e Quadros rolam dentro do Início (`irSecao`). Nova seção Quadros, filtrada por `abas()`.
+- Menu Explorar corrigido (ícones, setas dos grupos, botão fechar, item ativo).
+- Boas-vindas redesenhada: saudação, próxima entrega com rota de 14 dias e presença em uma linha. Título "Seu painel" oculto.
+- Pendente: padronizar telas internas e criar versão clara/escura.
+
+
+## 20. Tema claro/escuro, órbita e quadros (28/12/2026, pedido)
+- Muda a regra da seção 1: no tema escuro (padrão), quadros, cartões, menus, janelas e documentos ficam escuros; no tema claro, o site inteiro fica claro. Botão no topo, escolha guardada no navegador.
+- O script `utf-tema-js` gera as cores do tema a partir do CSS existente; CSS novo entra sozinho.
+- Órbita: um ponto por reunião (`reunioes_lista` e `minhas_faltas`), com detalhes ao passar o mouse ou tocar.
+- Quem tem um só quadro vê "Meu quadro" e um único atalho.
+
+
+## 21. Céu de dia, vidro e páginas sem moldura (28/12/2026, pedido)
+- Tema claro próprio: céu azul, tinta azul-marinho, destaque laranja, nuvens.
+- Botões em estilo vidro. Telas internas sem a moldura, quase em tela cheia.
+- Corrigido: texto escuro na Comunidade no tema escuro; janelas presas à moldura.
+
+## Revisão (28/12/2026)
+- Comunidade: cores fixas de leitura no tema escuro; cargo quebra linha em "Quem está aqui".
+- Saudação: Bom dia a partir das 5h. Botões respondem ao clique. Sem mudança em acesso ou Supabase.
+- Falta testar logado, nos dois temas e no celular.
+- Corrigido tema escuro branco: `utf-tema-js` tratava variáveis de fundo escuras como cor de texto e as clareava. Conferido com dados fictícios (Início, Comunidade, Minhas tarefas).
+- Capturas das 05h29: botões de vidro, abas, menu sem faixa, sem aviões, anel que acompanha a rolagem, painéis do Início com 540px, quadros em largura total.
+- Pedido 05h40: no computador, telas internas sem rolagem da página (substitui a regra de 26/12: a coluna agora rola por dentro). 'Quadros' virou 'Trello'. Vidro só na navegação e nos botões principais.
+
+## 22. Correções (28/12/2026, pedido)
+- O Início fica como estava: "Engenharia em movimento", painel primeiro, tarefas em rota abaixo, animações de rolagem. Não mudar essa estrutura sem pedir.
+- Removido só o avião de papel no clique.
+- Muda a seção "Sem rolagem dentro do quadro": no computador, a coluna se ajusta à tela e rola por dentro; no celular, a página rola.
+- Explorar: seta no canto direito; aberto aponta para o lado, fechado para baixo. "Meu espaço" oculto no computador.
+- Corrigidos: barra dos cartões em "Minhas tarefas", textos da agenda e do calendário, lista junto do calendário.
+- Tema claro sem fundos alaranjados; órbita em azul.
+- Falta conferir no navegador.
+
+## 23. Rodada de 28/12/2026 (pedido)
+- Seção "Ferramentas" no Início (antes "Trello"): botões por área e o quadro aberto ali, num iframe do próprio site (`?emb=1#ar:N`). Projetos e Administrativo saíram do Explorar.
+- Trello (computador): ocupa a janela, sem rolar a página; cabeçalho de vidro com o nome da área; animação ao recolher colunas e mover cartões.
+- Calendário: só símbolos; o clique no dia abre a lista. 14 dias: bolinhas que se expandem.
+- Sem halo do mouse. Cabeçalho fumê. Tema claro sem os blocos azuis.
+- Só a sintaxe dos scripts foi verificada. Falta testar no navegador e no celular.
