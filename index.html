@@ -1694,7 +1694,7 @@ function casca() {
   const marcaAntes = document.querySelector('#sd .nv.on')?.getBoundingClientRect().top;
   app.innerHTML = `<div class="mbar"><button class="ham" aria-label="Abrir menu" onclick="gaveta(true)">${ic('menu')}</button><span class="mb-marca">${passaro('mn-ave')}<b>UTFalcon</b></span>${avatar(EU.nome, 34, FOTOS[EU.id])}</div>
     <div class="scrim" id="sc" onclick="gaveta(false)"></div>
-    <div class="app"><button class="mbt" id="mbt" title="Menu" aria-label="Menu" onclick="alternarMenu()">${ic('menu')}</button><aside class="side" id="sd">${marcaMenu()}<nav>${nav}</nav>
+    <div class="app"><button class="mbt" id="mbt" title="Menu" aria-label="Menu" onclick="alternarMenu()">${ic('menu')}</button><aside class="side" id="sd">${marcaMenu()}<button class="ir-a" onclick="irA()">Buscar tela<kbd>Ctrl K</kbd></button><nav>${nav}</nav>
       <div class="usr"><button class="me ${ABA === 'conta' ? 'on' : ''}" onclick="irPara('conta')">${avatar(EU.nome, 38, FOTOS[EU.id])}<span><b>${esc(EU.nome)}</b><small>${esc(nomeCargo(EU))}</small></span><i class="me-seta" aria-hidden="true">›</i></button>
       <div class="usr-b"><button class="sec sm ${ABA === 'tick' ? 'on' : ''}" onclick="irPara('tick');gaveta(false)">${ic('tick')}Tickets</button><button class="sec sm" onclick="sair()">${ic('sair')}Sair</button></div></div></aside>
     <main class="main" id="conteudo"><div class="phd" data-aba="${esc(ABA)}"><i class="phd-i">${ic(iconeDe([ABA]))}</i><div><h1>${tituloAba()}</h1>${SUB[ABA] ? `<p>${SUB[ABA]}</p>` : ''}</div>${ABA === 'conta' ? abasConta() : ''}</div><p class="err" id="gerr" role="alert"></p><div id="ct"><span class="sk"></span><span class="sk alto"></span></div></main></div>`;
@@ -1706,6 +1706,65 @@ function casca() {
   if (ABA.startsWith('ar:') || ESPACOS_GESTAO[ABA]) return telaArea();
   ({ tar: telaMinhas, ini: telaIni, quad: telaQuadros, com: telaCom, falt: telaFalt, mem: telaMem, conta: () => CONTA_VISTA === 'traj' ? telaTraj() : telaConta(), docs: telaDocs, cod: telaCod, aprov: telaAprov, reun: telaReun, nova: telaNova, freq: telaFreq, just: telaJust, tick: telaTick, pass: telaPass, check: telaCheck, inv: telaInv })[ABA]();
 }
+
+/* ---------- Hangar 3D e busca de telas ---------- */
+function ligarHangar(voo) {
+  const c = voo.querySelector('.ix-tunel'), g = c.getContext('2d'), vao = voo.querySelector('.ix-vao');
+  const calmo = matchMedia('(prefers-reduced-motion:reduce)').matches;
+  let mx = .5, my = .5, sx = .5, sy = .5;
+  voo.onpointermove = e => { const r = voo.getBoundingClientRect(); mx = (e.clientX - r.left) / r.width; my = (e.clientY - r.top) / r.height; };
+  voo.onpointerleave = () => { mx = my = .5; };
+  const L = [], add = (p, a = .8, w = 1) => L.push({ p, a, w });
+  const asa = (z, x0, corda, y) => { const cima = [], baixo = [];
+    for (let i = 0; i <= 12; i++) { const u = i / 12, e = .6 * (Math.sqrt(u) - u) * corda;
+      cima.push([x0 + u * corda, y + e * .9, z]); baixo.push([x0 + u * corda, y - e * .2, z]); }
+    return cima.concat(baixo.reverse()); };
+  const lead = [], trail = [];
+  for (let i = -10; i <= 10; i++) { const k = Math.abs(i) / 10, z = i * .32, corda = 1 - .4 * k * k, x = -.45 + (1 - corda) * .4, y = .35 + k * .22;
+    add(asa(z, x, corda, y), Math.abs(i) === 10 ? 1 : .42); lead.push([x, y, z]); trail.push([x + corda, y, z]); }
+  add(lead, 1, 2); add(trail, 1, 1.5);
+  for (const z of [-.18, .18]) { add([[-1.15, -.05, z * .5], [-.6, .25, z], [.6, .25, z], [.9, 0, z * .5], [.5, -.25, z], [-.7, -.25, z], [-1.15, -.05, z * .5]], .9, 1.5);
+    add([[.6, .25, z], [2.9, .12, 0], [.5, -.25, z]], .7); }
+  add([[2.45, .12, -1], [2.95, .12, -1], [2.95, .12, 1], [2.45, .12, 1], [2.45, .12, -1]], 1, 1.5);
+  add([[2.4, .12, 0], [2.85, .85, 0], [3.1, .85, 0], [2.95, .12, 0]], 1, 1.5);
+  for (const [x, z] of [[-.85, 0], [.25, -.55], [.25, .55]]) { add([[x, -.22, 0], [x, -.6, z]], .9, 1.5);
+    add(Array.from({ length: 13 }, (_, i) => [x + .13 * Math.cos(i * .524), -.68 + .13 * Math.sin(i * .524), z]), 1, 1.5); }
+  const ar = Array.from({ length: 90 }, (_, i) => ({ x: i * .618 % 1 * 10 - 4, y: i * .414 % 1 * 2.6 - 1.1, z: i * .732 % 1 * 7 - 3.5 }));
+  const quadro = ms => {
+    if (!c.isConnected) return;
+    const t = calmo ? 0 : ms / 1000, r = voo.getBoundingClientRect(), v = vao.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1);
+    if (c.width !== Math.round(r.width * d) || c.height !== Math.round(r.height * d)) { c.width = Math.round(r.width * d); c.height = Math.round(r.height * d); }
+    g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, r.width, r.height);
+    sx += (mx - sx) * .06; sy += (my - sy) * .06;
+    const yaw = .75 + Math.sin(t * .35) * .22 + (sx - .5) * 1.5, inc = .36 + (sy - .5) * .7;
+    const tem = v.width > 150, cx = tem ? v.left - r.left + v.width / 2 : r.width * .72, cy = r.height * .5;
+    const s = Math.min((tem ? v.width : r.width) / 5.6, r.height / 3.3);
+    const P = ([x, y, z]) => { x -= .7; const a = x * Math.cos(yaw) - z * Math.sin(yaw), b = x * Math.sin(yaw) + z * Math.cos(yaw);
+      const yy = y * Math.cos(inc) + b * Math.sin(inc), f = 9 / (9 + b * Math.cos(inc) - y * Math.sin(inc)); return [cx + a * s * f, cy - yy * s * f, f]; };
+    const risco = (p, a, w) => { g.beginPath(); p.forEach((q, i) => { const [x, y] = P(q); i ? g.lineTo(x, y) : g.moveTo(x, y); }); g.strokeStyle = `rgba(255,255,255,${a})`; g.lineWidth = w; g.stroke(); };
+    for (const q of ar) { const x = ((q.x + 4 + t * 2.2) % 10) - 4, y = q.y + .28 * Math.exp(-x * x) * Math.sign(q.y || 1); risco([[x - .45, y, q.z], [x, y, q.z]], .22, 1); }
+    g.globalAlpha = tem ? 1 : .25; g.shadowColor = 'rgba(255,225,180,.9)'; g.shadowBlur = 7;
+    for (const l of L) risco(l.p, l.a, l.w);
+    for (const k of [0, 3.1416]) { const a = t * 17 + k; risco([[-1.2, -.05, 0], [-1.2, -.05 + .55 * Math.sin(a), .55 * Math.cos(a)]], .9, 2.5); }
+    g.shadowBlur = 0; g.globalAlpha = 1;
+    if (!calmo) requestAnimationFrame(quadro);
+  };
+  requestAnimationFrame(quadro);
+}
+function irA() {
+  if (document.querySelector('.ira')) return;
+  const d = document.createElement('dialog'); d.className = 'ira';
+  d.innerHTML = '<input aria-label="Buscar tela" placeholder="Para onde você quer ir?"><div></div>';
+  document.body.append(d);
+  const inp = d.firstChild, lista = d.lastChild, limpa = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const telas = [...document.querySelectorAll('#sd nav .nv')];
+  const filtrar = () => lista.replaceChildren(...telas.filter(b => limpa(b.textContent).includes(limpa(inp.value))).map(b => {
+    const x = document.createElement('button'); x.textContent = b.textContent.trim(); x.onclick = () => { d.close(); b.click(); }; return x; }));
+  inp.oninput = filtrar; inp.onkeydown = e => { if (e.key === 'Enter') lista.firstChild?.click(); };
+  d.onclose = () => d.remove(); d.onclick = e => { if (e.target === d) d.close(); };
+  filtrar(); d.showModal(); inp.focus();
+}
+addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k' && document.querySelector('#sd')) { e.preventDefault(); irA(); } });
 
 /* ---------- Início: blocos em posições fixas ---------- */
 const htmlFixo = () => `<div class="ix-grade">
@@ -2015,7 +2074,7 @@ async function telaIni() {
     </div>
     ${qr}<div class="bloco" id="b_reun">${antes.b_reun || ''}</div><section class="ix-rota" id="ix_rota" aria-label="Próximos 14 dias"></section><div class="bloco" id="b_pend"></div>${htmlFixo()}</div><div id="kextra" class="jan"></div><div id="kform" class="jan"></div>`;
   $('b_pend').innerHTML = antes.b_pend || ''; $('b_pulso').innerHTML = antes.b_pulso || ''; let ver = 'lista'; try { ver = localStorage.getItem('ini_ver') || ver; } catch (e) {} verIni(ver); if (antes.h_tar) $('h_tar').innerHTML = antes.h_tar;
-  desenharRota(); pintarContagem(); ligarTunel(alvo.querySelector('.ix-voo'));
+  desenharRota(); pintarContagem(); ligarHangar(alvo.querySelector('.ix-voo'));
 
   ALVO = '';
   const chave = 'agenda:' + EU.id;
@@ -11294,6 +11353,35 @@ telaQuadro = async function (chave, a) {
   .side .nv{padding-top:7px;padding-bottom:7px}
 }
 @media(prefers-reduced-motion:reduce){.mn-vento path.r,.side .nv.on.voa,.side .nv.on.voa::before{animation:none}}
+</style>
+<style>/* Hangar (28/12/2026): menu laranja e início com avião 3D */
+html body .app>.side{border:0;background:linear-gradient(rgba(255,255,255,.06) 1px,transparent 1px) 0 0/22px 22px,linear-gradient(90deg,rgba(255,255,255,.06) 1px,transparent 1px) 0 0/22px 22px,linear-gradient(175deg,#7c2f03,#a94a05 52%,#d96a08);box-shadow:0 18px 36px -18px rgba(168,74,5,.8)}
+html body .side .mn-topo{background:rgba(255,255,255,.1)}
+html body .side button.grp{color:#ffd9b5}html body .side button.grp:hover{color:#fff}
+html body .side button.grp::before{background:rgba(255,255,255,.25)}
+html body .side .nv{color:#fff3e8}html body .side .nv svg{background:rgba(255,255,255,.14);color:#fff}
+html body .side .nv:hover{background:rgba(255,255,255,.15);color:#fff}
+html body .side .nv.on,html body .side .nv.on:hover{background:transparent;color:#8a3803}
+html body .side .nv.on::before{background:#fff;box-shadow:0 10px 18px -8px rgba(60,20,0,.7)}
+html body .side .nv.on::after{display:none}
+html body .side .nv.on svg{background:#e8710a;color:#fff}
+@keyframes mncor{0%,35%{color:#fff}}
+.side .ir-a{flex:none;display:flex;justify-content:space-between;align-items:center;width:100%;margin:0 0 4px;padding:7px 12px;border-radius:11px;border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.12);color:#fff;font-weight:500;font-size:.82rem}
+.ir-a kbd{font:600 .68rem Inter,sans-serif;background:rgba(255,255,255,.2);border-radius:5px;padding:1px 6px}
+.ira{width:min(520px,92vw);margin:12vh auto auto;padding:10px;border:1px solid #f6d6b4;border-radius:18px;background:#fff;box-shadow:0 30px 70px -20px rgba(124,47,3,.55)}
+.ira::backdrop{background:rgba(124,47,3,.35);backdrop-filter:blur(6px)}
+.ira input{width:100%;box-sizing:border-box}.ira div{display:grid;max-height:50vh;overflow:auto;margin-top:8px}
+.ira div button{background:none;border:0;color:#172033;text-align:left;padding:9px 12px;margin:0;border-radius:9px}
+.ira div button:first-child,.ira div button:hover{background:#fff1e0;color:#8a3803}
+.main:has(.ix){background:linear-gradient(rgba(184,84,8,.055) 1px,transparent 1px) 0 0/28px 28px,linear-gradient(90deg,rgba(184,84,8,.055) 1px,transparent 1px) 0 0/28px 28px}
+html body .ix .ix-voo{min-height:clamp(270px,36vh,390px)}
+.ix .ix-leitura{display:none}
+html body .ix .ix-hi{font-size:clamp(1.8rem,2.7vw,3.1rem);letter-spacing:-.015em}
+html body .ix button.ix-i{background:rgba(255,255,255,.13);border:1px solid rgba(255,255,255,.35);color:#fff;backdrop-filter:blur(9px)}
+html body .ix .ix-i small{color:#ffecd8}
+html body .ix .ix-anel .t{stroke:rgba(255,255,255,.22)}html body .ix .ix-i:not(.v) .ix-anel .f{stroke:#fff}
+html body .ix .ix-anel,html body .ix .ix-anel :not(circle){color:#fff;fill:#fff}
+html body .ix .ix-grade .ix-p,html body .ix .ix-rota{box-shadow:0 18px 34px -24px rgba(168,74,5,.6);border-color:#ecdfd3}
 </style>
 </body>
 </html>
