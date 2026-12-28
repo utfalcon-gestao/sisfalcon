@@ -1805,6 +1805,7 @@ addEventListener('scroll', () => {
 }, { passive: true });
 function secaoQuadros() {
   const q = abas().filter(a => a[0].startsWith('ar:') || ESPACOS_GESTAO[a[0]]);
+  if (q.length === 1) return `<section class="ufp-block ufp-wrap ufp-quadros" id="ufp-quadros"><button class="utf-um" onclick="irPara('${q[0][0]}')">${ic(iconeDe(q[0]))}<span><small>Seu quadro</small><b>${esc(q[0][1])}</b></span><i>Abrir quadro →</i></button></section>`;
   return q.length ? `<section class="ufp-block ufp-wrap ufp-quadros" id="ufp-quadros"><span class="ufp-kicker">ONDE O TRABALHO ACONTECE</span><h2>Quadros</h2><div class="utf-q">${q.map(a => `<button onclick="irPara('${a[0]}')">${ic(iconeDe(a))}<b>${esc(a[1])}</b><i aria-hidden="true">↗</i></button>`).join('')}</div></section>` : '';
 }
 function linksTopo() {
@@ -1816,7 +1817,9 @@ function linksTopo() {
     ['falt', 'Presença'],
     ['quad', 'Quadros']
   ].filter(([id]) => disponiveis.has(id) || (id === 'quad' && abas().some(a => a[0].startsWith('ar:') || ESPACOS_GESTAO[a[0]])));
+  const meus = abas().filter(a => a[0].startsWith('ar:') || ESPACOS_GESTAO[a[0]]), um = meus.length === 1 ? meus[0][0] : '';
   return itens.map(([id, nome]) => {
+    if (id === 'quad' && um) return `<button class="ufp-navlink" onclick="irPara('${um}')">Meu quadro</button>`;
     const ativo = ABA === id || (id === 'quad' && (ABA.startsWith('ar:') || !!ESPACOS_GESTAO[ABA]));
     return `<button class="ufp-navlink ${ativo ? 'ativo' : ''}" ${ativo ? 'aria-current="page"' : ''} data-sec="${id}" onclick="irSecao('${id}')">${esc(nome)}</button>`;
   }).join('');
@@ -1899,6 +1902,7 @@ function casca() {
           </button>
           <nav class="ufp-nav" aria-label="Navegação principal">${linksTopo()}</nav>
           <div class="ufp-header-actions">
+            <button class="ufp-tema" onclick="alternarTema()" aria-label="Alternar tema claro ou escuro" title="Tema claro ou escuro"><i></i></button>
             <button class="ufp-menu-trigger" aria-label="Abrir navegação completa" aria-haspopup="true" aria-expanded="false" aria-controls="sd" onclick="gaveta(!document.getElementById('sd').classList.contains('open'))">${ic('menu')}<span>Explorar</span></button>
           </div>
         </div>
@@ -1946,7 +1950,7 @@ function casca() {
             <div class="ufp-route-bento"><div class="ufp-tile ufp-route-list" id="ufp-task-route-view"><div class="ufp-empty">Carregando suas tarefas…</div></div><aside class="ufp-tile ufp-route-alerts" id="ufp-task-alerts"><h3>Avisos</h3><p>Os prazos e aprovações das suas tarefas aparecem aqui.</p></aside></div>
           </section>
           <section class="ufp-block ufp-wrap ufp-presence-block" id="ufp-presence-orbit" aria-labelledby="ufp-presence-title">
-            <div class="ufp-presence-grid"><div class="ufp-orbit-art"><svg class="ufp-orbit-svg" id="ufp-orbit-svg" viewBox="0 0 340 340" role="img" aria-label="Indicador orbital da sua frequência"><defs><radialGradient id="ufp-orbit-gradient" cx="35%" cy="30%"><stop offset="0" stop-color="#ffd2ad"/><stop offset=".45" stop-color="#ff6a1f"/><stop offset="1" stop-color="#5a1b00"/></radialGradient></defs><circle class="ufp-orbit-track" cx="170" cy="170" r="145"/><circle class="ufp-orbit-track ufp-orbit-track-inner" cx="170" cy="170" r="116"/><circle class="ufp-orbit-progress" id="ufp-orbit-12" cx="170" cy="170" r="145" pathLength="100"/><circle class="ufp-orbit-progress ufp-orbit-progress-inner" id="ufp-orbit-6" cx="170" cy="170" r="116" pathLength="100"/><circle class="ufp-orbit-glow" cx="170" cy="170" r="78"/><text class="ufp-orbit-value" id="ufp-orbit-value" x="170" y="169" text-anchor="middle">—</text><text class="ufp-orbit-label" x="170" y="194" text-anchor="middle">12 MESES</text><path class="ufp-orbit-satellite" d="M181 25c0-1-1-1.6-2.5-1.6h-5.5l-5-8.4h-2.6l2.6 8.4h-5l-2.5-3.4h-1.5l1.3 5-1.3 5h1.5l2.5-3.4h5l-2.6 8.4h2.6l5-8.4h5.5c1.5 0 2.5-.6 2.5-1.6z"/><path class="ufp-orbit-satellite ufp-satellite-2" d="M181 54c0-1-1-1.6-2.5-1.6h-5.5l-5-8.4h-2.6l2.6 8.4h-5l-2.5-3.4h-1.5l1.3 5-1.3 5h1.5l2.5-3.4h5l-2.6 8.4h2.6l5-8.4h5.5c1.5 0 2.5-.6 2.5-1.6z"/></svg></div>
+            <div class="ufp-presence-grid"><div class="ufp-orbit-art"><div id="utf-orbita"></div></div>
               <div class="ufp-presence-copy"><span class="ufp-kicker">RITMO E CONSTÂNCIA</span><h2 id="ufp-presence-title">Sua presença em órbita.</h2><p>Acompanhe sua frequência real nas reuniões e consulte sua situação.</p><div class="ufp-presence-stats" id="ufp-presence-summary"><div class="ufp-empty">Carregando seus dados de frequência…</div></div><button class="ufp-btn ufp-hot" onclick="irPara('falt')">Ver minha frequência <span aria-hidden="true">→</span></button></div>
             </div>
           </section>
@@ -2766,6 +2770,21 @@ function abrirListaPresenca(id) { LISTA_PENDENTE = id; REUN_G = ''; irPara('reun
 // Números da faixa do Início: cada bloquinho leva à tela com o detalhe.
 const anel = (pct, marca) => `<span class="ix-anel"><svg viewBox="0 0 56 56" aria-hidden="true"><circle class="t" cx="28" cy="28" r="23"/>${pct ? `<circle class="f" cx="28" cy="28" r="23" pathLength="100" stroke-dasharray="${pct} 100"/>` : ''}${marca ? '<path class="m" d="M28 48v6"/>' : ''}</svg><b>${pct == null ? '—' : pct + '%'}</b></span>`;
 const numero = (mostrador, rotulo, classe, aba, dica = '') => `<button class="ix-i ${classe}"${dica ? ` title="${esc(dica)}"` : ''} onclick="irPara('${aba}')">${mostrador}<small>${rotulo}</small></button>`;
+async function desenharOrbita(st, faltas) {
+  const el = $('utf-orbita'); if (!el) return;
+  const r = await lerReunioes(); if (!el.isConnected) return;
+  const fora = new Set(faltas.map(f => String(f.reuniao_id)));
+  const m = [...(r.data || []).filter(x => x.presente && temPresenca(x) && !fora.has(String(x.id))).map(x => ({ t: x.titulo, d: x.data, s: 'p' })),
+    ...faltas.map(f => ({ t: f.titulo, d: f.data, s: f.status === 'Aprovada' ? 'j' : f.status === 'Pendente' ? 'e' : 'f' }))]
+    .filter(x => x.d >= isoMenos(365) && x.d <= hojeIso()).sort((a, b) => a.d < b.d ? -1 : 1);
+  const NOME = { p: 'Presente', j: 'Falta justificada', e: 'Justificativa em análise', f: 'Falta' };
+  const pct = st.janelas[12].pct, base = `<b>${pct == null ? '—' : pct + '%'}</b><span>em 12 meses</span>`;
+  const anel = (l, raio) => l.map((x, i) => { const a = i / l.length * 2 * Math.PI - Math.PI / 2; return `<button class="utf-ponto ${x.s}" style="left:${50 + raio * Math.cos(a)}%;top:${50 + raio * Math.sin(a)}%" data-i="${m.indexOf(x)}" aria-label="${esc(x.t)}, ${dataBr(x.d)}, ${NOME[x.s]}"></button>`; }).join('');
+  el.innerHTML = `<div class="utf-orbita"><i class="utf-aro" style="inset:4%"></i><i class="utf-aro" style="inset:19%"></i><span class="utf-giro"><svg viewBox="-12 -11 24 22"><path d="M11 0M11 0c0-1-1-1.6-2.5-1.6h-5.5l-5-8.4h-2.6l2.6 8.4h-5l-2.5-3.4h-1.5l1.3 5-1.3 5h1.5l2.5-3.4h5l-2.6 8.4h2.6l5-8.4h5.5c1.5 0 2.5-.6 2.5-1.6z"/></svg></span><div class="utf-nucleo" aria-live="polite">${base}</div>${anel(m.filter(x => x.d >= isoMenos(182)), 31)}${anel(m.filter(x => x.d < isoMenos(182)), 46)}</div>
+    <p class="utf-leg">Cada ponto é uma reunião. Dentro: últimos 6 meses. Fora: de 6 a 12 meses.<br>Laranja: presente · amarelo: justificativa · vazado: falta</p>`;
+  const n = el.querySelector('.utf-nucleo');
+  el.querySelectorAll('.utf-ponto').forEach(p => { const x = m[+p.dataset.i]; p.onmouseenter = p.onfocus = p.onclick = () => { n.innerHTML = `<em>${NOME[x.s]}</em><strong>${esc(x.t)}</strong><span>${dataBr(x.d)}</span>`; }; p.onmouseleave = p.onblur = () => { n.innerHTML = base; }; });
+}
 function renderUfpPresence(st, faltas) {
   const summary = $('ufp-presence-summary'); if (!summary) return;
   const w12 = st.janelas[12], w6 = st.janelas[6], p12 = w12.pct, p6 = w6.pct;
@@ -2787,11 +2806,9 @@ async function iniFrequencia() {
   if (!eu) { const resumo = $('ufp-presence-summary'); if (resumo) resumo.innerHTML = '<div class="ufp-empty">Ainda não há dados de frequência disponíveis.</div>'; return ''; }
   const st = statFreq(eu), faltas = fa.data || [], semJus = faltas.filter(f => !f.status).length;
   renderUfpPresence(st, faltas);
-  const seis = st.janelas[6].pct != null && st.janelas[6].pct < 50 ? 'v' : '';   // 50% em 6 meses é o mínimo para votar
-  return numero(anel(st.janelas[12].pct), 'presença em 12 meses', '', 'falt')
-    + numero(anel(st.janelas[6].pct, true), 'presença em 6 meses', seis, 'falt', 'A marca no anel é o mínimo de 50% para votar')
-    + numero(`<b>${esc({ 3: 'Em dia', 2: 'Pode votar', 1: 'Atenção' }[st.nivel] || '—')}</b>`, 'sua situação', 'sit ' + (st.nivel == null || st.nivel >= 2 ? '' : st.nivel === 1 ? 'j' : 'v'), 'falt', st.faixa)
-    + numero(`<b>${semJus}</b>`, semJus === 1 ? 'falta sem justificativa' : 'faltas sem justificativa', semJus ? 'j' : '', 'falt');
+  desenharOrbita(st, faltas).catch(() => {});
+  const v = p => p == null ? '—' : p + '%';
+  return `<button class="utf-freq" onclick="irPara('falt')"><span><b>${v(st.janelas[12].pct)}</b> presença em 12 meses</span><span><b>${v(st.janelas[6].pct)}</b> em 6 meses</span><span><b class="${st.nivel == null || st.nivel >= 2 ? 'ok' : 'aviso'}">${esc({ 3: 'Em dia', 2: 'Pode votar', 1: 'Atenção' }[st.nivel] || '—')}</b></span><span><b>${semJus}</b> sem justificativa</span><i>Ver frequência →</i></button>`;
 }
 async function iniTarefas() {
   const pRep = sb.from('kanban_reprovacoes').select('id').eq('membro_id', EU.id).then(r => r);   // vai junto, sem esperar na fila
@@ -12549,5 +12566,75 @@ new MutationObserver(()=>document.querySelectorAll('.ufp-pres-stat b:not([data-c
 .utf-q button:hover{translate:0 -4px;border-color:#ff6a1f99;box-shadow:0 14px 34px -16px #ff6a1f}.utf-q svg{flex:none;width:20px;height:20px;color:#ff8a3d}.utf-q b{flex:1}.utf-q i{font-style:normal;color:#ffb57a}
 @media(max-width:700px){#ufp-main.ufp-home .ix-voo{padding:22px 18px 18px!important}#ufp-main.ufp-home button.ix-prox{grid-template-columns:1fr}#ufp-main.ufp-home .ix-cron{grid-column:1;grid-row:auto;margin-top:8px!important}}
 </style>
+<style id="utfalcon-v3">
+html body #ufp-main.ufp-home #ct .ix .ix-cron>span{padding:0!important;border:0!important;background:none!important;box-shadow:none!important}
+html body #ufp-main.ufp-home #ct .ix .ix-inst::before,html body #ufp-main.ufp-home #ct .ix .ix-inst::after{display:none!important}
+#ct .ix *{scrollbar-width:thin;scrollbar-color:#8886 transparent}
+.utf-freq{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 26px;min-height:0;padding:0;border:0;background:none;color:#a39da1;font:500 13px Mulish,system-ui,sans-serif;text-align:left;cursor:pointer}
+.utf-freq b{font-size:17px;color:#fff}.utf-freq b.ok{color:#34d399}.utf-freq b.aviso{color:#ffb020}.utf-freq i{font-style:normal;color:#ff8a3d}
+.utf-orbita{position:relative;width:min(340px,100%);aspect-ratio:1;margin:auto}
+.utf-aro{position:absolute;border:1px dashed #ff8a3d66;border-radius:50%}
+.utf-giro{position:absolute;inset:4%;pointer-events:none;animation:ufp-spin 16s linear infinite}.utf-giro svg{position:absolute;top:-10px;left:calc(50% - 11px);width:22px;height:20px;fill:#ff8a3d}
+.utf-nucleo{position:absolute;inset:30%;display:flex;flex-direction:column;align-items:center;justify-content:center;border-radius:50%;background:radial-gradient(#ff6a1f33,transparent 72%);text-align:center;line-height:1.25}
+.utf-nucleo b{font-size:36px;color:#fff}.utf-nucleo span{font-size:11px;color:#a39da1}.utf-nucleo strong{max-height:2.5em;overflow:hidden;font-size:12.5px;color:#fff}.utf-nucleo em{font-size:11px;font-style:normal;font-weight:700;color:#ff8a3d}
+.utf-ponto{position:absolute;width:16px;height:16px;min-height:0;margin:-8px 0 0 -8px;padding:0;border:2px solid #ff6a1f;border-radius:50%;background:#ff6a1f;cursor:pointer;transition:scale .2s,box-shadow .2s}
+.utf-ponto:hover,.utf-ponto:focus-visible{scale:1.5;box-shadow:0 0 0 5px #ff6a1f40}.utf-ponto.j,.utf-ponto.e{border-color:#ffb020;background:#ffb020}.utf-ponto.f{border-color:#ff5a4f;background:transparent}
+.utf-leg{margin:14px 0 0;font-size:11.5px;color:#a39da1;text-align:center}
+.utf-um{display:flex;align-items:center;gap:18px;width:100%;padding:26px 28px;border:1px solid #ffffff17;border-radius:20px;background:radial-gradient(70% 140% at 100% 0,#ff6a1f33,transparent 60%),#12131a;color:#fff;font:inherit;text-align:left;cursor:pointer}
+.utf-um svg{width:30px;height:30px;color:#ff8a3d}.utf-um span{display:flex;flex:1;flex-direction:column}.utf-um small{color:#a39da1}.utf-um b{font-size:24px}.utf-um i{font-style:normal;font-weight:700;color:#ff8a3d}
+.ufp-tema{display:grid;place-items:center;width:38px;height:38px;min-height:0;padding:0;border:1px solid #ffffff20;border-radius:10px;background:#ffffff08;cursor:pointer}
+.ufp-tema i{width:15px;height:15px;border-radius:50%;box-shadow:inset -5px -3px 0 #ff9d4d}
+@media(prefers-reduced-motion:reduce){.utf-giro{animation:none}}
+</style>
+<style id="utf-tema-base">
+html[data-tema="escuro"]{color-scheme:dark;--ink:#f1eeed;--ink2:#d5d0d3;--mut:#9d979b;--line:#ffffff17;--bg:#0b0c11}
+html[data-tema="claro"]{color-scheme:light}
+html[data-tema="claro"] .ufp-shell{--ufp-bg:#f6f3f0;--ufp-card:#fff;--ufp-line:#00000016;--ufp-ink:#1d171a;--ufp-muted:#6d666a}
+html[data-tema="claro"] .ufp-shell .ufp-tema i{background:#f08c00;box-shadow:0 0 0 3px #f08c0040}
+</style>
+<script id="utf-tema-js">
+(()=>{
+const R=document.documentElement,K='utf_tema';let tema;try{tema=localStorage.getItem(K)}catch(e){}
+tema=tema==='claro'?'claro':'escuro';R.dataset.tema=tema;
+const P=['background','background-color','background-image','color','border','border-color','border-top','border-right','border-bottom','border-left','border-top-color','border-bottom-color','fill','stroke'];
+const RX=/#[0-9a-f]{3,8}\b|rgba?\([^)]*\)|\bwhite\b|\bblack\b/gi;
+const ler=c=>{c=c.toLowerCase();if(c==='white')return[255,255,255,1];if(c==='black')return[0,0,0,1];
+  if(c[0]==='#'){let h=c.slice(1);if(h.length<5)h=[...h].map(x=>x+x).join('');return[0,2,4].map(i=>parseInt(h.slice(i,i+2),16)).concat(h.length===8?parseInt(h.slice(6),16)/255:1)}
+  const n=c.match(/[\d.]+/g);return n&&n.length>2?[+n[0],+n[1],+n[2],n[3]==null?1:+n[3]]:null};
+const hsl=([r,g,b])=>{r/=255;g/=255;b/=255;const M=Math.max(r,g,b),m=Math.min(r,g,b),d=M-m,l=(M+m)/2;let h=0;if(d)h=M===r?((g-b)/d+6)%6:M===g?(b-r)/d+2:(r-g)/d+4;return[h*60,d?d/(1-Math.abs(2*l-1)):0,l]};
+const cor=(h,s,l,a)=>`hsla(${h|0},${s*100|0}%,${l*100|0}%,${a})`;
+const forte=v=>(v.match(RX)||[]).some(c=>{const x=ler(c);if(!x)return false;const[,s,l]=hsl(x);return x[3]>.6&&s>.6&&l>.3&&l<.7});
+function troca(v,p,acento){
+  const texto=p==='color'||p==='fill'||p==='stroke',borda=p.startsWith('border');
+  if(!texto&&forte(v))return v;
+  return v.replace(RX,c=>{const x=ler(c);if(!x)return c;const a=x[3],[h,s,l]=hsl(x);
+    if(texto&&acento)return c;
+    if(tema==='escuro'){
+      if(texto)return l<.5?(s<.45?cor(230,.08,1-l*.7,a):cor(h,s,Math.min(.72,l+.3),a)):c;
+      if(borda)return l>.7&&a>.5?'#ffffff1c':c;
+      if(l<=.8||a<.6)return c;
+      return s>.5&&l<.97?cor(h,.4,.16,a):cor(230,.12,l>.985?.12:.07+(.985-l)*.6,a);
+    }
+    if(texto)return l>.85?(p==='color'?'#1d171a':'#e8590c'):l>.5?cor(h,s,.4,a):c;
+    if(l>.95&&a<.5)return cor(0,0,0,a*.9);
+    if(borda)return l<.3?'#00000017':c;
+    return l<.24&&a>.4?cor(30,.2,Math.min(1,.95+l*.55),a):c;
+  });
+}
+const pref=sel=>sel.split(/,(?![^()]*\))/).map(x=>{x=x.trim();const t=`html[data-tema="${tema}"]`;return/^(:root|html)(?![\w-])/.test(x)?x.replace(/^(:root|html)/,t):t+' '+x}).join(',');
+const andar=regras=>{let o='';for(const r of regras){
+  if(r.selectorText){const st=r.style,ac=forte(['background','background-color','background-image'].map(p=>st.getPropertyValue(p)).join(' '));let d='';
+    for(const p of P){const v=st.getPropertyValue(p);if(v)d+=p+':'+troca(v,p,ac)+(st.getPropertyPriority(p)?'!important':'')+';'}
+    if(d)o+=pref(r.selectorText)+'{'+d+'}'}
+  else if(r.media){const i=andar(r.cssRules);if(i)o+='@media '+r.media.mediaText+'{'+i+'}'}
+  else if(r.conditionText&&r.cssRules){const i=andar(r.cssRules);if(i)o+='@supports '+r.conditionText+'{'+i+'}'}
+}return o};
+const alvo=document.createElement('style');alvo.id='utf-tema';let fila=0;
+const pintar=()=>{fila=0;let o='';for(const f of document.styleSheets){if(f.ownerNode===alvo||f.ownerNode?.id==='utf-tema-base')continue;try{o+=andar(f.cssRules)}catch(e){}}alvo.textContent=o;document.body.append(alvo)};
+window.alternarTema=()=>{tema=tema==='escuro'?'claro':'escuro';R.dataset.tema=tema;try{localStorage.setItem(K,tema)}catch(e){}pintar()};
+pintar();
+new MutationObserver(l=>{if(!fila&&l.some(m=>[...m.addedNodes].some(n=>n!==alvo&&(n.nodeName==='STYLE'||n.querySelector?.('style')))))fila=setTimeout(pintar,50)}).observe(R,{childList:true,subtree:true});
+})();
+</script>
 </body>
 </html>
