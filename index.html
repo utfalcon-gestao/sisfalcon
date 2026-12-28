@@ -11507,3 +11507,61 @@ html body .ix .ix-voo,html body .ix .ix-grade .ix-p,html body .ix .ix-rota{borde
 </style>
 </body>
 </html>
+<style>/* Início: decolagem (28/12/2026). Para voltar ao anterior, apague daqui até o fim. */
+.ix .ix-voo{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);grid-template-areas:"eu vao" "lado lado";grid-template-rows:1fr auto;gap:18px;min-height:clamp(580px,calc(100vh - 190px),860px);padding:36px;border-radius:24px;background:#4b3386}
+.ix-ceu{position:absolute;inset:0;width:100%;height:100%;z-index:-2;pointer-events:none}
+.ix .ix-eu{grid-area:eu}.ix .ix-vao{grid-area:vao;height:auto;margin:0}.ix .ix-lado{grid-area:lado}
+.ix .ix-ola{flex-direction:column;align-items:flex-start;gap:16px}
+.ix .ix-hi{font-size:clamp(2.4rem,4.4vw,4.8rem);line-height:.98;letter-spacing:-.015em;text-shadow:0 4px 30px rgba(23,20,70,.55)}
+.ix .ix-data{font-size:1rem}
+.ix .ix-acoes{position:absolute;top:22px;right:22px}
+.ix .ix-inst{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.ix .ix-cron b{font-size:clamp(1.8rem,3vw,3.2rem)}
+.ix .ix-leitura{display:none}
+.ix-voo.decola .ix-tunel{animation:decola 2.8s cubic-bezier(.45,0,.15,1) both}
+@keyframes decola{0%{transform:translate(-36%,30%) scale(.6);opacity:0}15%{opacity:1}55%{transform:translate(-9%,22%) scale(.9)}100%{transform:none}}
+@media(max-width:900px){.ix .ix-voo{grid-template-columns:minmax(0,1fr);grid-template-areas:"eu" "vao" "lado";grid-template-rows:auto 230px auto;padding:18px;min-height:0}.ix .ix-inst{grid-template-columns:1fr 1fr}.ix .ix-hi{font-size:2.2rem}.ix .ix-acoes{top:14px;right:14px}}
+</style>
+<script>
+(() => {
+  const aviao = ligarHangar;
+  function ceu(voo) {
+    const c = document.createElement('canvas'); c.className = 'ix-ceu'; c.setAttribute('aria-hidden', 'true'); voo.prepend(c);
+    const g = c.getContext('2d'), calmo = matchMedia('(prefers-reduced-motion:reduce)').matches;
+    const estreia = !calmo && !window.decolou; window.decolou = true; if (estreia) voo.classList.add('decola');
+    const grad = (k, cores) => { cores.forEach(a => k.addColorStop(...a)); return k; };
+    const poli = (cor, ...p) => { g.fillStyle = cor; g.beginPath(); p.forEach(a => g.lineTo(...a)); g.fill(); };
+    let t0, ant, dist = 0;
+    const pintar = ms => {
+      if (!c.isConnected) return;
+      t0 ??= ms; const t = (ms - t0) / 1000, dt = Math.min(.05, (ms - (ant ?? ms)) / 1000); ant = ms;
+      const w = voo.clientWidth, h = voo.clientHeight, d = Math.min(2, devicePixelRatio || 1);
+      if (c.width !== (w * d | 0) || c.height !== (h * d | 0)) { c.width = w * d; c.height = h * d; }
+      g.setTransform(d, 0, 0, d, 0, 0);
+      const hz = h * .63, sol = w * .66, vel = 1.1 + (estreia ? 8 * Math.max(0, 1 - t / 3) : 0);
+      if (!calmo) dist += vel * dt;
+      g.fillStyle = grad(g.createLinearGradient(0, 0, 0, hz), [[0, '#17245c'], [.4, '#4b3386'], [.68, '#c2456a'], [.87, '#f4701b'], [1, '#ffc250']]); g.fillRect(0, 0, w, hz);
+      g.fillStyle = grad(g.createRadialGradient(sol, hz, 0, sol, hz, w * .4), [[0, '#fff6d6'], [.12, 'rgba(255,208,110,.85)'], [1, 'rgba(255,140,40,0)']]); g.fillRect(0, 0, w, hz);
+      for (let i = 0; i < 16; i++) { // nuvens de vento
+        const x = w - ((i * 337 + dist * (40 + i * 7)) % (w + 400)), y = hz * (.12 + (i * .173) % .8);
+        g.fillStyle = grad(g.createLinearGradient(x, 0, x + 300, 0), [[0, 'rgba(255,220,190,0)'], [.5, 'rgba(255,220,190,.28)'], [1, 'rgba(255,220,190,0)']]); g.fillRect(x, y, 300, 1 + i % 3);
+      }
+      g.fillStyle = grad(g.createLinearGradient(0, hz, 0, h), [[0, '#b4502f'], [.3, '#53265c'], [1, '#241a52']]); g.fillRect(0, hz, w, h - hz);
+      poli('rgba(20,18,62,.55)', [sol - 5, hz], [sol + 5, hz], [sol + w * .45, h], [sol - w * .7, h]);
+      const em = (base, y) => sol + (base - sol) * (y - hz) / (h - hz);
+      for (let i = 0; i < 18; i++) { // pista correndo
+        const z = i + 1 - dist % 1, y = hz + (h - hz) * 1.1 / z, y2 = hz + (h - hz) * 1.1 / (z + .45);
+        const m = sol - w * .12, l = (y - hz) * .025, l2 = (y2 - hz) * .025;
+        poli('rgba(255,236,200,.8)', [em(m, y) - l, y], [em(m, y) + l, y], [em(m, y2) + l2, y2], [em(m, y2) - l2, y2]);
+        for (const base of [sol - w * .7, sol + w * .45]) {
+          g.shadowColor = '#ffb02e'; g.shadowBlur = 14; g.fillStyle = '#ffd27a'; g.beginPath(); g.arc(em(base, y), y, Math.min(5, (y - hz) * .018), 0, 7); g.fill(); g.shadowBlur = 0;
+        }
+      }
+      if (!calmo) requestAnimationFrame(pintar);
+    };
+    requestAnimationFrame(pintar);
+    if (calmo) addEventListener('resize', () => requestAnimationFrame(pintar));
+  }
+  ligarHangar = voo => { aviao(voo); ceu(voo); };
+})();
+</script>
