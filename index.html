@@ -1787,18 +1787,38 @@ function voarMenu(de) {
   const d = de - on.getBoundingClientRect().top;
   if (d) { on.style.setProperty('--de', d + 'px'); on.classList.add('voa'); }
 }
+const SECOES = { ini: '#ufp-main', reun: '.ix-ag', tar: '#ufp-task-paths', falt: '#ufp-presence-orbit', quad: '#ufp-quadros' };
+function irSecao(id) {
+  if (ABA !== 'ini') irPara('ini');
+  const rolar = n => {
+    const el = document.querySelector(SECOES[id]);
+    if (!el) { if (n < 30) setTimeout(() => rolar(n + 1), 100); return; }
+    scrollTo({ top: id === 'ini' ? 0 : el.getBoundingClientRect().top + scrollY - 84, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  };
+  rolar(0);
+}
+addEventListener('scroll', () => {
+  if (!document.querySelector('.ufp-stage-home')) return;
+  let atual = 'ini';
+  for (const id in SECOES) { const el = id !== 'ini' && document.querySelector(SECOES[id]); if (el && el.getBoundingClientRect().top < innerHeight * .45) atual = id; }
+  document.querySelectorAll('.ufp-navlink').forEach(b => b.classList.toggle('ativo', b.dataset.sec === atual));
+}, { passive: true });
+function secaoQuadros() {
+  const q = abas().filter(a => a[0].startsWith('ar:') || ESPACOS_GESTAO[a[0]]);
+  return q.length ? `<section class="ufp-block ufp-wrap ufp-quadros" id="ufp-quadros"><span class="ufp-kicker">ONDE O TRABALHO ACONTECE</span><h2>Quadros</h2><div class="utf-q">${q.map(a => `<button onclick="irPara('${a[0]}')">${ic(iconeDe(a))}<b>${esc(a[1])}</b><i aria-hidden="true">↗</i></button>`).join('')}</div></section>` : '';
+}
 function linksTopo() {
   const disponiveis = new Set(abas().map(a => a[0]));
   const itens = [
     ['ini', 'Painel'],
+    ['reun', 'Reuniões'],
     ['tar', 'Tarefas'],
     ['falt', 'Presença'],
-    ['reun', 'Reuniões'],
     ['quad', 'Quadros']
-  ].filter(([id]) => disponiveis.has(id));
+  ].filter(([id]) => disponiveis.has(id) || (id === 'quad' && abas().some(a => a[0].startsWith('ar:') || ESPACOS_GESTAO[a[0]])));
   return itens.map(([id, nome]) => {
     const ativo = ABA === id || (id === 'quad' && (ABA.startsWith('ar:') || !!ESPACOS_GESTAO[ABA]));
-    return `<button class="ufp-navlink ${ativo ? 'ativo' : ''}" ${ativo ? 'aria-current="page"' : ''} onclick="irPara('${id}')">${esc(nome)}</button>`;
+    return `<button class="ufp-navlink ${ativo ? 'ativo' : ''}" ${ativo ? 'aria-current="page"' : ''} data-sec="${id}" onclick="irSecao('${id}')">${esc(nome)}</button>`;
   }).join('');
 }
 function linksPainel() {
@@ -1907,7 +1927,7 @@ function casca() {
             </div>
           </section>` : ''}
           <section class="ufp-stage ${home ? 'ufp-stage-home' : 'ufp-stage-inner'}" id="ufp-workspace" aria-label="Sistema de gestão">
-            <div class="ufp-sky" aria-hidden="true"><div class="ufp-planet"><div class="ufp-voo"><svg class="utf-aviao" viewBox="-13 -12 27 24"><path d="M11 0c0-1-1-1.6-2.5-1.6h-5.5l-5-8.4h-2.6l2.6 8.4h-5l-2.5-3.4h-1.5l1.3 5-1.3 5h1.5l2.5-3.4h5l-2.6 8.4h2.6l5-8.4h5.5c1.5 0 2.5-.6 2.5-1.6z"/><ellipse class="utf-helice" cx="12" cy="0" rx=".7" ry="5"/></svg></div></div></div>
+            <div class="ufp-sky" aria-hidden="true"><div class="ufp-planet"><div class="ufp-voo"><svg class="utf-aviao" viewBox="-13 -12 27 24"><path d="M11 0c0-1-1-1.6-2.5-1.6h-5.5l-5-8.4h-2.6l2.6 8.4h-5l-2.5-3.4h-1.5l1.3 5-1.3 5h1.5l2.5-3.4h5l-2.6 8.4h2.6l5-8.4h5.5c1.5 0 2.5-.6 2.5-1.6z"/></svg></div></div></div>
             <div class="ufp-persp ufp-wrap" id="ufp-persp">
               <div class="ufp-dash" id="ufp-dash">
                 ${home ? `<div class="ufp-appbar"><div class="ufp-panel-title"><b>Seu painel</b><small>RESUMO OPERACIONAL DA EQUIPE</small></div><span class="ufp-panel-meta">VISÃO GERAL</span></div>` : ''}
@@ -1929,7 +1949,8 @@ function casca() {
             <div class="ufp-presence-grid"><div class="ufp-orbit-art"><svg class="ufp-orbit-svg" id="ufp-orbit-svg" viewBox="0 0 340 340" role="img" aria-label="Indicador orbital da sua frequência"><defs><radialGradient id="ufp-orbit-gradient" cx="35%" cy="30%"><stop offset="0" stop-color="#ffd2ad"/><stop offset=".45" stop-color="#ff6a1f"/><stop offset="1" stop-color="#5a1b00"/></radialGradient></defs><circle class="ufp-orbit-track" cx="170" cy="170" r="145"/><circle class="ufp-orbit-track ufp-orbit-track-inner" cx="170" cy="170" r="116"/><circle class="ufp-orbit-progress" id="ufp-orbit-12" cx="170" cy="170" r="145" pathLength="100"/><circle class="ufp-orbit-progress ufp-orbit-progress-inner" id="ufp-orbit-6" cx="170" cy="170" r="116" pathLength="100"/><circle class="ufp-orbit-glow" cx="170" cy="170" r="78"/><text class="ufp-orbit-value" id="ufp-orbit-value" x="170" y="169" text-anchor="middle">—</text><text class="ufp-orbit-label" x="170" y="194" text-anchor="middle">12 MESES</text><path class="ufp-orbit-satellite" d="M181 25c0-1-1-1.6-2.5-1.6h-5.5l-5-8.4h-2.6l2.6 8.4h-5l-2.5-3.4h-1.5l1.3 5-1.3 5h1.5l2.5-3.4h5l-2.6 8.4h2.6l5-8.4h5.5c1.5 0 2.5-.6 2.5-1.6z"/><path class="ufp-orbit-satellite ufp-satellite-2" d="M181 54c0-1-1-1.6-2.5-1.6h-5.5l-5-8.4h-2.6l2.6 8.4h-5l-2.5-3.4h-1.5l1.3 5-1.3 5h1.5l2.5-3.4h5l-2.6 8.4h2.6l5-8.4h5.5c1.5 0 2.5-.6 2.5-1.6z"/></svg></div>
               <div class="ufp-presence-copy"><span class="ufp-kicker">RITMO E CONSTÂNCIA</span><h2 id="ufp-presence-title">Sua presença em órbita.</h2><p>Acompanhe sua frequência real nas reuniões e consulte sua situação.</p><div class="ufp-presence-stats" id="ufp-presence-summary"><div class="ufp-empty">Carregando seus dados de frequência…</div></div><button class="ufp-btn ufp-hot" onclick="irPara('falt')">Ver minha frequência <span aria-hidden="true">→</span></button></div>
             </div>
-          </section>` : ''}
+          </section>
+          ${secaoQuadros()}` : ''}
         </div>
       </div>
     </div>`;
@@ -2070,6 +2091,7 @@ function pintarContagem() {
     const v = [Math.floor(d / 864e5), Math.floor(d / 36e5) % 24, Math.floor(d / 6e4) % 60, Math.floor(d / 1e3) % 60];
     el.querySelectorAll('.ix-cron b').forEach((b, i) => { b.textContent = String(v[i]).padStart(2, '0'); });
     el.classList.toggle('atrasada', atrasada);
+    el.style.setProperty('--voo', Math.min(96, Math.max(4, 100 - (el.dataset.ate - Date.now()) / 12096e5 * 100)) + '%');
     el.querySelector('.ix-prox-l').textContent = atrasada ? 'Sua entrega está atrasada há' : 'Sua próxima entrega vence em';
   });
 }
@@ -2243,7 +2265,7 @@ async function telaIni() {
   const onde = lugar(EU);
   alvo.innerHTML = `<div class="ix${'b_reun' in antes ? '' : ' ix-nova'}">
     <div class="ix-voo"><canvas class="ix-tunel" aria-hidden="true"></canvas>
-      <div class="ix-eu"><div class="ix-ola">${avatar(EU.nome, 60, FOTOS[EU.id])}<div><h2 class="ix-hi">Olá, ${esc(EU.nome.split(' ')[0])}. Vamos trabalhar?</h2>
+      <div class="ix-eu"><div class="ix-ola">${avatar(EU.nome, 60, FOTOS[EU.id])}<div><h2 class="ix-hi">${['Boa noite', 'Bom dia', 'Boa tarde', 'Boa noite'][Math.floor(new Date().getHours() / 6)]}, ${esc(EU.nome.split(' ')[0])}.</h2>
         <p class="ix-data">${esc(dt.charAt(0).toUpperCase() + dt.slice(1))}<span>${esc(nomeCargo(EU))}</span>${onde ? `<span>${esc(onde)}</span>` : ''}</p></div></div><div id="h_foco">${mem.foco || ''}</div></div>
       <div class="ix-vao" aria-hidden="true"></div>
       <div class="ix-lado"><div class="ix-acoes">${EH_DEV ? '<button class="sino perfil-dev" onclick="devPerfil()">⇄<span>Alternar perfil</span></button>' : ''}<button class="sino aviso" title="Notificações" aria-label="Notificações" onclick="verAvisos()">${ic('sino')}</button></div>
@@ -2821,7 +2843,7 @@ async function iniTarefas() {
   }
   const px = t.filter(x => !['concluida', 'aguardando_aprovacao'].includes(x.status) && x.prazo_em).sort((a, b) => fim(a) - fim(b))[0];
   const foco = px ? `<button class="ix-prox" data-ate="${fim(px)}" onclick="abrirMinha('${px.id}','${recCod(px.area)}')"><span class="ix-prox-l">Sua próxima entrega vence em</span><span class="ix-prox-t">${esc(px.titulo)}</span>
-      <span class="ix-cron">${['dias', 'h', 'min', 's'].map(u => `<span><b>00</b><small>${u}</small></span>`).join('')}</span></button>`
+      <span class="ix-cron">${['dias', 'h', 'min', 's'].map(u => `<span><b>00</b><small>${u}</small></span>`).join('')}</span><span class="ix-trilha" aria-hidden="true"><svg viewBox="-12 -11 24 22"><path d="M11 0c0-1-1-1.6-2.5-1.6h-5.5l-5-8.4h-2.6l2.6 8.4h-5l-2.5-3.4h-1.5l1.3 5-1.3 5h1.5l2.5-3.4h5l-2.6 8.4h2.6l5-8.4h5.5c1.5 0 2.5-.6 2.5-1.6z"/></svg></span></button>`
     : '<p class="ix-livre">Nenhuma entrega com prazo no seu nome agora.</p>';
   memoriaIni().foco = foco; if ($('h_foco')) { $('h_foco').innerHTML = foco; pintarContagem(); }
   return `<section class="ix-p"><div class="ix-cab"><h3>Minhas tarefas</h3><button class="sec sm" onclick="irPara('tar')">Ver todas</button></div>
@@ -12438,12 +12460,12 @@ body:has(#kb) .ufp-app-frame.app #conteudo.main,body:has(#kb) .ufp-app-frame.app
 </style>
 
 <style id="utfalcon-voo-v1">
-.ufp-voo{--arco:38deg;animation:utf-voa 9s cubic-bezier(.4,.2,.6,.8) infinite}
+.ufp-voo{--arco:72deg;animation:utf-voa 13s linear infinite}
 .ufp-voo:before{display:none}
 .ufp-voo:after{content:"";position:absolute;inset:-27px;border-radius:50%;background:conic-gradient(from -24deg,transparent,#ff6a1f66 12deg,#fff1e4 23deg,transparent 23.2deg);-webkit-mask:radial-gradient(closest-side,transparent calc(100% - 3px),#000 calc(100% - 2px));mask:radial-gradient(closest-side,transparent calc(100% - 3px),#000 calc(100% - 2px))}
 .utf-aviao{position:absolute;left:50%;top:-26px;width:54px;height:48px;margin:-24px 0 0 -27px;overflow:visible;fill:#fff3e8;filter:drop-shadow(0 0 7px #ff8a3d) drop-shadow(0 0 18px #ff6a1f);animation:utf-balanco 1.7s ease-in-out infinite alternate}
 .utf-helice{transform-box:fill-box;transform-origin:center;animation:utf-helice .14s linear infinite}
-@keyframes utf-voa{0%{rotate:calc(var(--arco)*-1);opacity:0}9%,88%{opacity:1}100%{rotate:var(--arco);opacity:0}}
+@keyframes utf-voa{from{rotate:calc(var(--arco)*-1)}to{rotate:var(--arco)}}
 @keyframes utf-balanco{from{translate:0 -3px;rotate:-5deg}to{translate:0 3px;rotate:4deg}}
 @keyframes utf-helice{50%{transform:scaleY(.15)}}
 .ufp-stage-home .ufp-sky:before{content:"";position:absolute;inset:0 0 40%;background:radial-gradient(1.5px 1.5px at 8% 40%,#fff,#0000),radial-gradient(1px 1px at 17% 72%,#ffd2ad,#0000),radial-gradient(1.5px 1.5px at 29% 32%,#fffa,#0000),radial-gradient(1px 1px at 41% 58%,#fff8,#0000),radial-gradient(1px 1px at 64% 27%,#fffb,#0000),radial-gradient(1.5px 1.5px at 78% 55%,#ffd2ad,#0000),radial-gradient(1px 1px at 91% 31%,#fff,#0000),radial-gradient(1px 1px at 86% 80%,#fff8,#0000);animation:utf-cintila 3s ease-in-out infinite alternate}
@@ -12464,7 +12486,7 @@ body:has(#kb) .ufp-app-frame.app #conteudo.main,body:has(#kb) .ufp-app-frame.app
 #ufp-main .ufp-route-card:hover{translate:5px 0;box-shadow:0 0 0 1px #ff6a1f99,0 12px 28px -12px #ff6a1f}
 .ufp-dashboard-content>.phd{animation:ufp-rise .5s both}
 @supports (animation-timeline:view()){.ufp-block-head,.ufp-route-bento,.ufp-presence-grid{animation:ufp-rv linear both;animation-timeline:view();animation-range:entry 0% entry 55%}}
-@media(max-width:700px){.ufp-voo{--arco:19deg}.utf-aviao{scale:.8}}
+@media(max-width:700px){.ufp-voo{--arco:44deg}.utf-aviao{scale:.8}}
 @media(prefers-reduced-motion:reduce){.ufp-voo,.utf-aviao,.utf-helice,.ufp-sky:before,.ufp-btn:before,.utf-envio,.ufp-block-head,.ufp-route-bento,.ufp-presence-grid,.ufp-dashboard-content>.phd{animation:none!important}#ufp-main .ufp-route-card{transition:none}}
 </style>
 <script>
@@ -12486,5 +12508,46 @@ const contar=el=>{const fim=el.textContent,m=fim.match(/^(\d+)(%?)$/);if(!m||cal
 new MutationObserver(()=>document.querySelectorAll('.ufp-pres-stat b:not([data-c])').forEach(contar)).observe(document.body,{childList:true,subtree:true});
 })();
 </script>
+<style id="utfalcon-ajustes-v2">
+.ufp-header-inner{display:grid!important;grid-template-columns:1fr auto 1fr}.ufp-header-inner>.ufp-logo{justify-self:start}.ufp-header-actions{justify-self:end}
+.ufp-nav{gap:2px!important;padding:4px;border:1px solid #ffffff17;border-radius:14px;background:#ffffff08}
+.ufp-shell .ufp-navlink{padding:7px 15px;border-radius:10px}.ufp-shell .ufp-navlink.ativo{background:linear-gradient(180deg,#ff8234,#f15a0a);color:#190900;box-shadow:0 0 22px #ff6a1f66}.ufp-shell .ufp-navlink.ativo:after{display:none}
+@media(max-width:760px){.ufp-header-inner{display:flex!important}.ufp-nav{border:0;background:none;padding:0}}
+#sd .ufp-menu-head{display:flex;align-items:center;justify-content:space-between}
+#sd .ufp-menu-close{position:static!important;display:grid;place-items:center;width:34px;height:34px;min-height:0;padding:0!important;margin:0!important}
+#sd nav{scrollbar-width:thin;scrollbar-color:#ffffff26 transparent}
+#sd button.grp{margin:14px 0 4px;color:#968f93!important}#sd button.grp::before{display:none}
+#sd button.grp::after{content:""!important;width:5px!important;height:5px!important;margin:0 8px 0 auto!important;border:solid currentColor!important;border-width:0 1.5px 1.5px 0!important;rotate:none!important;translate:none!important;transform:rotate(-45deg)}
+#sd button.grp[aria-expanded="true"]::after{transform:rotate(45deg)}
+#sd .nv{padding:5px 10px 5px 6px!important}
+#sd .nv svg{width:30px!important;height:30px!important;padding:7px!important;background:#ffffff0d!important;color:#ffb57a!important}
+#sd .nv.on{background:#ff6a1f21!important;color:#fff!important;box-shadow:inset 0 0 0 1px #ff6a1f66!important}#sd .nv.on::before,#sd .nv.on::after{display:none!important}#sd .nv.on svg{background:#ff6a1f!important;color:#190900!important}
+#ufp-main.ufp-home .ufp-appbar,#ufp-main.ufp-home .ix-vao,#ufp-main.ufp-home .ix-leitura,#ufp-main.ufp-home .ix-voo::before,#ufp-main.ufp-home .ix-voo::after{display:none!important}
+#ufp-main.ufp-home .ufp-dash{padding-top:20px}
+#ufp-main.ufp-home .ix-voo{display:flex!important;flex-direction:column;gap:22px;min-height:0!important;padding:32px 34px 22px!important;border:0!important;border-radius:20px!important;background:radial-gradient(90% 130% at 100% 0,#ff6a1f33,transparent 60%),linear-gradient(160deg,#15161d,#0a0b10)!important;box-shadow:inset 0 1px 0 #ffffff17!important;color:#fff}
+#ufp-main.ufp-home .ix-tunel{opacity:.13}#ufp-main.ufp-home .ix-eu{width:100%;max-width:none}
+#ufp-main.ufp-home .ix-hi{font:600 clamp(28px,4vw,46px)/1.05 Mulish,system-ui,sans-serif!important;letter-spacing:-.04em;color:#fff!important}
+#ufp-main.ufp-home .ix-data span{border:0!important;background:none!important;padding:0!important}#ufp-main.ufp-home .ix-data span::before{content:"· "}
+#ufp-main.ufp-home button.ix-prox{display:grid;grid-template-columns:1fr auto;align-items:end;gap:4px 20px;width:100%;max-width:none;margin:28px 0 0;padding:0!important;border:0!important;background:none!important;box-shadow:none!important;text-align:left;color:#fff;cursor:pointer}
+#ufp-main.ufp-home .ix-prox-l{grid-column:1;color:#a39da1!important;font-size:13px}#ufp-main.ufp-home .ix-prox-t{grid-column:1;font-size:22px;font-weight:700;color:#fff!important}
+#ufp-main.ufp-home .ix-cron{grid-column:2;grid-row:1/span 2;display:flex;gap:12px;margin:0!important}
+#ufp-main.ufp-home .ix-cron>span{display:inline!important;min-width:0;padding:0!important;border:0!important;background:none!important;box-shadow:none!important}
+#ufp-main.ufp-home .ix-cron b{font:300 clamp(24px,3.4vw,40px)/1 Mulish,system-ui,sans-serif!important;font-variant-numeric:tabular-nums;color:#fff!important}#ufp-main.ufp-home .ix-cron small{margin-left:2px;color:#ff8a3d!important}
+#ufp-main.ufp-home .ix-trilha{grid-column:1/-1;position:relative;height:3px;margin:20px 0 8px;border-radius:3px;background:linear-gradient(90deg,#ff6a1f var(--voo,4%),#ffffff1f 0)}
+#ufp-main.ufp-home .ix-trilha::after{content:"";position:absolute;right:-2px;top:-4px;width:7px;height:7px;border:2px solid #ffb57a;border-radius:50%;background:#0a0b10}
+#ufp-main.ufp-home .ix-trilha svg{position:absolute;left:var(--voo,4%);top:-11px;width:26px;height:24px;margin-left:-13px;fill:#fff3e8;filter:drop-shadow(0 0 8px #ff6a1f)}
+#ufp-main.ufp-home .ix-lado{display:flex;flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;width:100%;padding-top:16px;border-top:1px solid #ffffff17}
+#ufp-main.ufp-home .ix-acoes{order:2;position:static}#ufp-main.ufp-home .ix-inst{display:block!important}
+#ufp-main.ufp-home #h_freq{display:flex!important;flex-wrap:wrap;gap:8px 32px}
+#ufp-main.ufp-home .ix-inst button.ix-i{display:flex!important;flex-direction:row;align-items:baseline;gap:7px;width:auto;min-height:0;padding:0!important;border:0!important;background:none!important;box-shadow:none!important}
+#ufp-main.ufp-home .ix-i svg,#ufp-main.ufp-home .ix-i i{display:none!important}#ufp-main.ufp-home .ix-i .ix-anel{position:static;display:inline;width:auto;height:auto}
+#ufp-main.ufp-home .ix-i b{position:static!important;transform:none;font-size:17px!important;color:#fff!important}#ufp-main.ufp-home .ix-i small{font-size:12.5px;color:#a39da1!important}#ufp-main.ufp-home .ix-i.v b,#ufp-main.ufp-home .ix-i.j b{color:#ffb020!important}
+.ufp-shell section.ufp-presence-block{padding-bottom:0!important}.ufp-shell section.ufp-quadros{padding-bottom:110px!important}
+.ufp-quadros h2{margin:4px 0 24px;font-size:clamp(28px,3.8vw,40px);font-weight:500;color:#fff}
+.utf-q{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
+.utf-q button{display:flex;align-items:center;gap:12px;padding:18px;border:1px solid #ffffff17;border-radius:16px;background:linear-gradient(160deg,#15161d,#0a0b10);color:#f5f3f2;font:inherit;text-align:left;cursor:pointer;transition:translate .25s,border-color .25s,box-shadow .25s}
+.utf-q button:hover{translate:0 -4px;border-color:#ff6a1f99;box-shadow:0 14px 34px -16px #ff6a1f}.utf-q svg{flex:none;width:20px;height:20px;color:#ff8a3d}.utf-q b{flex:1}.utf-q i{font-style:normal;color:#ffb57a}
+@media(max-width:700px){#ufp-main.ufp-home .ix-voo{padding:22px 18px 18px!important}#ufp-main.ufp-home button.ix-prox{grid-template-columns:1fr}#ufp-main.ufp-home .ix-cron{grid-column:1;grid-row:auto;margin-top:8px!important}}
+</style>
 </body>
 </html>
