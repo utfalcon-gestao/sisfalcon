@@ -1694,7 +1694,7 @@ function casca() {
   const marcaAntes = document.querySelector('#sd .nv.on')?.getBoundingClientRect().top;
   app.innerHTML = `<div class="mbar"><button class="ham" aria-label="Abrir menu" onclick="gaveta(true)">${ic('menu')}</button><span class="mb-marca">${passaro('mn-ave')}<b>UTFalcon</b></span>${avatar(EU.nome, 34, FOTOS[EU.id])}</div>
     <div class="scrim" id="sc" onclick="gaveta(false)"></div>
-    <div class="app"><button class="mbt" id="mbt" title="Menu" aria-label="Menu" onclick="alternarMenu()">${ic('menu')}</button><aside class="side" id="sd">${marcaMenu()}<button class="ir-a" onclick="irA()">Buscar tela<kbd>Ctrl K</kbd></button><nav>${nav}</nav>
+    <div class="app"><button class="mbt" id="mbt" title="Menu" aria-label="Menu" onclick="alternarMenu()">${ic('menu')}</button><aside class="side" id="sd">${marcaMenu()}<nav>${nav}</nav>
       <div class="usr"><button class="me ${ABA === 'conta' ? 'on' : ''}" onclick="irPara('conta')">${avatar(EU.nome, 38, FOTOS[EU.id])}<span><b>${esc(EU.nome)}</b><small>${esc(nomeCargo(EU))}</small></span><i class="me-seta" aria-hidden="true">›</i></button>
       <div class="usr-b"><button class="sec sm ${ABA === 'tick' ? 'on' : ''}" onclick="irPara('tick');gaveta(false)">${ic('tick')}Tickets</button><button class="sec sm" onclick="sair()">${ic('sair')}Sair</button></div></div></aside>
     <main class="main" id="conteudo"><div class="phd" data-aba="${esc(ABA)}"><i class="phd-i">${ic(iconeDe([ABA]))}</i><div><h1>${tituloAba()}</h1>${SUB[ABA] ? `<p>${SUB[ABA]}</p>` : ''}</div>${ABA === 'conta' ? abasConta() : ''}</div><p class="err" id="gerr" role="alert"></p><div id="ct"><span class="sk"></span><span class="sk alto"></span></div></main></div>`;
@@ -1710,43 +1710,82 @@ function casca() {
 /* ---------- Hangar 3D e busca de telas ---------- */
 function ligarHangar(voo) {
   const c = voo.querySelector('.ix-tunel'), g = c.getContext('2d'), vao = voo.querySelector('.ix-vao');
-  const calmo = matchMedia('(prefers-reduced-motion:reduce)').matches;
-  let mx = .5, my = .5, sx = .5, sy = .5;
+  const calmo = matchMedia('(prefers-reduced-motion:reduce)').matches, ini = performance.now();
+  let mx = .5, my = .5, sx = .5, sy = .5, giro = -1e4;
+  vao.title = 'Clique para o biplano dar um giro';
   voo.onpointermove = e => { const r = voo.getBoundingClientRect(); mx = (e.clientX - r.left) / r.width; my = (e.clientY - r.top) / r.height; };
   voo.onpointerleave = () => { mx = my = .5; };
-  const L = [], add = (p, a = .8, w = 1) => L.push({ p, a, w });
-  const asa = (z, x0, corda, y) => { const cima = [], baixo = [];
-    for (let i = 0; i <= 12; i++) { const u = i / 12, e = .6 * (Math.sqrt(u) - u) * corda;
-      cima.push([x0 + u * corda, y + e * .9, z]); baixo.push([x0 + u * corda, y - e * .2, z]); }
-    return cima.concat(baixo.reverse()); };
-  const lead = [], trail = [];
-  for (let i = -10; i <= 10; i++) { const k = Math.abs(i) / 10, z = i * .32, corda = 1 - .4 * k * k, x = -.45 + (1 - corda) * .4, y = .35 + k * .22;
-    add(asa(z, x, corda, y), Math.abs(i) === 10 ? 1 : .42); lead.push([x, y, z]); trail.push([x + corda, y, z]); }
-  add(lead, 1, 2); add(trail, 1, 1.5);
-  for (const z of [-.18, .18]) { add([[-1.15, -.05, z * .5], [-.6, .25, z], [.6, .25, z], [.9, 0, z * .5], [.5, -.25, z], [-.7, -.25, z], [-1.15, -.05, z * .5]], .9, 1.5);
-    add([[.6, .25, z], [2.9, .12, 0], [.5, -.25, z]], .7); }
-  add([[2.45, .12, -1], [2.95, .12, -1], [2.95, .12, 1], [2.45, .12, 1], [2.45, .12, -1]], 1, 1.5);
-  add([[2.4, .12, 0], [2.85, .85, 0], [3.1, .85, 0], [2.95, .12, 0]], 1, 1.5);
-  for (const [x, z] of [[-.85, 0], [.25, -.55], [.25, .55]]) { add([[x, -.22, 0], [x, -.6, z]], .9, 1.5);
-    add(Array.from({ length: 13 }, (_, i) => [x + .13 * Math.cos(i * .524), -.68 + .13 * Math.sin(i * .524), z]), 1, 1.5); }
-  const ar = Array.from({ length: 90 }, (_, i) => ({ x: i * .618 % 1 * 10 - 4, y: i * .414 % 1 * 2.6 - 1.1, z: i * .732 % 1 * 7 - 3.5 }));
-  const quadro = ms => {
+  voo.onclick = e => { if (!e.target.closest('button,a')) giro = performance.now(); };
+  const BR = [255, 248, 236], LA = [132, 50, 4], ES = [66, 28, 8], S = [];
+  const face = (p, cor = BR, a = 1) => S.push({ p, cor, a });
+  const barra = (p, q, w = 2.5, cor = BR) => S.push({ p: [p, q], cor, w });
+  const disco = (x, y, z, r) => Array.from({ length: 12 }, (_, i) => [x + r * Math.cos(i * .5236), y + r * Math.sin(i * .5236), z]);
+  const Z = [-2.6, -2.4, -1.7, -.85, 0, .85, 1.7, 2.4, 2.6], U = [[0, 0], [.12, .07], [.45, .085], [1, 0]];
+  for (const [x0, y] of [[-.85, .82], [-.55, -.22]]) for (let i = 0; i < 8; i++) {
+    const sec = z => { const k = Math.abs(z) > 2.5 ? .6 : 1; return U.map(([u, e]) => [x0 + (1 - k) * .35 + u * .85 * k, y + e, z]); };
+    const a = sec(Z[i]), b = sec(Z[i + 1]);
+    for (let j = 0; j < 3; j++) face([a[j], a[j + 1], b[j + 1], b[j]], i === 0 || i === 7 ? LA : BR);
+  }
+  const E = [[-1.35, .23, .24, 0], [-1.05, .31, .32, 0], [-.35, .3, .34, .02], [.45, .24, .29, .05], [1.45, .11, .15, .09], [2.2, .025, .06, .12]];
+  const aro = ([x, w, a, y]) => Array.from({ length: 10 }, (_, i) => [x, y + a * Math.sin(i * .6283), w * Math.cos(i * .6283)]);
+  E.slice(1).forEach((e, i) => { const a = aro(E[i]), b = aro(e); a.forEach((p, j) => face([p, a[(j + 1) % 10], b[(j + 1) % 10], b[j]], i === 0 || i === 3 ? LA : BR)); });
+  face(aro(E[0]), ES);
+  face([[1.7, .14, 0], [1.95, .14, -1], [2.35, .14, -.95], [2.3, .14, 0], [2.35, .14, .95], [1.95, .14, 1]]);
+  face([[1.55, .18, 0], [2.05, .85, 0], [2.4, .82, 0], [2.32, .1, 0]], LA);
+  face(disco(.1, 0, 0, .2).map(([x, y]) => [x, .39, y * .7]), ES);
+  for (const l of [-1, 1]) {
+    const z = 1.7 * l;
+    barra([-.4, -.18, z], [-.65, .85, z], 3.5); barra([.05, -.2, z], [-.2, .84, z], 3.5);
+    barra([-.4, -.18, z], [-.55, .84, .24 * l], 1); barra([-.6, .2, .24 * l], [-.65, .84, z], 1);
+    barra([-.75, .28, .24 * l], [-.65, .85, .24 * l]); barra([-.15, .3, .24 * l], [-.2, .84, .24 * l]);
+    barra([-.85, -.26, .12 * l], [-.8, -.72, .5 * l], 3.5); barra([-.3, -.26, .12 * l], [-.8, -.72, .5 * l]);
+    face(disco(-.8, -.74, .55 * l, .2), ES); face(disco(-.8, -.74, .57 * l, .07));
+  }
+  barra([-.8, -.72, -.5], [-.8, -.72, .5]);
+  const ar = Array.from({ length: 60 }, (_, i) => ({ x: i * .618 % 1 * 12, y: i * .414 % 1 * 3 - 1.3, z: i * .732 % 1 * 8 - 4 }));
+  const quadro = () => {
     if (!c.isConnected) return;
-    const t = calmo ? 0 : ms / 1000, r = voo.getBoundingClientRect(), v = vao.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1);
+    const agora = performance.now(), t = calmo ? 0 : agora / 1000, r = voo.getBoundingClientRect(), v = vao.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1);
     if (c.width !== Math.round(r.width * d) || c.height !== Math.round(r.height * d)) { c.width = Math.round(r.width * d); c.height = Math.round(r.height * d); }
     g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, r.width, r.height);
     sx += (mx - sx) * .06; sy += (my - sy) * .06;
-    const yaw = .75 + Math.sin(t * .35) * .22 + (sx - .5) * 1.5, inc = .36 + (sy - .5) * .7;
-    const tem = v.width > 150, cx = tem ? v.left - r.left + v.width / 2 : r.width * .72, cy = r.height * .5;
-    const s = Math.min((tem ? v.width : r.width) / 5.6, r.height / 3.3);
-    const P = ([x, y, z]) => { x -= .7; const a = x * Math.cos(yaw) - z * Math.sin(yaw), b = x * Math.sin(yaw) + z * Math.cos(yaw);
-      const yy = y * Math.cos(inc) + b * Math.sin(inc), f = 9 / (9 + b * Math.cos(inc) - y * Math.sin(inc)); return [cx + a * s * f, cy - yy * s * f, f]; };
-    const risco = (p, a, w) => { g.beginPath(); p.forEach((q, i) => { const [x, y] = P(q); i ? g.lineTo(x, y) : g.moveTo(x, y); }); g.strokeStyle = `rgba(255,255,255,${a})`; g.lineWidth = w; g.stroke(); };
-    for (const q of ar) { const x = ((q.x + 4 + t * 2.2) % 10) - 4, y = q.y + .28 * Math.exp(-x * x) * Math.sign(q.y || 1); risco([[x - .45, y, q.z], [x, y, q.z]], .22, 1); }
-    g.globalAlpha = tem ? 1 : .25; g.shadowColor = 'rgba(255,225,180,.9)'; g.shadowBlur = 7;
-    for (const l of L) risco(l.p, l.a, l.w);
-    for (const k of [0, 3.1416]) { const a = t * 17 + k; risco([[-1.2, -.05, 0], [-1.2, -.05 + .55 * Math.sin(a), .55 * Math.cos(a)]], .9, 2.5); }
-    g.shadowBlur = 0; g.globalAlpha = 1;
+    const chega = calmo ? 0 : (1 - Math.min(1, (agora - ini) / 1800)) ** 3, q = Math.min(1, (agora - giro) / 1400);
+    const rola = !calmo && q < 1 ? 6.2832 * q * q * (3 - 2 * q) : Math.sin(t * .9) * .07;
+    const yaw = .7 + Math.sin(t * .35) * .18 + (sx - .5) * 1.4, inc = .28 + (sy - .5) * .6, tem = v.width > 150;
+    const cx = (tem ? v.left - r.left + v.width / 2 : r.width * .8) + chega * r.width * .6;
+    const cy = r.height * (tem ? .5 : .24) + Math.sin(t * 1.3) * 3, s = tem ? Math.min(v.width / 5, r.height / 2.8) : Math.min(r.width / 14, 46);
+    const R = ([x, y, z], k = rola) => {
+      const y1 = (y - .3) * Math.cos(k) - z * Math.sin(k) + .3, z1 = (y - .3) * Math.sin(k) + z * Math.cos(k); x -= .4;
+      const a = x * Math.cos(yaw) - z1 * Math.sin(yaw), b = x * Math.sin(yaw) + z1 * Math.cos(yaw);
+      const u = y1 * Math.cos(inc) + b * Math.sin(inc), w = b * Math.cos(inc) - y1 * Math.sin(inc), f = 9 / (9 + w);
+      return [cx + a * s * f, cy - (u - .25) * s * f, w, a, u];
+    };
+    const caminho = p => { g.beginPath(); p.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); };
+    const risco = (p, a, w) => { caminho(p); g.strokeStyle = `rgba(255,255,255,${a})`; g.lineWidth = w; g.stroke(); };
+    const luz = g.createRadialGradient(cx, cy, 0, cx, cy, s * 3.4);
+    luz.addColorStop(0, 'rgba(255,205,130,.5)'); luz.addColorStop(1, 'rgba(255,205,130,0)');
+    g.fillStyle = luz; g.fillRect(0, 0, r.width, r.height);
+    g.lineCap = g.lineJoin = 'round';
+    for (const p of ar) { const x = (p.x + t * 2.4) % 12 - 5; risco([R([x - .5, p.y, p.z], 0), R([x, p.y, p.z], 0)], .2, 1); }
+    for (const z of [-2.6, 2.6]) {
+      const ponto = i => { const l = i * .16, raio = .02 + l * .035; return R([-.2 + l, .82 + raio * Math.sin(l * 5 - t * 10), z + raio * Math.cos(l * 5 - t * 10)]); };
+      for (let i = 1; i <= 30; i++) risco([ponto(i - 1), ponto(i)], .85 * (1 - i / 30), 1.6);
+    }
+    const pa = t * 19, helice = [{ p: disco(0, 0, 0, .62).map(([x, y]) => [-1.45, y, x]), cor: BR, a: .16 }];
+    for (const k of [0, 3.1416]) helice.push({ p: [[-1.46, 0, 0], [-1.46, .62 * Math.sin(pa + k), .62 * Math.cos(pa + k)]], cor: BR, w: 4 });
+    S.concat(helice).map(o => { const p = o.p.map(n => R(n)); return { o, p, f: p.reduce((a, n) => a + n[2], 0) / p.length }; })
+      .sort((a, b) => b.f - a.f).forEach(({ o, p }) => {
+        let claro = 1;
+        if (!o.w) {
+          const n = p.length, A = [3, 4, 2].map(i => p[2][i] - p[0][i]), B = [3, 4, 2].map(i => p[n - 1][i] - p[1][i]);
+          const N = [A[1] * B[2] - A[2] * B[1], A[2] * B[0] - A[0] * B[2], A[0] * B[1] - A[1] * B[0]];
+          claro = .56 + .44 * Math.abs(-.3 * N[0] + .75 * N[1] - .59 * N[2]) / (Math.hypot(...N) || 1);
+        }
+        const cor = `rgb(${o.cor.map(n => Math.min(255, n * claro) | 0)})`;
+        g.globalAlpha = (o.a ?? 1) * (tem ? 1 : .55); caminho(p); g.strokeStyle = cor;
+        if (o.w) { g.lineWidth = o.w * s / 60; g.stroke(); } else { g.closePath(); g.fillStyle = g.strokeStyle = cor; g.fill(); g.lineWidth = .7; g.stroke(); }
+      });
+    g.globalAlpha = 1;
     if (!calmo) requestAnimationFrame(quadro);
   };
   requestAnimationFrame(quadro);
@@ -11383,13 +11422,10 @@ html body .ix .ix-anel .t{stroke:rgba(255,255,255,.22)}html body .ix .ix-i:not(.
 html body .ix .ix-anel{color:#fff}
 html body .ix .ix-grade .ix-p,html body .ix .ix-rota{box-shadow:0 18px 34px -24px rgba(168,74,5,.6);border-color:#ecdfd3}
 /* Compacto: cabe na tela */
-html body .side .mn-topo{height:62px;justify-content:center;gap:10px;padding:0}
-html body .side .mn-ave{width:44px}
-html body .side .nv{padding-top:1px;padding-bottom:1px;margin-bottom:1px;font-size:.84rem}
-html body .side .nv svg{width:24px;height:24px;padding:4.5px}
-html body .side button.grp{margin:5px 0 1px}
-html body .side .usr{padding:5px;gap:4px}
-html body .side .usr-b button{min-height:0;padding-top:4px;padding-bottom:4px}
+html body .side .mn-topo{height:88px;flex-direction:column;justify-content:center;align-items:center;gap:3px;padding:0;text-align:center}
+html body .side .mn-vento{display:none}
+html body .side .mn-ave{width:58px}
+html body .side .mn-nome small{padding-left:.2em}
 html body .ix{gap:10px}
 html body .ix .ix-voo{min-height:0;padding:12px 14px 12px 18px;border-radius:18px}
 html body .ix .ix-eu{gap:8px}
@@ -11443,6 +11479,11 @@ html body .ix .ix-grade>.ix-ag{grid-column:2;grid-row:1}
 html body .ix .ix-grade>#b_pulso{grid-column:1/-1;grid-row:2}
 html body .ix .ix-ag>.ver{position:static;align-self:flex-end}
 }
+html body .ix button.ix-i,html body .ix .ix-i.ix-vz{height:58px}
+html body .ix .ix-inst .ix-anel,html body .ix .ix-inst .ix-anel svg{width:50px;height:50px}
+html body .ix .ix-inst .ix-anel svg{stroke-width:4.5}
+html body .ix .ix-inst .ix-anel b{font-size:11px!important;letter-spacing:-.02em;line-height:1}
+html body .ix .ix-vao{cursor:pointer;align-self:stretch}
 </style>
 </body>
 </html>
