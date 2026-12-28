@@ -2269,7 +2269,7 @@ async function telaIni() {
   const onde = lugar(EU);
   alvo.innerHTML = `<div class="ix${'b_reun' in antes ? '' : ' ix-nova'}">
     <div class="ix-voo"><canvas class="ix-tunel" aria-hidden="true"></canvas>
-      <div class="ix-eu"><div class="ix-ola">${avatar(EU.nome, 60, FOTOS[EU.id])}<div><h2 class="ix-hi">${['Boa noite', 'Bom dia', 'Boa tarde', 'Boa noite'][Math.floor(new Date().getHours() / 6)]}, ${esc(EU.nome.split(' ')[0])}.</h2>
+      <div class="ix-eu"><div class="ix-ola">${avatar(EU.nome, 60, FOTOS[EU.id])}<div><h2 class="ix-hi">${(h => h < 5 ? 'Boa noite' : h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite')(new Date().getHours())}, ${esc(EU.nome.split(' ')[0])}.</h2>
         <p class="ix-data">${esc(dt.charAt(0).toUpperCase() + dt.slice(1))}<span>${esc(nomeCargo(EU))}</span>${onde ? `<span>${esc(onde)}</span>` : ''}</p></div></div><div id="h_foco">${mem.foco || ''}</div></div>
       <div class="ix-vao" aria-hidden="true"></div>
       <div class="ix-lado"><div class="ix-acoes">${EH_DEV ? '<button class="sino perfil-dev" onclick="devPerfil()">⇄<span>Alternar perfil</span></button>' : ''}<button class="sino aviso" title="Notificações" aria-label="Notificações" onclick="verAvisos()">${ic('sino')}</button></div>
@@ -12591,12 +12591,48 @@ html[data-tema="escuro"]{color-scheme:dark;--ink:#f1eeed;--ink2:#d5d0d3;--mut:#9
 html[data-tema="claro"]{color-scheme:light}
 html[data-tema="claro"] .ufp-shell{--ufp-bg:#f6f3f0;--ufp-card:#fff;--ufp-line:#00000016;--ufp-ink:#1d171a;--ufp-muted:#6d666a}
 html[data-tema="claro"] .ufp-shell .ufp-tema i{background:#f08c00;box-shadow:0 0 0 3px #f08c0040}
+
+/* páginas internas sem moldura */
+html[data-tema][data-tema] .ufp-stage-inner .ufp-persp.ufp-wrap{width:min(1480px,100% - 32px);perspective:none}
+html[data-tema][data-tema] .ufp-shell section.ufp-stage.ufp-stage-inner[id]{padding-top:18px!important}
+html[data-tema][data-tema] .ufp-stage-inner .ufp-dash{background:none!important;border:0!important;box-shadow:none!important;padding:0!important}
+html[data-tema][data-tema] .ufp-stage-inner #conteudo>.phd{margin:0 0 10px;padding:0 4px!important;border:0!important;background:none!important;box-shadow:none!important}
+html[data-tema][data-tema] .ufp-stage-inner #conteudo>.phd::before,html[data-tema][data-tema] .ufp-stage-inner #conteudo>.phd::after{display:none!important}
+html[data-tema][data-tema] .ufp-stage-inner #conteudo>.phd h1{font-size:28px!important}
+html[data-tema][data-tema] .ufp-stage-inner #conteudo>#ct{background:none!important;border:0!important;box-shadow:none!important;padding:0!important}
+html[data-tema][data-tema] .ufp-stage-inner .ufp-sky{opacity:.55}
+/* janelas presas à tela, não à moldura */
+html[data-tema][data-tema] .ufp-persp{animation-fill-mode:backwards!important}
+html[data-tema][data-tema] .ufp-dash{will-change:auto!important;backface-visibility:visible!important}
+html[data-tema][data-tema] .ufp-persp:has(.jan:not(:empty)){perspective:none!important;animation:none!important}
+html[data-tema][data-tema] .ufp-dash:has(.jan:not(:empty)){transform:none!important}
+/* botões de vidro */
+html[data-tema][data-tema] :is(.ufp-btn,.ufp-menu-trigger,.ufp-tema,#ct button.sec,#ct button.sm){border-radius:999px!important;border:1px solid #ffffff1f!important;background:linear-gradient(180deg,#ffffff24,#ffffff0a)!important;box-shadow:inset 1px 1px 1px -.5px #ffffffb3,inset -1px -1px 1px -.5px #ffffff73,inset 0 0 14px #ffffff12,0 8px 22px -12px #000c!important;backdrop-filter:blur(14px) saturate(1.6);-webkit-backdrop-filter:blur(14px) saturate(1.6)}
+html[data-tema][data-tema] :is(.ufp-btn.ufp-hot,#ct button.sm:not(.sec)){border-color:#ffffff33!important;background:linear-gradient(180deg,#ff9650eb,#ec5810e0)!important;color:#fff!important;box-shadow:inset 1px 1px 1px -.5px #ffffffe6,inset -1px -1px 1px -.5px #ffffff99,0 10px 26px -12px #f2671fcc!important}
+/* tema claro: céu de dia */
+html[data-tema="claro"][data-tema] .ufp-shell{--ufp-bg:#eef4fb;--ufp-card:#fff;--ufp-line:#14223f1a;--ufp-ink:#14223f;--ufp-muted:#5a6b86}
+html[data-tema="claro"][data-tema] body,html[data-tema="claro"][data-tema] .ufp-shell{background:#f5f8fc!important}
+html[data-tema="claro"][data-tema] .ufp-shell .ufp-main{background:linear-gradient(180deg,#cfe2f8 0,#e8f1fb 460px,#f5f8fc 1100px)!important}
+html[data-tema="claro"][data-tema] .ufp-rays{display:none}
+html[data-tema="claro"][data-tema] .ufp-shell .ufp-planet{background:#f5f8fc!important;box-shadow:0 -2px 0 #fff,0 -14px 44px #ff9a5577,0 -60px 140px #ffd7b5aa,inset 0 36px 70px #ffc79a80,inset 0 130px 180px #c3daf6aa!important}
+html[data-tema="claro"][data-tema] .ufp-stage-home .ufp-sky:before{background:radial-gradient(closest-side,#fff,#fff0) 6% 42%/280px 76px no-repeat,radial-gradient(closest-side,#fff,#fff0) 93% 26%/340px 86px no-repeat,radial-gradient(closest-side,#fff,#fff0) 76% 64%/220px 60px no-repeat!important;animation:utf-nuvem 14s ease-in-out infinite alternate!important}
+@keyframes utf-nuvem{to{translate:46px 0}}
+html[data-tema="claro"][data-tema] :is(.ufp-btn,.ufp-menu-trigger,.ufp-tema,#ct button.sec,#ct button.sm){border-color:#14223f14!important;background:linear-gradient(180deg,#ffffffcc,#ffffff73)!important;color:#14223f!important;box-shadow:inset 1px 1px 1px #fff,inset -1px -1px 1px #fff,inset 0 0 14px #ffffffb3,0 9px 22px -12px #2850968c!important}
+html[data-tema="claro"][data-tema] :is(.ufp-btn.ufp-hot,#ct button.sm:not(.sec)){background:linear-gradient(180deg,#ff8f45,#ee5d12)!important;color:#fff!important;box-shadow:inset 1px 1px 1px -.5px #fff,inset -1px -1px 1px -.5px #ffffffb3,0 10px 24px -10px #f2671faa!important}
+/* revisão 28/12: leitura na Comunidade, lista de pessoas e saudação */
+html[data-tema="escuro"][data-tema] #ct :is(.tw-layout,.tw-layout *){--tk:#f1eeed;--tg:#a39da1;--tl:#ffffff1c}
+html[data-tema="escuro"][data-tema] #ct :is(.tw,.twt .twm,.twt .twm button){background:#12131a}
+html[data-tema="escuro"][data-tema] #ct :is(.tw-n,.tw-x,.twside h3,button.twside-i){color:#f1eeed!important}
+html[data-tema][data-tema] #ct .twside-i .tw-h{flex-wrap:wrap;row-gap:0}
+html[data-tema="claro"][data-tema] .ix-hi{text-shadow:none!important}
+html[data-tema][data-tema] #ct button{transition:translate .15s,filter .15s}
+html[data-tema][data-tema] #ct button:active{translate:0 1px;filter:brightness(.94)}
 </style>
 <script id="utf-tema-js">
 (()=>{
 const R=document.documentElement,K='utf_tema';let tema;try{tema=localStorage.getItem(K)}catch(e){}
 tema=tema==='claro'?'claro':'escuro';R.dataset.tema=tema;
-const P=['background','background-color','background-image','color','border','border-color','border-top','border-right','border-bottom','border-left','border-top-color','border-bottom-color','fill','stroke'];
+const P=['background','background-color','background-image','color','border','border-color','border-top','border-right','border-bottom','border-left','border-top-color','border-bottom-color','fill','stroke','box-shadow'];
 const RX=/#[0-9a-f]{3,8}\b|rgba?\([^)]*\)|\bwhite\b|\bblack\b/gi;
 const ler=c=>{c=c.toLowerCase();if(c==='white')return[255,255,255,1];if(c==='black')return[0,0,0,1];
   if(c[0]==='#'){let h=c.slice(1);if(h.length<5)h=[...h].map(x=>x+x).join('');return[0,2,4].map(i=>parseInt(h.slice(i,i+2),16)).concat(h.length===8?parseInt(h.slice(6),16)/255:1)}
@@ -12606,6 +12642,7 @@ const cor=(h,s,l,a)=>`hsla(${h|0},${s*100|0}%,${l*100|0}%,${a})`;
 const forte=v=>(v.match(RX)||[]).some(c=>{const x=ler(c);if(!x)return false;const[,s,l]=hsl(x);return x[3]>.6&&s>.6&&l>.3&&l<.7});
 function troca(v,p,acento){
   const texto=p==='color'||p==='fill'||p==='stroke',borda=p.startsWith('border');
+  if(p==='box-shadow')return tema==='claro'?v.replace(RX,c=>{const x=ler(c);return x&&hsl(x)[2]<.2?cor(215,.5,.35,x[3]*.22):c}):v;
   if(!texto&&forte(v))return v;
   return v.replace(RX,c=>{const x=ler(c);if(!x)return c;const a=x[3],[h,s,l]=hsl(x);
     if(texto&&acento)return c;
@@ -12615,16 +12652,17 @@ function troca(v,p,acento){
       if(l<=.8||a<.6)return c;
       return s>.5&&l<.97?cor(h,.4,.16,a):cor(230,.12,l>.985?.12:.07+(.985-l)*.6,a);
     }
-    if(texto)return l>.85?(p==='color'?'#1d171a':'#e8590c'):l>.5?cor(h,s,.4,a):c;
-    if(l>.95&&a<.5)return cor(0,0,0,a*.9);
-    if(borda)return l<.3?'#00000017':c;
-    return l<.24&&a>.4?cor(30,.2,Math.min(1,.95+l*.55),a):c;
+    if(texto)return l>.85?(p==='color'?'#14223f':'#e8590c'):l>.5?(s<.35?'#5a6b86':cor(h,s,.4,a)):c;
+    if(l>.95&&a<.5)return cor(218,.52,.16,a*.9);
+    if(borda)return l<.3?'#14223f17':c;
+    return l<.24&&a>.4?cor(214,.55,Math.min(1,.955+l*.5),a):c;
   });
 }
 const pref=sel=>sel.split(/,(?![^()]*\))/).map(x=>{x=x.trim();const t=`html[data-tema="${tema}"]`;return/^(:root|html)(?![\w-])/.test(x)?x.replace(/^(:root|html)/,t):t+' '+x}).join(',');
 const andar=regras=>{let o='';for(const r of regras){
   if(r.selectorText){const st=r.style,ac=forte(['background','background-color','background-image'].map(p=>st.getPropertyValue(p)).join(' '));let d='';
     for(const p of P){const v=st.getPropertyValue(p);if(v)d+=p+':'+troca(v,p,ac)+(st.getPropertyPriority(p)?'!important':'')+';'}
+    for(const p of st)if(p.startsWith('--')){const v=st.getPropertyValue(p).trim(),x=ler(v);if(x&&v.match(RX)?.[0]===v)d+=p+':'+troca(v,hsl(x)[2]<.5?'color':'background',false)+';'}
     if(d)o+=pref(r.selectorText)+'{'+d+'}'}
   else if(r.media){const i=andar(r.cssRules);if(i)o+='@media '+r.media.mediaText+'{'+i+'}'}
   else if(r.conditionText&&r.cssRules){const i=andar(r.cssRules);if(i)o+='@supports '+r.conditionText+'{'+i+'}'}
