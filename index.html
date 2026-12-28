@@ -1673,11 +1673,16 @@ function gaveta(a) {
   const side = $('sd'), scrim = $('sc');
   if (!side || !scrim) return;
   const aberta = !!a;
+  const devolverFoco = !aberta && side.contains(document.activeElement);
+  if (devolverFoco) document.querySelector('.ufp-menu-trigger')?.focus({preventScroll:true});
   side.classList.toggle('open', aberta);
   scrim.classList.toggle('on', aberta);
   side.setAttribute('aria-hidden', String(!aberta));
+  side.inert = !aberta;
   const gatilho = document.querySelector('.ufp-menu-trigger');
   gatilho?.setAttribute('aria-expanded', String(aberta));
+  if(aberta)side.querySelector('.ufp-menu-close')?.focus({preventScroll:true});
+
   const painel = $('ufp-dash');
   if (aberta && painel) painel.style.transform = 'none';
   else requestAnimationFrame(() => window.__utfalconPreviewRolar?.());
@@ -1793,7 +1798,10 @@ function irSecao(id) {
   const rolar = n => {
     const el = document.querySelector(SECOES[id]);
     if (!el) { if (n < 30) setTimeout(() => rolar(n + 1), 100); return; }
-    scrollTo({ top: el.getBoundingClientRect().top + scrollY - (id === 'ini' ? 74 : 84), behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    // As coordenadas de layout não incluem a perspectiva animada da abertura.
+    let y = 0;
+    for (let node = el; node; node = node.offsetParent) y += node.offsetTop;
+    scrollTo({ top: y - (id === 'quad' ? 66 : id === 'ini' ? 74 : 84), behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   };
   rolar(0);
 }
@@ -1909,9 +1917,9 @@ function casca() {
         </div>
       </header>
       <div class="scrim ufp-scrim" id="sc" onclick="gaveta(false)" aria-hidden="true"></div>
-      <aside class="side ufp-side" id="sd" aria-label="Navegação completa" aria-hidden="true">
-        <div class="ufp-menu-head"><div class="ufp-menu-heading"><small>NAVEGAÇÃO</small><b>Explorar áreas</b></div><button class="ufp-menu-close" aria-label="Fechar menu" onclick="gaveta(false)">×</button></div>
-        <button class="ufp-menu-account" onclick="irPara('conta');gaveta(false)"><span>Minha conta</span><i aria-hidden="true">↗</i></button>
+      <aside class="side ufp-side" id="sd" inert aria-label="Navegação completa" aria-hidden="true">
+        <div class="ufp-menu-head"><div class="ufp-menu-heading"><small>NAVEGAÇÃO</small><b>Explorar áreas</b></div><button class="ufp-menu-close" aria-label="Fechar menu" onclick="gaveta(false)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19"/></svg></button></div>
+        <button class="ufp-menu-account" onclick="irPara('conta');gaveta(false)">${ic('conta')}<span>Minha conta</span></button>
         <nav>${nav}</nav>
         <div class="usr-b ufp-menu-footer">
           <button class="sec sm" onclick="irPara('tick');gaveta(false)">${ic('tick')}Tickets</button>
@@ -1974,9 +1982,14 @@ function casca() {
 const htmlFixo = () => `<div class="ix-grade">
   <div class="c-tar" id="h_tar"><section class="ix-p"><h3>Minhas tarefas</h3></section></div>
   <div class="ix-p ix-ag">
-    <div class="ver"><button class="sec sm" data-v="lista" onclick="verIni('lista')">Lista</button><button class="sec sm" data-v="cal" onclick="verIni('cal')">Calendário</button></div>
-    <div data-id="prox"><div class="wb"><section id="prox"></section></div></div>
-    <div data-id="cal"><div class="wb"><section id="cal"></section></div></div>
+    <div class="ag-visao" role="group" aria-label="Visualização da agenda">
+      <button data-v="lista" aria-controls="prox" onclick="verIni('lista')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h12M9 12h12M9 18h12M3 6h1M3 12h1M3 18h1"/></svg>Lista</button>
+      <button data-v="cal" aria-controls="cal" onclick="verIni('cal')"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4m8-4v4"/></svg>Calendário</button>
+    </div>
+    <p id="ag_erro" role="status"></p>
+    <section id="prox" aria-label="Lista de atividades"></section>
+    <section id="cal" aria-label="Calendário do mês"></section>
+    <div id="ag_filtros" role="group" aria-label="Filtros da agenda"></div>
   </div>
   <div id="b_pulso"></div>
   </div>`;
@@ -2022,9 +2035,8 @@ function carregarFotos() {
     try { localStorage.setItem(FOTOS_CHAVE, JSON.stringify({ em: FOTOS_EM, f })); } catch (e) {}   // sem espaço: segue sem guardar
   }));
 }
-let CAL = new Date(), EVT = [], COR = {}, ALVO = '', AGERR = '', PRZ = [], PRZ_VER = true;
+let CAL = new Date(), EVT = [], ALVO = '', AGERR = '', PRZ = [], PRZ_VER = true;
 const isoDe = d => new Date(d).toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
-const corArea = a => { a = a || ''; const i = AREAS.findIndex(x => x.area === a); return ['#2563eb', '#059669', '#db2777', '#d97706', '#7c3aed', '#0891b2', '#dc2626', '#65a30d'][(i < 0 ? a.length : i) % 8]; };
 // Quem vê: a própria área; gerente, a gerência dele; capitania, todos. Tarefas suas de fora também entram.
 async function carregarPrazos() {
   const base = () => sb.from('kanban_cartoes').select('id,titulo,area,prazo_em,status,responsavel,participantes').eq('tipo', 'tarefas').eq('modelo', false)
@@ -2036,16 +2048,14 @@ async function carregarPrazos() {
   return [...new Map(rs.flatMap(x => x.data || []).map(x => [x.id, x])).values()].sort((a, b) => new Date(a.prazo_em) - new Date(b.prazo_em));
 }
 CAL.setDate(1);
-const PALETA = ['#E8710A', '#111827', '#0f766e', '#7c3aed', '#be123c', '#4d7c0f', '#a16207', '#64748b'];
 const nomeAtv = e => String(e.titulo || 'Atividade').trim();
 const chaveAtv = e => nomeAtv(e).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-const corDe = e => COR[chaveAtv(e)] || (COR[chaveAtv(e)] = PALETA[Object.keys(COR).length % PALETA.length]);
 const hh = e => String(e.hora || '').slice(0, 5);
 const linkOk = l => /^https:\/\//i.test(String(l || ''));
 const hrefSeguro = u => linkOk(u) ? esc(u) : '#';   // só deixa abrir endereços https
 const btnMeet = e => linkOk(e.link_meet) ? `<a class="btnl sm" href="${esc(e.link_meet)}" target="_blank" rel="noopener">Entrar no Google Meet</a>` : '';
-const verIni = v => { try { localStorage.setItem('ini_ver', v); } catch (e) {} const f = document.querySelector('#ct .ix-grade'); if (!f) return; f.classList.toggle('vcal', v === 'cal'); f.querySelectorAll('.ver button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === v)); };
-const irHoje = () => { CAL = new Date(); CAL.setDate(1); ALVO = ''; desenharCal(); };
+const verIni = v => { try { localStorage.setItem('ini_ver', v); } catch (e) {} const f = document.querySelector('#ct .ix-grade'); if (!f) return; f.classList.toggle('vcal', v === 'cal'); f.querySelectorAll('.ag-visao button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === v)); };
+const irHoje = () => { CAL = new Date(); CAL.setDate(1); ALVO = ''; desenharCal(); $('prox')?.querySelector('.agenda-lista')?.scrollTo(0,0); };
 const mudaMes = n => { CAL.setMonth(CAL.getMonth() + n); ALVO = ''; desenharCal(); };
 
 // Eventos da agenda "UTFalcon Geral" do Google, lidos pela função "agenda" do Supabase.
@@ -2060,31 +2070,53 @@ async function lerAgenda() {
   return data.eventos;
 }
 
-/* ---------- Início: rota dos próximos 14 dias (mesmos dados e filtros do calendário, só leitura) ---------- */
-function desenharRota() {
+/* Início • As três vistas usam o mesmo conjunto de compromissos e filtros. */
+const diaAgenda = iso => new Date(iso + 'T12:00:00');
+const isoAgenda = d => d.toLocaleDateString('en-CA');
+const abreviaDia = d => d.toLocaleDateString('pt-BR',{weekday:'short'}).replace('.', '');
+const diaExtenso = d => d.toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'});
+const corAgenda = e => e.fer ? 'feriado' : e.escopo === 'Aniversário' ? 'aniv'
+  : e.escopo === 'Marcos da equipe' ? 'marco' : 'revisao';
+function itensAgenda(ano) {
+  const itens = [...EVT.map(e => ({...e, data:String(e.data), tom:'evento'})),
+    ...datasExtras(ano).map(e => ({...e, tom:corAgenda(e)}))];
+  if (PRZ_VER) PRZ.forEach(x => itens.push({
+    data:isoDe(x.prazo_em), titulo:x.titulo, id:x.id, area:x.area, tom:'prazo',
+    escopo:'Prazo · ' + nomeOrigemKanban(x.area)
+  }));
+  const porDia = new Map();
+  for (const e of itens) {
+    if (!porDia.has(e.data)) porDia.set(e.data, []);
+    porDia.get(e.data).push(e);
+  }
+  return porDia;
+}
+function tituloAgenda(e) {
+  return nomeAtv(e).replace(/^(?:🎂|🏁)\s*/u,'');
+}
+const resumoAgenda = es => es.map(e => [hh(e),tituloAgenda(e),e.escopo].filter(Boolean).join(' · ')).join('\n');
+const totalAgenda = n => n === 1 ? '1 compromisso' : n + ' compromissos';
+function desenharRota(itens) {
   const el = $('ix_rota'); if (!el) return;
-  const hoje = new Date(); hoje.setHours(12, 0, 0, 0);
-  const extras = datasExtras(hoje.getFullYear());
-  let total = 0;
-  const dias = Array.from({ length: 14 }, (_, i) => {
-    const d = new Date(hoje); d.setDate(d.getDate() + i);
-    const iso = d.toLocaleDateString('en-CA');
-    const l = [
-      ...(PRZ_VER ? PRZ.filter(x => isoDe(x.prazo_em) === iso).map(x => ({ t: x.titulo, c: corArea(x.area) })) : []),
-      ...EVT.filter(e => String(e.data) === iso).map(e => ({ t: nomeAtv(e), c: corDe(e) })),
-      ...extras.filter(e => e.data === iso).map(e => ({ t: e.titulo, c: e.cor }))];
-    total += l.length;
-    const sem = i === 0 ? 'Hoje' : d.toLocaleDateString('pt-BR', { weekday: 'short' }).replace('.', '');
-    const dentro = `<span class="ix-sem">${sem}</span><span class="ix-no">${d.getDate()}</span>`
-      + l.map(x => `<span class="ix-ev" style="--c:${x.c}">${esc(x.t)}</span>`).join('');
-    const nome = d.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
-    return `<li class="${i === 0 ? 'hoje ' : ''}${d.getDay() % 6 === 0 ? 'fds ' : ''}${l.length ? 'tem' : ''}"${l.length ? ` style="--c:${l[0].c}"` : ''}>${l.length
-      ? `<button class="ix-dia" title="${esc(l.map(x => x.t).join('\n'))}" aria-label="${esc(nome + ': ' + l.map(x => x.t).join(', '))}" onclick="v6Dia(this,event,'${iso}')">${dentro}</button>`
-      : `<div class="ix-dia">${dentro}</div>`}</li>`;
+  const hoje = new Date(); hoje.setHours(12,0,0,0);
+  const lista = itens || itensAgenda(hoje.getFullYear());
+  const datas = Array.from({length:14}, (_,i) => {
+    const d = new Date(hoje); d.setDate(d.getDate()+i); return d;
+  });
+  const curto = d => d.getDate() + ' ' + MESES[d.getMonth()];
+  let total=0;
+  const dias = datas.map((d,i) => {
+    const iso=isoAgenda(d), es=lista.get(iso)||[];
+    total+=es.length;
+    const pontos = es.slice(0,3).map(e => `<i data-tom="${e.tom}"></i>`).join('');
+    return `<li><button type="button" data-dia="${iso}" class="faixa-dia${d.getDay()%6===0?' fim':''}" ${i?'':'aria-current="date"'}
+      aria-pressed="${iso===ALVO}" aria-label="${esc(diaExtenso(d))}, ${totalAgenda(es.length)}"
+      ${es.length?`title="${esc(resumoAgenda(es))}"`:''} onclick="irDia('${iso}')">
+      <span>${i?abreviaDia(d):'Hoje'}</span><b>${d.getDate()}</b>
+      <span class="faixa-pontos" aria-hidden="true">${pontos}</span></button></li>`;
   }).join('');
-  const rolagem = el.querySelector('.ix-dias')?.scrollLeft || 0;
-  el.innerHTML = `<header><h3>Próximos 14 dias</h3><span>${total ? total + (total === 1 ? ' compromisso' : ' compromissos') : 'Nada marcado'}</span></header><ol class="ix-dias">${dias}</ol>`;
-  el.querySelector('.ix-dias').scrollLeft = rolagem;
+  el.innerHTML=`<div class="faixa-topo"><h3>Próximos 14 dias</h3><span>${curto(hoje)} – ${curto(datas[13])}</span><strong>${totalAgenda(total)}</strong></div>
+    <ol class="faixa-datas">${dias}</ol>`;
 }
 
 /* ---------- Início: contagem regressiva da próxima entrega ---------- */
@@ -2300,7 +2332,7 @@ async function telaIni() {
     if (!alvo.isConnected) return;
     const chaveDe = e => e.data + '|' + chaveAtv(e), ja = new Set((agendaEv || []).map(chaveDe));
     EVT = [...(agendaEv || []), ...reunEv.filter(e => !ja.has(chaveDe(e)))].sort((a, b) => (a.data + hh(a)).localeCompare(b.data + hh(b)));
-    COR = {}; EVT.forEach(corDe); desenharCal();
+    desenharCal();
   };
   AGERR = '';
   if (agendaEv) juntar();
@@ -2358,63 +2390,85 @@ let MARCOS_CAL = [], REV_CAL = [];   // REV_CAL: revisões da espiral
 const datasExtras = y => [y, y + 1].flatMap(a => [...(FER_VER ? feriados(a) : []), ...(ANIV_VER ? aniversarios(a) : []), ...(CRON_VER ? MARCOS_CAL.filter(x => x.data.startsWith(a + '-')) : []), ...REV_CAL.filter(x => x.data.startsWith(a + '-'))]);
 
 function desenharCal() {
-  const y = CAL.getFullYear(), m = CAL.getMonth(), ini = new Date(y, m, 1).getDay(), dias = new Date(y, m + 1, 0).getDate();
-  const iso = d => `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-  const h = new Date(), hoje = h.getFullYear() === y && h.getMonth() === m ? h.getDate() : -1;
-  const doMes = EVT.filter(e => String(e.data).startsWith(iso(1).slice(0, 7)));
-  const extras = datasExtras(y);
-  let c = '<i></i>'.repeat(ini);
-  for (let d = 1; d <= dias; d++) {
-    const ev = doMes.filter(e => String(e.data) === iso(d)), cl = `cd ${d === hoje ? 'hj' : ''} ${iso(d) === ALVO ? 'sel' : ''}`;
-    const ex = extras.filter(e => e.data === iso(d));
-    const fundo = (new Date(y, m, d).getDay() % 6 === 0 ? ' fds' : '') + (ex.some(e => e.fer) ? ' fer' : '');
-    const pz = PRZ_VER ? PRZ.filter(x => isoDe(x.prazo_em) === iso(d)) : [];
-    const pts = `<b>${d}</b>${ex.map(e => `<em class="cn" title="${esc(e.titulo)}" style="--k:${e.cor}">${esc(e.titulo)}</em>`).join('')}${ev.map(e => `<em class="cn" style="--k:${corDe(e)}">${esc(nomeAtv(e))}</em>`).join('')}${[...new Set(pz.map(x => x.area))].map(a => `<em class="cn" style="--k:${corArea(a)}">${esc(nomeOrigemKanban(a))}</em>`).join('')}<span>${ex.map(e => `<u title="${esc(e.titulo)}" style="background:${e.cor}"></u>`).join('')}${ev.map(e => `<u style="background:${corDe(e)}"></u>`).join('')}${[...new Set(pz.map(x => x.area))].map(a => `<u class="t" style="background:${corArea(a)}"></u>`).join('')}</span>`;
-    c += ev.length || pz.length || ex.length ? `<div class="${cl}${fundo} ir" data-d="${iso(d)}" ${ex.length+ev.length+new Set(pz.map(x=>x.area)).size>2?`data-mais="+${ex.length+ev.length+new Set(pz.map(x=>x.area)).size-2}"`:''} role="button" tabindex="0" aria-label="Dia ${d}: ${ex.map(e => esc(e.titulo) + ', ').join('')}${ev.length} atividade(s), ${pz.length} prazo(s)" onclick="irDia('${iso(d)}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}">${pts}</div>` : `<div class="${cl}${fundo}">${pts}</div>`;
+  if (!$('cal') || !$('prox')) return;
+  const ano=CAL.getFullYear(), mes=CAL.getMonth(), agora=new Date(), hoje=isoAgenda(agora);
+  const mesIso=isoAgenda(CAL).slice(0,7), ini=new Date(ano,mes,1).getDay();
+  const dias=new Date(ano,mes+1,0).getDate(), linhas=Math.ceil((ini+dias)/7);
+  const itens=itensAgenda(ano);
+  desenharRota(ano===agora.getFullYear()?itens:null);
+  const foco=document.activeElement?.dataset?.ag;
+  const seta=inv=>`<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${inv?'m15 5-7 7 7 7':'m9 5 7 7-7 7'}"/></svg>`;
+  const nomeMes=CAL.toLocaleDateString('pt-BR',{month:'long'});
+  let celulas='<i aria-hidden="true"></i>'.repeat(ini);
+  for (let n=1;n<=dias;n++) {
+    const d=new Date(ano,mes,n), iso=isoAgenda(d), es=itens.get(iso)||[];
+    const rotulo=diaExtenso(d)+', '+totalAgenda(es.length);
+    const adicional=es.length>2?`<small>+${es.length-2}</small>`:'';
+    const faixas=es.slice(0,2).map(e=>`<span data-tom="${e.tom}">${esc(tituloAgenda(e))}</span>`).join('');
+    celulas+=`<button class="mes-dia${d.getDay()%6===0?' fim':''}" type="button" data-dia="${iso}"
+      ${iso===hoje?'aria-current="date"':''} aria-pressed="${ALVO===iso}" aria-label="${esc(rotulo+(es.length?', '+resumoAgenda(es):''))}"
+      ${es.length?`title="${esc(resumoAgenda(es))}"`:''} onclick="irDia('${iso}')">
+      <b>${n}</b>${faixas}${adicional}</button>`;
   }
-  if (!$('cal')) return;
-  desenharRota();
-  $('cal').innerHTML = `<div class="calh"><button class="sec sm" aria-label="Mês anterior" onclick="mudaMes(-1)">‹</button>
-    <b>${CAL.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })}</b><button class="sec sm" aria-label="Próximo mês" onclick="mudaMes(1)">›</button><button class="sec sm" onclick="irHoje()">Hoje</button></div>
-    <div class="cpe">${AGERR ? `<span class="err">${esc(AGERR)}</span>` : ''}<label><input type="checkbox" ${PRZ_VER ? 'checked' : ''} onchange="PRZ_VER=this.checked;desenharCal()">Prazos de tarefas</label><label><input type="checkbox" ${ANIV_VER ? 'checked' : ''} onchange="ANIV_VER=this.checked;desenharCal()">Aniversários</label><label><input type="checkbox" ${FER_VER ? 'checked' : ''} onchange="FER_VER=this.checked;desenharCal()">Feriados</label>${MARCOS_CAL.length ? `<label><input type="checkbox" ${CRON_VER ? 'checked' : ''} onchange="CRON_VER=this.checked;desenharCal()">Cronograma</label>` : ''}</div>
-    <div class="cg">${['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'].map(x => `<span>${x}</span>`).join('')}${c}</div>`;
-  const hojeIso = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
-  const mesIso = `${y}-${String(m + 1).padStart(2, '0')}`;
-  const base = mesIso > hojeIso.slice(0, 7) ? mesIso + '-01' : hojeIso, desde = ALVO && ALVO < base ? ALVO : base;
-  const domingo = d => { const x = new Date(String(d).slice(0, 10) + 'T12:00'); x.setDate(x.getDate() - x.getDay()); return x; };
-  const semana = d => { const i = domingo(d), n = Math.round((i - domingo(hojeIso)) / 6048e5), f = new Date(i); f.setDate(f.getDate() + 6);
-    const c = x => x.toLocaleDateString('pt-BR', { day: 'numeric', month: 'short' }); return n === 0 ? 'Esta semana' : n === 1 ? 'Próxima semana' : c(i) + ' a ' + c(f); };   // o mês inteiro, para dar para voltar aos dias que já passaram
-  const prazos = PRZ_VER ? PRZ.map(x => ({ data: isoDe(x.prazo_em), titulo: x.titulo, id: x.id, area: x.area, escopo: 'Prazo · ' + nomeOrigemKanban(x.area), cor: corArea(x.area) })) : [];
-  const prox = [...EVT, ...prazos, ...extras].filter(e => String(e.data) >= desde).sort((a, b) => String(a.data).localeCompare(String(b.data))).slice(0, 80);
-  const antes = $('prox').querySelector('.plist'), rolagem = antes && antes.dataset.mes === mesIso ? antes.scrollTop : null;
-  $('prox').innerHTML = `<h3>Próximas atividades</h3><div class="plist" data-mes="${mesIso}">` + (prox.map((e, i) => {
-    const p = String(e.data).split('-');
-    const nova = !i || semana(e.data) !== semana(prox[i - 1].data);
-    return (nova ? `<div class="pmes">${semana(e.data)}</div>` : '') + `<div data-d="${e.data}" ${!e.id && linkOk(e.link_meet) ? `onclick="if(!event.target.closest('a'))window.open('${hrefSeguro(e.link_meet)}','_blank','noopener')" style="cursor:pointer"` : ''} class="pa${e.id ? ` ir" role="button" tabindex="0" onclick="abrirMinha('${e.id}','${encodeURIComponent(e.area).replace(/'/g, '%27')}')" onkeydown="if(event.target===this&&(event.key==='Enter'||event.key===' ')){event.preventDefault();this.click()}` : ''}"><div class="pdt" style="border-color:${e.cor || corDe(e)}"><b>${+p[2]}</b><span>${MESES[+p[1] - 1]}</span></div>
-      <div><b>${esc(nomeAtv(e))}</b><div class="meta">${hh(e) ? esc(hh(e)) + ' · ' : ''}${esc(e.escopo || 'Geral')}</div>
-      ${e.descricao ? `<div class="meta pd">${esc(e.descricao)}</div>` : ''}${btnMeet(e) ? `<div style="margin-top:6px">${btnMeet(e)}</div>` : ''}</div>${e.id && podeAbrirQuadro(e.area) ? `<button class="sec sm irq" title="Ir para o quadro" aria-label="Ir para o quadro" onclick="event.stopPropagation();irAoQuadro('${e.id}','${recCod(e.area)}')">↗</button>` : ''}</div>`;
-  }).join('') || '<p class="meta">Nenhuma atividade marcada.</p>') + '</div>';
-  // Sem dia clicado, a lista começa em hoje (ou no início do mês); ao redesenhar, fica onde estava.
-  if (ALVO) rolarPara(ALVO);
-  else if (rolagem) $('prox').querySelector('.plist').scrollTop = rolagem;
-  else rolarPara(mesIso === hojeIso.slice(0, 7) ? hojeIso : desde);
+  const semana=['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'].map(s=>`<span>${s}</span>`).join('');
+  $('cal').innerHTML=`<div class="mes-topo"><h3 aria-live="polite">${nomeMes[0].toUpperCase()+nomeMes.slice(1)} <span>${ano}</span></h3>
+    <button data-ag="anterior" aria-label="Mês anterior" onclick="mudaMes(-1)">${seta(true)}</button>
+    <button data-ag="hoje" onclick="irHoje()">Hoje</button>
+    <button data-ag="proximo" aria-label="Próximo mês" onclick="mudaMes(1)">${seta(false)}</button></div>
+    <div class="mes-semana">${semana}</div>
+    <div class="mes-grade" style="--linhas:${linhas}">${celulas}</div>`;
+  const filtros=[['Prazos','PRZ_VER',PRZ_VER,'prazo'],['Aniversários','ANIV_VER',ANIV_VER,'aniv'],['Feriados','FER_VER',FER_VER,'feriado']];
+  if(MARCOS_CAL.length) filtros.push(['Cronograma','CRON_VER',CRON_VER,'marco']);
+  $('ag_filtros').innerHTML=filtros.map(([nome,chave,ativo,tom])=>`<label data-tom="${tom}"><input type="checkbox" data-ag="${chave}" ${ativo?'checked':''} onchange="${chave}=this.checked;desenharCal()"><span>${nome}</span></label>`).join('');
+  $('ag_erro').textContent=AGERR;
+
+  const inicio=mesIso===hoje.slice(0,7)?hoje:mesIso+'-01';
+  const domingo = iso => {const d=diaAgenda(iso);d.setDate(d.getDate()-d.getDay());return d;};
+  const grupo = iso => {
+    const dom=domingo(iso), fim=new Date(dom); fim.setDate(dom.getDate()+6);
+    const n=Math.round((dom-domingo(hoje))/6048e5);
+    const data=d=>d.getDate()+' '+MESES[d.getMonth()];
+    return n===0?'Esta semana':n===1?'Próxima semana':data(dom)+' – '+data(fim);
+  };
+  const antes=$('prox').querySelector('.agenda-lista'), chave=ALVO||mesIso;
+  const pos=antes?.dataset.inicio===chave?antes.scrollTop:0;
+  const datas=ALVO?[ALVO]:[...itens.keys()].filter(k=>k>=inicio).sort();
+  let lista='', ultimo='', n=0;
+  for (const iso of datas) {
+    const eventos=itens.get(iso)||[];
+    if(!eventos.length)continue;
+    const d=diaAgenda(iso), semana=grupo(iso);
+    if(!ALVO&&ultimo!==semana)lista+=`<h4>${semana}</h4>`;
+    ultimo=semana;
+    const rotulo=iso===hoje?'Hoje':abreviaDia(d);
+    lista+=`<div class="agenda-data${iso===hoje?' atual':''}" data-dia="${iso}"><time datetime="${iso}"><span>${rotulo}</span><b>${d.getDate()}</b><small>${MESES[d.getMonth()]}</small></time><div>
+      ${eventos.map(linhaAgenda).join('')}</div></div>`;
+    n+=eventos.length;
+    if(n>=80)break; // não cortar o último dia
+  }
+  const cab=ALVO?`<div class="agenda-selecao"><b>${esc(diaExtenso(diaAgenda(ALVO)))}</b><button data-ag="todas" onclick="irHoje()">Ver todas</button></div>`:'';
+  const vazio=ALVO?'Nenhum compromisso neste dia.':'Nenhuma atividade marcada.';
+  $('prox').innerHTML=cab+`<div class="agenda-lista" data-inicio="${chave}" tabindex="0" aria-label="Próximas atividades">${lista||`<p class="ag-vazio">${vazio}</p>`}</div>`;
+  $('prox').querySelector('.agenda-lista').scrollTop=pos;
+  if(foco)document.querySelector(`.ix-ag [data-ag="${foco}"]`)?.focus({preventScroll:true});
 }
-// Leva a primeira atividade da data (ou a seguinte) para o topo da lista.
-function rolarPara(iso, suave) {
-  const l = $('prox').querySelector('.plist'), el = l && [...l.querySelectorAll('.pa')].find(x => x.dataset.d >= iso);
-  if (!el) return;
-  l.style.paddingBottom = '0px';
-  const topo = el === l.querySelector('.pa') ? 0 : el.offsetTop;
-  const fim = l.lastElementChild, conteudo = fim.offsetTop + fim.offsetHeight;   // scrollHeight não serve quando sobra espaço
-  if (topo) l.style.paddingBottom = Math.max(0, topo + l.clientHeight - conteudo) + 'px';
-  l.scrollTo({ top: topo, behavior: suave ? 'smooth' : 'auto' });
+function linhaAgenda(e) {
+  const nome=esc(tituloAgenda(e)), id=e.id&&e.tom==='prazo'?e.id:null;
+  const escopo=esc(e.escopo||'Geral');
+  const titulo=id?`<button class="agenda-titulo" onclick="abrirMinha('${id}','${recCod(e.area)}')">${nome}</button>`:`<b>${nome}</b>`;
+  const meet=btnMeet(e);
+  const abrir=id&&podeAbrirQuadro(e.area)?`<button class="agenda-quadro" aria-label="Ir para o quadro de ${esc(nomeOrigemKanban(e.area))}" title="Ir para o quadro" onclick="irAoQuadro('${id}','${recCod(e.area)}')">${ic('quad')}</button>`:'';
+  return `<div class="agenda-item" data-tom="${e.tom}"><div>${titulo}<span>${hh(e)?'<strong>'+esc(hh(e))+'</strong> · ':''}${escopo}</span>
+    ${e.descricao?`<p>${esc(e.descricao)}</p>`:''}${meet}</div>${abrir}</div>`;
 }
 function irDia(iso) {
-  ALVO = iso; verIni('lista'); desenharCal();
-  document.querySelectorAll('.cd').forEach(x => x.classList.toggle('sel', x.dataset.d === iso));
-  rolarPara(iso, true);
-  $('prox').closest('.ix-ag').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  ALVO=iso; CAL=diaAgenda(iso); CAL.setDate(1);
+  verIni('lista'); desenharCal();
+  const lista=$('prox').querySelector('.agenda-lista');
+  lista.focus({preventScroll:true});
+  lista.closest('.ix-ag').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'nearest'});
 }
+
 const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 
 /* ---------- Membros ---------- */
@@ -2881,10 +2935,19 @@ async function iniPulso() {
   }));
   const pct = x => x.abertas ? Math.round(x.concluidas * 100 / x.abertas) : 0;
   l = (l || []).filter(x => x.abertas > 0).sort((a, b) => b.concluidas - a.concluidas || pct(b) - pct(a));
-  return `<section class="ix-p"><div class="ix-cab"><h3>Ranking da equipe</h3><span class="meta">concluídas</span></div>${parcial && (EH_DEV || ehCapitania(EU)) ? '<p class="meta">Falta rodar pulso_equipe.sql para todos verem todas as áreas.</p>' : ''}<div class="ix-lista">${l.map((x, i) => {
-    const abre = podeAbrirQuadro(x.area);
-    return `<button class="ix-rk ${i === 0 ? 'um' : i < 3 ? 'top' : ''}" ${abre ? `onclick="abrirQuadroPorCodigo(decodeURIComponent('${recCod(x.area)}'))"` : 'disabled'}><i>${i + 1}º</i><span><b>${esc(nomeOrigemKanban(x.area))}</b><small>de ${x.abertas} criadas, ${pct(x)}%</small><u><s style="width:${pct(x)}%"></s></u></span><em>${x.concluidas}</em></button>`;
-  }).join('') || '<p class="meta">Ainda não há tarefas.</p>'}</div></section>`;
+  const total=l.reduce((s,x)=>s+Number(x.abertas),0), prontas=l.reduce((s,x)=>s+Number(x.concluidas),0);
+  const trofeu=`<svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M6 3h12v6a6 6 0 0 1-12 0V3ZM6 5H2v1a6 6 0 0 0 5 6m11-7h4v1a6 6 0 0 1-5 6m-5 3v5m-4 1h8"/></svg>`;
+  return `<section class="ix-p equipe"><h3>${trofeu}Ranking da equipe</h3>
+    ${parcial && (EH_DEV || ehCapitania(EU)) ? '<p class="meta">Falta rodar pulso_equipe.sql para todos verem todas as áreas.</p>' : ''}
+    ${total?`<div class="equipe-total"><b>${prontas}</b><span>de ${total} tarefas concluídas</span></div>`:''}
+    <div class="equipe-lista">${l.map((x,i)=>{
+      const abre=podeAbrirQuadro(x.area), nome=esc(nomeOrigemKanban(x.area));
+      return `<button type="button" class="equipe-linha" ${abre?`onclick="abrirQuadroPorCodigo(decodeURIComponent('${recCod(x.area)}'))"`:'disabled'}
+        aria-label="${i+1}º lugar, ${nome}, ${x.concluidas} de ${x.abertas} concluídas, ${pct(x)}%">
+        <span class="equipe-pos">${i+1}º</span><b>${nome}</b><strong>${x.concluidas}</strong>
+        <span class="equipe-prog"><i style="width:${Math.max(0,Math.min(100,pct(x)))}%"></i></span>
+        <small>${x.concluidas} de ${x.abertas}</small><small>${pct(x)}%</small></button>`;
+    }).join('')||'<p class="meta">Ainda não há tarefas.</p>'}</div></section>`;
 }
 
 async function iniPendencias() {
@@ -12753,6 +12816,8 @@ html.emb #app #ufp-main .ufp-persp.ufp-wrap{width:100%!important;margin:0!import
 (()=>{
 const R=document.documentElement,K='utf_tema';let tema;try{tema=localStorage.getItem(K)}catch(e){}
 tema=tema==='claro'?'claro':'escuro';R.dataset.tema=tema;
+const atualizarBarra=()=>document.querySelector('meta[name="theme-color"]')?.setAttribute('content',tema==='escuro'?'#090b11':'#edf4fc');
+atualizarBarra();
 const P=['background','background-color','background-image','color','border','border-color','border-top','border-right','border-bottom','border-left','border-top-color','border-bottom-color','fill','stroke','box-shadow'];
 const RX=/#[0-9a-f]{3,8}\b|rgba?\([^)]*\)|\bwhite\b|\bblack\b/gi;
 const ler=c=>{c=c.toLowerCase();if(c==='white')return[255,255,255,1];if(c==='black')return[0,0,0,1];
@@ -12789,8 +12854,9 @@ const andar=regras=>{let o='';for(const r of regras){
   else if(r.conditionText&&r.cssRules){const i=andar(r.cssRules);if(i)o+='@supports '+r.conditionText+'{'+i+'}'}
 }return o};
 const alvo=document.createElement('style');alvo.id='utf-tema';let fila=0;
-const pintar=()=>{fila=0;let o='';for(const f of document.styleSheets){if(f.ownerNode===alvo||/^utf-(tema-base|v7)$/.test(f.ownerNode?.id||''))continue;try{o+=andar(f.cssRules)}catch(e){}}alvo.textContent=o;document.body.append(alvo)};
-window.alternarTema=()=>{tema=tema==='escuro'?'claro':'escuro';R.dataset.tema=tema;try{localStorage.setItem(K,tema)}catch(e){}pintar()};
+// Paletas explícitas não passam pela conversão de luminosidade dos estilos antigos.
+const pintar=()=>{fila=0;let o='';for(const f of document.styleSheets){if(f.ownerNode===alvo||f.ownerNode?.hasAttribute('data-temas-manuais')||/^utf-(tema-base|v7|v10)$/.test(f.ownerNode?.id||''))continue;try{o+=andar(f.cssRules)}catch(e){}}alvo.textContent=o;document.body.append(alvo)};
+window.alternarTema=(valor)=>{tema=['escuro','claro'].includes(valor)?valor:tema==='escuro'?'claro':'escuro';R.dataset.tema=tema;atualizarBarra();try{localStorage.setItem(K,tema)}catch(e){}pintar()};
 pintar();
 new MutationObserver(l=>{if(!fila&&l.some(m=>[...m.addedNodes].some(n=>n!==alvo&&(n.nodeName==='STYLE'||n.querySelector?.('style')))))fila=setTimeout(pintar,50)}).observe(R,{childList:true,subtree:true});
 })();
@@ -12802,9 +12868,12 @@ const k=app.querySelector('.ufp-stage-inner #ct .kb');if(k){const h=innerWidth>8
 let t;const pede=()=>{p=p||requestAnimationFrame(roda);clearTimeout(t);t=setTimeout(roda,700)};addEventListener('resize',pede);new MutationObserver(pede).observe(app,{childList:true,subtree:true});pede()})()</script>
 <script id="utf-v6">
 if (new URLSearchParams(location.search).has('emb') && parent !== window) document.documentElement.classList.add('emb');
-function v6Abrir(el) { const f = document.createElement('iframe'); f.title = 'Ferramentas da área'; f.src = location.pathname + '?emb=1#' + el.dataset.a; el.replaceChildren(f); }
+function v6Abrir(el) {
+  const abas=el.previousElementSibling, atual=abas?.querySelector('button.on');
+  if(atual && abas.scrollWidth>abas.clientWidth) abas.scrollLeft=atual.offsetLeft-(abas.clientWidth-atual.offsetWidth)/2;
+  const area=el.closest('#ufp-quadros'); area?.removeAttribute('data-cor-quadro'); area?.style.removeProperty('--quadro-cor'); const f = document.createElement('iframe'); f.title = 'Ferramentas da área'; f.src = location.pathname + '?emb=1#' + el.dataset.a; el.replaceChildren(f); }
 function v6Area(b) { const el = document.querySelector('.v6-quadro'); el.dataset.a = b.dataset.a; sessionStorage.setItem('utf_ferr', b.dataset.a); b.parentElement.querySelectorAll('[data-a]').forEach(x => x.classList.toggle('on', x === b)); v6Abrir(el); }
-function v6Dia(b, e, iso) { if (e.target.closest('.ix-ev')) return irDia(iso); const li = b.parentElement, abrir = !li.classList.contains('aberto'); li.parentElement.querySelectorAll('.aberto').forEach(x => x.classList.remove('aberto')); li.classList.toggle('aberto', abrir); }
+
 (() => {
   const app = document.getElementById('app');
   const io = new IntersectionObserver(l => l.forEach(x => { if (x.isIntersecting && !x.target.firstChild) v6Abrir(x.target); }), { rootMargin: '300px' });
@@ -12814,7 +12883,10 @@ function v6Dia(b, e, iso) { if (e.target.closest('.ix-ev')) return irDia(iso); c
     if (h && t && !h.querySelector('.v6-nome')) { const b = document.createElement('b'); b.className = 'v6-nome'; b.textContent = t.textContent; h.prepend(b); }
   }).observe(app, { childList: true, subtree: true });
   const tema = window.alternarTema;
-  window.alternarTema = () => { tema(); app.querySelector('.v6-quadro iframe')?.contentWindow.alternarTema?.(); };
+  window.alternarTema = valor => {
+    tema(valor);
+    try { app.querySelector('.v6-quadro iframe')?.contentWindow.alternarTema?.(document.documentElement.dataset.tema); } catch(e) {}
+  };
   // recolher e abrir colunas com movimento
   const rec = window.recAlternar;
   if (rec && document.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches) window.recAlternar = c => {
@@ -12861,11 +12933,7 @@ html[data-tema] #app .ufp-side{background:#0c0f18b8!important}
 #app .ufp-side.open nav>*{animation:v7in .4s both}#app .ufp-side.open nav>:nth-child(2n){animation-delay:.06s}
 @keyframes v7in{from{opacity:0;transform:translateX(18px)}}
 @media(min-width:1000px){#app .ufp-side nav :is([onclick*="'ini'"],[onclick*="'reun'"],[onclick*="'tar'"],[onclick*="'falt'"]){display:none!important}}
-/* próximos 14 dias */
-#app .ix-rota .ix-dias li.aberto .ix-ev:not(.um){display:none!important}
-#v7f{position:fixed;z-index:200;width:260px;padding:14px;border-radius:20px;border:1px solid #fff6;font-size:13px}
-html[data-tema=escuro] #v7f{background:#161a26cc;color:#f4f1ee}html[data-tema=claro] #v7f{background:#ffffffc7;color:#14223f}
-#v7f p{margin:6px 0;padding-left:9px;border-left:3px solid #ff6a1f}
+
 /* ferramentas: tela inteira, sem moldura */
 html[data-tema] #app #ufp-quadros{width:100%!important;max-width:none!important;height:calc(100dvh - 66px);margin:0!important;padding:4px 8px 0!important;display:flex;flex-direction:column;gap:6px;scroll-margin-top:66px}
 #app #ufp-quadros .ufp-kicker{display:none}#app #ufp-quadros :is(h2,.v6-areas){margin:0!important}#app #ufp-quadros h2{font-size:1.3rem!important}
@@ -12900,7 +12968,7 @@ html[data-tema=escuro] :is(#kb,#a#b#c){background:color-mix(in srgb,var(--v8f,va
 html[data-tema=claro] :is(#kb,#a#b#c){background:color-mix(in srgb,var(--v8f,var(--mq-fundo,#e8f3ff)) 60%,#f4f9ff)!important}
 .v8-fundo{display:flex;gap:6px;justify-content:flex-end;align-items:center;font-size:12px;padding:2px 6px}
 html[data-tema] :is(#app,#a#b#c) .v8-fundo button{width:18px;height:18px;min-width:0;min-height:0;padding:0;border-radius:50%;border:1px solid #889a}
-html[data-tema] :is(#app,#a#b#c) #ufp-quadros{width:calc(100vw - 20px)!important;max-width:none!important;margin:0 0 0 calc(50% - 50vw + 10px)!important}
+html[data-tema] :is(#app,#a#b#c) #ufp-quadros{width:100%!important;max-width:none!important;margin:0!important}
 html.emb :is(#app,#a#b#c) :is(#ufp-main,.ufp-persp,#ufp-workspace,#conteudo,#ct){border:0!important;box-shadow:none!important;border-radius:0!important;max-width:none!important;padding-inline:2px!important}
 
 /* v9 */
@@ -12946,29 +13014,11 @@ html[data-tema] :is(#app,#a#b#c) .ufp-side :is(.nv,.ufp-menu-account,.ufp-menu-f
 html[data-tema] :is(#app,#a#b#c) .ufp-side .nv.on{border-color:var(--or)!important}
 /* avatares */
 html[data-tema] :is(#app,#a#b#c) .bdg.fb{display:inline-flex;align-items:center;justify-content:center;border-radius:50%;font-weight:800;color:#fff!important;background:linear-gradient(140deg,hsl(var(--h) 62% 48%),hsl(calc(var(--h) + 35) 66% 34%))!important;border:2px solid var(--gb)!important;box-shadow:inset 1px 1px 2px #fff8,0 2px 6px #0003}
-/* cor do fundo do quadro */
-html[data-bg9][data-tema=claro] :is(#app,#a#b#c) #kb,html.emb[data-bg9][data-tema=claro] body{background:linear-gradient(150deg,color-mix(in srgb,var(--bg9) 62%,#fff),color-mix(in srgb,var(--bg9) 24%,#fff)) fixed!important;border-radius:24px}
-html[data-bg9][data-tema=escuro] :is(#app,#a#b#c) #kb,html.emb[data-bg9][data-tema=escuro] body{background:linear-gradient(150deg,color-mix(in srgb,var(--bg9) 58%,#0b0e16),color-mix(in srgb,var(--bg9) 20%,#0b0e16)) fixed!important;border-radius:24px}
-html.emb[data-bg9] :is(#app,#a#b#c) :is(.ufp-shell,.ufp-app-frame,#ufp-main,.ufp-persp,#ufp-workspace,#conteudo,#ct,#kb){background:transparent!important}
+
 </style>
 <script>
 (()=>{
-let f,t;const fechar=()=>{t=setTimeout(()=>f&&f.remove(),250)};
-const abrir=b=>{clearTimeout(t);f&&f.remove();
- if(b.title){b.dataset.l=b.title;b.removeAttribute('title')}
- const iso=(b.getAttribute('onclick')||'').match(/\d{4}-\d\d-\d\d/);
- f=document.createElement('div');f.id='v7f';
- const h=document.createElement('b');h.textContent=iso?iso[0].split('-').reverse().join('/'):'Compromissos';f.append(h);
- (b.dataset.l||'').split('\n').forEach(x=>{const p=document.createElement('p');p.textContent=x;f.append(p)});
- if(iso){const a=document.createElement('button');a.className='sm';a.textContent='Abrir dia';a.onclick=()=>{f.remove();irDia(iso[0])};f.append(a)}
- f.onmouseenter=()=>clearTimeout(t);f.onmouseleave=fechar;document.body.append(f);
- const r=b.getBoundingClientRect();f.style.left=(r.right+270<innerWidth?r.right+8:r.left-268)+'px';
- f.style.top=Math.max(8,Math.min(r.top,innerHeight-f.offsetHeight-8))+'px'};
-const dia=e=>e.target.closest&&e.target.closest('.ix-rota button.ix-dia');
-document.addEventListener('mouseover',e=>{const b=dia(e);if(b&&!b.contains(e.relatedTarget))abrir(b)});
-document.addEventListener('mouseout',e=>{const b=dia(e);if(b&&!b.contains(e.relatedTarget))fechar()});
-document.addEventListener('click',e=>{const b=dia(e);if(b&&!e.target.closest('.ix-ev')){e.stopPropagation();abrir(b)}else if(f&&!f.contains(e.target))f.remove()},true);
-addEventListener('scroll',()=>f&&f.remove(),true);
+
 /* gota do menu */
 let sobre;const gota=()=>{const n=document.querySelector('.ufp-nav');if(!n)return;const a=sobre&&sobre.isConnected?sobre:n.querySelector('.ativo');n.style.setProperty('--w',a?a.offsetWidth+'px':'0px');if(a)n.style.setProperty('--x',a.offsetLeft+'px')};
 document.addEventListener('mouseover',e=>{sobre=e.target.closest&&e.target.closest('.ufp-navlink');gota()});
@@ -12987,10 +13037,7 @@ setInterval(()=>{const ct=document.getElementById('ct');if(!ct)return;
  ct.querySelectorAll('[onclick="setVista(\'quadro\')"]').forEach(b=>{const t=b.parentElement;if(t.closest('#kxh'))return;
   t.classList.add('tabs9');t.dataset.nome=document.querySelector('.phd h1')?.textContent||'';
   for(let p=t.parentElement;p&&p!==ct;p=p.parentElement)p.classList.add('x9')});
- const kb=document.getElementById('kb');let c='';
- if(kb){
-  const m=kb.style.getPropertyValue('--mq-fundo').trim();if(!c&&m&&m!=='#f4f5f7')c=m}
- c?h.style.setProperty('--bg9',c):h.style.removeProperty('--bg9');h.toggleAttribute('data-bg9',!!c)},200);
+},200);
 document.addEventListener('click',e=>{if(h.classList.contains('emb')&&e.target.closest('[onclick^="setVista"]'))scrollTo(0,0)},true)})();
 </script>
 <style id="utf-v10">
@@ -13022,33 +13069,406 @@ html[data-tema] :is(#app,#a#b#c) .ix .ix-grade{height:clamp(400px,calc(100dvh - 
 html[data-tema] :is(#app,#a#b#c) .ix .ix-grade>*{min-height:0!important;height:100%!important}
 html[data-tema] :is(#app,#a#b#c) .ix .ix-grade .ix-p{height:100%!important;overflow:auto!important}
 }
-html[data-tema] :is(#app,#a#b#c) .ix .ix-ag>.ver{position:static!important;align-self:stretch!important;margin:0 0 8px!important}
-html[data-tema] :is(#app,#a#b#c) .ix .ix-ag>.ver button{flex:1}
-html[data-tema] :is(#app,#a#b#c) .ix-ag :is([data-id],#cal,.calh){margin-top:0!important;padding-top:0!important}
-html[data-tema] :is(#app,#a#b#c) .ix-ag .cpe{margin:6px 0!important}
-html[data-tema] :is(#app,#a#b#c) .cg{gap:4px!important;text-align:center}
-html[data-tema] :is(#app,#a#b#c) .cg .cd.cd.cd{background:transparent!important;border:0!important;box-shadow:none!important;border-radius:12px!important;min-height:42px!important;padding:0!important;justify-content:center;align-items:center}
-html[data-tema] :is(#app,#a#b#c) .cg .cd b{font-size:15px;font-weight:500;text-align:center}
-html[data-tema] :is(#app,#a#b#c) .cg .cd em.cn,html[data-tema] :is(#app,#a#b#c) .cg .cd.cd::after{display:none!important}
-html[data-tema] :is(#app,#a#b#c) .cg .cd.cd.cd.fds{opacity:.55}
-html[data-tema] :is(#app,#a#b#c) .cg .cd.cd.cd.ev{background:color-mix(in srgb,var(--k) 34%,transparent)!important;opacity:1}
-html[data-tema] :is(#app,#a#b#c) .cg .cd.cd.cd.fer{background:#e8667d40!important;opacity:1}
-html[data-tema] :is(#app,#a#b#c) .cg .cd.cd.cd.hj{background:#f36b1c!important;color:#fff!important;opacity:1}
+
 html.emb:is(#a#b#c#d,[data-tema]),html.emb:is(#a#b#c#d,[data-tema]) body{background:transparent!important}
 html.emb:is(#a#b#c#d,[data-tema]) body::before,html.emb:is(#a#b#c#d,[data-tema]) body::after,html.emb:is(#a#b#c#d,[data-tema]) :is(.ufp-sky,.ufp-rays){display:none!important}
 html.emb[data-tema] :is(#app,#a#b#c) :is(.ufp-shell,.ufp-app-frame,#ufp-main,.ufp-persp,#ufp-workspace,#conteudo,#ct){background:transparent!important}
 html[data-tema] :is(#app,#a#b#c) :is(#kb,#a#b#c){background:transparent!important}
 html[data-tema] :is(#app,#a#b#c) #ufp-quadros{position:relative;isolation:isolate;overflow:visible!important}
-html[data-tema] :is(#app,#a#b#c) #ufp-quadros::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(transparent,color-mix(in srgb,var(--tint,transparent) 24%,transparent) 140px,color-mix(in srgb,var(--tint,transparent) 36%,transparent))}
 html[data-tema] :is(#app,#a#b#c) #ufp-quadros iframe{background:transparent!important}
-html[data-bg9][data-tema]:not(.emb) :is(#app,#a#b#c) #ct{background:linear-gradient(transparent,color-mix(in srgb,var(--bg9) 36%,transparent) 160px)!important}
 </style>
-<script id="utf-v10js">
+<style id="utf-agenda" data-temas-manuais>
+/* A paleta manual também é usada nas áreas e janelas. */
+html[data-tema=escuro]{
+  --sf:#15181f;--bd:#2c303b;--hv:#242934;--ui-text:#f4f6fa;--ui-sub:#adb6c7;--ui-quiet:#9da9bd;
+  --ui-bg:#0b0e14;--ui-soft:#1e222c;--ui-sel:#373f50;--ui-track:#343a47;--ui-tint:#ffac76;
+  --ui-today:#d44832;--ui-red:#ff958d;--ui-green:#5cdeae;--ui-gold:#ffca70;--ui-ring:#8cb8ff;
+  --ui-blue:#86bcff;--ui-pink:#ff9ccc;--ui-violet:#b9a4ff;--ui-base:#0a101e;
+  --ui-line:#ffffff14;--ui-sun:#ff924e;--ui-shadow:0 8px 24px #0002;--ui-mix:15%;
+}
+html[data-tema=claro]{
+  --sf:#fff;--bd:#dbe3ec;--hv:#e8eef7;--ui-text:#17243a;--ui-sub:#506079;--ui-quiet:#5b6980;
+  --ui-bg:#eef3f9;--ui-soft:#f2f5fa;--ui-sel:#fff;--ui-track:#e2e8f1;--ui-tint:#a83e0a;
+  --ui-today:#c9372b;--ui-red:#be302e;--ui-green:#00755a;--ui-gold:#8d5b00;--ui-ring:#186bce;
+  --ui-blue:#1259ab;--ui-pink:#af236b;--ui-violet:#6644b6;--ui-base:#f8fbff;
+  --ui-line:#2339561a;--ui-sun:#e85917;--ui-shadow:0 4px 14px #24487909;--ui-mix:11%;
+}
+[data-tom=evento]{--tom:var(--ui-blue)}
+[data-tom=prazo]{--tom:var(--ui-green)}
+[data-tom=aniv]{--tom:var(--ui-pink)}
+[data-tom=feriado]{--tom:var(--ui-red)}
+[data-tom=marco]{--tom:var(--ui-gold)}
+[data-tom=revisao]{--tom:var(--ui-violet)}
+
+/* As regras importantes da camada prevalecem sobre seletores antigos sem multiplicar IDs. */
+@layer painel {
+  .ufp-home #ufp-persp,.ufp-home .ufp-under,.ufp-header-inner{width:min(1200px,100% - 40px)!important}
+  .ufp-home .ufp-dash{background:var(--ui-bg)!important;border:1px solid var(--ui-line)!important;padding:16px!important;border-radius:24px!important;box-shadow:0 18px 68px #0002!important}
+  .ufp-home #conteudo,.ufp-home #ct{padding:0!important;margin:0!important;background:transparent!important}
+  .ufp-home .ix{gap:14px!important;color:var(--ui-text)!important;--tx:var(--ui-text);--tx2:var(--ui-sub);--cl:var(--bd)}
+  .ix :is(.ix-voo,.ix-rota,.ix-p){
+    background:var(--sf)!important;border:1px solid var(--ui-line)!important;box-shadow:var(--ui-shadow)!important;
+    border-radius:17px!important;color:var(--ui-text)!important;margin:0!important
+  }
+  .ix :where(.ix-ag button,.equipe-linha,.faixa-dia),#sd :where(button){
+    appearance:none!important;min-height:0!important;min-width:0!important;margin:0!important;
+    border:0!important;border-radius:0!important;box-shadow:none!important;background:none!important;
+    color:inherit!important;line-height:1.3!important;font-family:inherit!important;
+    padding:0!important;filter:none!important;transform:none!important;translate:none!important;scale:1!important;
+    font-size:inherit!important;text-shadow:none!important;letter-spacing:normal!important;cursor:pointer!important;
+    transition:background-color .14s,color .14s!important
+  }
+  .ix :is(.ix-ag,.equipe,.ix-rota) button::before,.ix :is(.ix-ag,.equipe,.ix-rota) button::after,
+  #sd :is(.nv,.ufp-menu-account, .ufp-menu-close)::before,#sd :is(.nv,.ufp-menu-account,.ufp-menu-close)::after{content:none!important}
+  .ix :is(button,a,.agenda-lista):focus-visible,#sd button:focus-visible,.v6-areas button:focus-visible{
+    outline:2px solid var(--ui-ring)!important;outline-offset:-2px!important
+  }
+  .ufp-btn.ufp-hot,.v6-areas button.on,#kxh [onclick^="setVista"]:not(.sec),.tabs9 [onclick^="setVista"]:not(.sec),.ufp-pill b{
+    color:white!important;background:linear-gradient(#cf5012,#b93d0b)!important;border-color:transparent!important;text-shadow:none!important
+  }
+  .ufp-btn.ufp-hot .utf-envio{fill:currentColor!important}
+  .ufp-header .ufp-menu-trigger,.ufp-header .ufp-tema{color:var(--ui-text)!important}
+  .ufp-navlink.ativo::before{display:none!important}
+  .ufp-header.solid{background:color-mix(in srgb,var(--ui-bg) 84%,transparent)!important}
+  .ufp-header .ufp-nav .ufp-navlink{color:var(--ui-text)!important}
+  html[data-tema=claro] .ufp-header .ufp-nav{box-shadow:inset 0 1px 1px #fff,0 6px 18px #2b48601a!important;border-color:#1a365018!important}
+  .ufp-header .ufp-nav::before{box-shadow:inset 0 1px 0 #ffffff29!important}
+  html[data-tema=claro] .ufp-header .ufp-nav::before{background:#fff!important}
+  .ix :is(#b_reun,#b_pend):empty{display:none!important}
+  .ix :is(.ix-pd,.hcron){border:1px solid var(--ui-line)!important;box-shadow:none!important;background:var(--sf)!important;animation:none!important}
+  .ix .ix-pd::after{display:none!important}
+  .ix :is(.ix-pd,.hcron) :is(b,span,small,em),.ix .hcron .hc-t,.ix .ix-pend h3{color:var(--ui-text)!important}
+  .ix .ix-pd button,.ix .ix-pd button:hover,#kxh button.comp{color:white!important;-webkit-text-fill-color:white!important;background:#bc420e!important;box-shadow:none!important}
+  .ix .hcron{margin-top:10px!important;background:var(--ui-soft)!important}
+  .ix .hcron .hc-in b{color:var(--ui-tint)!important}
+  .ix .ix-pend{margin:0!important}
+  .ix .ix-voo .ix-prox,.ix .ix-voo .ix-prox:hover{animation:none!important;background:none!important}
+  .ix .ix-voo .ix-prox:hover .ix-prox-t{color:var(--ui-tint)!important}
+  /* Boas-vindas e próxima entrega */
+  .ix .ix-voo{padding:18px 22px 14px!important;min-height:0!important;gap:14px!important}
+  .ix #h_foco{min-height:0!important;min-width:0!important}
+  .ix .ix-ola{gap:12px!important;padding:0!important}
+  .ix .ix-eu{gap:18px!important;max-width:100%!important}
+  .ix .ix-hi,.ix .ix-prox-t,.ix .ix-cron b,.ix .utf-freq b,.ix .ix-cab h3,.ix .ix-ag h3,.ix .equipe h3{
+    color:var(--ui-text)!important;-webkit-text-fill-color:currentColor!important;text-shadow:none!important
+  }
+  .ix .ix-hi{font-size:1.38rem!important;line-height:1.2!important;letter-spacing:-.03em!important;margin:0!important}
+  .ix .ix-data,.ix .ix-data span,.ix .ix-prox-l,.ix .utf-freq,.ix .ix-livre,.ix .ix-grade .meta{
+    color:var(--ui-sub)!important;opacity:1!important;text-shadow:none!important
+  }
+  .ix .ix-data{display:flex!important;align-items:baseline!important;flex-wrap:wrap!important;gap:2px 7px!important;margin:3px 0 0!important}
+  .ix .ix-data,.ix .ix-data span,.ix .ix-prox-l{font-size:.84rem!important;line-height:1.35!important}
+  .ix .ix-prox{min-width:0!important;min-height:0!important;margin:0!important;gap:4px 16px!important;grid-template-columns:minmax(0,1fr) auto!important}
+  .ix .ix-prox-t{font-size:1.15rem!important;line-height:1.25!important;white-space:normal!important;overflow-wrap:anywhere!important}
+  .ix .ix-cron{align-self:center!important;gap:16px!important;font-variant-numeric:tabular-nums}
+  .ix .ix-cron b{font-size:2rem!important;font-weight:550!important;letter-spacing:-.04em!important}
+  .ix .ix-cron small{font-size:.83rem!important;color:var(--ui-sub)!important;margin-left:4px!important}
+  .ix .ix-prox.atrasada :is(.ix-prox-l,.ix-cron b){color:var(--ui-red)!important}
+  .ix .ix-trilha{margin:12px 4px 3px!important;background:linear-gradient(90deg,var(--ui-sun) var(--voo),var(--ui-track) 0)!important}
+  .ix .ix-trilha svg{fill:var(--ui-sun)!important;filter:none!important;stroke:var(--sf)!important;stroke-width:3px!important}
+  .ix .ix-trilha::after{background:var(--sf)!important;border-color:var(--ui-quiet)!important}
+  .ix .ix-lado{padding-top:11px!important;border-color:var(--ui-line)!important;gap:8px!important}
+  .ix .ix-inst{min-width:0!important;flex:1 1 220px!important}
+  .ix .utf-freq{gap:4px 21px!important;font-size:.81rem!important}
+  .ix .utf-freq b{font-size:.98rem!important}.ix .utf-freq .ok{color:var(--ui-green)!important}
+  .ix .utf-freq i,.ix .utf-freq .aviso{color:var(--ui-tint)!important;font-weight:700!important}
+  .ix .ix-acoes .sino{background:var(--ui-soft)!important;border:1px solid var(--ui-line)!important;box-shadow:none!important;color:var(--ui-tint)!important}
+  /* Duas semanas, inclusive em telas de toque */
+  .ix .ix-rota{padding:15px 17px 12px!important;min-height:0!important}
+  .faixa-topo{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 13px;padding:0 4px 12px}
+  .ix .faixa-topo h3,.ix .ix-cab h3,.ix .equipe h3{display:flex!important;align-items:center;gap:8px;font:720 1.06rem/1.25 var(--ufp-font)!important;letter-spacing:-.028em!important;margin:0!important;color:var(--ui-text)!important}
+  .faixa-topo span,.faixa-topo strong{font-size:.84rem;color:var(--ui-sub);font-weight:500}
+  .faixa-topo strong{margin-left:auto}
+  .faixa-datas{display:grid;grid-template-columns:repeat(14,minmax(0,1fr));gap:0;margin:0;padding:0;list-style:none}
+  .faixa-datas li{position:relative;min-width:0;padding:0;margin:0}
+  .faixa-datas li:nth-child(8)::before{content:"";position:absolute;left:0;inset-block:6px;width:1px;background:var(--bd)}
+  .ix .faixa-dia{display:flex!important;align-items:center!important;flex-direction:column!important;justify-content:center!important;gap:2px!important;width:100%!important;padding:4px 0!important;border-radius:12px!important;color:var(--ui-text)!important}
+  .faixa-dia>span:first-child{font-size:.8rem;font-weight:550;color:var(--ui-sub);text-transform:capitalize}
+  .ix :is(.faixa-dia,.mes-dia) b{display:grid!important;place-items:center!important;flex:none!important;border-radius:50%!important;width:32px!important;height:32px!important;font-size:1.13rem!important;font-weight:600!important;line-height:1!important;font-variant-numeric:tabular-nums}
+  .ix :is(.faixa-dia,.mes-dia).fim b{color:var(--ui-quiet)!important}
+  .ix :is(.faixa-dia,.mes-dia)[aria-current=date] b{background:var(--ui-today)!important;color:white!important}
+  .ix :is(.faixa-dia,.mes-dia)[aria-pressed=true] b{outline:2px solid var(--ui-ring)!important;outline-offset:1px!important}
+  .faixa-dia[aria-current=date]>span:first-child{font-weight:750;color:var(--ui-red)}
+  .faixa-pontos{display:flex;gap:3px;justify-content:center;align-items:center;height:7px}
+  .faixa-pontos i{width:6px;height:6px;border-radius:50%;background:var(--tom)}
+  /* Dimensões comuns aos três blocos */
+  .ix .ix-grade{display:grid!important;grid-template-columns:minmax(0,30fr) minmax(0,45fr) minmax(0,25fr)!important;grid-template-rows:auto!important;gap:14px!important;
+    height:auto!important;max-height:none!important;flex:none!important;align-items:stretch!important;margin:0!important}
+  .ix .ix-grade>*{grid-row:auto!important;grid-column:auto!important;min-width:0!important;align-self:stretch!important}
+  .ix .ix-grade>*,.ix .ix-grade .ix-p{height:auto!important;min-height:0!important;max-height:none!important}
+  .ix .ix-grade .ix-p{display:flex!important;flex-direction:column!important;gap:12px!important;overflow:hidden!important;padding:16px!important}
+  .ix .ix-grade :is(.ix-lista,.equipe-lista,.agenda-lista){overflow-y:auto!important;overscroll-behavior:auto;min-height:0!important;max-height:none!important;flex:1 1 auto!important;scrollbar-width:thin;scrollbar-color:var(--ui-track) transparent!important;padding:0!important}
+  .ix .ix-grade :is(.ix-lista,.equipe-lista,.agenda-lista)::-webkit-scrollbar{width:5px}
+  @media(min-width:1001px){
+    .ix .ix-grade{grid-template-rows:minmax(558px,auto)!important}
+    .ix .ix-grade :is(.ix-lista,.equipe-lista,.agenda-lista){height:0!important;flex:1 1 0!important}
+    .ix .ix-grade>:is(#h_tar,#b_pulso){display:flex!important;flex-direction:column!important}
+    .ix .ix-grade>:is(#h_tar,#b_pulso)>.ix-p{flex:1!important}
+  }
+  /* Agenda */
+  .ix .ix-ag{container-type:inline-size!important;position:relative!important;scroll-margin-top:80px}
+  .ix .ag-visao{display:flex!important;gap:3px;flex:none;background:var(--ui-soft);padding:3px;border-radius:12px}
+  .ix .ag-visao button{display:flex!important;align-items:center!important;justify-content:center!important;gap:7px!important;flex:1!important;color:var(--ui-sub)!important;font-size:.88rem!important;font-weight:650!important;border-radius:9px!important;min-height:34px!important}
+  .ix .ag-visao svg{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  .ix .ag-visao button[aria-pressed=true]{background:var(--ui-sel)!important;color:var(--ui-text)!important;box-shadow:0 1px 4px #0002!important}
+  .ix .ag-visao button[aria-pressed=true] svg{color:var(--ui-tint)}
+  .ix .ix-ag :is(#cal,#prox){padding:0!important;margin:0!important;min-height:0!important;max-height:none!important;height:auto!important;border:0!important;box-shadow:none!important;background:transparent!important;overflow:visible!important;border-radius:0!important;flex:1 1 auto!important;display:flex!important;flex-direction:column!important;gap:0!important}
+  .ix .ix-grade:not(.vcal) #cal,.ix .ix-grade.vcal #prox,#ag_erro:empty{display:none!important}
+  #ag_erro{color:var(--ui-red);margin:0;font-size:.84rem}
+  .mes-topo{display:flex;align-items:center;gap:2px;padding:0 0 10px}
+  .ix .mes-topo h3{display:block!important;margin:0 auto 0 0!important;font:750 1.48rem/1.2 var(--ufp-font)!important;letter-spacing:-.04em!important}
+  .mes-topo h3 span{font-weight:450;color:var(--ui-sub)}
+  .ix .mes-topo button,.ix .agenda-selecao button{display:grid!important;place-items:center!important;min-width:32px!important;min-height:32px!important;padding:0 6px!important;color:var(--ui-tint)!important;font-size:.87rem!important;font-weight:700!important;border-radius:10px!important}
+  .mes-semana,.mes-grade{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));text-align:center}
+  .mes-semana{padding-bottom:6px;color:var(--ui-sub);font-size:.775rem;font-weight:600}
+  .mes-grade{grid-template-rows:repeat(var(--linhas),minmax(68px,1fr));flex:1 1 auto}
+  .mes-grade>i{border-bottom:0}
+  .agenda-item .btnl::after{content:"";position:absolute;inset:0}
+  .mes-grade>i,.ix .mes-grade .mes-dia{border-top:1px solid var(--ui-line)!important}
+  .ix .mes-dia{display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:start!important;gap:2px!important;position:relative!important;min-width:0!important;padding:3px 1px!important;overflow:visible!important}
+  .ix .mes-dia b{width:26px!important;height:26px!important;font-size:.98rem!important;margin-bottom:1px!important}
+  .mes-dia span{display:block;width:100%;padding:1px 3px;line-height:1.25;border-radius:4px;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;text-align:left;font-size:.735rem;font-weight:650;background:color-mix(in srgb,var(--tom) var(--ui-mix),transparent);color:var(--tom)}
+  .mes-dia small{position:absolute;right:1px;top:5px;color:var(--ui-sub);font-size:.7rem;font-weight:700}
+  .ix .ix-ag #ag_filtros{display:flex;flex:none;flex-wrap:wrap;justify-content:center;align-items:center;gap:2px 16px;border-top:1px solid var(--ui-line);padding-top:9px}
+  #ag_filtros label{display:flex!important;align-items:center!important;gap:5px!important;min-height:26px!important;width:auto!important;margin:0!important;padding:0!important;font-size:.775rem!important;line-height:1.2!important;color:var(--ui-sub)!important;cursor:pointer!important;font-weight:550!important}
+  #ag_filtros input{appearance:auto!important;flex:none!important;min-width:0!important;min-height:0!important;width:15px!important;height:15px!important;margin:0!important;padding:0!important;accent-color:var(--tom)!important;cursor:pointer!important}
+  @supports(appearance:none){
+    #ag_filtros input[type=checkbox]{appearance:none!important;width:16px!important;height:16px!important;border-radius:50%!important;background:transparent!important;border:1.5px solid var(--ui-quiet)!important;box-shadow:none!important}
+    #ag_filtros input[type=checkbox]:checked{border-color:transparent!important;background:var(--tom)!important}
+    #ag_filtros input[type=checkbox]:checked::after{content:"";display:block;margin:2px 0 0 4px;width:4px;height:7px;border:solid var(--sf);border-width:0 2px 2px 0;transform:rotate(45deg)}
+    #ag_filtros input:focus-visible{outline:2px solid var(--ui-ring)!important;outline-offset:2px!important}
+  }
+  @media(forced-colors:active){#ag_filtros input[type=checkbox]{appearance:auto!important}}
+  /* Uma data por grupo, com o marcador de categoria ao lado de cada atividade. */
+  .ix .agenda-lista{position:relative}
+  .ix .agenda-lista h4{font-size:.83rem!important;line-height:1.25!important;color:var(--ui-sub)!important;margin:16px 0 4px!important;letter-spacing:.005em!important;font-weight:700!important}
+  .ix .agenda-lista h4:first-child{margin-top:2px!important}
+  .agenda-data{display:grid;grid-template-columns:48px minmax(0,1fr);gap:12px;padding:12px 0}
+  .agenda-data+.agenda-data{border-top:1px solid var(--ui-line)}
+  .agenda-data time{display:flex;flex-direction:column;align-items:center;color:var(--ui-sub);line-height:1.1}
+  .agenda-data time :is(span,small){font-size:.73rem;text-transform:uppercase;font-weight:650;letter-spacing:.045em}
+  .agenda-data time b{font-size:1.62rem;letter-spacing:-.035em;font-weight:550;color:var(--ui-text);margin:1px 0 2px}
+  .agenda-data.atual time,.agenda-data.atual time b{color:var(--ui-red)}
+  .agenda-item{display:flex;gap:6px;align-items:center;padding:4px 0 4px 12px;position:relative;min-height:54px;overflow-wrap:anywhere}
+  .agenda-item:not(:first-child){margin-top:12px}
+  .agenda-item::before{content:"";position:absolute;inset:4px auto 4px 0;background:var(--tom);width:3px;border-radius:6px}
+  .agenda-item>div{flex:1;min-width:0}
+  .ix .agenda-item b,.ix .agenda-item .agenda-titulo{display:block!important;text-align:left!important;line-height:1.33!important;font-size:.935rem!important;font-weight:680!important;color:var(--ui-text)!important}
+  .ix .agenda-titulo::after{content:""!important;position:absolute!important;inset:0!important;background:none!important}
+  .agenda-item span,.agenda-item p,.ag-vazio{display:block;margin:4px 0 0;font-size:.82rem;line-height:1.4;color:var(--ui-sub)}
+  .agenda-item .btnl{position:static!important;margin-top:7px!important;padding:5px 10px!important;background:var(--ui-soft)!important;color:var(--ui-blue)!important;border:0!important;font-size:.81rem!important}
+  .ix .agenda-item .agenda-quadro{display:grid!important;place-items:center!important;position:relative!important;border-radius:9px!important;width:32px!important;height:36px!important;flex:none!important;color:var(--ui-quiet)!important}
+  .agenda-quadro svg{width:17px;stroke-width:1.7}
+  .agenda-selecao{display:flex;justify-content:space-between;align-items:center;gap:8px;border-bottom:1px solid var(--ui-line);font-size:.93rem;padding:0 0 7px}
+  .agenda-selecao b::first-letter{text-transform:uppercase}
+  .ix .agenda-selecao button{flex:none!important}
+  .ag-vazio{padding:16px 0}
+  /* Classificação por tarefas concluídas. A barra representa a fração da própria área. */
+  .ix .equipe h3 svg{color:var(--ui-tint);flex:none}
+  .equipe-total{display:flex;gap:9px;align-items:baseline;font-size:.83rem;color:var(--ui-sub);line-height:1.25}
+  .equipe-total b{font-size:1.9rem;font-weight:650;color:var(--ui-text);letter-spacing:-.04em}
+  .ix .equipe-linha{
+    --rk:var(--ui-blue);display:grid!important;grid-template-columns:32px minmax(0,1fr) auto!important;align-items:center!important;gap:7px 10px!important;
+    text-align:left!important;width:100%!important;border-top:1px solid var(--ui-line)!important;padding:15px 4px!important;
+    color:var(--ui-text)!important;font-variant-numeric:tabular-nums!important
+  }
+  .ix .equipe-linha:disabled{opacity:1!important;cursor:default!important}
+  .equipe-linha:first-child{--rk:var(--ui-sun)}
+  .equipe-linha:nth-child(2){--rk:var(--ui-green)}
+  .equipe-linha:nth-child(3){--rk:var(--ui-violet)}
+  .equipe-pos{display:grid;place-items:center;border-radius:50%;font-size:.875rem;font-weight:700;width:32px;height:32px;background:var(--ui-soft);color:var(--ui-sub)}
+  .equipe-linha:first-child .equipe-pos{background:color-mix(in srgb,var(--ui-sun) 14%,var(--sf));color:var(--ui-tint)}
+  .equipe-linha b{font-size:.93rem;line-height:1.3;font-weight:660;overflow-wrap:anywhere}
+  .equipe-linha strong{font-size:1.36rem;letter-spacing:-.025em;text-align:right;font-weight:680}
+  .equipe-prog{grid-column:2/-1;height:6px;background:var(--ui-track);border-radius:6px}
+  .equipe-prog i{display:block;height:100%;background:var(--rk);border-radius:inherit}
+  .equipe-linha small{grid-column:2;font-size:.785rem;color:var(--ui-sub);font-weight:520}
+  .equipe-linha small:last-child{grid-column:3;justify-self:end;font-weight:650}
+  /* Tarefas */
+  .ix .ix-cab{padding:0!important}
+  .ix .ix-lista{mask-image:none!important}
+  .ix .ix-grade #h_tar{container-type:inline-size}
+  @container(max-width:315px){
+    .ix .ix-st:not(:has(>:nth-child(5))){grid-template-columns:repeat(2,minmax(0,1fr))!important}
+    .ix .ix-st .st{min-height:47px!important}
+  }
+  .ix .ix-cab .sec{background:transparent!important;color:var(--ui-tint)!important;font-size:.83rem!important;padding:3px!important;min-height:24px!important;border:0!important;box-shadow:none!important}
+  .ix .ix-prog{padding:0!important;color:var(--ui-sub)!important;font-size:.8rem!important}
+  .ix .ix-prog .kprog,.ix .ix-tk .ix-tk-rota{background:var(--ui-track)!important;border:0!important;height:5px!important}
+  .ix .ix-prog .kprog i,.ix .ix-tk .ix-tk-rota i{background:var(--ui-sun)!important}
+  .ix .ix-st{gap:4px!important;grid-template-columns:repeat(4,minmax(0,1fr))!important}
+  .ix .ix-st:has(>:nth-child(5)){grid-template-columns:repeat(3,minmax(0,1fr))!important}
+  .ix .ix-st .st{padding:5px 1px!important;background:var(--ui-soft)!important;height:auto!important;min-height:56px!important;color:var(--ui-sub)!important;text-align:center!important;line-height:1.22!important;font-size:.71rem!important;letter-spacing:-.015em!important;border:none!important}
+  .ix .ix-st .st b{font:680 1.15rem/1.3 var(--ufp-font)!important;color:var(--ui-text)!important}
+  .ix .ix-st .st.ruim b{color:var(--ui-red)!important}.ix .ix-st .st.logo b{color:var(--ui-tint)!important}
+  .ix .ix-tk{
+    grid-template-columns:50px minmax(0,1fr) auto!important;gap:10px!important;background:transparent!important;box-shadow:none!important;
+    padding:13px 3px!important;margin:0!important;border:0!important;border-bottom:1px solid var(--ui-line)!important;border-radius:0!important;color:var(--ui-text)!important;translate:none!important;animation:none!important
+  }
+  .ix .ix-tk:last-child{border:0!important}
+  .ix .ix-tk :is(b,small,em){color:var(--ui-text)!important;-webkit-text-fill-color:currentColor!important;opacity:1!important}
+  .ix .ix-tk>span:nth-child(2)>b{font-size:.91rem!important;font-weight:650!important;line-height:1.35!important;overflow-wrap:anywhere}
+  .ix .ix-tk :is(small,em){font-size:.78rem!important;color:var(--ui-sub)!important}
+  .ix .ix-stub{background:var(--ui-soft)!important;border:0!important}
+  .ix .ix-tk .ix-stub b{font:680 1.2rem/1.15 var(--ufp-font)!important;color:var(--ui-tint)!important}
+  .ix .ix-tk .ix-stub small{font-size:.68rem!important}
+  .ix .ix-tk.tarde .ix-stub :is(b,small){color:var(--ui-red)!important}
+  .ix .ix-tk.calma .ix-stub b{color:var(--ui-sub)!important}
+  /* Navegação: cores fixas e ícones de traço, sem plaquetas. */
+  #sd.ufp-side{inset:0 0 0 auto!important;max-height:100dvh!important;width:min(340px,94vw)!important;background:var(--sf)!important;color:var(--ui-text)!important;padding:18px 16px max(16px,env(safe-area-inset-bottom))!important;border:0!important;border-left:1px solid var(--bd)!important;box-shadow:-16px 0 64px #0003!important}
+  #sd :is(.ufp-menu-head,.ufp-menu-footer){border-color:var(--ui-line)!important}
+  #sd .ufp-menu-heading b{font-size:1.14rem!important;letter-spacing:-.02em!important}
+  #sd nav{padding:0 0 12px!important;scrollbar-color:var(--ui-track) transparent!important;overscroll-behavior:contain}
+  #sd nav>*{animation:none!important}
+  #sd :is(.nv,.ufp-menu-account,.ufp-menu-footer button,.ufp-menu-close){border-radius:10px!important;min-height:43px!important;gap:13px!important;align-items:center!important;justify-content:flex-start!important;padding:9px 12px!important;color:var(--ui-text)!important;font-size:.9rem!important;font-weight:550!important}
+  #sd .ufp-menu-account{margin:10px 0 0!important}
+  #sd button.ufp-menu-close{font-size:1.6rem!important;font-weight:400!important;justify-content:center!important;min-width:40px!important}
+  #sd .ufp-menu-footer button{justify-content:center!important}
+  #sd button svg{width:19px!important;height:19px!important;flex:none!important;padding:0!important;background:transparent!important;box-shadow:none!important;border-radius:0!important;border:0!important;opacity:1!important;stroke-width:1.75!important;color:var(--ui-sub)!important}
+  #sd button.grp{color:var(--ui-sub)!important;padding:19px 12px 8px!important;letter-spacing:.11em!important;font-size:.72rem!important;font-weight:750!important}
+  #sd button.grp::after{font-size:1.22rem!important;color:var(--ui-sub)!important}
+  #sd .nv.on{background:var(--ui-soft)!important;font-weight:700!important}
+  #sd .nv.on svg{color:var(--ui-tint)!important}
+  #sd button:not(.grp):hover{background:var(--hv)!important}
+  /* Um único fundo por quadro, até as duas margens externas. */
+  #ufp-quadros{width:100%!important;max-width:none!important;margin:0!important;padding:14px 0 0!important;gap:10px!important;isolation:isolate!important;overflow:hidden!important}
+  #ufp-quadros :is(h2,.v6-areas){padding-inline:16px!important;color:var(--ui-text)!important}
+  .v6-areas button{color:var(--ui-text)!important;font-size:.82rem!important;background:color-mix(in srgb,var(--sf) 68%,transparent)!important;border-color:var(--ui-line)!important}
+  html[data-cor-quadro] .ufp-shell,#ufp-quadros[data-cor-quadro]{
+    background:linear-gradient(150deg,color-mix(in srgb,var(--quadro-cor) 39%,var(--ui-base)),color-mix(in srgb,var(--quadro-cor) 63%,var(--ui-base)) 49%,color-mix(in srgb,var(--quadro-cor) 46%,var(--ui-base)))!important
+  }
+  html[data-tema=claro][data-cor-quadro] .ufp-shell,html[data-tema=claro] #ufp-quadros[data-cor-quadro]{
+    background:linear-gradient(150deg,color-mix(in srgb,var(--quadro-cor) 29%,white),color-mix(in srgb,var(--quadro-cor) 52%,white) 52%,color-mix(in srgb,var(--quadro-cor) 39%,white))!important
+  }
+  html[data-cor-quadro] :is(.ufp-app-frame,#ufp-main,#ufp-workspace,#ufp-persp,#ufp-dash,#conteudo,#ct,#kb),
+  html.emb,html.emb :is(body,#app,.ufp-shell,.ufp-app-frame,#ufp-main,#ufp-workspace,#ufp-persp,#ufp-dash,#conteudo,#ct,#kb){
+    background:transparent!important;border-radius:0!important;box-shadow:none!important
+  }
+  html[data-cor-quadro] :is(.ufp-rays,.ufp-sky),html.emb :is(.ufp-rays,.ufp-sky){display:none!important}
+  html.emb #ufp-persp{padding:0 14px!important;width:100%!important}
+  html.emb #ufp-workspace{padding-top:0!important}
+  html[data-cor-quadro] #kb :is(.kadd,.knew),html.emb #kb :is(.kadd,.knew){color:var(--ui-text)!important}
+  #ufp-quadros .v6-areas button:not(.on):hover{background:var(--sf)!important}
+  html[data-cor-quadro] #ufp-workspace{padding-top:8px!important}
+  @media(max-width:860px){
+    .ix .ix-pd{max-width:none!important}
+    .ix .ix-pend{gap:6px!important}
+    .ix .ix-pend h3{margin-bottom:4px!important}
+  }
+  @media(hover:hover){
+    .ix :is(.faixa-dia,.mes-dia,.mes-topo button,.agenda-quadro,.equipe-linha:enabled,.ix-tk,.agenda-selecao button):hover{background:var(--ui-soft)!important}
+    .ix .agenda-item .agenda-titulo:hover{color:var(--ui-tint)!important}
+  }
+  @container(max-width:375px){
+    .ix .mes-topo h3{font-size:1.2rem!important}
+    .ix .mes-topo button{padding-inline:3px!important}
+    .ix .mes-dia b{font-size:.92rem!important;width:24px!important;height:24px!important}
+    .mes-dia small{position:static;font-size:.7rem;line-height:1.2}
+    .mes-grade{grid-template-rows:repeat(var(--linhas),minmax(72px,1fr))}
+    .mes-dia:has(small){gap:1px!important}
+    .mes-dia span{font-size:.69rem;padding:1px 2px}
+    .ix .ix-ag #ag_filtros{column-gap:10px!important}
+  }
+  @media(max-width:1000px){
+    .ix .ix-grade{grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;grid-template-rows:auto auto!important}
+    .ix .ix-grade .ix-ag{grid-area:1 / 1 / 2 / -1!important}
+    .ix .ix-grade .agenda-lista{max-height:420px!important}
+    .ix .ix-grade :is(.ix-lista,.equipe-lista){max-height:360px!important}
+    .ufp-home #ufp-persp,.ufp-header-inner{width:calc(100% - 24px)!important}
+    .ufp-header-inner{display:flex!important;justify-content:space-between!important}
+    .ufp-header .ufp-navlink{padding:7px 10px!important}
+  }
+  @media(max-width:800px){
+    .faixa-datas{grid-template-columns:repeat(7,minmax(0,1fr));row-gap:8px}
+    .faixa-datas li:nth-child(8)::before{display:none}
+    .ix .ix-cron{gap:9px!important}
+    .ix .ix-cron b{font-size:1.6rem!important}
+    .ix .ix-voo{padding:16px!important}
+    .ufp-header .ufp-nav{display:none!important}
+  }
+  @media(max-width:700px){
+    .ix .ix-grade{grid-template-columns:minmax(0,1fr)!important;grid-template-rows:auto!important}
+    .ix .ix-grade .ix-ag{grid-area:1 / 1!important}
+    .ix .ix-grade .ix-p,.ix .ix-rota,.ix .ix-voo{padding:14px!important}
+    .ix .ix-prox{grid-template-columns:minmax(0,1fr)!important}
+    .ix .ix-cron{justify-self:start!important}
+    .ix .ix-hi{font-size:1.15rem!important}
+    .ix .ix-data,.ix .ix-data span{font-size:.765rem!important}
+    .ix .ix-data span:first-child:before{display:none!important}
+    .ix .ix-data{display:block!important}
+    .ix .ix-data span:first-child{display:inline!important}
+    .ix .ix-data span:first-child::before{content:""!important;display:block!important}
+    .ix .ix-lado{align-items:start!important}
+    .ix .utf-freq{gap:4px 12px!important}
+    .ix .ix-lado .ix-acoes{position:static!important}
+    .ufp-home #ufp-persp{width:calc(100% - 16px)!important}
+    .ufp-home .ufp-dash{padding:6px!important;border:none!important;border-radius:20px!important}
+    .ufp-home .ix,.ix .ix-grade{gap:10px!important}
+    .faixa-topo{padding:0 0 9px;gap:4px 10px}
+    .faixa-topo strong{margin-left:0}
+    .faixa-topo span{margin-left:auto}
+    .faixa-topo :is(span,strong){font-size:.76rem}
+    .ix .faixa-dia{gap:0!important}
+    .ix .faixa-dia b{width:29px!important;height:29px!important;font-size:1.04rem!important}
+    .ix .faixa-topo h3{font-size:1rem!important}
+    .ix .ix-grade .ix-ag{padding:12px 10px!important}
+    .ix .ix-ag #ag_filtros{justify-content:space-evenly!important;gap:4px 8px!important}
+    .ix .ix-ag #ag_filtros label{min-height:32px!important}
+    .agenda-data{grid-template-columns:40px minmax(0,1fr);gap:6px}
+    .ix .ix-ag .agenda-item .agenda-quadro{width:30px!important}
+    html.emb #ufp-persp{padding-inline:8px!important}
+    #ufp-quadros .v6-areas{display:flex!important;overflow-x:auto!important;flex-wrap:nowrap!important;min-height:42px!important;flex-shrink:0!important;align-items:center!important;scrollbar-width:thin;scrollbar-color:var(--ui-quiet) transparent}
+    #ufp-quadros .v6-areas button{white-space:nowrap!important;flex:none!important;min-height:32px!important}
+  }
+  @media(max-width:380px){
+    .ix .ix-voo,.ix .ix-rota,.ix .ix-grade .ix-p{padding:10px!important}
+    .ix .ix-grade .ix-ag{padding-inline:7px!important}
+    .ix .ix-cron{gap:7px!important}
+    .ix .ix-cron b{font-size:1.36rem!important}
+    .ix .ix-cron small{font-size:.71rem!important;margin-left:2px!important}
+    .ix .ix-cab h3{font-size:.98rem!important}
+    .ix .ix-st .st{font-size:.66rem!important}
+    .ix .ix-ag #ag_filtros label{font-size:.71rem!important}
+  }
+}
+
+</style>
+<script id="utf-cor-quadro">
+/* A cor é gravada pelo quadro como antes. Aqui só se escolhe a tinta de exibição. */
 (()=>{
-const vivo={'#fde6d0':'#ff8a3d','#dbeafe':'#4f9cf9','#dcfce7':'#34c38f','#ede9fe':'#9b7bff','#4b5263':'#64748b'};
-const cal=()=>document.querySelectorAll('.cg .cd:not(.ev)').forEach(d=>{const e=[...d.querySelectorAll('em.cn')];if(!e.length)return;d.classList.add('ev');d.style.setProperty('--k',e[0].style.getPropertyValue('--k'));d.title=e.map(x=>x.textContent).join('\n')});
-new MutationObserver(cal).observe(document.documentElement,{childList:true,subtree:true});cal();
-setInterval(()=>{const s=document.getElementById('ufp-quadros');if(!s)return;let c='';try{c=s.querySelector('iframe').contentDocument.documentElement.style.getPropertyValue('--bg9').trim()}catch(e){}s.style.setProperty('--tint',vivo[c]||c||'transparent')},300);
+  const paleta={
+    '#fde6d0':'#ff792e','#dbeafe':'#2781ff','#dcfce7':'#00b67f','#ede9fe':'#905aff',
+    '#4b5263':'#66728c','#fce7f3':'#f456a8','#fee2e2':'#ef4444','#fef9c3':'#efb51a',
+    '#cffafe':'#00b6d9','#1e3a5f':'#22529a','#5b2333':'#a82650'
+  };
+  const doc=document.documentElement;
+  function atualizar(){
+    const valor=document.getElementById('kb')?.style.getPropertyValue('--mq-fundo').trim().toLowerCase();
+    const cor=valor&&valor!=='#f4f5f7'&&(paleta[valor]||(/^#[0-9a-f]{6}$/.test(valor)&&valor));
+    let alvo=doc;
+    if(doc.classList.contains('emb')){
+      try {
+        const secao=window.frameElement?.closest('#ufp-quadros');
+        if(!secao)return;
+        alvo=secao;
+      } catch(e){return}
+    }
+    if(cor)alvo.style.setProperty('--quadro-cor',cor);
+    else alvo.style.removeProperty('--quadro-cor');
+    alvo.toggleAttribute('data-cor-quadro',!!cor);
+  }
+  const app=document.getElementById('app');
+  let quadro=null;
+  const fundo=new MutationObserver(atualizar);
+  const verificar=()=>{
+    const novo=document.getElementById('kb');
+    if(quadro===novo)return;
+    fundo.disconnect();quadro=novo;
+    if(quadro)fundo.observe(quadro,{attributes:true,attributeFilter:['style']});
+    atualizar();
+  };
+  new MutationObserver(verificar).observe(app,{childList:true,subtree:true});
+  verificar();
 })();
 </script>
 </body>
