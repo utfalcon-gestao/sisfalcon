@@ -1348,10 +1348,12 @@ async function servidor(corpo) {
 }
 
 /* ---------- Login ---------- */
+// Chamada ao lado do formulário de entrada (só visual).
+const lgTopo = () => `<div class="lg-hero"><span class="lg-pill"><b>UTFalcon</b>Aerodesign · UTFPR Ponta Grossa</span><p class="lg-tit">A equipe inteira no mesmo <em>voo</em>.</p><p class="lg-sub">Tarefas, reuniões, frequência e documentos em um só lugar.</p></div>`;
 function telaLogin(aviso, primeiro = location.hash === '#primeiro-acesso') {
   document.title = 'Entrar · UTFalcon';
-  app.innerHTML = `<div class="lg noite">${passaro('lgp')}<div class="lgc">
-    <img class="lgl" src="${LOGO}" alt="UTFalcon">
+  app.innerHTML = `<div class="lg noite">${lgTopo()}<div class="lgc">
+    <div class="lg-marca">${passaro('mn-ave')}<b>UTFalcon</b></div>
     <h1>${primeiro ? 'Primeiro acesso' : 'Acesse sua conta'}</h1><p class="meta sub">${primeiro ? 'Entre com o e-mail do seu cadastro e a senha temporária que você recebeu. Em seguida, você cria sua senha e informa o RA.' : 'Entre com seu RA ou e-mail e sua senha.'}</p>
     <form id="f"><label for="u">${primeiro ? 'E-mail' : 'RA ou e-mail'}</label><input id="u" type="${primeiro ? 'email' : 'text'}" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required>
     <label for="p">${primeiro ? 'Senha temporária' : 'Senha'}</label><input id="p" type="password" autocomplete="current-password" required>
@@ -1381,7 +1383,7 @@ function telaLogin(aviso, primeiro = location.hash === '#primeiro-acesso') {
   };
 }
 
-const moldura = html => { app.innerHTML = `<div class="lg noite">${passaro('lgp')}<div class="lgc"><img class="lgl" src="${LOGO}" alt="UTFalcon">${html}</div></div>`; };
+const moldura = html => { app.innerHTML = `<div class="lg noite">${lgTopo()}<div class="lgc"><div class="lg-marca">${passaro('mn-ave')}<b>UTFalcon</b></div>${html}</div></div>`; };
 function telaEsqueci(aviso) {
   moldura(`<h1>Recuperar senha</h1><p class="meta sub">Confirme o e-mail do seu cadastro. Vamos enviar uma senha temporária para ele.</p>
     <form id="f"><label for="em">E-mail</label><input id="em" type="email" autocomplete="email" required>
@@ -11294,6 +11296,140 @@ telaQuadro = async function (chave, a) {
   .side .nv{padding-top:7px;padding-bottom:7px}
 }
 @media(prefers-reduced-motion:reduce){.mn-vento path.r,.side .nv.on.voa,.side .nv.on.voa::before{animation:none}}
+</style>
+<style id="tema-brasa">
+/* Tema brasa (28/12/2026): login, menu e Início. Para desfazer tudo, volte ao index.html anterior. */
+@import url('https://fonts.googleapis.com/css2?family=Mulish:wght@400;500;600;700;800&display=swap');
+.lg.noite,.side,.mbar,.ix{font-family:Mulish,Inter,system-ui,sans-serif}
+
+/* ===== login ===== */
+.lg.noite{display:grid;grid-template-columns:minmax(0,520px) minmax(0,400px);column-gap:72px;row-gap:6px;justify-content:center;align-content:center;padding:32px 24px 90px;isolation:isolate;overflow:hidden;color-scheme:dark;color:#f4f1ef;
+  background:conic-gradient(from 105deg at -6% -12%,transparent,#ffffff0d 7deg,transparent 15deg,#ffffff09 22deg,transparent 33deg),#06060a}
+.lg.noite>svg.lgp{display:none}
+.lg.noite::before,.lg.noite::after{content:"";position:absolute;z-index:0;left:50%;top:calc(100% - 150px);width:max(1300px,130vw);aspect-ratio:1;translate:-50% 0;border-radius:50%;pointer-events:none}
+.lg.noite::before{background:#06060a;box-shadow:0 -2px 0 #ffd2ad99,0 -14px 40px #ff7a2eaa,0 -46px 130px #e8500a66,inset 0 30px 55px #ff6a1f88,inset 0 100px 160px #8a2a0066}
+.lg.noite::after{background:conic-gradient(transparent,#ffb57a 14deg,#fff6ee 20deg,#ff6a1f 30deg,transparent 52deg);-webkit-mask:radial-gradient(closest-side,transparent calc(100% - 22px),#000 calc(100% - 6px),transparent);mask:radial-gradient(closest-side,transparent calc(100% - 22px),#000 calc(100% - 6px),transparent);animation:brluz 6s ease-in-out infinite alternate}
+@keyframes brluz{from{rotate:-42deg}to{rotate:4deg}}
+@keyframes brsobe{from{opacity:0;translate:0 20px}}
+.lg-hero{grid-column:1;grid-row:1;align-self:center;min-width:0;animation:brsobe .9s .1s cubic-bezier(.2,.7,.2,1) both}
+.lg-pill{display:inline-flex;align-items:center;gap:10px;flex-wrap:wrap;padding:4px 14px 4px 4px;border:1px solid #ffffff17;border-radius:12px;background:#ffffff08;font-size:.8rem;font-weight:600;color:#cfcbd3}
+.lg-pill b{padding:2px 10px;border-radius:8px;color:#190900;background:linear-gradient(180deg,#ff8a3d,#ec5f06);box-shadow:0 0 22px #ff6a1f77}
+.lg-tit{margin:22px 0 14px;font-size:clamp(2.2rem,4.6vw,3.7rem);font-weight:600;line-height:1.08;letter-spacing:-.025em;text-wrap:balance}
+.lg-tit em{font-style:normal;color:#ff8a3d;text-shadow:0 0 34px #ff6a1f88}
+.lg-sub{margin:0;max-width:40ch;color:#9d98a3;font-size:1.05rem}
+.lg.noite .lgc{grid-column:2;grid-row:1;max-width:400px;padding:30px 28px;border:1px solid #ffffff1c;border-radius:24px;color:#f4f1ef;backdrop-filter:blur(14px);animation:brsobe .9s .35s cubic-bezier(.2,.7,.2,1) both;
+  background:radial-gradient(120% 55% at 50% 112%,#ff6a1f4d,transparent 70%),#111016e8;box-shadow:inset 0 1px 0 #ffffff1f,0 30px 80px #000a,0 0 70px -30px #ff6a1f}
+.lg-marca{display:flex;align-items:center;justify-content:center;gap:10px;margin-bottom:16px;font-family:Saira,Inter,sans-serif;font-size:1.35rem}
+.lg-marca .mn-ave{width:52px}
+.lg.noite h1{color:#fff}
+.lg.noite .meta,.lg.noite .lgf{color:#9d98a3}
+.lg.noite label{color:#cfcbd3}
+.lg.noite input:not([type=checkbox]){background:#07070b;border-color:#ffffff1f;border-radius:12px;color:#fff;padding:12px 14px}
+.lg.noite input:not([type=checkbox]):focus{border-color:#ff8a3d;box-shadow:0 0 0 3px #ff6a1f33}
+.lg.noite input:-webkit-autofill{-webkit-text-fill-color:#fff;box-shadow:0 0 0 40px #07070b inset}
+.lg.noite input[type=checkbox]{accent-color:#ff6a1f}
+.lg.noite .err{color:#ff8f8f}
+.lg.noite button.full{border-radius:12px;color:#190900;border-color:#ffb57a77;background:linear-gradient(180deg,#ff8a3d,#ec5f06);box-shadow:0 0 34px -6px #ff6a1f,inset 0 1px 0 #ffffff66}
+.lg.noite button.full:hover{background:linear-gradient(180deg,#ffa061,#f56a10)}
+.lg.noite button.sec{background:#ffffff08;border-color:#ffffff1c;color:#e8e5ea;border-radius:10px}
+.lg.noite button.sec:hover{background:#ffffff12;border-color:#ff8a3d}
+.lg.noite .lgf{grid-column:1/-1;justify-self:center;position:absolute;left:0;right:0;bottom:30px;text-align:center}
+.lg.noite .lgf~.lgf{bottom:10px;margin:0!important}
+@media(max-width:860px){
+  .lg.noite{grid-template-columns:minmax(0,400px);row-gap:22px;align-content:start;padding:28px 16px 190px}
+  .lg-hero{text-align:center}.lg-tit{margin:14px 0 8px;font-size:2rem}.lg-sub{margin-inline:auto;font-size:.95rem}
+  .lg.noite .lgc{grid-column:1;grid-row:2;padding:24px 20px}
+}
+
+/* ===== menu ===== */
+.side{background:#0c0b11;border-color:#ffffff14;box-shadow:0 24px 60px -30px #000,0 0 40px -26px #ff6a1f}
+.side .mn-topo{border:1px solid #ffffff1f;box-shadow:inset 0 1px 0 #ffffff26,0 12px 28px -16px #ff6a1f;background:radial-gradient(130% 100% at 50% 122%,#ffb066 0%,#f2690f 22%,#8a2c02 45%,#1a0d08 78%)}
+.side button.grp{color:#77727f}
+.side button.grp::before{background:linear-gradient(90deg,#ffffff17,transparent)}
+.side button.grp:hover{color:#ffb57a}
+.side nav{scrollbar-color:#ffffff22 transparent}
+.side .nv{color:#bdb8c3;border-radius:99px}
+.side .nv svg{background:#ffffff0a;color:#8f8a97;border-radius:99px}
+.side .nv:hover{background:#ffffff0c;color:#fff}
+.side .nv:hover svg{background:#ffffff12;color:#ffb57a}
+.side .nv.on,.side .nv.on:hover{color:#fff}
+.side .nv.on::before{border-radius:99px;background:#191720;border:1px solid #ffffff1f;box-shadow:inset 0 -16px 20px -16px #ff6a1f,0 6px 20px -8px #ff6a1f88}
+.side .nv.on::after{right:13px;top:50%;bottom:auto;width:6px;height:6px;margin-top:-3px;border-radius:50%;opacity:1;background:#ffb57a;box-shadow:0 0 10px 3px #ff6a1f}
+.side .nv.on svg{background:linear-gradient(180deg,#ff8a3d,#ec5f06);color:#190900}
+.side .usr{border-color:#ffffff14;border-radius:18px;background:radial-gradient(120% 90% at 50% 120%,#ff6a1f40,transparent 70%),#14131a}
+.side .me,.side .me:hover{color:#fff}
+.side .me:hover{background:#ffffff0c}
+.side .me small{color:#ffb57a}
+.side .usr .me.on{background:#ffffff0c}
+.side .usr-b button.sec{background:#ffffff08;color:#e8e5ea;border-color:#ffffff1a}
+.side .usr-b button.sec:hover{background:#ffffff12;color:#fff;border-color:#ff8a3d}
+.side .usr-b button.sec.on{background:#ec5f06;border-color:#ec5f06;color:#190900}
+@media(max-width:860px){
+  .mbar{background:radial-gradient(70% 160% at 50% 150%,#ff6a1f77,transparent 70%),#0c0b11;border-bottom:1px solid #ff8a3d55}
+}
+
+/* ===== Início ===== */
+body:has(.ix){background:#06060a}
+.ix{color-scheme:dark;--tx:#f4f1ef;--tx2:#9d98a3;--cl:#ffffff14;--sombra:0 1px 2px #0008;--ink:#f4f1ef;--ink2:#cfcbd3;--mut:#9d98a3;--line:#ffffff14;--disp2:Mulish,Inter,system-ui,sans-serif}
+.ix-voo{border:1px solid #ffffff17;box-shadow:0 24px 60px -30px #ff6a1f;background:radial-gradient(60% 120% at 66% 115%,#ff6a1f66,transparent 65%),radial-gradient(50% 90% at 100% 0%,#e8710a33,transparent 60%),#0d0b10}
+.ix-voo::before,.ix-voo::after{content:"";position:absolute;z-index:-2;left:58%;top:68%;width:1500px;aspect-ratio:1;translate:-50% 0;border-radius:50%;pointer-events:none}
+.ix-voo::before{box-shadow:0 -2px 0 #ffd2ad77,0 -12px 36px #ff7a2e88,inset 0 26px 50px #ff6a1f66}
+.ix-voo::after{background:conic-gradient(transparent,#ffb57a 9deg,#fff6ee 13deg,#ff6a1f 19deg,transparent 32deg);-webkit-mask:radial-gradient(closest-side,transparent calc(100% - 16px),#000 calc(100% - 4px),transparent);mask:radial-gradient(closest-side,transparent calc(100% - 16px),#000 calc(100% - 4px),transparent);animation:brluz2 7s ease-in-out infinite alternate}
+@keyframes brluz2{from{rotate:-30deg}to{rotate:6deg}}
+.ix .ix-hi{text-shadow:0 0 30px #ff6a1f55}
+.ix-data,.ix-prox-l{color:#cfcbd3}
+.ix-data span{background:#ffffff12;border:1px solid #ffffff17}
+.ix button.ix-prox,.ix button.ix-prox:hover{background:#0b0a0fb8;border-color:#ffffff22}
+.ix button.ix-prox:hover{border-color:#ff8a3d}
+.ix button.ix-prox.atrasada{background:#3a0c0ccc;border-color:#f8717177}
+.ix-cron span{background:#1b1922;color:#ffb57a;border:1px solid #ffffff17}
+.ix-leitura{background:#0b0a0fe0;border:1px solid #ffffff17;color:#cfcbd3}
+.ix .ix-acoes .sino,.ix .ix-acoes .sino:hover{background:#17151dd9;color:#ffb57a;border:1px solid #ffffff1f}
+.ix button.ix-i,.ix .ix-inst .hcron{background:#121017e6;border:1px solid #ffffff17;color:var(--tx);box-shadow:inset 0 -20px 30px -22px #ff6a1f88}
+.ix button.ix-i:hover{background:#19171f;border-color:#ff8a3d}
+.ix .hcron *{color:var(--tx)}.ix .hcron small,.ix .hcron .hc-p{color:var(--tx2)}
+.ix button.ix-i.j{background:#2a1e08;color:#fbbf24}.ix button.ix-i.v{background:#2b0e10;color:#f87171}
+.ix-anel .t{stroke:#ffffff17}.ix-anel .m{stroke:#fff}
+.ix-i.sit>b::before{box-shadow:0 0 0 6px #10b98133}.ix-i.sit.j>b::before{box-shadow:0 0 0 6px #d9770633}.ix-i.sit.v>b::before{box-shadow:0 0 0 6px #dc262633}
+.ix-i.v .ix-anel .t{stroke:#f8717133}
+.ix .ix-i.ix-vz,.ix .sk{background:#ffffff0d}
+
+.ix section{background:#0e0d13;border-color:var(--cl);color:var(--tx)}
+.ix section.ix-rota,.ix-grade .ix-p{background:#0e0d13;box-shadow:inset 0 -34px 50px -40px #ff6a1f99}
+.ix-dias li::before{border-color:#ff8a3d45}
+.ix-dias li.fds{background:#ffffff07}
+.ix-no{background:#17151d;border-color:#ffffff22}
+.tem>.ix-dia .ix-no{border-color:color-mix(in srgb,var(--c) 45%,#fff)}
+.hoje>.ix-dia .ix-no{background:linear-gradient(180deg,#ff8a3d,#ec5f06);border-color:#ffb57a;color:#190900;box-shadow:0 0 22px 2px #ff6a1f88}
+.hoje>.ix-dia .ix-sem{color:#ffb57a}
+.ix button.ix-dia:hover{background:#ffffff0a;border-color:#ff8a3d}
+.ix-ev{background:color-mix(in srgb,var(--c) 30%,#17151d);border-left-color:color-mix(in srgb,var(--c) 45%,#fff)}
+.ix .ix-st .st{background:#ffffff0a}
+.ix .ix-st .st.ruim{background:#2b0e10;color:#f87171}.ix .ix-st .st.logo{background:#2b1606;color:#ffb57a}
+.ix .ix-tk,.ix .ix-rk,.ix #prox .pa,.ix .kc{border-color:var(--cl);background:#15131b;color:var(--tx)}
+.ix button.ix-tk:hover,.ix button.ix-rk:not(:disabled):hover,.ix #prox .pa.ir:hover{background:#1b1922;color:var(--tx);border-color:#ff8a3d;box-shadow:0 10px 24px -12px #ff6a1f}
+.ix-stub{background:#2b1606;color:#ffb57a}.ix-tk.calma .ix-stub{background:#ffffff0c;color:#cfcbd3}.ix-tk.tarde .ix-stub{background:#2b0e10;color:#f87171}.ix-tk.espera .ix-stub{background:#0d2a1d;color:#6ee7b7}
+.ix .ix-rk.um{background:linear-gradient(105deg,#3b1c07,#15131b 75%);border-color:#ff8a3d55}
+.ix-rk.top>i,.ix-rk.um>i{color:#ffb57a}
+.ix-rk u,.ix .kprog{background:#ffffff12}
+.ix .ix-ag>.ver{background:#ffffff0c}
+.ix .ver button.sec{background:transparent;border:0;color:var(--tx2)}
+.ix .ver button.sec[aria-pressed="true"]{background:linear-gradient(180deg,#ff8a3d,#ec5f06);color:#190900}
+.ix button.sec:not(.sino):not([data-v]){background:#ffffff0a;color:var(--tx);border-color:#ffffff1f}
+.ix button.sec:not([data-v]):hover{border-color:#ff8a3d}
+.ix #prox .pdt{background:#ffffff0c;color:var(--tx);border-color:color-mix(in srgb,currentColor 50%,#ff8a3d)}
+.ix #cal .cd,.ix #cal button.cd{background:#15131b;color:var(--tx);border-color:var(--cl)}
+.ix #cal .cd.hj{background:#2b1606;border-color:#ff8a3d}.ix #cal .cd.hj b{color:#ffb57a}.ix #cal .cd.sel{border-color:#fff}
+.ix .cd u.g,.ix .lgd i.g{background:#f4f1ef}
+.ix .ev{background:#ffffff08}
+.ix .banner,.ix .ix-pd{background:#21130a;border-color:#ff8a3d45}
+.ix .banner{border-left-color:#ff8a3d}
+.ix .res{background:#0d2a1d;border-color:#047857}.ix .res.no{background:#2b0e10;border-color:#7f1d1d}.ix .res.no .big{color:#f87171}
+.ix .tag{background:#0d2a1d;color:#6ee7b7}.ix .tag.x{background:#ffffff10;color:#bdb8c3}.ix .tag.n0{background:#2b0e10;color:#f87171}.ix .tag.n1{background:#2a1e08;color:#fbbf24}.ix .tag.n2{background:#0f1f3a;color:#93c5fd}.ix .tag.n3{background:#0d2a1d;color:#6ee7b7}
+.ix input:not([type=checkbox]):not([type=radio]),.ix select,.ix textarea{background:#08080c;border-color:#ffffff1f;color:var(--tx)}
+.ix .err{color:#f87171}.ix .ok{color:#6ee7b7}
+@supports selector(::-webkit-scrollbar){.ix-lista::-webkit-scrollbar-thumb,.ix #prox .plist::-webkit-scrollbar-thumb{background:#ffffff26}}
+@media(prefers-reduced-motion:reduce){.lg.noite::after,.ix-voo::after,.lg-hero,.lg.noite .lgc{animation:none}}
 </style>
 </body>
 </html>
