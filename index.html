@@ -1748,7 +1748,7 @@ function htmlMenu() {
   const lista = abas(), atual = (lista.find(a => a[0] === ABA) || [])[3];
   const aberto = g => GRUPOS[g] ?? ['Meu espaço', 'Equipe', 'Biblioteca', 'Quadros compartilhados', meuGrupo(), atual].includes(g);
   let g = '';
-  return lista.map(a => (a[3] !== g ? (g = a[3], `<button class="grp" aria-expanded="${aberto(g)}" data-g="${esc(g)}" onclick="alternarGrupo(this)">${esc(g)}</button>`) : '')
+  return lista.filter(a => !(a[0].startsWith('ar:') && (a[3] === 'Projetos' || a[3] === 'Administrativo'))).map(a => (a[3] !== g ? (g = a[3], `<button class="grp" aria-expanded="${aberto(g)}" data-g="${esc(g)}" onclick="alternarGrupo(this)">${esc(g)}</button>`) : '')
     + (aberto(a[3]) ? `<button class="nv ${a[0] === ABA ? 'on' : ''}" ${a[0] === ABA ? 'aria-current="page"' : ''} onclick="irPara('${a[0]}');gaveta(false)">${ic(iconeDe(a))}<span>${esc(a[1])}</span></button>` : '')).join('');
 }
 function alternarGrupo(b) { GRUPOS[b.dataset.g] = b.getAttribute('aria-expanded') !== 'true'; gravarLocal('grupos', GRUPOS); desenharMenu(); }
@@ -1805,8 +1805,10 @@ addEventListener('scroll', () => {
 }, { passive: true });
 function secaoQuadros() {
   const q = abas().filter(a => a[0].startsWith('ar:') || ESPACOS_GESTAO[a[0]]);
-  if (q.length === 1) return `<section class="ufp-block ufp-wrap ufp-quadros" id="ufp-quadros"><button class="utf-um" onclick="irPara('${q[0][0]}')">${ic(iconeDe(q[0]))}<span><small>Seu quadro</small><b>${esc(q[0][1])}</b></span><i>Abrir quadro →</i></button></section>`;
-  return q.length ? `<section class="ufp-block ufp-wrap ufp-quadros" id="ufp-quadros"><span class="ufp-kicker">ONDE O TRABALHO ACONTECE</span><h2>Trello</h2><div class="utf-q">${q.map(a => `<button onclick="irPara('${a[0]}')">${ic(iconeDe(a))}<b>${esc(a[1])}</b><i aria-hidden="true">↗</i></button>`).join('')}</div></section>` : '';
+  if (!q.length) return '';
+  const meu = 'ar:' + AREAS.findIndex(a => a.area === EU.area);
+  const sel = [sessionStorage.getItem('utf_ferr'), meu, 'gcap', q[0][0]].find(x => q.some(a => a[0] === x));
+  return `<section class="ufp-block ufp-wrap ufp-quadros" id="ufp-quadros"><span class="ufp-kicker">ONDE O TRABALHO ACONTECE</span><h2>Ferramentas</h2><div class="v6-areas">${q.map(a => `<button class="${a[0] === sel ? 'on' : ''}" data-a="${a[0]}" onclick="v6Area(this)">${esc(a[1])}</button>`).join('')}<button class="v6-cheia" onclick="irPara(document.querySelector('.v6-quadro').dataset.a)">Tela cheia ↗</button></div><div class="v6-quadro" data-a="${sel}"></div></section>`;
 }
 function linksTopo() {
   const disponiveis = new Set(abas().map(a => a[0]));
@@ -1815,11 +1817,10 @@ function linksTopo() {
     ['reun', 'Reuniões'],
     ['tar', 'Tarefas'],
     ['falt', 'Presença'],
-    ['quad', 'Trello']
+    ['quad', 'Ferramentas']
   ].filter(([id]) => disponiveis.has(id) || (id === 'quad' && abas().some(a => a[0].startsWith('ar:') || ESPACOS_GESTAO[a[0]])));
   const meus = abas().filter(a => a[0].startsWith('ar:') || ESPACOS_GESTAO[a[0]]), um = meus.length === 1 ? meus[0][0] : '';
   return itens.map(([id, nome]) => {
-    if (id === 'quad' && um) return `<button class="ufp-navlink" onclick="irPara('${um}')">Meu quadro</button>`;
     const ativo = ABA === id || (id === 'quad' && (ABA.startsWith('ar:') || !!ESPACOS_GESTAO[ABA]));
     return `<button class="ufp-navlink ${ativo ? 'ativo' : ''}" ${ativo ? 'aria-current="page"' : ''} data-sec="${id}" onclick="irSecao('${id}')">${esc(nome)}</button>`;
   }).join('');
@@ -2075,11 +2076,10 @@ function desenharRota() {
     total += l.length;
     const sem = i === 0 ? 'Hoje' : d.toLocaleDateString('pt-BR', { weekday: 'short' }).replace('.', '');
     const dentro = `<span class="ix-sem">${sem}</span><span class="ix-no">${d.getDate()}</span>`
-      + l.slice(0, 2).map(x => `<span class="ix-ev${l.length === 1 ? ' um' : ''}" style="--c:${x.c}">${esc(x.t)}</span>`).join('')
-      + (l.length > 2 ? `<span class="ix-mais">mais ${l.length - 2}</span>` : '');
+      + l.map(x => `<span class="ix-ev" style="--c:${x.c}">${esc(x.t)}</span>`).join('');
     const nome = d.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
     return `<li class="${i === 0 ? 'hoje ' : ''}${d.getDay() % 6 === 0 ? 'fds ' : ''}${l.length ? 'tem' : ''}"${l.length ? ` style="--c:${l[0].c}"` : ''}>${l.length
-      ? `<button class="ix-dia" title="${esc(l.map(x => x.t).join('\n'))}" aria-label="${esc(nome + ': ' + l.map(x => x.t).join(', '))}" onclick="irDia('${iso}')">${dentro}</button>`
+      ? `<button class="ix-dia" title="${esc(l.map(x => x.t).join('\n'))}" aria-label="${esc(nome + ': ' + l.map(x => x.t).join(', '))}" onclick="v6Dia(this,event,'${iso}')">${dentro}</button>`
       : `<div class="ix-dia">${dentro}</div>`}</li>`;
   }).join('');
   const rolagem = el.querySelector('.ix-dias')?.scrollLeft || 0;
@@ -7143,7 +7143,7 @@ function kbAltura() {
   const k = $('kb') || $('kbm');
   if (!k) return;
   // O Trello cresce com os cartões e a página rola; o Miro continua ajustado à janela.
-  if (k.id === 'kb') { k.style.height = 'auto'; return; }
+  if (k.id === 'kb' && innerWidth <= 860) { k.style.height = 'auto'; return; }
   k.style.height = Math.max(320, innerHeight - k.getBoundingClientRect().top - scrollY - 8) + 'px';
 }
 addEventListener('resize', kbAltura);
@@ -7219,7 +7219,7 @@ desenharQuadro = function () {
     document.querySelectorAll('#kb .kc[data-id], #kb .kcol[data-col]').forEach(e => {
       const a = antes.get(e.dataset.id || e.dataset.col); if (!a || !a.width) return;
       const n = e.getBoundingClientRect(), dx = a.left - n.left, dy = a.top - n.top;
-      if (dx || dy) e.animate([{ transform: `translate(${dx}px,${dy}px)` }, { transform: 'none' }], { duration: 180, easing: 'ease-out' });
+      if (dx || dy) e.animate([{ transform: `translate(${dx}px,${dy}px)` }, { transform: 'none' }], { duration: 360, easing: 'cubic-bezier(.22,1.25,.36,1)' });
     });
   };
   const salvar = (tarefa, erro, sempre) => {
@@ -12705,21 +12705,49 @@ html[data-tema="claro"][data-tema] .ufp-shell .ufp-planet{box-shadow:0 -2px 0 #f
 html[data-tema="claro"][data-tema] #ufp-main .ufp-tile{background:#fff!important;border-color:#14223f17!important;box-shadow:0 18px 40px -30px #14223f80!important}
 html[data-tema="claro"][data-tema] #ufp-main .ufp-tile::before,html[data-tema="claro"][data-tema] #ufp-main .ufp-tile::after{display:none!important}
 html[data-tema="claro"][data-tema] #ufp-main .ufp-route-card{background:transparent!important}
-html[data-tema="claro"][data-tema] #ufp-main .ufp-route-list :is(button,a){background:#e4eefc!important;border:1px solid #1f63c933!important;color:#174a99!important;opacity:1!important}
 html[data-tema="claro"][data-tema] #app #ufp-main #ct .plist .pa{background:#fff!important;border-color:#14223f1f!important}
 html[data-tema="claro"][data-tema] #app #ufp-main #ct .plist .pa b{color:#14223f!important;-webkit-text-fill-color:#14223f}
 html[data-tema="claro"][data-tema] #app #ufp-main #ct .plist .pa small{color:#4a5b78!important;-webkit-text-fill-color:#4a5b78;opacity:1!important}
 html[data-tema="claro"][data-tema] #app #ufp-main #ct #cal .cn{color:#14223f!important}
 html[data-tema="claro"][data-tema] #ufp-main.ufp-home #ct .ix .ix-voo{background:linear-gradient(120deg,#fff 35%,#d6e8ff)!important}
-html[data-tema="claro"][data-tema] #ufp-main .ufp-orbit-art{background:linear-gradient(180deg,#174a99,#3b80d8 65%,#7fb6f2)!important;border:0!important;border-radius:20px;padding:28px 16px;box-shadow:0 24px 50px -28px #174a99!important}
-html[data-tema="claro"][data-tema] #ufp-main .ufp-orbit-art::before,html[data-tema="claro"][data-tema] #ufp-main .ufp-orbit-art::after{display:none!important}
-html[data-tema="claro"][data-tema] #utf-orbita .utf-aro{border-color:#ffffffa6!important}
-html[data-tema="claro"][data-tema] #utf-orbita .utf-nucleo{background:radial-gradient(#ffffff26,transparent 72%)!important}
-html[data-tema="claro"][data-tema] #utf-orbita .utf-nucleo :is(b,span,strong,em),html[data-tema="claro"][data-tema] #utf-orbita .utf-leg{color:#fff!important}
-html[data-tema="claro"][data-tema] #utf-orbita .utf-giro svg{fill:#fff!important}
-html[data-tema="claro"][data-tema] #utf-orbita .utf-ponto{border-color:#fff!important}
-html[data-tema="claro"][data-tema] #utf-orbita .utf-ponto.f{background:#ff5a4f!important}
 html[data-tema="claro"][data-tema] #ufp-main .ufp-pres-stat{background:#fff!important;border-color:#14223f1a!important}
+/* v6 */
+#ufp-halo,#app .ufp-tile::after{display:none!important}
+html[data-tema][data-tema] #app .ufp-header.ufp-header{background:#0a0b1080!important;backdrop-filter:blur(18px) saturate(160%)!important}
+html[data-tema="claro"][data-tema] #app .ufp-header.ufp-header{background:#34466829!important}
+html[data-tema][data-tema] #app .ufp-header.ufp-header::before{display:none!important}
+html[data-tema="claro"][data-tema] #app .ufp-pill b{background:linear-gradient(180deg,#e2421d,#c22a0c)!important;color:#fff!important}
+html[data-tema="claro"][data-tema] #app .ufp-route-card{background:transparent!important}
+html[data-tema="claro"][data-tema] #app .ufp-route-foot small:last-child{color:#b8300a!important;background:#fff0ea!important;border-color:#f2bcab!important;opacity:1!important}
+html[data-tema="claro"][data-tema] #app #ufp-main .ufp-orbit-art{background:#fff!important;border:1px solid #14223f17!important}
+#app #ufp-main #ct .pa .pdt span{opacity:1!important;visibility:visible;font-size:11px!important;font-weight:700;background:none!important;color:#d3cdd1!important;-webkit-text-fill-color:#d3cdd1!important}
+html[data-tema="claro"][data-tema] #app #ufp-main #ct .pa .pdt span{color:#3d4d6b!important;-webkit-text-fill-color:#3d4d6b!important}
+#app #ufp-main #ct #cal .cn{display:inline-block!important;width:9px!important;height:9px!important;max-height:9px;padding:0!important;margin:5px 3px 0 0!important;border-width:0 0 0 9px!important;border-left-style:solid!important;border-radius:3px;font-size:0!important}
+#app #ufp-main #ct .ix-dias{display:flex!important;gap:6px;overflow-x:auto}
+#app #ufp-main #ct .ix-dias li{flex:1 1 44px;min-width:44px;transition:flex-basis .35s,flex-grow .35s}
+#app #ufp-main #ct .ix-dias li::before,#app #ufp-main #ct .ix-dias .ix-ev{display:none!important}
+#app #ufp-main #ct .ix-dias .ix-no{position:relative}
+#app #ufp-main #ct .ix-dias li.tem .ix-no::after{content:"";position:absolute;left:50%;bottom:-13px;width:7px;height:7px;margin-left:-3.5px;border-radius:50%;background:var(--c)}
+#app #ufp-main #ct .ix-dias li.aberto{flex:0 0 260px}
+#app #ufp-main #ct .ix-dias li.aberto .ix-ev{display:block!important;width:auto;max-height:none;margin:8px 0 0;padding:6px 9px;white-space:normal;text-align:left;font-size:12px;line-height:1.3;animation:utf-in .3s}
+#app .v6-areas{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
+#app .v6-areas button{min-height:0;padding:5px 12px;border-radius:999px;border:1px solid var(--ufp-line);background:transparent;color:var(--ufp-muted);font:600 12.5px Mulish,system-ui,sans-serif;cursor:pointer}
+#app .v6-areas button.on{background:#d9530a;border-color:transparent;color:#fff}
+#app .v6-areas .v6-cheia{margin-left:auto}
+#app #ufp-quadros.ufp-quadros{width:min(1480px,100% - 32px)}
+.v6-quadro{height:min(760px,84vh);border:1px solid var(--ufp-line);border-radius:18px;overflow:hidden}
+.v6-quadro iframe{width:100%;height:100%;border:0;display:block}
+#app #ufp-main:has(#kxh) :is(#ufp-workspace,.ufp-stage-inner,.ufp-persp,.ufp-dash,#conteudo){margin-top:0!important;padding-top:0!important}
+#app #ufp-main .main:has(#kxh) .phd{display:none!important}
+#app #ufp-main #kxh{position:relative;z-index:30;margin:0 0 8px!important;border:1px solid #ffffff1f!important;border-radius:18px!important;background:#ffffff0e!important;backdrop-filter:blur(18px) saturate(170%);box-shadow:inset 0 1px 0 #ffffff29,0 16px 36px -24px #000!important;color:var(--ufp-ink)!important}
+html[data-tema="claro"][data-tema] #app #ufp-main #kxh{background:#8296be24!important;border-color:#14223f1f!important;box-shadow:inset 0 1px 0 #fff,0 14px 30px -24px #14223f!important}
+#app #kxh :is(.kxl1,.kxl2){min-height:44px!important;padding-block:2px!important;border-color:#8883!important}
+#app #kxh .v6-nome{font-size:17px;margin-right:8px}
+#app #kb .kc.dg{rotate:2deg;scale:1.03;opacity:.55}
+@media(min-width:861px){html:has(.ufp-stage-inner .kb),html:has(.ufp-stage-inner .kb) body{overflow:hidden!important}
+html:has(.ufp-stage-inner .kb) #app .ufp-header-inner{min-height:56px!important;height:56px!important;padding-block:0!important}}
+html.emb #app :is(.ufp-header,.ufp-hero,.ufp-sky,.ufp-under,.phd,#sd){display:none!important}
+html.emb #app #ufp-main .ufp-persp.ufp-wrap{width:100%!important;margin:0!important;padding:8px!important}
 </style>
 <script id="utf-tema-js">
 (()=>{
@@ -12772,5 +12800,28 @@ new MutationObserver(l=>{if(!fila&&l.some(m=>[...m.addedNodes].some(n=>n!==alvo&
 const roda=()=>{p=0;const a=app.querySelector('.ufp-navlink.ativo');if(a&&!a.dataset.v){a.dataset.v=1;const x=a.offsetLeft;if(X!=null&&X!==x)a.animate([{translate:(X-x)+'px 0'},{translate:'0 0'}],{duration:420,easing:'cubic-bezier(.3,1.35,.5,1)',pseudoElement:'::before'});X=x}
 const k=app.querySelector('.ufp-stage-inner #ct .kb');if(k){const h=innerWidth>860?Math.max(260,innerHeight-(k.getBoundingClientRect().top+scrollY)-16)+'px':'';if(k.style.height!==h)k.style.height=h}};
 let t;const pede=()=>{p=p||requestAnimationFrame(roda);clearTimeout(t);t=setTimeout(roda,700)};addEventListener('resize',pede);new MutationObserver(pede).observe(app,{childList:true,subtree:true});pede()})()</script>
+<script id="utf-v6">
+if (new URLSearchParams(location.search).has('emb') && parent !== window) document.documentElement.classList.add('emb');
+function v6Abrir(el) { const f = document.createElement('iframe'); f.title = 'Ferramentas da área'; f.src = location.pathname + '?emb=1#' + el.dataset.a; el.replaceChildren(f); }
+function v6Area(b) { const el = document.querySelector('.v6-quadro'); el.dataset.a = b.dataset.a; sessionStorage.setItem('utf_ferr', b.dataset.a); b.parentElement.querySelectorAll('[data-a]').forEach(x => x.classList.toggle('on', x === b)); v6Abrir(el); }
+function v6Dia(b, e, iso) { if (e.target.closest('.ix-ev')) return irDia(iso); const li = b.parentElement, abrir = !li.classList.contains('aberto'); li.parentElement.querySelectorAll('.aberto').forEach(x => x.classList.remove('aberto')); li.classList.toggle('aberto', abrir); }
+(() => {
+  const app = document.getElementById('app');
+  const io = new IntersectionObserver(l => l.forEach(x => { if (x.isIntersecting && !x.target.firstChild) v6Abrir(x.target); }), { rootMargin: '300px' });
+  new MutationObserver(() => {
+    app.querySelectorAll('.v6-quadro:not([data-o])').forEach(e => { e.dataset.o = 1; io.observe(e); });
+    const h = app.querySelector('#kxh .kxl1'), t = app.querySelector('.phd h1');
+    if (h && t && !h.querySelector('.v6-nome')) { const b = document.createElement('b'); b.className = 'v6-nome'; b.textContent = t.textContent; h.prepend(b); }
+  }).observe(app, { childList: true, subtree: true });
+  const tema = window.alternarTema;
+  window.alternarTema = () => { tema(); app.querySelector('.v6-quadro iframe')?.contentWindow.alternarTema?.(); };
+  // recolher e abrir colunas com movimento
+  const rec = window.recAlternar;
+  if (rec && document.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches) window.recAlternar = c => {
+    const nomear = () => document.querySelectorAll('#kb > .kcol, #kb > .kstrip, #kb > .kbox').forEach(e => { const k = e.dataset.col || e.dataset.alvo; if (k) e.style.viewTransitionName = 'c' + k.replace(/\W/g, ''); });
+    nomear(); document.startViewTransition(() => { rec(c); nomear(); });
+  };
+})();
+</script>
 </body>
 </html>
