@@ -18,6 +18,9 @@
   };
   let modo='auto';
   try { modo=localStorage.getItem('utf_tema') || 'auto'; } catch(e) {}
+  if (parent !== window && (html.classList.contains('emb') || new URLSearchParams(location.search).has('emb'))) {
+    try { modo=parent.document.documentElement.dataset.modo || modo; } catch(e) {}
+  }
   html.dataset.modo=['escuro','auto','claro'].includes(modo)?modo:'auto';
   html.dataset.tema=window.temaEfetivo(html.dataset.modo);
   if (parent !== window && new URLSearchParams(location.search).has('emb')) html.classList.add('emb');
@@ -2100,9 +2103,10 @@ async function iniciar() {
 }
 
 // Preserve apenas o parâmetro do quadro integrado. Tokens de QR e cadastro não entram no histórico.
+const ROTA_QUADRO = '?emb=1&v=32';
 function enderecoInterno(id) {
   const integrada = document.documentElement.classList.contains('emb');
-  return (integrada ? '?emb=1' : '') + '#' + id;
+  return (integrada ? ROTA_QUADRO : '') + '#' + id;
 }
 async function entrar_() {
   if (QRP) {
@@ -2276,7 +2280,8 @@ function buscarPagina(campo) {
   const termos = busca.split(/\s+/);
   const sinonimos = {ini:'painel',reun:'agenda calendario eventos',falt:'presença faltas',freq:'presença',docs:'arquivos',tar:'prazos entregas',conta:'perfil trajetória cadastro senha foto dados configurações',tick:'ajuda suporte chamados',quad:'progresso ranking',ferramentas:'trello kanban miro acessos quadro',aprov:'honras',mem:'pessoas diretório',nova:'criar agendar',cod:'codigo',just:'faltas'};
   const destinos = paginasExplorar().filter(([id,nome,,grupo]) => {
-    const texto = normal([nome,grupo,sinonimos[id]].filter(Boolean).join(' '));
+    const quadro = id.startsWith('ar:') || ESPACOS_GESTAO[id];
+    const texto = normal([nome,grupo,sinonimos[id],quadro && 'quadro trello'].filter(Boolean).join(' '));
     return termos.every(t => texto.includes(t));
   });
   const status = document.createElement('p');
@@ -2304,7 +2309,7 @@ function gaveta(a) {
   const topo = $('ufp-topo'), frame = document.querySelector('.ufp-app-frame');
   const gatilho = topo?.querySelector('.ufp-menu-trigger');
   if (aberta) {
-    if (EU && CG && !TRAVADO) carregarConvidado().catch(()=>{});
+    if (EU && CG && !TRAVADO) consultarPartilhas();
     const busca = $('busca-paginas');
     busca.value = ''; buscarPagina(busca);
     side.toggleAttribute('data-com-barra', document.documentElement.clientWidth < innerWidth);
@@ -2335,8 +2340,17 @@ function destinoExplorar(id) {
   irPara(id);
 }
 function tecladoExplorar(ev) {
-  if (ev.isComposing || ev.altKey || ev.ctrlKey || ev.metaKey) return;
+  if (ev.isComposing || ev.altKey || ev.defaultPrevented) return;
   const side = $('sd');
+  if (ev.ctrlKey || ev.metaKey) {
+    if (!side || ev.shiftKey || ev.key.toLowerCase() !== 'k' || TRAVADO || document.documentElement.classList.contains('emb')) return;
+    if (ev.target.closest?.('input,textarea,select,[contenteditable=true],[role=textbox]') ||
+        document.querySelector('dialog[open],.jan:not(:empty),#kform:not(:empty)')) return;
+    ev.preventDefault();
+    gaveta(true);
+    $('busca-paginas')?.focus({preventScroll:true});
+    return;
+  }
   if (!side?.classList.contains('open')) return;
   const campo = $('busca-paginas'), el = document.activeElement;
   if (ev.key === 'Escape') {
@@ -2417,8 +2431,8 @@ function vigiarAltura() {
 }
 addEventListener('resize', pedirAjuste);
 const itemExplorar = a => a[3] === 'Quadros compartilhados' || !ESPACOS_GESTAO[a[0]] && !(a[0].startsWith('ar:') && ['Projetos','Administrativo'].includes(a[3]));
-function itensDoMenu() {
-  const originais = abas(), lista = originais.filter(itemExplorar);
+function itensDoMenu(originais = abas()) {
+  const lista = originais.filter(itemExplorar);
   if (originais.some(a => a[0].startsWith('ar:') || ESPACOS_GESTAO[a[0]])) {
     const indice = lista.findIndex(a => a[0] === 'falt');
     lista.splice(indice+1, 0, ['ferramentas', 'Ferramentas', true, 'Meu espaço']);
@@ -2426,12 +2440,16 @@ function itensDoMenu() {
   return lista;
 }
 function paginasExplorar() {
-  const paginas = itensDoMenu();
-  return [...paginas, ['conta','Minha conta',true,'Meu espaço'], ['tick','Tickets',true,'Atendimento']];
+  const autorizadas = abas(), paginas = itensDoMenu(autorizadas);
+  const quadros = autorizadas.filter(a => !itemExplorar(a)).map(([id,nome,ok,grupo]) => [id,nome,ok,'Quadros · '+grupo]);
+  return [...paginas, ...quadros, ['conta','Minha conta',true,'Meu espaço'], ['tick','Tickets',true,'Atendimento']];
 }
 function htmlMenu() {
   if (GRUPOS_DE !== EU.id) { GRUPOS_DE = EU.id; GRUPOS = lerLocal('grupos'); }
-  const lista = itensDoMenu().filter(a => a[0]!=='ini'), atual = (lista.find(a => a[0] === ABA) || [])[3];
+  const itens = itensDoMenu().filter(a => a[0]!=='ini');
+  const comuns = a => a[3] === 'Meu espaço' || a[3] === 'Quadros compartilhados';
+  const lista = [...itens.filter(a=>a[3]==='Meu espaço'), ...itens.filter(a=>a[3]==='Quadros compartilhados'), ...itens.filter(a=>!comuns(a))];
+  const atual = (lista.find(a => a[0] === ABA) || [])[3];
   const aberto = g => g === 'Meu espaço' || (GRUPOS[g] ?? ['Equipe', 'Biblioteca', 'Quadros compartilhados', meuGrupo(), atual].includes(g));
   let g = '';
   return lista.map(a => (a[3] !== g ? (g = a[3], `<button class="grp" aria-expanded="${aberto(g)}" data-g="${esc(g)}" onclick="alternarGrupo(this)">${esc(g)}</button>`) : '')
@@ -2453,7 +2471,7 @@ function desenharMenu() {
   const busca = $('busca-paginas');
   if ($('sd').classList.contains('open') && busca.value) buscarPagina(busca);
 }
-function atualizarQuadrosPermitidos() {
+function atualizarQuadrosPermitidos(alteradas = new Set()) {
   if (!EU || !CG || !$('ufp-topo')) return;
   desenharMenu();
   const nav = document.querySelector('#ufp-topo .ufp-nav');
@@ -2463,14 +2481,46 @@ function atualizarQuadrosPermitidos() {
     nav.innerHTML = nav._itens = opcoes;
     navegacaoTopo.montar(ativo || (ABA === 'ini' ? 'ini' : undefined));
   }
-  if (ABA !== 'ini') return;
+  const areaDe = k => k?.startsWith('ar:') ? AREAS[+k.slice(3)] : ESPACOS_GESTAO[k];
+  if (ABA !== 'ini') {
+    const a = areaDe(ABA);
+    if (a && alteradas.has(a.area)) {
+      if (!podeVerArea(a)) {
+        ABA = 'ini';
+        history.replaceState(null, '', enderecoInterno(ABA));
+        aviso('O compartilhamento desta área terminou.');
+      }
+      // O conteúdo antigo não deve continuar aberto depois de perder o acesso.
+      QF = null;
+      casca();
+    }
+    return;
+  }
   const principal = $('ufp-main');
   if (!principal) return;
   const atual = $('ufp-quadros');
   const ids = abas().filter(e=>e[0].startsWith('ar:') || ESPACOS_GESTAO[e[0]]).map(e=>e[0]);
   const antes = [...principal.querySelectorAll('.v6-areas [data-a]')].map(e=>e.dataset.a);
-  if (ids.join('|') === antes.join('|')) return;
-  if (atual) atual.querySelector('.v6-quadro')?.cancelarCarga?.();
+  const caixa = atual?.querySelector('.v6-quadro');
+  if (caixa && ids.includes(caixa.dataset.a)) {
+    // Mantenha a edição em curso se só os outros quadros mudaram.
+    if (ids.join('|') !== antes.join('|')) {
+      const t = document.createElement('template');
+      t.innerHTML = secaoQuadros();
+      const barra = t.content.querySelector('.v6-areas');
+      for (const b of barra.querySelectorAll('[data-a]')) {
+        const ativo = b.dataset.a === caixa.dataset.a;
+        b.classList.toggle('on',ativo);
+        b.setAttribute('aria-pressed',String(ativo));
+      }
+      atual.querySelector('.v6-areas').replaceWith(barra);
+      navegacaoTopo.atualizar();
+    }
+    if (caixa.firstChild && alteradas.has(areaDe(caixa.dataset.a)?.area)) v6Abrir(caixa);
+    return;
+  }
+  if (!atual && !ids.length) return;
+  caixa?.cancelarCarga?.();
   if (atual) atual.outerHTML = secaoQuadros();
   else principal.insertAdjacentHTML('beforeend', secaoQuadros());
   navegacaoTopo.atualizar();
@@ -2737,6 +2787,7 @@ function irSecao(id) {
   if (!Object.hasOwn(SECOES, id)) return;
   const mudou = ABA !== 'ini';
   if (mudou) irPara('ini');
+  else if (id === 'quad') consultarPartilhas();
   navegacaoTopo.ir(id, mudou);
 }
 function secaoQuadros() {
@@ -2770,6 +2821,7 @@ function linksPainel() {
   return itens.map(([id,nome]) => `<button class="ufp-tab ${ABA === id || (id === 'quad' && (ABA.startsWith('ar:') || !!ESPACOS_GESTAO[ABA])) ? 'active' : ''}" ${ABA === id ? 'aria-current="page"' : ''} onclick="irPara('${id}')">${esc(nome)}</button>`).join('');
 }
 function casca() {
+  TUNEL.parar?.();
   navegacaoTopo.parar();
   observarNumeros?.disconnect();
   const anterior = app.querySelector('.ufp-app-frame');
@@ -2807,14 +2859,14 @@ function casca() {
           <nav class="ufp-nav" aria-label="Navegação principal"></nav>
           <div class="ufp-header-actions">
             ${seletorTema()}
-            <button class="ufp-menu-trigger" aria-label="Explorar" aria-haspopup="dialog" aria-expanded="false" aria-controls="sd" onclick="gaveta(!document.getElementById('sd').classList.contains('open'))">${ic('menu')}<span>Explorar</span></button>
+            <button class="ufp-menu-trigger" aria-label="Explorar" title="Explorar (Ctrl ou ⌘ + K)" aria-keyshortcuts="Control+k Meta+k" aria-haspopup="dialog" aria-expanded="false" aria-controls="sd" onclick="gaveta(!document.getElementById('sd').classList.contains('open'))">${ic('menu')}<span>Explorar</span></button>
           </div>
         </div>
       </header>
       <div class="scrim ufp-scrim" id="sc" onclick="gaveta(false)" aria-hidden="true"></div>
       <aside class="side ufp-side" id="sd" inert role="dialog" aria-modal="true" aria-label="Explorar" aria-hidden="true">
         <div class="ufp-menu-head"><div class="ufp-menu-heading"><small>NAVEGAÇÃO</small><b>Explorar</b></div><button class="ufp-menu-close" aria-label="Fechar menu" onclick="gaveta(false)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19"/></svg></button></div>
-        <label class="busca-paginas">${marcaResumo('busca')}<input type="search" id="busca-paginas" placeholder="Buscar página" aria-label="Buscar página" aria-controls="resultados-explorar" autocomplete="off" oninput="buscarPagina(this)" onkeydown="teclaBuscaPagina(event)"></label>
+        <label class="busca-paginas">${marcaResumo('busca')}<input type="search" id="busca-paginas" placeholder="Buscar página ou quadro" aria-label="Buscar página ou quadro" aria-controls="resultados-explorar" autocomplete="off" oninput="buscarPagina(this)" onkeydown="teclaBuscaPagina(event)"></label>
         <div id="resultados-explorar" hidden></div>
         <button class="ufp-menu-account" onclick="irPara('conta');gaveta(false)">${ic('conta')}<span>Minha conta</span></button>
         <nav aria-label="Páginas disponíveis">${nav}</nav>
@@ -2836,6 +2888,7 @@ function casca() {
   const areaDireta = ABA.startsWith('ar:') || !!ESPACOS_GESTAO[ABA];
   frame.parentElement.toggleAttribute('data-area-direta', areaDireta);
   if (!areaDireta) {
+    document.documentElement.style.removeProperty('--cor-ferramentas');
     document.documentElement.removeAttribute('data-cor-quadro');
     document.documentElement.style.removeProperty('--quadro-cor');
   }
@@ -3302,7 +3355,7 @@ function ligarTunel(painel) {
     if (!cv.isConnected) return parar();
     if (antes && agora - antes < 31) { quadro = requestAnimationFrame(passo); return; }
     const dt = Math.min(64, agora - (antes || agora)); antes = agora;
-    if (!visivel || $('kform')?.firstElementChild) { quadro = requestAnimationFrame(passo); return; }
+    if ($('kform')?.firstElementChild) { quadro = requestAnimationFrame(passo); return; }
     TUNEL.alfa += (alvo - TUNEL.alfa) * Math.min(1, dt / 180);
     if (feito === null || Math.abs(TUNEL.alfa - feito) > .15) calcular();
     TUNEL.tempo += dt / 1000 * 105 / S;
@@ -3316,17 +3369,32 @@ function ligarTunel(painel) {
     alvo = Math.max(-3, Math.min(12, 14 - (e.clientY - r.top) / r.height * 17));
   };
   const soltar = () => { alvo = 6; };
-  const olho = new ResizeObserver(() => { if (!cv.isConnected) return parar(); medir(); calcular(); desenhar(); });
-  // fora da tela ou atrás de uma janela aberta, a animação descansa
-  let visivel = true;
-  const vigia = new IntersectionObserver(e => { visivel = e[0].isIntersecting; });
-  function parar() { cancelAnimationFrame(quadro); olho.disconnect(); vigia.disconnect(); painel.removeEventListener('pointermove', mover); painel.removeEventListener('pointerleave', soltar); TUNEL.parar = null; }
+  let visivel = false, medirDeNovo = true;
+  function sincronizar() {
+    if (!cv.isConnected) return parar();
+    cancelAnimationFrame(quadro);
+    antes = quadro = 0;
+    if (document.hidden || !visivel) return;
+    if (medirDeNovo) {
+      medir(); calcular(); desenhar();
+      medirDeNovo = false;
+    }
+    if (!calmo) quadro = requestAnimationFrame(passo);
+  }
+  const olho = new ResizeObserver(() => { medirDeNovo = true; sincronizar(); });
+  const vigia = new IntersectionObserver(([e]) => { visivel = e.isIntersecting; sincronizar(); });
+  function parar() {
+    cancelAnimationFrame(quadro);
+    olho.disconnect(); vigia.disconnect();
+    document.removeEventListener('visibilitychange', sincronizar);
+    painel.removeEventListener('pointermove', mover); painel.removeEventListener('pointerleave', soltar);
+    if (TUNEL.parar === parar) TUNEL.parar = null;
+  }
   TUNEL.parar = parar;
-  medir(); calcular(); desenhar();
+  document.addEventListener('visibilitychange', sincronizar);
   olho.observe(painel); vigia.observe(painel);
-  if (calmo) { leitura.firstElementChild.remove(); return; }
+  if (calmo) { leitura.firstElementChild?.remove(); return; }
   painel.addEventListener('pointermove', mover); painel.addEventListener('pointerleave', soltar);
-  quadro = requestAnimationFrame(passo);
 }
 
 // A tela aparece na hora e cada bloco entra quando os seus dados chegam.
@@ -3623,7 +3691,12 @@ function uxMenuArquivo(m, tile) {
 }
 
 const passaFiltro = m => {
-  if (!uxCorresponde([m.nome, m.area, m.cargo, m.gerencia].join(' '), BUSCA)) return false;
+  const chave = BUSCA.trim().match(/^(?:#|id\s*)?(\d+)$/i);
+  if (chave ? m.numero == null || String(m.numero) !== chave[1]
+            : !uxCorresponde([m.nome, m.area, nomeCargo(m), m.gerencia].join(' '), BUSCA)) return false;
+  return passaGrupoMem(m);
+};
+const passaGrupoMem = m => {
   if (!FILTRO) return true;
   const i = FILTRO.indexOf(':'), t = FILTRO.slice(0, i), v = FILTRO.slice(i + 1);
   if (t === 'g') return grpMem(m) === 'Gestão';
@@ -3636,7 +3709,7 @@ const optsFiltro = () => {
   const uni = a => [...new Set(a.filter(Boolean))].sort((x, y) => x.localeCompare(y, 'pt-BR'));
   const gers = uni(MEMBROS.map(m => m.gerencia)), ars = uni(MEMBROS.map(m => m.area));
   const o = (v, t) => `<option value="${esc(v)}" ${v === FILTRO ? 'selected' : ''}>${esc(t)}</option>`;
-  return o('', 'Todos') + o('g:', 'Só gestão') + gers.map(g => o('ger:' + g, 'Só ' + g)).join('') + o('c:', 'Só conselheiros')
+  return o('', 'Todos os grupos') + o('g:', 'Só gestão') + gers.map(g => o('ger:' + g, 'Só ' + g)).join('') + o('c:', 'Só conselheiros')
     + (ars.length ? '<optgroup label="Por área">' + ars.map(a => o('a:' + a, a)).join('') + '</optgroup>' : '');
 };
 
@@ -3671,17 +3744,32 @@ function desenharMem() {
     <div><label for="ca">Área</label><select id="ca">${optsArea('', 'Gestão')}</select></div>
     <div><label for="cg">Gerência (só para o cargo Gerente, sem área)</label><select id="cg"><option value="">—</option>${[...new Set(AREAS.map(a => a.gerencia))].filter(g => CG.alcance === 'Todos' || g === EU.gerencia).map(g => `<option>${esc(g)}</option>`).join('')}</select></div></div>
     <p id="cm" class="err"></p><div class="acts"><button id="cb" onclick="cadastrar()">Cadastrar e enviar senha</button><button class="sec" onclick="NOVO=false;desenharMem()">Cancelar</button></div></section>` : '';
-  $('ct').innerHTML = `<section class="cp"><div class="tb">
-      <input id="bq" type="search" placeholder="Nome, cargo ou área" aria-label="Buscar por nome, cargo, gerência ou área" value="${esc(BUSCA)}" oninput="setBusca(this.value)">
-      <select id="fs" aria-label="Filtrar membros por grupo ou área" onchange="setFiltro(this.value)">${optsFiltro()}</select>
-      </div>
-      <p class="meta" id="mc" role="status" style="margin:8px 0 0"></p></section>` + (form && '<div class="jan">' + form + '</div>') + '<div id="lista"></div>';
+  const situacao=$('mem-estado')?.value || '';
+  const inativos=MEMBROS.filter(m=>!m.ativo).length;
+  if (FILTRO && !MEMBROS.some(m=>passaGrupoMem(m))) FILTRO='';
+  $('ct').innerHTML = `<section class="cp adm-filtros" aria-label="Localizar membros">
+    <div class="adm-campos">
+      <label>Buscar membro<input id="bq" type="search" placeholder="Nome, cargo, área ou ID" aria-label="Buscar por nome, cargo, gerência, área ou ID UTFalcon" value="${esc(BUSCA)}" oninput="setBusca(this.value)" autocomplete="off"></label>
+      <label>Grupo ou área<select id="fs" onchange="setFiltro(this.value)">${optsFiltro()}</select></label>
+      ${inativos ? `<label>Situação<select id="mem-estado" onchange="listaMem()"><option value="">Todas</option><option value="ativo">Ativos (${MEMBROS.length-inativos})</option><option value="inativo">Inativos (${inativos})</option></select></label>` : ''}
+    </div>
+    <div class="adm-linha"><span class="meta" id="mc" role="status"></span>
+      <button id="mem-limpar" type="button" class="sm sec" onclick="limparBuscaMem()">Limpar filtros</button></div>
+    </section>` + (form && '<div class="jan">' + form + '</div>') + '<div id="lista" class="adm-pessoas"></div>';
+  if ($('mem-estado')) $('mem-estado').value=situacao;
   listaMem();
 }
 
-const linhaMem = m => `<div class="mw ${m.ativo ? '' : 'off'}"><button class="mli" onclick="abrirMem('${m.id}')">${avatar(m.nome, 32, FOTOS[m.id])}
+function limparBuscaMem(){
+  BUSCA=FILTRO=$('bq').value=$('fs').value='';
+  if ($('mem-estado')) $('mem-estado').value='';
+  listaMem();
+  $('bq').focus();
+}
+
+const linhaMem = m => `<div class="mw ${m.ativo ? '' : 'off'}"><button type="button" class="mli" onclick="abrirMem('${m.id}')">${avatar(m.nome, 32, FOTOS[m.id])}
   <span class="mn">${esc(m.nome)}${m.ativo ? '' : ' <span class="tag x">Inativo</span>'}</span>
-  <span class="mc2">${esc(nomeCargo(m))}${grpMem(m) !== 'Gestão' && m.area ? ' · ' + esc(m.area) : ''}</span></button><div id="dm_${m.id}" class="jan"></div></div>`;
+  <span class="mc2">${esc(nomeCargo(m))}${grpMem(m) !== 'Gestão' && m.area ? ' · ' + esc(m.area) : ''}</span><span class="adm-id">${m.numero != null ? 'ID ' + esc(String(m.numero)) : ''}</span></button><div id="dm_${m.id}"  class="jan"></div></div>`;
 
 // Recolhe ou abre um grupo da lista; a escolha fica guardada neste navegador.
 function alternarMembros(b) {
@@ -3691,14 +3779,18 @@ function alternarMembros(b) {
 }
 function listaMem() {
   const fechados = lerLocal('memfechados');
-  const vis = MEMBROS.filter(passaFiltro);
+  const estado=$('mem-estado')?.value;
+  const filtrado=!!(BUSCA.trim() || FILTRO || estado);
+  const vis=MEMBROS.filter(m=> (!estado || !!m.ativo===(estado==='ativo')) && passaFiltro(m));
+  $('mem-limpar').hidden=!filtrado;
   const g = {}; vis.forEach(m => (g[grpMem(m)] = g[grpMem(m)] || []).push(m));
   const ordem = ['Gestão', 'Projetos', 'Administrativo', 'Membros conselheiros'];
   const chaves = Object.keys(g).sort((a, b) => (ordem.indexOf(a) + 1 || 99) - (ordem.indexOf(b) + 1 || 99) || a.localeCompare(b, 'pt-BR'));
   const porCargo = (a, b) => (ORD_C.indexOf(a.cargo) - ORD_C.indexOf(b.cargo)) || a.nome.localeCompare(b.nome, 'pt-BR');
-  $('mc').textContent = vis.length === MEMBROS.length ? MEMBROS.length + ' membros. Clique em um nome para ver ' + (CG.dados_pessoais ? 'os dados e as ações.' : 'as informações institucionais e a trajetória.') : vis.length + ' de ' + MEMBROS.length + ' membros.';
-  $('lista').innerHTML = chaves.map(k => `<section class="cp ${!BUSCA && fechados[k] ? 'gfech' : ''}"><button type="button" class="gh" aria-expanded="${!!BUSCA || !fechados[k]}" data-g="${esc(k)}" onclick="alternarMembros(this)"><b>${esc(k)}</b> <span class="meta">${g[k].length}</span><i class="gseta" aria-hidden="true"></i></button>${g[k].sort(porCargo).map(linhaMem).join('')}</section>`).join('')
-    || '<section><p class="meta">Ninguém encontrado com esse filtro.</p></section>';
+  const total=MEMBROS.length;
+  $('mc').textContent = (filtrado ? vis.length + ' de ' : '') + total + (total===1?' membro':' membros');
+  $('lista').innerHTML = chaves.map(k => `<section class="cp ${!filtrado && fechados[k] ? 'gfech' : ''}"><button type="button" class="gh" aria-expanded="${filtrado || !fechados[k]}" data-g="${esc(k)}" onclick="alternarMembros(this)"><b>${esc(k)}</b> <span class="meta">${g[k].length}</span><i class="gseta" aria-hidden="true"></i></button>${g[k].sort(porCargo).map(linhaMem).join('')}</section>`).join('')
+    || '<section class="cp"><p class="meta">' + (total ? 'Nenhum membro corresponde aos filtros. Tente outro nome ou limpe os filtros.' : 'Não há membros para exibir.') + '</p></section>';
 }
 
 async function abrirMem(id) {
@@ -4854,14 +4946,47 @@ async function salvarTraj(id) {
   telaAprov();
 }
 function desenharAprov() {
-  const tp = TA.filter(x => x.status === 'Pendente'), td = TA.filter(x => x.status !== 'Pendente');
-  const hp = HA.filter(x => x.status === 'Pendente'), hd = HA.filter(x => x.status !== 'Pendente');
-  const mais = APROV_MAIS_T || APROV_MAIS_H ? '<div class="acts"><button class="sm sec" onclick="telaAprov(false)">Mostrar registros anteriores</button></div>' : '';
-  const pendentes = APROV_PEND_T + APROV_PEND_H;
-  const vazioPend = pendentes ? (tp.length + hp.length ? '' : '<p class="meta">Há pendências em registros anteriores. Use “Mostrar registros anteriores”.</p>') : '<p class="meta">Nada aguardando aprovação.</p>';
-  $('ct').innerHTML = `<section><h3>Pendentes (${pendentes})</h3>${tp.map(itemAprov).join('')}${hp.map(itemHon).join('')}${vazioPend}</section>`
-    + (td.length + hd.length ? `<section><h3>Últimas decisões</h3>${td.map(itemAprov).join('')}${hd.map(itemHon).join('')}</section>` : '') + mais;
-  uxBusca($('ct'), ':scope > section > .item', 'Buscar nos registros carregados');
+  const raiz=$('ct'), mais=APROV_MAIS_T || APROV_MAIS_H;
+  const pendentes=APROV_PEND_T+APROV_PEND_H;
+  const linhas=[...TA.map(x=>({x,tipo:'Trajetória',item:itemAprov})),...HA.map(x=>({x,tipo:'Honraria',item:itemHon}))];
+  const carregados=linhas.filter(l=>l.x.status==='Pendente').length;
+  const outros=Math.max(0,pendentes-carregados);
+  const estado=raiz._filtroAprov || (raiz._filtroAprov={busca:'',tipo:'',status:''});
+  raiz.innerHTML=`<section class="adm-filtros" aria-label="Aprovações">
+    <h3>${pendentes ? pendentes + (pendentes===1 ? ' pedido pendente' : ' pedidos pendentes') : 'Nenhum pedido pendente'}</h3>
+    <p class="meta">Trajetórias (${APROV_PEND_T}) · Honrarias (${APROV_PEND_H})</p>
+    ${linhas.length || mais ? `<div class="adm-campos">
+      <label>Buscar nos registros carregados<input type="search" id="adm-busca" placeholder="Nome ou palavra-chave" autocomplete="off"></label>
+      <label>Tipo<select id="adm-tipo"><option value="">Todos</option><option value="Trajetória">Trajetórias</option><option value="Honraria">Honrarias</option></select></label>
+      <label>Situação<select id="adm-status"><option value="">Todas</option><option value="Pendente">Pendentes</option><option value="Aprovada">Aprovadas</option><option value="Recusada">Recusadas</option></select></label>
+    </div>
+    <div class="adm-linha"><span id="adm-total" role="status" class="meta"></span><button type="button" id="adm-limpar" class="sm sec" hidden>Limpar filtros</button></div>` : ''}
+    ${mais && outros ? `<div class="adm-linha"><span>${outros} ${outros===1?'pendência anterior':'pendências anteriores'}</span><button type="button" class="sm sec" onclick="telaAprov(false)">Carregar anteriores</button></div>` : ''}
+    </section>
+    <div id="adm-listas"></div>
+    ${mais ? '<div class="acts"><button type="button" class="sm sec" onclick="telaAprov(false)">Mostrar registros anteriores</button></div>' : ''}`;
+  if (!$('adm-busca')) return;
+  const busca=$('adm-busca'),tipo=$('adm-tipo'),status=$('adm-status'),limpar=$('adm-limpar');
+  busca.value=estado.busca;tipo.value=estado.tipo;status.value=estado.status;
+  function mostrar(){
+    estado.busca=busca.value;estado.tipo=tipo.value;estado.status=status.value;
+    const vistos=linhas.filter(({x,tipo})=>(!estado.tipo || tipo===estado.tipo) &&
+      (!estado.status || x.status===estado.status) &&
+      uxCorresponde([tipo,x.membro?.nome,x.cargo,x.local,x.titulo,x.obs,x.status,x.decisor,
+        x.inicio ? mesAno(x.inicio) : '',x.fim ? mesAno(x.fim) : '',x.data ? dataHon(x) : ''].join(' '),estado.busca));
+    limpar.hidden=!(estado.busca || estado.tipo || estado.status);
+    $('adm-total').textContent=vistos.length+' de '+linhas.length+(linhas.length===1?' registro carregado':' registros carregados');
+    const grupo=(titulo,selecionados)=>selecionados.length ? `<section class="adm-grupo">
+      <h3>${titulo} <span class="meta">(${selecionados.length})</span></h3>
+      ${selecionados.map(({x,tipo,item})=>`<div class="adm-reg"><small>${tipo}</small>${item(x)}</div>`).join('')}</section>` : '';
+    $('adm-listas').innerHTML=grupo('Aguardando decisão',vistos.filter(l=>l.x.status==='Pendente')) +
+      grupo('Decisões',vistos.filter(l=>l.x.status!=='Pendente')) ||
+      '<section class="adm-grupo"><p class="meta">Nenhum resultado entre os registros carregados.' +
+      (mais ? ' Você pode carregar registros anteriores.' : '') + '</p></section>';
+  }
+  busca.oninput=tipo.onchange=status.onchange=mostrar;
+  limpar.onclick=()=>{busca.value=tipo.value=status.value='';mostrar();busca.focus()};
+  mostrar();
 }
 async function decTraj(id, d) {
   const { error } = await sb.rpc('decidir_trajetoria', { p_id: id, p_status: d });
@@ -5414,25 +5539,65 @@ const icS = k => `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" st
 let ARA = '', PASTA = null, ITENS = [], AQ = '', AT = '', AFORM = null;
 // Convidado: quadro de outra área onde a pessoa recebeu tarefa (vê só o cartão dela).
 const ehConv = a => !!a && !a.interno && CONV.includes(a.area) && !podeVerArea(a);
-let perfilDosQuadros;
+let perfilDosQuadros, consultaPartilhas, retornoPartilhas, avisoPartilhas = false;
+function consultarPartilhas() {
+  const perfil = EU;
+  if (!perfil || !CG || TRAVADO) return Promise.resolve(false);
+  if (perfilDosQuadros !== perfil) {
+    COMP = []; COMP_ED = []; MEUS = new Set(); CONV = [];
+    perfilDosQuadros = perfil; consultaPartilhas = null; avisoPartilhas = false;
+  }
+  if (consultaPartilhas) return consultaPartilhas;
+  const leitura = (async()=>{
+    try {
+      const r = await sb.from('kanban_compartilhados').select('area,pode_editar').eq('membro_id',perfil.id);
+      if (EU !== perfil || !CG) return false;
+      if (r.error || !Array.isArray(r.data)) throw r.error;
+      const conhecidas = AREAS.concat(Object.values(ESPACOS_GESTAO));
+      const editaveis = [...new Set(r.data.filter(x=>x.pode_editar).map(x=>x.area))];
+      const recebidas = [...new Set(r.data.map(x=>x.area).filter(n=>conhecidas.some(a=>a.area===n && !podeVerAreaPropria(a))))];
+      const alteradas = new Set();
+      for (const [antes,depois] of [[COMP,recebidas],[COMP_ED,editaveis]]) {
+        for (const n of antes) if (!depois.includes(n)) alteradas.add(n);
+        for (const n of depois) if (!antes.includes(n)) alteradas.add(n);
+      }
+      COMP = recebidas; COMP_ED = editaveis;
+      avisoPartilhas = false;
+      if (alteradas.size && $('ufp-topo') && !TRAVADO) atualizarQuadrosPermitidos(alteradas);
+      return !!alteradas.size;
+    } catch (e) {
+      if (EU === perfil && !avisoPartilhas) {
+        avisoPartilhas = true;
+        aviso('Não foi possível atualizar os quadros compartilhados. Abra Explorar para tentar de novo.',true);
+      }
+      return false;
+    }
+  })();
+  consultaPartilhas=leitura;
+  leitura.finally(()=>{ if (consultaPartilhas===leitura) consultaPartilhas=null; });
+  return leitura;
+}
+function aoRetomarPartilhas() {
+  clearTimeout(retornoPartilhas);
+  if(document.hidden || document.documentElement.classList.contains('emb'))return;
+  retornoPartilhas=setTimeout(()=>{
+    if(EU && CG && !TRAVADO && $('ufp-topo')) consultarPartilhas();
+  },180);
+}
+document.addEventListener('visibilitychange',aoRetomarPartilhas);
+addEventListener('focus',aoRetomarPartilhas);
+addEventListener('online',aoRetomarPartilhas);
 async function carregarConvidado() {
   const perfil = EU;
   if (!perfil) return false;
-  if (perfilDosQuadros !== perfil) {
-    COMP = []; COMP_ED = []; MEUS = new Set(); CONV = [];
-    perfilDosQuadros = perfil;
-  }
-  const antesComp = COMP.join('|') + '#' + COMP_ED.join('|');
-  const c = await sb.from('kanban_compartilhados').select('*').eq('membro_id', EU.id);
-  if (EU !== perfil || c.error) return false;
-  COMP_ED = (c.data || []).filter(x => x.pode_editar).map(x => x.area);
-  COMP = (c.data || []).map(x => x.area).filter(n => AREAS.concat(Object.values(ESPACOS_GESTAO)).some(a => a.area === n && !podeVerAreaPropria(a)));
-  if (antesComp !== COMP.join('|') + '#' + COMP_ED.join('|')) setTimeout(atualizarQuadrosPermitidos);
-  const r = await sb.rpc('kanban_meus');
+  const mudouPartilha = await consultarPartilhas();
   if (EU !== perfil) return false;
+  let r;
+  try { r = await sb.rpc('kanban_meus'); } catch (_) { return mudouPartilha; }
+  if (EU !== perfil || !r || r.error) return mudouPartilha;
   MEUS = new Set((r.data || []).map(x => x.id));
   const novo = [...new Set((r.data || []).map(x => x.area))].filter(n => AREAS.some(a => a.area === n && !podeVerArea(a))).sort();
-  const mudou = novo.join('|') !== CONV.join('|'); CONV = novo; return mudou;
+  const mudou = novo.join('|') !== CONV.join('|'); CONV = novo; return mudou || mudouPartilha;
 }
 const areaAtual = () => AREAS.find(a => a.area === ARA) || Object.values(ESPACOS_GESTAO).find(a => a.area === ARA);
 const rotuloAreaAtual = a => (a && (a.nome || a.area)) || ARA;
@@ -5860,7 +6025,7 @@ async function telaMinhas() {
 let DESTACAR = '';
 const podeAbrirQuadro = area => {
   const interno = Object.values(ESPACOS_GESTAO).find(x => x.area === area), a = AREAS.find(x => x.area === area);
-  return interno ? podeVerEspacoInterno(interno) : !!a && (podeVerArea(a) || ehConv(a));
+  return interno ? podeVerArea(interno) : !!a && (podeVerArea(a) || ehConv(a));
 };
 const btnQuadro = (id, area) => podeAbrirQuadro(area) ? `<button class="sm sec irq" onclick="event.stopPropagation();irAoQuadro('${id}','${recCod(area)}')">Ir para o quadro</button>` : '';
 function tirarDestaque() {
@@ -6040,7 +6205,7 @@ function abrirQuadroPorCodigo(codigo) {
   const operacional = AREAS.find(a => a.area === codigo);
   if (operacional) return abrirQuadroDaArea(codigo);
   const interno = Object.entries(ESPACOS_GESTAO).find(([, a]) => a.area === codigo);
-  if (!interno || !podeVerEspacoInterno(interno[1])) return nota('gerr', 'Você não tem acesso a esse quadro.');
+  if (!interno || !podeVerArea(interno[1])) return nota('gerr', 'Você não tem acesso a esse quadro.');
   ARA = interno[1].area;
   AVISTA = 'quadro';
   irPara(interno[0]);
@@ -7192,7 +7357,12 @@ document.addEventListener('keydown', e => {
 
 document.addEventListener('keydown', e => { if (e.key === 'Escape') document.querySelector('.cview')?.remove(); });
 
-sb.auth.getSession().then(({ data }) => {
+// Em uma sessão em cache, a consulta pode terminar antes de o navegador
+// registrar as vistas do quadro e o sincronizador de fundo ao fim do arquivo.
+const paginaMontada = document.readyState === 'loading'
+  ? new Promise(ok => document.addEventListener('DOMContentLoaded', ok, {once:true}))
+  : Promise.resolve();
+Promise.all([sb.auth.getSession(), paginaMontada]).then(([{data}]) => {
   const cad = new URLSearchParams(location.search).get('cadastro');
   if (!data.session) { limparCacheSessao(); FOTOS = {}; FOTOS_EM = 0; }
   if (cad) return telaSolicitar(cad);
@@ -9910,7 +10080,15 @@ desenharQuadro = function () {
     '#cffafe':'#00b6d9','#1e3a5f':'#22529a','#5b2333':'#a82650'
   };
 const MQ_FUNDOS = { Cinza: '#f4f5f7', Laranja: '#fde6d0', Azul: '#dbeafe', Verde: '#dcfce7', Roxo: '#ede9fe', Grafite: '#4b5263' };
-const mqFundo = () => $('kb')?.style.setProperty('--mq-fundo', kxCfg().fundo || localStorage.getItem(`mqf:${ARA}:${MQ.atual}`) || 'transparent');
+function mqFundo() {
+  const kb = $('kb');
+  if (!kb) return;
+  let fundo = kxCfg().fundo;
+  if (!fundo) {
+    try { fundo = localStorage.getItem(`mqf:${ARA}:${MQ.atual}`); } catch (_) {}
+  }
+  kb.style.setProperty('--mq-fundo', fundo || 'transparent');
+}
 async function mqRenomear() {
   const de = MQ.atual, nome = (await perguntar('Novo nome do quadro:', de) || '').trim().slice(0, 60);
   if (!nome || nome === de) return;
@@ -10536,7 +10714,11 @@ desenharQuadro = function () {
       }
       const opcoes = Array.from(m.querySelectorAll('button:not(:disabled)'));
       const n = opcoes.length, i = opcoes.indexOf(document.activeElement);
-      const alvo = {ArrowDown:(i+1)%n,ArrowUp:(i+n-1)%n,Home:0,End:n-1}[e.key];
+      const paleta = tit === 'Fundo do Trello', ultimo = n - 1;
+      const alvo = paleta ? {
+        ArrowLeft:Math.max(0,i-1),ArrowRight:Math.min(ultimo,i+1),
+        ArrowDown:Math.min(ultimo,i+4),ArrowUp:Math.max(0,i-4),Home:0,End:ultimo
+      }[e.key] : {ArrowDown:(i+1)%n,ArrowUp:(i+n-1)%n,Home:0,End:ultimo}[e.key];
       if (opcoes[alvo]) {
         e.preventDefault(); e.stopPropagation();
         opcoes[alvo].focus({preventScroll:true});
@@ -10573,24 +10755,51 @@ desenharQuadro = function () {
             b.disabled = true;
             const tab = sb.from('kanban_compartilhados');
             const editar = sel.value === '1';
-            const r = await (tem ? tab.delete().eq('area', a.area).eq('membro_id', m.id) : tab.insert({ area: a.area, membro_id: m.id, pode_editar: editar }));
-            if (r.error) { b.disabled = false; return alerta.replaceChildren('Não consegui salvar: ' + msg(r.error)); }
-            tem ? com.delete(m.id) : com.set(m.id, editar); desenhar();
+            sel.disabled = true;
+            alerta.textContent = retorno.textContent = '';
+            try {
+              const op = tem ? tab.delete().eq('area',a.area).eq('membro_id',m.id)
+                             : tab.insert({area:a.area,membro_id:m.id,pode_editar:editar});
+              const r = await op.select('membro_id');
+              if (r.error || !r.data?.some(x => x.membro_id === m.id))
+                return alerta.textContent = 'O sistema não confirmou a alteração. Confira o acesso e tente novamente.';
+              tem ? com.delete(m.id) : com.set(m.id, editar);
+              desenhar();
+              retorno.textContent = tem ? 'Compartilhamento removido para ' + m.nome + '.'
+                : 'Acesso salvo para ' + m.nome + '. Para ver o quadro, abra Explorar na conta que recebeu o convite.';
+            } catch (_) { alerta.textContent = 'Falha de conexão. Confira se a alteração foi salva.'; }
+            finally { b.disabled = sel.disabled = false; }
           }, tem ? 'sm sec' : 'sm');
           const sel = tcNo('<select aria-label="Permissão"><option value="0">Só visualizar</option><option value="1">Pode editar</option></select>');
+          sel.setAttribute('aria-label','Permissão de ' + m.nome);
+          b.setAttribute('aria-label',(tem ? 'Remover ' : 'Adicionar ') + m.nome);
           sel.value = com.get(m.id) ? '1' : '0';
           sel.onchange = async () => {
             if (!com.has(m.id)) return;   // ainda não adicionado: vale na hora de adicionar
-            sel.disabled = true; alerta.replaceChildren();
-            const r = await sb.from('kanban_compartilhados').update({ pode_editar: sel.value === '1' }).eq('area', a.area).eq('membro_id', m.id).select('membro_id');
-            if (r.error || !r.data.length) { sel.value = com.get(m.id) ? '1' : '0'; alerta.replaceChildren('Não consegui mudar a permissão: ' + (r.error ? r.error.message : 'o banco não autorizou a alteração.')); }
-            else com.set(m.id, sel.value === '1');
-            sel.disabled = false;
+            b.disabled = sel.disabled = true; alerta.textContent = retorno.textContent = '';
+            try {
+              const editar = sel.value === '1';
+              const r = await sb.from('kanban_compartilhados').update({pode_editar:editar}).eq('area', a.area).eq('membro_id', m.id).select('membro_id');
+              if (r.error || !r.data?.length) alerta.textContent = 'Permissão não confirmada. Verifique o acesso e tente de novo.';
+              else { com.set(m.id,editar); retorno.textContent = 'Permissão atualizada para ' + m.nome + '.'; }
+            } catch (_) { alerta.textContent = 'Falha de conexão. Confira se a permissão foi salva.'; }
+            finally {
+              sel.value = com.get(m.id) ? '1' : '0';
+              b.disabled = sel.disabled = false;
+            }
           };
           l.append(sel, b); return l;
         }));
+      if (!lista.childElementCount) {
+        const p=document.createElement('p'); p.className='meta';
+        p.textContent=q ? 'Nenhum nome corresponde à busca.' : 'Não há outras pessoas disponíveis.';
+        lista.append(p);
+      }
     };
-    const alerta = tcNo('<span class="err" role="status"></span>'); lista.after(alerta);
+    const alerta = tcNo('<span class="err" role="alert"></span>');
+    const retorno = tcNo('<span class="kxs-retorno" role="status"></span>');
+    lista.after(alerta,retorno);
+    d.setAttribute('aria-label','Compartilhar ' + (a.nome || a.area));
     busca.oninput = desenhar; busca.onkeydown = e => { if (e.key === 'Enter') e.preventDefault(); };
     desenhar(); d.onclose = () => d.remove(); document.body.append(d); d.showModal();
   }
@@ -14711,7 +14920,7 @@ html[data-tema=claro]{
   html.emb #ufp-workspace{padding-top:0!important}
   html[data-cor-quadro] #kb :is(.kadd,.knew),html.emb #kb :is(.kadd,.knew){color:var(--ui-text)!important}
   #ufp-quadros .v6-areas button:not(.on):hover{background:var(--sf)!important}
-  html[data-cor-quadro] #ufp-workspace{padding-top:8px!important}
+  html:not(.emb)[data-cor-quadro] #ufp-workspace{padding-top:8px!important}
   @media(max-width:860px){
     .ix .ix-pd{max-width:none!important}
     .ix .ix-pend{gap:6px!important}
@@ -14857,15 +15066,21 @@ html[data-tema=claro]{
     -webkit-mask-image:linear-gradient(transparent,#000 var(--faixa-quadro));
     mask-image:linear-gradient(transparent,#000 var(--faixa-quadro))
   }
-  html:not(.emb) #ufp-quadros::before, html:not(.emb) .ufp-shell[data-area-direta] {
-    --mistura:55%;--luz:#ffffff0a;--sombra:#030d2333;
-    background-color:color-mix(in srgb,var(--quadro-cor,var(--ui-bg)) var(--mistura),var(--ui-base))!important;
-    background-image:linear-gradient(145deg,var(--sombra),var(--luz) 56%,var(--sombra))!important;
-    transition:background-color .48s cubic-bezier(.22,.65,.2,1)!important
+  /* A faixa e a área incorporada pintam a mesma cor. O degradê horizontal
+     independe da altura de cada documento, inclusive com rolagem interna. */
+  html {--quadro-peso:55%;--quadro-velatura:linear-gradient(90deg,#030d232e,#ffffff08 54%,#030d232e)}
+  html[data-tema=claro] {--quadro-peso:44%;--quadro-velatura:linear-gradient(90deg,#ffffff56,#fff1 54%,#ffffff36)}
+  #ufp-quadros::before, html.emb[data-cor-quadro], html #app .ufp-shell[data-area-direta] {
+    background-color:var(--ui-bg)!important;
+    background-image:none!important;
+    transition:background-color .42s cubic-bezier(.22,.65,.2,1)!important
   }
-  html[data-tema=claro]:not(.emb) #ufp-quadros::before,html[data-tema=claro]:not(.emb) .ufp-shell[data-area-direta] {
-    --mistura:44%;--luz:#fff1;--sombra:#ffffff58
+  #ufp-quadros[data-cor-quadro]::before, html.emb[data-cor-quadro], html[data-cor-quadro] #app .ufp-shell[data-area-direta] {
+    background-color:color-mix(in srgb,var(--quadro-cor) var(--quadro-peso),var(--ui-base))!important;
+    background-image:var(--quadro-velatura)!important
   }
+  html.emb #app .ufp-shell[data-area-direta] {min-height:100dvh!important}
+  @media(prefers-reduced-motion:reduce){html.emb[data-cor-quadro]{transition:none!important}}
   html:not(.emb) .ufp-shell[data-area-direta] #ufp-main {background:transparent!important}
   html:not(.emb) .ufp-shell[data-area-direta] :is(.ufp-sky,.ufp-rays) {display:none!important}
   #ufp-quadros .v6-areas button {transition:background-color .2s,color .18s,border-color .18s!important}
@@ -15016,6 +15231,133 @@ html[data-tema=claro]{
     .ix .tarefa-resumo time{grid-column:2}
   }
 }
+</style>
+<style id="utf-admin32" data-temas-manuais>
+@layer painel {
+  #ct .adm-filtros {padding:16px!important}
+  #ct .adm-campos {display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:12px}
+  #ct .adm-campos:has(>label:nth-child(3)){grid-template-columns:minmax(0,1.55fr) repeat(2,minmax(0,1fr))}
+  #ct .adm-campos label{margin:0!important;min-width:0;display:grid!important;gap:6px;align-content:end;font-size:.82rem;color:var(--ui-sub)!important}
+  #ct .adm-campos :is(input,select){margin:0!important;width:100%!important;min-width:0!important;max-width:100%!important;padding:9px 11px!important;min-height:42px!important;border-radius:11px!important;background-color:var(--ui-soft)!important;color:var(--ui-text)!important;border:1px solid var(--bd)!important;font-size:1rem!important}
+  #ct .adm-campos input::placeholder{color:var(--ui-sub)!important}
+  #ct .adm-linha{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-top:10px;min-height:32px}
+  #ct .adm-linha button[hidden]{display:none!important}
+  #ct .adm-pessoas :is(button.gh,button.mli){background:transparent!important;color:var(--ui-text)!important;border:0!important;box-shadow:none!important;border-radius:10px!important}
+  #ct .adm-pessoas .mw.off>.mli{opacity:1}
+  #ct .adm-pessoas .mw{border-color:var(--ui-line)!important}
+  #ct .adm-pessoas button.mli{display:grid!important;grid-template-columns:34px minmax(0,1fr) minmax(0,1fr) auto;gap:3px 10px;align-items:center;padding:10px 6px!important}
+  #ct .adm-pessoas :is(.mn,.mc2){white-space:normal;overflow-wrap:anywhere;min-width:0;padding:0!important;margin:0!important}
+  #ct .adm-id{font-size:.78rem;font-variant-numeric:tabular-nums;color:var(--ui-sub)!important}
+  #ct .adm-grupo{background:var(--sf)!important;border-radius:16px!important;border:1px solid var(--bd)!important;padding:15px!important}
+  #ct .adm-reg{border-top:1px solid var(--bd);padding-block:12px}
+  #ct .adm-reg>small{color:var(--ui-tint)!important;font-size:.8rem;font-weight:700}
+  #ct .adm-reg>.item{border:none!important;padding:4px 0!important;margin:0!important}
+  #ct .adm-reg .top{flex-wrap:wrap;gap:8px}
+  #ct .adm-reg :is(.top,.top span,.mhon){overflow-wrap:anywhere;min-width:0}
+  @media(hover:hover){#ct .adm-pessoas :is(button.gh,button.mli):hover{background:var(--ui-soft)!important}}
+  @media(max-width:800px){
+    #ct .adm-campos,#ct .adm-campos:has(>label:nth-child(3)){grid-template-columns:repeat(2,minmax(0,1fr))}
+    #ct .adm-campos label:first-child,#ct .adm-campos label:last-child:nth-child(2){grid-column:1/-1}
+    #ct .adm-pessoas button.mli{grid-template-columns:34px minmax(0,1fr) auto}
+    #ct .adm-pessoas .bdg{grid-row:1/3}
+    #ct .adm-pessoas .mc2{grid-column:2/-1;grid-row:2}
+    #ct .adm-pessoas .adm-id{grid-column:3;grid-row:1}
+  }
+  @media(max-width:500px){
+    #ct .adm-filtros,#ct .adm-pessoas .cp{padding:12px!important}
+    #ct .adm-campos label{grid-column:1/-1}
+  }
+}
+</style>
+<style id="utf-quadros32" data-temas-manuais>
+@layer painel {
+  html[data-cor-quadro],
+  html:has(#ufp-topo [data-sec=quad][aria-current]):has(#ufp-quadros[data-cor-quadro]) {
+    --trilho:color-mix(in srgb,var(--quadro-cor,var(--cor-ferramentas)) var(--quadro-peso),var(--ui-base));
+    scrollbar-color:color-mix(in srgb,var(--ui-text) 52%,var(--trilho)) var(--trilho)!important
+  }
+  #app #ufp-quadros .v6-areas, #app #kb {
+    overscroll-behavior-x: contain;
+    scrollbar-color:color-mix(in srgb,var(--ui-text) 38%,transparent) transparent!important;
+    scrollbar-width:thin;
+  }
+  #app #kxh .kxm {max-width:min(100% - 16px,280px)!important}
+  #app #kxh .kxm button.mq-cor {min-width:0!important}
+  #app #kxh button[aria-label="Menu do quadro"] {min-width:36px;justify-content:center}
+  #app #kxh button:focus-visible {outline:2px solid var(--ui-ring)!important;outline-offset:-2px}
+  dialog.kxs .kxs-retorno {font-size:.87rem;line-height:1.4;color:var(--ui-green)!important}
+  dialog.kxs .kxs-retorno:empty {display:none}
+  dialog.kxs .kxs-n {overflow-wrap:anywhere;min-width:0}
+  dialog.kxs form {max-height:90dvh;overflow-y:auto}
+  dialog.kxs .kxs-l {min-height:112px;overscroll-behavior:contain}
+  @media(max-width:860px){
+    #app #ufp-quadros .v6-areas {flex-wrap:nowrap!important;align-items:center;overflow-x:auto;flex-shrink:0;scroll-padding-inline:12px}
+    #app #ufp-quadros .v6-areas button {white-space:nowrap;flex:none;min-height:36px!important}
+    #app #kb {scroll-snap-type:x proximity;scroll-padding-inline:1px}
+    #app #kb :is(.kcol,.kstrip,.kdelcol) {scroll-snap-align:start}
+    #app #kb .kcol {flex-basis:min(272px,100vw - 64px)!important}
+    #app #kb .kdelcol {max-width:calc(100vw - 64px)!important}
+    #app #kxh .kxm button.mq-cor {min-height:40px!important}
+  }
+  @media(max-width:640px){
+    html.emb #app #ufp-main .ufp-persp.ufp-wrap {padding-inline:4px!important}
+    html.emb #app #ufp-workspace {padding-inline:4px!important}
+    #app #ufp-quadros {padding-top:9px!important;gap:7px!important}
+    #app #ufp-quadros :is(h2,.v6-areas) {padding-inline:10px!important}
+    #app #ufp-quadros h2 {font-size:1.08rem!important}
+    html.emb #app #kxh:has(.fim) .v6-nome {display:none}
+    #app #kxh:has(.fim) :is(.kxl1,.kxl2) {padding:6px 8px!important;gap:5px!important;min-width:0!important}
+    #app #kxh:has(.fim) .kxl1 .acts {display:flex!important;gap:3px!important;flex:1 1 100%;min-width:0;width:100%;flex-wrap:nowrap!important;overflow-x:auto;scrollbar-width:thin}
+    #app #kxh:has(.fim) .acts button[onclick^=setVista] {padding:0 7px!important;font-size:.81rem!important;white-space:nowrap;min-height:36px!important;flex:1 0 auto;justify-content:center}
+    #app #kxh:has(.fim) :is(.kxdir,.fim) {width:100%;min-width:0;gap:6px!important;justify-content:flex-start}
+    #app #kxh:has(.fim) .kxdir {flex-wrap:nowrap!important;justify-content:flex-end!important}
+    #app #kxh .kxdir:empty {display:none}
+    #app #kxh:has(.fim) .kprogq {width:auto!important;flex:1 1 0!important;min-width:0!important;margin:0!important;padding:0 7px!important;gap:6px;font-size:.82rem}
+    #app #kxh:has(.fim) .kprogq .kprog {min-width:0;width:auto!important;flex:1 1 auto!important}
+    #app #kxh:has(.fim) .kprogq .meta {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+    #app #kxh:has(.fim) :is(.kxdir,.kxl2) button {padding-inline:8px!important;font-size:.81rem!important;min-height:36px!important}
+    #app #kxh .kxl2 .quadro {max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    #app #kxh .kxl2 .vis {margin-left:auto}
+    #app #kxh .kxl2 .fim {border-top:1px solid var(--ui-line);padding-top:5px}
+    #app #kxh .fim .kdel-botao {order:-2;margin:0 auto 0 0!important}
+    #app #kxh .fim input[placeholder="Buscar cartões"] {height:38px!important;min-height:38px!important;font-size:1rem!important;min-width:112px!important;flex:1 1 45%;padding:6px 8px!important}
+    #app #kxh .fim .kmenu:not([hidden]) {margin:0!important}
+    #app #kxh .fim :is(.kxav,.kxmais) {display:none}
+    #app #kxh .fim:has(.kdel-botao) input[placeholder="Buscar cartões"] {flex-basis:calc(100% - 100px)}
+    #app #kxh .fim:has(.kdel-botao) :is(.kxav,.kxmais) {display:inline-flex!important;order:-1}
+    #app #kxh .kxm {top:calc(100% + 4px);max-height:min(72dvh,420px)!important}
+    #app #kxh .kxm[style*="right"] {top:86px}
+    #app #kxh .kxm button:not(.mq-cor){min-height:40px!important}
+  }
+  @media(max-width:352px){
+    #app #kxh:has(.fim) .acts button[onclick^=setVista] {padding-inline:5px!important;font-size:.78rem!important}
+    #app #kxh:has(.fim) :is(.kxdir,.kxl2) button {padding-inline:6px!important}
+  }
+}
+@layer painel {
+  /* Na horizontal, a navegação superior já identifica Ferramentas. */
+  @media(max-width:920px) and (max-height:480px) and (orientation:landscape) {
+    #app #ufp-quadros {min-height:290px;padding-top:6px!important;gap:5px!important}
+    #app #ufp-quadros h2 {position:absolute;clip-path:inset(50%);height:1px;overflow:hidden}
+    #app #ufp-quadros .v6-areas {flex-wrap:nowrap!important;overflow-x:auto;flex-shrink:0;min-height:38px!important;align-items:center}
+    #app #ufp-quadros .v6-areas button {white-space:nowrap;flex:none;min-height:32px!important}
+  }
+  @media(min-width:641px) and (max-width:920px) and (max-height:460px) {
+    html.emb #app #kxh:has(.fim) .v6-nome {display:none}
+    #app #kxh:has(.fim) :is(.kxl1,.kxl2) {gap:4px!important;padding-inline:7px!important}
+    #app #kxh:has(.fim) .kxl1 :is(button[onclick^=setVista],button.comp),
+    #app #kxh:has(.fim) .kxl2>button {font-size:.81rem!important;padding-inline:7px!important}
+    #app #kxh:has(.fim) .kxl1 .acts {gap:2px!important}
+    #app #kxh:has(.fim) .kprogq {gap:6px;padding-inline:7px!important}
+    #app #kxh:has(.fim) .kprogq .kprog {width:44px}
+    #app #kxh:has(.fim) .kprogq .meta {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+    #app #kxh .kxl2 .fim {gap:4px!important}
+    #app #kxh .kxl2 .fim input[placeholder] {width:135px!important;height:36px!important;min-height:36px!important}
+    #app #kxh .kxl2 .fim .kdel-botao {margin-right:1px!important;font-size:.8rem!important}
+    #app #kxh .kxl2 .fim :is(.kxav,.kxmais) {display:none}
+  }
+}
+
 </style>
 <style id="utf-paginas" data-temas-manuais>
 @layer painel {
@@ -15213,7 +15555,6 @@ html[data-modo=auto] #app .tema-voo::before{transform:translateX(100%);backgroun
 #app #kxh .kxm button.mq-cor.sem{grid-column:1/-1;display:flex!important;justify-content:center;align-items:center;gap:9px;color:var(--ui-text)!important;font-size:.84rem!important}
 #app #kxh .kxm button.sem:before{content:"";height:16px;width:16px;border-radius:4px;background:repeating-conic-gradient(#acafbd 0 25%,#f3f4f7 0 50%) 0 0/8px 8px!important}
 #app #kxh .kxm button.mq-cor:hover{filter:brightness(1.14)!important}
-#app #ufp-quadros:not([data-cor-quadro])::before,html:not(.emb):not([data-cor-quadro]) #app .ufp-shell[data-area-direta]{background-image:none!important;background-color:var(--ui-bg)!important}
 #app .ufp-app-frame>#kform:not(:empty){position:fixed!important;inset:0!important;z-index:250!important;overscroll-behavior:contain}
 }
 </style>
@@ -15546,6 +15887,10 @@ function v6Abrir(el) {
     if (doc.querySelector('.ufp-home')) return demorado(true);
     const erro = doc.querySelector('#gerr')?.textContent.trim();
     if (!doc.querySelector('#kb, #app > .lg, #ct > section button[onclick="casca()"]') && !erro) return;
+    // O evento de prontidão pode chegar antes de load.
+    const modo = document.documentElement.dataset.modo;
+    if (doc.documentElement.dataset.modo !== modo || doc.documentElement.dataset.tema !== document.documentElement.dataset.tema)
+      f.contentWindow.alternarTema?.(modo,false);
     cancelar();
     el.removeAttribute('aria-busy');
     tecladoDoQuadro(f);
@@ -15559,8 +15904,6 @@ function v6Abrir(el) {
     if (!vigente()) return;
     const doc = f.contentDocument;
     if (!doc?.body) return demorado(true);
-    if (doc.documentElement.dataset.tema !== document.documentElement.dataset.tema)
-      f.contentWindow.alternarTema?.(document.documentElement.dataset.modo,false);
     obs = new MutationObserver(conferir);
     obs.observe(doc.body, { childList: true, subtree: true, characterData: true });
     conferir();
@@ -15569,7 +15912,7 @@ function v6Abrir(el) {
   el.setAttribute('aria-busy','true');
   el.cancelarCarga = cancelar;
   limite = setTimeout(() => demorado(false), 12000);
-  f.src = location.pathname + '?emb=1#' + el.dataset.a;
+  f.src = location.pathname + ROTA_QUADRO + '#' + el.dataset.a;
   el.replaceChildren(espera, f);
 }
 function v6Area(b) {
@@ -15636,11 +15979,18 @@ function v6Area(b) {
         const secao=window.frameElement?.closest('#ufp-quadros');
         if(!secao || !window.frameElement.isConnected)return;
         alvo=secao;
+        const raiz=secao.ownerDocument.documentElement;
+        if (cor) raiz.style.setProperty('--cor-ferramentas',cor);
+        else raiz.style.removeProperty('--cor-ferramentas');
       } catch(e){return}
     }
-    if(cor)alvo.style.setProperty('--quadro-cor',cor);
-    else alvo.style.removeProperty('--quadro-cor');
-    alvo.toggleAttribute('data-cor-quadro',!!cor);
+    // A seção e o próprio quadro recebem a mesma tinta antes de revelar as colunas.
+    // O navegador pode compor a janela incorporada sobre uma superfície opaca.
+    for (const camada of alvo === doc ? [doc] : [doc, alvo]) {
+      if (cor) camada.style.setProperty('--quadro-cor',cor);
+      else camada.style.removeProperty('--quadro-cor');
+      camada.toggleAttribute('data-cor-quadro',!!cor);
+    }
     if (kb && doc.classList.contains('emb') && window.frameElement?.hasAttribute('inert'))
       window.frameElement.dispatchEvent(new Event('utf-quadro-pronto'));
   }
