@@ -12,9 +12,14 @@
 <script>
 (() => {
   const html = document.documentElement;
-  let claro = false;
-  try { claro = localStorage.getItem('utf_tema') === 'claro'; } catch(e) {}
-  html.dataset.tema = claro ? 'claro' : 'escuro';
+  window.temaEfetivo = modo => {
+    if (modo==='auto') {const h=new Date().getHours();return h>=6 && h<18?'claro':'escuro';}
+    return modo==='claro'?'claro':'escuro';
+  };
+  let modo='auto';
+  try { modo=localStorage.getItem('utf_tema') || 'auto'; } catch(e) {}
+  html.dataset.modo=['escuro','auto','claro'].includes(modo)?modo:'auto';
+  html.dataset.tema=window.temaEfetivo(html.dataset.modo);
   if (parent !== window && new URLSearchParams(location.search).has('emb')) html.classList.add('emb');
 })();
 </script>
@@ -1616,6 +1621,17 @@ async function servidor(corpo) {
 }
 
 // Fundo vetorial e folha comuns às telas de entrada.
+function seletorTema(){
+  const opcoes=[
+    ['escuro','Escuro','M20 15A9 9 0 0 1 9 3a9 9 0 1 0 11 12Z'],
+    ['auto','Automático · claro das 6h às 18h','M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7v5l3 2'],
+    ['claro','Claro','M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0M12 1v2m0 18v2M1 12h2m18 0h2M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2']
+  ];
+  return '<div class="tema-voo" role="radiogroup" aria-label="Tema">'+opcoes.map(([k,n,d])=>{
+    const ativo=document.documentElement.dataset.modo===k;
+    return `<button type="button" role="radio" aria-checked="${ativo}" tabindex="${ativo?0:-1}" data-modo="${k}" aria-label="${n}" title="${n}" onclick="alternarTema('${k}')"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="${d}"/></svg></button>`;
+  }).join('')+'</div>';
+}
 function folhaDeAcesso(html, voa = false) {
   return `<div class="lg folha-acesso">
     <div class="folha-ceu" aria-hidden="true">
@@ -1642,12 +1658,7 @@ function folhaDeAcesso(html, voa = false) {
         <path d="M480 102L536 46L490 97Z" fill="#ffcc93"/>
       </svg>
     </div>
-    <button type="button" class="folha-tema" aria-label="Alternar tema claro ou escuro" title="Alternar tema" onclick="alternarTema()">
-      <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round">
-        <g class="folha-sol-icone"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4L19 5"/></g>
-        <path class="folha-lua-icone" d="M21 14A9 9 0 0 1 10 3a9.1 9.1 0 1 0 11 11Z"/>
-      </svg>
-    </button>
+    ${seletorTema()}
     <div class="folha-base"><div class="lgc" role="main"${voa ? ' data-decolar' : ''}>
       <div class="folha-marca"><span aria-hidden="true">${passaro('folha-falcao')}</span><span>UTFalcon<small>AERODESIGN</small></span></div>
       ${html}
@@ -1707,16 +1718,18 @@ function decolarPapel() {
     function animar(agora) {
       inicio ??= agora;
       const t=agora-inicio;
-      if (t>=1580) return fechar();
+      if (t>=2570) return fechar();
       const abre=suave(t,0,330), pega=suave(t,200,860), inclina=suave(t,330,1040);
       const fuselagem=suave(t,510,856), asas=suave(t,667,1020);
-      const rumo=Math.max(0,(t-975)/605), saida=rumo*rumo;
-      const escala=1-.16*abre-.34*pega-.29*saida;
-      const centroX=x0+(w/2-x0)*abre - 15*inclina + (w*.53+b*.30)*saida;
-      const centroY=y0+(h/2-y0)*abre + 16*inclina - (Math.min(h*.68,w*.31)+100)*saida*(.50+.50*rumo);
-      const rolamento = -inclina*(.72+.18*rumo);
-      const inclinacao = -.30*inclina+.14*rumo;
-      const proa = 1.13*inclina-.07*abre-.21*rumo;
+      const volta=suave(t,925,2090), ang=volta*2*pi;
+      const perto=suave(t,1830,2370), saida=suave(t,2360,2570);
+      const rumo=volta, raioX=w*.295, raioY=h*.206;
+      const escala=(1-.16*abre-.34*pega)*(1-.56*sin(pi*volta)) + perto**4 * 6*Math.hypot(w,h)/Math.min(a*2,b);
+      const centroX=x0+(w/2-x0)*abre+raioX*sin(ang)+saida*w*2;
+      const centroY=y0+(h*.62-y0)*abre+raioY*(cos(ang)-1)-h*.12*perto;
+      const rolamento=-inclina*(.72+.36*sin(ang))+.64*perto;
+      const inclinacao=-.30*inclina+.28*perto;
+      const proa=1.13*inclina-.07*abre-ang-.22*perto;
       const projetar = p => {
         const virado = girar([p[0],p[1]-b/2,p[2]],eixoY,rolamento);
         const [x,y,z] = girar(virado,eixoX,inclinacao);
@@ -1759,14 +1772,15 @@ function decolarPapel() {
         no.setAttribute('opacity',face.op);
       }
       const cauda=projetar(centro);
-      if (rumo>0) {
-        partida ??= cauda;
-        rastro.setAttribute('d',`M${partida[0]},${partida[1]} Q${(partida[0]+cauda[0])*.5},${partida[1]} ${cauda[0]},${cauda[1]}`);
-        rastro.setAttribute('opacity',.72*suave(rumo,.11,.45)*(1-suave(rumo,.62,.97)));
+      if(rumo>0){
+        partida??=[];
+        if (t<1970) partida.push(cauda.slice(0,2).map(n=>n.toFixed(1)).join(','));
+        rastro.setAttribute('d','M'+partida.join(' L'));
+        rastro.setAttribute('opacity',.74*(1-suave(t,1800,2060)));
       }
-      // Monta o painel só na saída do avião, preservando o tempo de cada dobra.
-      if(t >= 1470) liberar();
-      ceu.style.opacity=1-suave(t,1390,1580);
+      if(t>=2180) liberar();
+      ceu.style.opacity=1-suave(t,2130,2320);
+      palco.style.opacity=1-saida;
       quadro=requestAnimationFrame(animar);
     }
     const entrada = folha.closest('.folha-acesso');
@@ -1777,7 +1791,7 @@ function decolarPapel() {
     document.addEventListener('visibilitychange',fechar);
     window.addEventListener('keydown',fechar);
     window.addEventListener('resize',fechar);
-    limite=setTimeout(fechar,2150);
+    limite=setTimeout(fechar,3100);
     animar(performance.now());
     return passagem;
   } catch (_) { fechar(); }
@@ -2111,6 +2125,7 @@ function gaveta(a) {
   const topo = $('ufp-topo'), frame = document.querySelector('.ufp-app-frame');
   const gatilho = topo?.querySelector('.ufp-menu-trigger');
   if (aberta) {
+    if (EU && CG && !TRAVADO) carregarConvidado().catch(()=>{});
     const busca = $('busca-paginas');
     busca.value = ''; buscarPagina(busca);
     side.toggleAttribute('data-com-barra', document.documentElement.clientWidth < innerWidth);
@@ -2222,7 +2237,7 @@ function vigiarAltura() {
   setTimeout(pedirAjuste, 400);   // mede de novo depois da animação do menu lateral (0,32 s)
 }
 addEventListener('resize', pedirAjuste);
-const itemExplorar = a => !ESPACOS_GESTAO[a[0]] && !(a[0].startsWith('ar:') && ['Projetos','Administrativo'].includes(a[3]));
+const itemExplorar = a => a[3] === 'Quadros compartilhados' || !ESPACOS_GESTAO[a[0]] && !(a[0].startsWith('ar:') && ['Projetos','Administrativo'].includes(a[3]));
 function itensDoMenu() {
   const originais = abas(), lista = originais.filter(itemExplorar);
   if (originais.some(a => a[0].startsWith('ar:') || ESPACOS_GESTAO[a[0]])) {
@@ -2237,7 +2252,7 @@ function paginasExplorar() {
 }
 function htmlMenu() {
   if (GRUPOS_DE !== EU.id) { GRUPOS_DE = EU.id; GRUPOS = lerLocal('grupos'); }
-  const lista = itensDoMenu(), atual = (lista.find(a => a[0] === ABA) || [])[3];
+  const lista = itensDoMenu().filter(a => a[0]!=='ini'), atual = (lista.find(a => a[0] === ABA) || [])[3];
   const aberto = g => g === 'Meu espaço' || (GRUPOS[g] ?? ['Equipe', 'Biblioteca', 'Quadros compartilhados', meuGrupo(), atual].includes(g));
   let g = '';
   return lista.map(a => (a[3] !== g ? (g = a[3], `<button class="grp" aria-expanded="${aberto(g)}" data-g="${esc(g)}" onclick="alternarGrupo(this)">${esc(g)}</button>`) : '')
@@ -2612,7 +2627,7 @@ function casca() {
           </button>
           <nav class="ufp-nav" aria-label="Navegação principal"></nav>
           <div class="ufp-header-actions">
-            <button class="ufp-tema" onclick="alternarTema()" aria-label="Alternar tema claro ou escuro" title="Tema claro ou escuro"><i></i></button>
+            ${seletorTema()}
             <button class="ufp-menu-trigger" aria-label="Explorar" aria-haspopup="dialog" aria-expanded="false" aria-controls="sd" onclick="gaveta(!document.getElementById('sd').classList.contains('open'))">${ic('menu')}<span>Explorar</span></button>
           </div>
         </div>
@@ -2886,6 +2901,49 @@ function tituloAgenda(e) {
 }
 const resumoAgenda = es => es.map(e => [hh(e),tituloAgenda(e),e.escopo].filter(Boolean).join(' · ')).join('\n');
 const totalAgenda = n => n === 1 ? '1 compromisso' : n + ' compromissos';
+// A prévia usa os mesmos itens filtrados da lista. O clique continua abrindo o dia.
+(()=>{
+  let alvo, caixa, espera;
+  const seletor='.faixa-dia[data-dia],.mes-dia[data-dia]';
+  function sair(){
+    clearTimeout(espera);
+    alvo?.removeAttribute('aria-describedby');
+    caixa?.remove();alvo=caixa=null;
+  }
+  function mostrar(b){
+    if (!b.isConnected || alvo!==b || $('sd')?.classList.contains('open')) return sair();
+    const dia=diaAgenda(b.dataset.dia);
+    const itens=itensAgenda(dia.getFullYear()).get(b.dataset.dia)||[];
+    caixa=document.createElement('div');caixa.id='agenda-flutuante';caixa.setAttribute('role','tooltip');
+    caixa.innerHTML='<strong>'+esc(diaExtenso(dia))+'</strong>'+
+      (itens.length?itens.slice(0,4).map(e=>`<div data-tom="${e.tom}"><b>${esc(tituloAgenda(e))}</b><small>${esc([hh(e),e.escopo].filter(Boolean).join(' · '))}</small></div>`).join(''):'<small>Sem compromissos</small>')+
+      (itens.length>4?'<small>Mais '+(itens.length-4)+' · Selecione o dia para ver todos</small>':'');
+    document.body.append(caixa);
+    const r=b.getBoundingClientRect(),w=caixa.offsetWidth,h=caixa.offsetHeight;
+    const acima=r.top-10,abaixo=innerHeight-r.bottom-10, cima=acima>h+8||acima>abaixo;
+    caixa.style.left=Math.max(9,Math.min(innerWidth-w-9,r.left+r.width/2-w/2))+'px';
+    caixa.style.maxHeight=Math.max(66,(cima?acima:abaixo)-8)+'px';
+    caixa.style.top=(cima?Math.max(8,acima-h):r.bottom+10)+'px';
+    b.setAttribute('aria-describedby',caixa.id);
+  }
+  function agendar(b){
+    if(!b||b===alvo)return;
+    sair();alvo=b;espera=setTimeout(()=>mostrar(b),130);
+  }
+  const apontar=e=>{if(e.pointerType!=='touch' && !e.buttons)agendar(e.target.closest(seletor))};
+  document.addEventListener('pointerover',apontar);
+  document.addEventListener('pointermove',apontar,{passive:true});
+  document.addEventListener('pointerout',e=>{if(alvo?.contains(e.target)&&!alvo.contains(e.relatedTarget))sair()});
+  document.addEventListener('focusin',e=>{if(e.target.matches(':focus-visible'))agendar(e.target.closest(seletor))});
+  document.addEventListener('focusout',e=>{if(e.target===alvo)sair()});
+  addEventListener('blur',sair);
+  addEventListener('scroll',e=>{
+    if(alvo && e.target.contains?.(alvo))sair();
+  },{capture:true,passive:true});
+  for(const ev of ['pointerdown','click','resize','popstate'])addEventListener(ev,sair,{capture:true,passive:true});
+  document.addEventListener('keydown',e=>{if(e.key==='Escape')sair()},true);
+})();
+
 function desenharRota(itens) {
   const el = $('ix_rota'); if (!el) return;
   const hoje = new Date(); hoje.setHours(12,0,0,0);
@@ -2900,8 +2958,8 @@ function desenharRota(itens) {
     total+=es.length;
     const pontos = es.slice(0,3).map(e => `<i data-tom="${e.tom}"></i>`).join('');
     return `<li><button type="button" data-dia="${iso}" class="faixa-dia${d.getDay()%6===0?' fim':''}" ${i?'':'aria-current="date"'}
-      aria-pressed="${iso===ALVO}" aria-label="${esc(diaExtenso(d))}, ${totalAgenda(es.length)}"
-      ${es.length?`title="${esc(resumoAgenda(es))}"`:''} onclick="irDia('${iso}')">
+      aria-pressed="${iso===ALVO}" aria-label="${esc(diaExtenso(d))}, ${totalAgenda(es.length)}${es.length?', '+esc(resumoAgenda(es)):''}"
+      onclick="irDia('${iso}')">
       <span>${i?abreviaDia(d):'Hoje'}</span><b>${d.getDate()}</b>
       <span class="faixa-pontos" aria-hidden="true">${pontos}</span></button></li>`;
   }).join('');
@@ -3218,7 +3276,7 @@ function desenharCal() {
     const faixas=es.slice(0,2).map(e=>`<span data-tom="${e.tom}">${esc(tituloAgenda(e))}</span>`).join('');
     celulas+=`<button class="mes-dia${d.getDay()%6===0?' fim':''}" type="button" data-dia="${iso}"
       ${iso===hoje?'aria-current="date"':''} aria-pressed="${ALVO===iso}" aria-label="${esc(rotulo+(es.length?', '+resumoAgenda(es):''))}"
-      ${es.length?`title="${esc(resumoAgenda(es))}"`:''} onclick="irDia('${iso}')">
+      onclick="irDia('${iso}')">
       <b>${n}</b>${faixas}${adicional}</button>`;
   }
   const semana=['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'].map(s=>`<span>${s}</span>`).join('');
@@ -5187,7 +5245,7 @@ async function carregarConvidado() {
   }
   const antesComp = COMP.join('|') + '#' + COMP_ED.join('|');
   const c = await sb.from('kanban_compartilhados').select('*').eq('membro_id', EU.id);
-  if (EU !== perfil) return false;
+  if (EU !== perfil || c.error) return false;
   COMP_ED = (c.data || []).filter(x => x.pode_editar).map(x => x.area);
   COMP = (c.data || []).map(x => x.area).filter(n => AREAS.concat(Object.values(ESPACOS_GESTAO)).some(a => a.area === n && !podeVerAreaPropria(a)));
   if (antesComp !== COMP.join('|') + '#' + COMP_ED.join('|')) setTimeout(atualizarQuadrosPermitidos);
@@ -5671,7 +5729,25 @@ async function abrirMinha(id, codigo) {
   await chkCarregar();
   if (!alvo.isConnected || alvo._abrirMinha !== vez || ARA !== area) return;
   if (!QCAR.some(x => x.id === id)) return nota('gerr', 'Cartão indisponível. Confira se ele ainda está no quadro.');
+  const janela=$('kform'), origem=document.activeElement;
+  if (!janela) return;
+  navegacaoTopo.interromper();
+  // O painel inclinado não deve ser o bloco de referência da janela fixa.
+  const raiz=alvo.closest('.ufp-app-frame');
+  if(raiz && alvo.contains(janela)){
+    const ponto=document.createComment('cartão');
+    janela.before(ponto);raiz.append(janela);
+    const observar=new MutationObserver(()=>{
+      if(janela.firstElementChild)return;
+      observar.disconnect();
+      if (ponto.isConnected) ponto.replaceWith(janela); else janela.remove();
+      if(origem?.isConnected)origem.focus({preventScroll:true});
+    });
+    observar.observe(janela,{childList:true});
+  }
   abrirCartao(id);
+  janela.querySelector('section')?.setAttribute('tabindex','-1');
+  janela.querySelector('section')?.focus({preventScroll:true});
 }
 
 /* ---------- Quadro da área (estilo Trello) ---------- */
@@ -6156,7 +6232,7 @@ function abrirCartao(id, col) {
     ${HISTORICO ? `<details class="kativ" ontoggle="if(this.open)atvCarregar('${id}')"><summary>Atividades</summary><div id="kativ"></div></details>` : ''}
     <div class="acts kdetail-footer">${ed ? `<button class="sm" onclick="editarCartao('${id}')">Editar cartão</button>` : ''}<button class="sm sec" onclick="QF=null;$('kform').innerHTML=''">Fechar</button></div>
   </section>`;
-  $('kform').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  $('kform').scrollTop = 0;
 }
 async function moverPara(id, sel) {
   const x = QCAR.find(c => c.id === id), destino = QCOL.find(c => c.id === sel.value);
@@ -6212,7 +6288,7 @@ function editarFormularioCartao(id, col) {
     ${QETQ.length ? `<label>Etiquetas</label><div id="kq_etiquetas_wrap" style="display:flex;flex-wrap:wrap;gap:4px 14px">${QETQ.map(e => `<label class="chk"><input type="checkbox" value="${e.id}" ${QF.etiquetasSelecionadas.includes(e.id) ? 'checked' : ''} ${dis}> <span class="ketq" style="--ketq-cor:${esc(e.cor)}"><i class="ketq-dot"></i>${esc(e.nome)}</span></label>`).join('')}</div>` : ''}
     <p class="err" id="kq_e"></p><div class="acts">${ed ? '<button class="sm" onclick="salvarCartao(this)">' + (id ? 'Salvar alterações' : 'Criar') + '</button>' : ''}${ed && id ? '<button class="sm bad" onclick="excluirCartao()">Excluir cartão</button>' : ''}<button class="sm sec" onclick="QF=null;$('kform').innerHTML=''">Cancelar</button></div>
   </section>`;
-  $('kform').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  $('kform').scrollTop = 0;
   if (ed) $('kq_t').focus();
 }
 
@@ -8762,6 +8838,12 @@ async function fecharJanela(j) {
     PERGUNTANDO = false;
     if (!sair) return;
   }
+  // Fecha o cartão na própria janela mesmo se o painel foi redesenhado.
+  if(j.id==='kform' && j.querySelector(':scope > .tlcard') && ['ini','tar'].includes(ABA)){
+    QF=null;
+    j.replaceChildren();
+    return;
+  }
   botaoFechar(j)?.click();
 }
 const botaoX = acao => {
@@ -9643,15 +9725,20 @@ desenharQuadro = function () {
 </style>
 <script>
 /* ---------- Fundo, renomear e excluir quadro ---------- */
+  const TINTAS_TRELLO={
+    '#f4f5f7':'#9ca9bb','#fde6d0':'#ff792e','#dbeafe':'#2781ff','#dcfce7':'#00b67f','#ede9fe':'#905aff',
+    '#4b5263':'#66728c','#fce7f3':'#f456a8','#fee2e2':'#ef4444','#fef9c3':'#efb51a',
+    '#cffafe':'#00b6d9','#1e3a5f':'#22529a','#5b2333':'#a82650'
+  };
 const MQ_FUNDOS = { Cinza: '#f4f5f7', Laranja: '#fde6d0', Azul: '#dbeafe', Verde: '#dcfce7', Roxo: '#ede9fe', Grafite: '#4b5263' };
-const mqFundo = () => $('kb')?.style.setProperty('--mq-fundo', kxCfg().fundo || localStorage.getItem(`mqf:${ARA}:${MQ.atual}`) || MQ_FUNDOS.Cinza);
+const mqFundo = () => $('kb')?.style.setProperty('--mq-fundo', kxCfg().fundo || localStorage.getItem(`mqf:${ARA}:${MQ.atual}`) || 'transparent');
 async function mqRenomear() {
   const de = MQ.atual, nome = (await perguntar('Novo nome do quadro:', de) || '').trim().slice(0, 60);
   if (!nome || nome === de) return;
   if (sa(nome) === sa('Principal') || MQ.col.some(c => c.quadro !== de && sa(c.quadro || '') === sa(nome))) return nota('gerr', 'Já existe um quadro com esse nome.');
   const r = await sb.from('kanban_colunas').update({ quadro: nome }).eq('area', ARA).eq('quadro', de).select('id');
   if (r.error || !r.data.length) return nota('gerr', r.error ? msg(r.error) : 'Sem permissão para renomear.');
-  localStorage.setItem(`mqf:${ARA}:${nome}`, localStorage.getItem(`mqf:${ARA}:${de}`) || MQ_FUNDOS.Cinza);
+  localStorage.setItem(`mqf:${ARA}:${nome}`, localStorage.getItem(`mqf:${ARA}:${de}`) || 'transparent');
   await mqIr(nome);
 }
 async function mqExcluir() {
@@ -9879,7 +9966,11 @@ visao = function () {
   fecharJanela = async function (j) {
     const s = j.firstElementChild;
     const mexido = [...j.querySelectorAll('[data-mexido]')].some(el => el.value !== '' || el.defaultValue);
-    if (s && !mexido && !calmo()) await s.animate({ opacity: [1, 0], transform: ['none', 'translateY(10px) scale(.97)'] }, { duration: 130 }).finished;
+    if (s && !mexido && !calmo() && s.animate) {
+      const efeito=s.animate({ opacity:[1,0],transform:['none','translateY(10px) scale(.97)'] },{duration:130});
+      await Promise.race([efeito.finished.catch(()=>{}),new Promise(r=>setTimeout(r,200))]);
+      if (s!==j.firstElementChild) return;
+    }
     return fechar(j);
   };
   // Os menus do cartão abrem junto do botão clicado.
@@ -10280,7 +10371,7 @@ desenharQuadro = function () {
     if (vis) m.style.left = Math.max(8, Math.min(vis.offsetLeft, h.clientWidth - m.offsetWidth - 8)) + 'px';
     requestAnimationFrame(() => {
       if (m.isConnected && (document.activeElement === origem || document.activeElement === document.body))
-        (m.querySelector('button.on') || m.querySelector('button'))?.focus({preventScroll:true});
+        (m.querySelector('button.on,button[aria-pressed=true]') || m.querySelector('button'))?.focus({preventScroll:true});
     });
   }
   async function compartilhar() {
@@ -10360,11 +10451,27 @@ desenharQuadro = function () {
       const itens = [['Tarefas encerradas'], ...doMenu(/^Conclu/), ['Arquivados', () => arqAbrir()], ...doMenu(/^Reprovad/)];
       const ajustes = [...doMenu(/^Etiquetas/), ...doMenu(/Automa/), ...doMenu(/^Modelos/)];
       if (ed || ajustes.length) itens.push(['Ajustes do quadro'], ...ajustes);
-      if (ed) itens.push(['Mudar fundo', () => setTimeout(() => {
-        popup(h, 'Fundo do quadro', [], true); const m = h.querySelector('.kxm');
-        const g = tcNo('<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px"></div>');
-        Object.entries(MQ_FUNDOS).forEach(([nome, cor]) => { const b = tcBotao('', () => { localStorage.removeItem('v8f:'+ARA); localStorage.setItem(`mqf:${ARA}:${MQ.atual}`, cor); kxSalvar({ fundo: cor }); mqFundo(); }, 'cor'); b.style.background = cor; b.title = nome; b.setAttribute('aria-label', 'Fundo ' + nome); g.append(b); });
-        if (!m || !h.isConnected) return;
+      if (ed) itens.push(['Fundo do Trello', () => setTimeout(() => {
+        if (!h.isConnected) return;
+        popup(h,'Fundo do Trello',[],true);
+        const m=h.querySelector('.kxm');if(!m)return;
+        const g=tcNo('<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:4px"></div>');
+        const selecionada=$('kb')?.style.getPropertyValue('--mq-fundo').trim().toLowerCase()||'transparent';
+        for(const [nome,cor] of [...Object.entries(MQ_FUNDOS),['Sem fundo','transparent']]){
+          const sem=cor==='transparent';
+          const b=tcBotao(sem?nome:'',()=>{
+            try {
+              localStorage.removeItem('v8f:'+ARA);
+              localStorage.setItem(`mqf:${ARA}:${MQ.atual}`,cor);
+            }catch(_){}
+            kxSalvar({fundo:cor});
+            $('kb')?.style.setProperty('--mq-fundo',cor);
+            m.remove();h.querySelector('[aria-label="Menu do quadro"]')?.focus({preventScroll:true});
+          },'mq-cor'+(sem?' sem':''));
+          b.title=nome;b.setAttribute('aria-label',nome);b.setAttribute('aria-pressed',String(cor===selecionada));
+          b.style.setProperty('--amostra',sem?'var(--ui-soft)':TINTAS_TRELLO[cor]||cor);
+          g.append(b);
+        }
         m.append(g);
       })]);
       if (ed && (MQ.atual || mqNomes().length > 1)) itens.push(['Excluir quadro', mqExcluir]);
@@ -14894,10 +15001,82 @@ html[data-tema=claro]{
   #app #kxh .kxm button:focus-visible{outline:2px solid var(--ui-ring)!important;outline-offset:-2px}
 }
 </style>
+<style id="utf-voo29" data-temas-manuais>
+@layer painel {
+#app .tema-voo{
+ --passo:30px;display:inline-flex!important;align-items:center;flex:none;
+ position:relative;width:calc(3 * var(--passo) + 6px)!important;height:36px!important;
+ padding:3px!important;isolation:isolate;border-radius:30px!important;overflow:hidden;
+ background:radial-gradient(circle at 10% 21%,#fff 0 1px,transparent 1.4px),radial-gradient(circle at 34% 75%,#ffe2af 0 .8px,transparent 1.3px),radial-gradient(circle at 58% 13%,#fff 0 .8px,transparent 1.3px),linear-gradient(130deg,#101933,#393367 70%,#744055)!important;
+ box-shadow:inset 0 0 0 1px #ffffff42,inset 0 3px 6px #0810304d,0 2px 8px #0001!important
+}
+#app .folha-acesso .tema-voo{position:absolute!important;right:16px;top:max(14px,env(safe-area-inset-top))}
+html[data-tema=claro] #app .tema-voo{background:radial-gradient(ellipse 25px 12px at 31% 102%,#fff9 93%,transparent),radial-gradient(ellipse 21px 16px at 57% 112%,#fffb 91%,transparent),linear-gradient(160deg,#6eb9ef,#afd8ee 65%,#ffd391)!important}
+#app .tema-voo::before{content:"";position:absolute;z-index:-1;width:var(--passo);height:var(--passo);border-radius:50%;background:linear-gradient(#fff,#c4cce4);box-shadow:0 2px 6px #07163260;transition:transform .29s cubic-bezier(.23,.78,.12,1),background .2s}
+html[data-modo=claro] #app .tema-voo::before{transform:translateX(200%);background:linear-gradient(#fff2aa,#ff942c)}
+html[data-modo=auto] #app .tema-voo::before{transform:translateX(100%);background:linear-gradient(#fff,#ffe0c8)}
+#app .tema-voo button{position:relative!important;display:grid!important;place-items:center!important;min-height:0!important;min-width:0!important;width:var(--passo)!important;height:var(--passo)!important;padding:0!important;margin:0!important;border:0!important;box-shadow:none!important;border-radius:50%!important;background:transparent!important;transform:none!important;color:var(--ui-text)!important;cursor:pointer}
+#app .tema-voo button[aria-checked=true]{color:#252636!important}
+#app .tema-voo button:focus-visible{outline:2px solid var(--ui-tint)!important;outline-offset:-2px!important}
+#app .tema-voo svg{display:block;width:16px;height:16px;stroke:currentColor!important;fill:none!important;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+@media(max-width:425px){#app .ufp-header .tema-voo{--passo:26px;height:32px!important}#app .ufp-header-actions{gap:6px!important}#app .ufp-menu-trigger span{display:none!important}}
+#app #sd.ufp-side{background:color-mix(in srgb,var(--sf) 81%,transparent)!important;backdrop-filter:blur(24px) saturate(155%)!important;-webkit-backdrop-filter:blur(24px) saturate(155%)!important;border-left:1px solid color-mix(in srgb,var(--ui-text) 13%,transparent)!important;box-shadow:-22px 0 64px #0002,inset 1px 0 #ffffff14!important}
+#app #sc.ufp-scrim{background:#060e202e!important;backdrop-filter:none!important}
+#app #sd .nv.on{background:color-mix(in srgb,var(--ui-tint) 12%,transparent)!important}
+#app #sd .busca-paginas{background:color-mix(in srgb,var(--sf) 68%,transparent)!important}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){#app #sd.ufp-side{background:var(--sf)!important}}
+@media(prefers-reduced-transparency:reduce){#app #sd.ufp-side{background:var(--sf)!important}}
+#agenda-flutuante{position:fixed;z-index:2000;pointer-events:none;width:min(300px,calc(100vw - 20px));padding:14px 16px;border-radius:17px;background:var(--sf)!important;color:var(--ui-text)!important;box-shadow:0 12px 44px #07142b36,0 1px 4px #07142b15;border:1px solid var(--bd);font:550 .89rem/1.4 Mulish,system-ui,sans-serif;overflow:hidden;overflow-wrap:anywhere}
+#agenda-flutuante strong{display:block;font-size:.96rem}
+#agenda-flutuante strong::first-letter{text-transform:uppercase}
+#agenda-flutuante>div{border-left:3px solid var(--tom,var(--ui-tint));padding-left:10px;margin:11px 0 3px}
+#agenda-flutuante b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;color:var(--ui-text)!important}
+#agenda-flutuante small{display:block;margin-top:3px;color:var(--ui-sub)!important;font-size:.81rem}
+@media(prefers-reduced-motion:no-preference){#agenda-flutuante{animation:uf-dia .15s ease-out}}
+@keyframes uf-dia{from{opacity:0;transform:translateY(4px) scale(.98)}to{opacity:1;transform:none}}
+#app #kxh .kxm button.mq-cor{display:grid!important;place-items:center!important;min-height:35px!important;height:35px!important;width:100%!important;padding:0!important;border-radius:9px!important;background:var(--amostra)!important;border:1px solid #80869561!important;box-shadow:inset 0 1px 0 #fff3!important}
+#app #kxh .kxm button.mq-cor[aria-pressed=true]{outline:2px solid var(--ui-text)!important;outline-offset:1px!important}
+#app #kxh .kxm button.mq-cor[aria-pressed=true]::after{content:"✓"!important;display:grid!important;place-items:center;width:19px;height:19px;font-size:13px;font-weight:800;color:#17243a;background:#fff;border-radius:50%}
+#app #kxh .kxm button.mq-cor.sem{grid-column:1/-1;display:flex!important;justify-content:center;align-items:center;gap:9px;color:var(--ui-text)!important;font-size:.84rem!important}
+#app #kxh .kxm button.sem:before{content:"";height:16px;width:16px;border-radius:4px;background:repeating-conic-gradient(#acafbd 0 25%,#f3f4f7 0 50%) 0 0/8px 8px!important}
+#app #kxh .kxm button.mq-cor:hover{filter:brightness(1.14)!important}
+#app #ufp-quadros:not([data-cor-quadro])::before,html:not([data-cor-quadro]) #app .ufp-shell[data-area-direta]{background-image:none!important;background-color:var(--ui-bg)!important}
+#app .ufp-app-frame>#kform:not(:empty){position:fixed!important;inset:0!important;z-index:250!important;overscroll-behavior:contain}
+}
+</style>
 <script id="utf-tema-js">
 (()=>{
-const R=document.documentElement,K='utf_tema';let tema;try{tema=localStorage.getItem(K)}catch(e){}
-tema=tema==='claro'?'claro':'escuro';R.dataset.tema=tema;
+const R=document.documentElement,K='utf_tema';
+let modo=R.dataset.modo, tema=R.dataset.tema;
+function atualizarSeletor(){
+  R.dataset.modo=modo;
+  for(const b of document.querySelectorAll('.tema-voo button')){
+    const ativo=b.dataset.modo===modo;
+    b.setAttribute('aria-checked',String(ativo)); b.tabIndex=ativo?0:-1;
+  }
+}
+function aplicarTema(valor,gravar=true){
+  const proximo=['claro','escuro','auto'].includes(valor)?valor:tema==='escuro'?'claro':'escuro';
+  modo=proximo;
+  tema=window.temaEfetivo(modo);
+  R.dataset.tema=tema;
+  atualizarSeletor(); atualizarBarra();
+  if(gravar&&!R.classList.contains('emb'))try{localStorage.setItem(K,modo)}catch(e){}
+  pintar();
+}
+function seguirRelogio(){
+  if(modo==='auto'&&tema!==window.temaEfetivo(modo))window.alternarTema('auto',false);
+}
+document.addEventListener('visibilitychange',seguirRelogio);
+addEventListener('pageshow',seguirRelogio);
+setInterval(seguirRelogio,30000);
+document.addEventListener('keydown',e=>{
+  const b=e.target.closest?.('.tema-voo button');if(!b)return;
+  const l=Array.from(b.parentNode.querySelectorAll('button')),i=l.indexOf(b);
+  const alvo={ArrowLeft:(i+2)%3,ArrowRight:(i+1)%3,Home:0,End:2}[e.key];
+  if(alvo===undefined)return;
+  e.preventDefault();l[alvo].focus({preventScroll:true});l[alvo].click();
+});
 const atualizarBarra=()=>document.querySelector('meta[name="theme-color"]')?.setAttribute('content',tema==='escuro'?'#090b11':'#edf4fc');
 atualizarBarra();
 const P=['background','background-color','background-image','color','border','border-color','border-top','border-right','border-bottom','border-left','border-top-color','border-bottom-color','fill','stroke','box-shadow'];
@@ -14954,7 +15133,7 @@ function pintar() {
   if (alvo.textContent !== css) alvo.textContent = css;
   if (document.body.lastElementChild !== alvo) document.body.append(alvo);
 }
-window.alternarTema=(valor)=>{tema=['escuro','claro'].includes(valor)?valor:tema==='escuro'?'claro':'escuro';R.dataset.tema=tema;atualizarBarra();try{localStorage.setItem(K,tema)}catch(e){}pintar()};
+window.alternarTema=aplicarTema;
 pintar();
 new MutationObserver(l=>{if(!fila&&l.some(m=>[...m.addedNodes].some(n=>n!==alvo&&(n.nodeName==='STYLE'||n.querySelector?.('style')))))fila=setTimeout(pintar,50)}).observe(R,{childList:true,subtree:true});
 })();
@@ -15040,7 +15219,7 @@ function v6Abrir(el) {
     const doc = f.contentDocument;
     if (!doc?.body) return demorado(true);
     if (doc.documentElement.dataset.tema !== document.documentElement.dataset.tema)
-      f.contentWindow.alternarTema?.(document.documentElement.dataset.tema);
+      f.contentWindow.alternarTema?.(document.documentElement.dataset.modo,false);
     obs = new MutationObserver(conferir);
     obs.observe(doc.body, { childList: true, subtree: true, characterData: true });
     conferir();
@@ -15088,9 +15267,9 @@ function v6Area(b) {
   new MutationObserver(revisar).observe(app, { childList: true, subtree: true });
   revisar();
   const tema = window.alternarTema;
-  window.alternarTema = valor => {
-    tema(valor);
-    try { app.querySelector('.v6-quadro iframe')?.contentWindow.alternarTema?.(document.documentElement.dataset.tema); } catch(e) {}
+  window.alternarTema = (valor, gravar) => {
+    tema(valor, gravar);
+    try { app.querySelector('.v6-quadro iframe')?.contentWindow.alternarTema?.(document.documentElement.dataset.modo,false); } catch(e) {}
   };
   // recolher e abrir colunas com movimento
   const rec = window.recAlternar;
@@ -15103,17 +15282,13 @@ function v6Area(b) {
 <script id="utf-cor-quadro">
 /* A cor é gravada pelo quadro como antes. Aqui só se escolhe a tinta de exibição. */
 (()=>{
-  const paleta={
-    '#fde6d0':'#ff792e','#dbeafe':'#2781ff','#dcfce7':'#00b67f','#ede9fe':'#905aff',
-    '#4b5263':'#66728c','#fce7f3':'#f456a8','#fee2e2':'#ef4444','#fef9c3':'#efb51a',
-    '#cffafe':'#00b6d9','#1e3a5f':'#22529a','#5b2333':'#a82650'
-  };
+  const paleta=TINTAS_TRELLO;
   const doc=document.documentElement;
   function atualizar(){
     const kb=document.getElementById('kb');
     const valor=kb?.style.getPropertyValue('--mq-fundo').trim().toLowerCase();
     if ((kb && !valor) || (!kb && document.querySelector('[data-area-direta] #ct>.sk'))) return;
-    const cor=valor&&valor!=='#f4f5f7'&&(paleta[valor]||(/^#[0-9a-f]{6}$/.test(valor)&&valor));
+    const cor=valor&&(paleta[valor]||(/^#[0-9a-f]{6}$/.test(valor)&&valor));
     let alvo=doc;
     if(doc.classList.contains('emb')){
       try {
