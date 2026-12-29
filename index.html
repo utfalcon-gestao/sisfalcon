@@ -1657,6 +1657,58 @@ function folhaDeAcesso(html, voa = false) {
         <path d="M480 102L536 46L509 120Z" fill="#ff934d"/>
         <path d="M480 102L536 46L490 97Z" fill="#ffcc93"/>
       </svg>
+      <div class="alvorada">
+        <div class="alvorada-sol"></div>
+        <svg class="alvorada-cirros" viewBox="0 0 1440 540" preserveAspectRatio="none" fill="none">
+          <defs>
+            <linearGradient id="ac-cirro" x2="0" y2="1">
+              <stop stop-color="#fff"/>
+              <stop offset="1" stop-color="#ffefd6" stop-opacity=".04"/>
+            </linearGradient>
+          </defs>
+          <g fill="url(#ac-cirro)">
+            <path opacity=".5" d="M0 156C128 159 203 221 451 239Q258 233 189 222L229 234Q86 205 0 218Z"/>
+            <path opacity=".78" d="M0 317Q101 309 136 332L215 341Q192 342 173 345Q282 366 399 370L0 371Z"/>
+            <path opacity=".48" d="M116 278Q235 280 261 295L310 304Q236 302 116 278M0 286L179 308L0 294Z"/>
+            <path opacity=".65" d="M1440 166Q1312 204 1158 221Q1211 220 1275 215L1204 232L1440 211Z"/>
+            <path opacity=".76" d="M1440 282C1331 306 1302 279 1194 318L1221 319Q1072 355 983 348L1440 361Z"/>
+            <path opacity=".58" d="M1440 382Q1260 370 1196 398L1134 406L1186 405L1019 425L1440 429Z"/>
+          </g>
+        </svg>
+        <svg class="alvorada-serra" viewBox="0 0 1440 350" preserveAspectRatio="none">
+          <defs>
+            <linearGradient id="ac-cume">
+              <stop stop-color="#cc8495"/>
+              <stop offset=".17" stop-color="#ffb06c"/>
+              <stop offset=".46" stop-color="#cf8291"/>
+              <stop offset="1" stop-color="#a97d9b"/>
+            </linearGradient>
+            <linearGradient id="ac-vale" x2="0" y2="1">
+              <stop stop-color="#7f8ab3"/>
+              <stop offset=".54" stop-color="#c2b6c3"/>
+              <stop offset="1" stop-color="#ffcfb2"/>
+            </linearGradient>
+            <linearGradient id="ac-altitude" x2="0" y2="1">
+              <stop stop-color="#526f99"/>
+              <stop offset="1" stop-color="#b8c9d8"/>
+            </linearGradient>
+            <linearGradient id="ac-nevoa" x2="0" y2="1">
+              <stop stop-color="#fff5e5"/>
+              <stop offset=".55" stop-color="#e2e6f0"/>
+              <stop offset="1" stop-color="#c9d9ed"/>
+            </linearGradient>
+          </defs>
+          <path fill="url(#ac-cume)" opacity=".74" d="M0 22L27 35L43 34L76 48L118 52L138 60L182 54L212 70L278 74L295 69L316 70L338 63L369 64L421 43L446 48L466 46L507 59L788 65L891 76L963 55L980 59L1022 48L1040 51L1083 37L1146 61L1185 50L1201 37L1222 35L1239 28L1250 32L1304 12L1338 19L1356 15L1440 46V350H0Z"/>
+          <path fill="url(#ac-vale)" opacity=".88" d="M0 40L58 61L114 54L161 71L207 80L253 101L294 92L336 92L430 70L446 73L594 116L847 135L985 73L1025 88L1112 67L1145 74L1176 69L1221 77L1282 57L1355 38L1372 39L1416 20L1440 18V350H0Z"/>
+          <path fill="url(#ac-altitude)" d="M0 67Q42 87 83 91L121 108L155 107L228 128Q259 143 321 145L395 140L502 122L832 167L949 133L1009 136L1091 116L1147 108L1194 111L1257 91L1303 94L1389 63L1440 58V350H0Z"/>
+          <g fill="#fff2dc" opacity=".55">
+            <path d="M60 104Q141 118 166 130L221 137L198 137L270 154L138 128ZM195 112Q307 97 381 108Q299 107 195 112"/>
+            <path d="M1030 130Q1178 127 1303 104L1249 118L1306 114Q1198 138 1030 130M1139 90L1298 72L1240 83Z"/>
+          </g>
+          <path fill="url(#ac-nevoa)" d="M0 127Q34 126 60 144Q92 143 106 156Q123 148 139 160Q173 147 206 177Q232 167 246 177C270 159 320 161 342 188Q423 178 482 210L882 219Q978 155 1071 179Q1104 148 1144 158Q1161 143 1192 148Q1219 121 1260 137Q1297 113 1339 138Q1369 107 1417 107L1440 102V350H0Z"/>
+          <path fill="#f5f8ff" opacity=".38" d="M0 181Q61 159 113 199Q142 185 173 204Q222 197 245 214Q278 209 294 224Q368 215 405 239Q549 205 747 248Q918 209 1050 229Q1095 199 1157 214Q1187 195 1218 199Q1246 175 1294 182Q1330 144 1369 170Q1411 137 1440 147V350H0Z"/>
+        </svg>
+      </div>
     </div>
     ${seletorTema()}
     <div class="folha-base"><div class="lgc" role="main"${voa ? ' data-decolar' : ''}>
@@ -1670,131 +1722,195 @@ function folhaDeAcesso(html, voa = false) {
 // A folha é representada só por sua geometria. Nenhum campo é lido, clonado ou fotografado.
 // Cada asa gira sobre três vincos que saem do nariz do avião.
 function decolarPapel() {
-  const folha = document.querySelector('#app .folha-acesso [data-decolar]');
-  if (!folha) return;
+  const folha=document.querySelector('#app .folha-acesso [data-decolar]');
+  if(!folha)return;
   folha.removeAttribute('data-decolar');
-  let palco, quadro, limite, liberar;
-  const passagem = new Promise(resolve => { liberar = resolve; });
-  function fechar() {
-    clearTimeout(limite);
-    cancelAnimationFrame(quadro);
+  const entrada=folha.closest('.folha-acesso'),ceu=entrada?.querySelector('.folha-ceu');
+  let palco,quadro,limite,liberar,fim=false,revelado=false;
+  const w=innerWidth,h=innerHeight;
+  function redimensionar(){
+    // O teclado virtual ou a barra do navegador podem avisar depois da medição.
+    if(Math.abs(w-innerWidth)>16 || Math.abs(h-innerHeight)>48) fechar();
+  }
+  const passagem=new Promise(resolve=>{liberar=resolve});
+  const efeitos=[];
+  function fechar(){
+    if(fim)return;
+    fim=true;
+    clearTimeout(limite);cancelAnimationFrame(quadro);
     palco?.remove();
     liberar();
     document.removeEventListener('visibilitychange',fechar);
     window.removeEventListener('keydown',fechar);
-    window.removeEventListener('resize',fechar);
+    window.removeEventListener('resize',redimensionar);
+    for(const efeito of efeitos)efeito.cancel();
+    if(entrada?.isConnected)entrada.inert=false;
   }
-  try {
-    if (document.hidden || document.documentElement.classList.contains('emb') ||
-        matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const rect = folha.getBoundingClientRect(), w = innerWidth, h = innerHeight;
-    if (!rect.width || !rect.height) return;
-    const claro = document.documentElement.dataset.tema === 'claro';
-    const a = rect.width/2, b = rect.height;
-    const y0 = rect.top+b/2, x0 = rect.left+a;
-    palco = document.createElement('div');
-    palco.className = 'folha-voando';
+  try{
+    if(!ceu||document.hidden||document.documentElement.classList.contains('emb')||
+       matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+    const rect=folha.getBoundingClientRect();
+    if(!rect.width||!rect.height||!w||!h)return;
+    const claro=document.documentElement.dataset.tema==='claro';
+    const a=rect.width/2,b=rect.height,x0=rect.left+a,y0=rect.top+b/2;
+    const {sin,cos,hypot,PI:pi}=Math;
+    const diagonal=hypot(w,h);
+    palco=document.createElement('div');
+    palco.className='folha-voando';
     palco.setAttribute('aria-hidden','true');
-    palco.innerHTML = `<svg viewBox="0 0 ${w} ${h}" fill="none" stroke-linejoin="round">
-      <path stroke="#ffab74" stroke-linecap="round" stroke-width="2"/>
-      <g>${'<polygon/>'.repeat(10)}</g>
+    palco.innerHTML=`<svg viewBox="0 0 ${w} ${h}" fill="none" stroke-linejoin="round">
+      <defs>
+        <linearGradient id="uf-papel" x1=".14" y1=".12" x2=".8" y2=".95">
+          <stop stop-color="${claro?'#fffdf5':'#354966'}"/>
+          <stop offset=".58" stop-color="${claro?'#e7effc':'#1c283e'}"/>
+          <stop offset="1" stop-color="${claro?'#ffe5cc':'#101825'}"/>
+        </linearGradient>
+      </defs>
+      <g stroke-linecap="round"><path stroke="${claro?'#de6b21':'#ee7534'}" opacity=".25" stroke-width="5"/><path stroke="${claro?'#bd531f':'#ffb777'}" stroke-width="1.8" stroke-dasharray="6 5"/></g>
+      <g>${'<polygon/>'.repeat(12)}</g>
     </svg>`;
-    const ceu = folha.closest('.folha-acesso').querySelector('.folha-ceu');
-    palco.prepend(ceu);
-    const desenho = palco.lastElementChild, rastro = desenho.firstElementChild;
-    const faces = desenho.lastElementChild.children;
-    const pi = Math.PI, {sin,cos} = Math;
-    // Rotação de um ponto 3D em torno do vinco N–v.
-    function girar([x,y,z],[u,v],theta) {
-      const d = Math.hypot(u,v); u/=d; v/=d;
-      const c=cos(theta), s=sin(theta), k=(x*u+y*v)*(1-c);
-      return [x*c+u*k+v*z*s, y*c+v*k-u*z*s, z*c+(u*y-v*x)*s];
+    const desenho=palco.lastElementChild,rastro=desenho.children[1],faces=desenho.lastElementChild.children;
+    // O céu permanece no lugar, inclusive se o sol ainda estiver subindo.
+    entrada.inert=true;
+    for(const el of entrada.children)if(el!==ceu)
+      efeitos.push(el.animate([{opacity:1},{opacity:0}],{duration:144,fill:'forwards'}));
+    efeitos.push(ceu.animate([
+      {scale:'1',translate:'0 0'}, {offset:.44,scale:'1.075',translate:'-1% -1%'},
+      {offset:.7,scale:'1.045',translate:'1% 1.4%'}, {scale:'1.17',translate:'-3% 2%'}
+    ],{duration:2350,easing:'ease-in-out',fill:'forwards'}));
+    const suave=(t,i,f)=>{const x=Math.max(0,Math.min(1,(t-i)/(f-i)));return x*x*(3-2*x)};
+    const rgb=(u,v,k)=>'rgb('+u.map((x,i)=>Math.round(x+(v[i]-x)*k)).join(',')+')';
+    const base=claro?[255,255,255]:[23,29,41],nariz=[0,0,0],eixoY=[0,1],eixoX=[1,0];
+    const ponto=([x,y])=>x.toFixed(2)+','+y.toFixed(2);
+    function girar([x,y,z],[u,v],theta){
+      const d=hypot(u,v);u/=d;v/=d;
+      const c=cos(theta),s=sin(theta),k=(x*u+y*v)*(1-c);
+      return [x*c+u*k+v*z*s,y*c+v*k-u*z*s,z*c+(u*y-v*x)*s];
     }
-    const suave = (t,i,f) => {const x=Math.max(0,Math.min(1,(t-i)/(f-i)));return x*x*(3-2*x);};
-    const misturar = (a,b,f) => 'rgb('+a.map((v,i)=>Math.round(v+(b[i]-v)*f)).join(',')+')';
-    const base = claro ? [255,255,255] : [23,29,41];
-    const nariz=[0,0,0], centro=[0,b,0], eixoY=[0,1], eixoX=[1,0];
-    let inicio, partida;
-    function animar(agora) {
-      inicio ??= agora;
-      const t=agora-inicio;
-      if (t>=2570) return fechar();
-      const abre=suave(t,0,330), pega=suave(t,200,860), inclina=suave(t,330,1040);
-      const fuselagem=suave(t,510,856), asas=suave(t,667,1020);
-      const volta=suave(t,925,2090), ang=volta*2*pi;
-      const perto=suave(t,1830,2370), saida=suave(t,2360,2570);
-      const rumo=volta, raioX=w*.295, raioY=h*.206;
-      const escala=(1-.16*abre-.34*pega)*(1-.56*sin(pi*volta)) + perto**4 * 6*Math.hypot(w,h)/Math.min(a*2,b);
-      const centroX=x0+(w/2-x0)*abre+raioX*sin(ang)+saida*w*2;
-      const centroY=y0+(h*.62-y0)*abre+raioY*(cos(ang)-1)-h*.12*perto;
-      const rolamento=-inclina*(.72+.36*sin(ang))+.64*perto;
-      const inclinacao=-.30*inclina+.28*perto;
-      const proa=1.13*inclina-.07*abre-ang-.22*perto;
-      const projetar = p => {
-        const virado = girar([p[0],p[1]-b/2,p[2]],eixoY,rolamento);
-        const [x,y,z] = girar(virado,eixoX,inclinacao);
-        const m=escala/(1-z/1800);
-        return [centroX+m*(x*cos(proa)-y*sin(proa)),centroY+m*(x*sin(proa)+y*cos(proa)),z];
-      };
-      const plano = [], centro=[0,b*(1-.105*asas),0];
-      function face(pontos,cor,op=1,camada) {
-        if(op<=.001) return;
-        const vertices=pontos.map(projetar);
-        const z=camada ?? vertices.reduce((s,p)=>s+p[2],0)/vertices.length;
-        plano.push({vertices, cor, op, z});
-        return z;
-      }
-      for (const lado of [-1,1]) {
-        const x=a*lado, ponta=[x,0,0], canto=[x,Math.min(a,b*.48),0], bordo=[x,Math.min(a*2.414,b*.92),0];
-        const fundo=[x,b,0], vinco=[x*.27,b*(1-.225*asas),0];
-        const tempo=t-(lado===1?49:0);
-        const cima=suave(tempo,25,393), diagonal=suave(tempo,275,638);
-        const asa=p=>girar(girar(p,vinco,lado*1.55*asas),eixoY,-lado*1.40*fuselagem);
-        const cor=(luzeiro,op=1)=>misturar(base,luzeiro,abre*op);
-        const perto=lado>0;
-        face([nariz,asa(vinco),centro],cor(perto?[178,66,17]:[234,104,29]));
-        const camada=face([nariz,asa(bordo),asa(fundo),asa(vinco)],cor(perto?[252,248,240]:[178,199,222]));
-        // Uma faixa cor de brasa acompanha o bordo de fuga.
-        const faixa=p=>p.map(v=>v*.926);
-        face([asa(faixa(fundo)),asa(fundo),asa(vinco),asa(faixa(vinco))],perto?'#ff8135':'#c44f17',suave(t,692,935),camada+.01);
-        const dobrado=girar(canto,bordo,-lado*pi*diagonal);
-        face([nariz,asa(dobrado),asa(bordo)],cor(perto?[214,224,238]:[241,244,250]),1-suave(diagonal,.75,.98));
-        const aba=girar(ponta,canto,-lado*pi*cima);
-        face([nariz,aba,canto],cor(perto?[251,160,94]:[255,201,157]),1-suave(cima,.74,.98));
-      }
-      plano.sort((u,v)=>u.z-v.z);
-      for (let i=0;i<faces.length;i++) {
-        const no=faces[i], face=plano[i];
-        if(!face) {no.setAttribute('opacity',0); continue;}
-        no.setAttribute('points',face.vertices.map(([x,y])=>x.toFixed(2)+','+y.toFixed(2)).join(' '));
-        no.setAttribute('fill',face.cor);
-        no.setAttribute('stroke',face.cor);
-        no.setAttribute('opacity',face.op);
-      }
-      const cauda=projetar(centro);
-      if(rumo>0){
-        partida??=[];
-        if (t<1970) partida.push(cauda.slice(0,2).map(n=>n.toFixed(1)).join(','));
-        rastro.setAttribute('d','M'+partida.join(' L'));
-        rastro.setAttribute('opacity',.74*(1-suave(t,1800,2060)));
-      }
-      if(t>=2180) liberar();
-      ceu.style.opacity=1-suave(t,2130,2320);
-      palco.style.opacity=1-saida;
-      quadro=requestAnimationFrame(animar);
+    // A trajetória é amostrada em intervalos fixos. O rastro não vira uma
+    // poligonal irregular quando o navegador entrega menos quadros.
+    const trilha=[]; let amostra=864;
+    function abrirPainel(){
+      if(fim||revelado)return;
+      revelado=true;
+      clearTimeout(limite);cancelAnimationFrame(quadro);
+      // A asa já cobre o visor. O navegador move o grupo inteiro enquanto
+      // o aplicativo monta os controles por baixo, sem recalcular os vincos.
+      liberar();
+      const saida=desenho.lastElementChild.animate([
+        {transform:'translate(0px,0px)'},
+        {transform:`translate(${diagonal*4}px,${-diagonal*1.8}px)`}
+      ],{duration:350,delay:35,easing:'cubic-bezier(.3333,0,.6667,1)',fill:'both'});
+      efeitos.push(saida);
+      saida.onfinish=fechar;
+      limite=setTimeout(fechar,475);
     }
-    const entrada = folha.closest('.folha-acesso');
-    entrada.inert = true;
-    entrada.style.visibility = 'hidden';
+    let inicio;
+    function geometria(t,soCauda=false){
+        const abertura=suave(t,0,350),pega=suave(t,230,885);
+        const dobra=suave(t,420,798),asas=suave(t,602,935),subida=suave(t,368,1010);
+        const giro=suave(t,848,2190),ang=1.24-giro*2*pi;
+        const mergulho=suave(t,1740,2270),aproximar=suave(t,1970,2300);
+
+        const rx=w*(.238+.046*suave(w/h,.64,1.35)),ry=h*.225;
+        // A proa acompanha a tangente da curva mesmo nas telas estreitas.
+        const tangente=ang+Math.atan2((rx-ry)*sin(ang)*cos(ang),ry*cos(ang)**2+rx*sin(ang)**2);
+        const proa=(-.1*abertura+(tangente+.1)*subida)*(1-mergulho)+(.96-2*pi)*mergulho;
+        const banco=-subida*(.76+.33*sin(2*pi*giro)-.50*sin(pi*giro))+.47*mergulho;
+        const arfagem=-.33*subida+.24*sin(pi*giro)+.27*mergulho;
+        const rot=p=>{
+          const [x,y,z]=girar(girar([p[0],p[1]-b/2,p[2]],eixoY,banco),eixoX,arfagem);
+          const k=1/(1-z/1800);
+          return [k*(x*cos(proa)-y*sin(proa)),k*(x*sin(proa)+y*cos(proa)),z];
+        };
+        const plano=[],centro=[0,b*(1-.105*asas),0];
+        const tamanho=Math.min(.72,.31*h/b,.62*w/b);
+        const escala=(1-.14*abertura+(tamanho-.86)*pega)*(1-.60*sin(pi*giro));
+        const cx=x0+(w*.5-x0)*abertura+rx*(cos(ang)-cos(1.24));
+        const cy=y0+(h*.625-y0)*abertura+ry*(sin(ang)-sin(1.24));
+        if(soCauda){
+          const [x,y]=rot(centro);
+          return ponto([cx+(w/2-cx)*mergulho+x*escala,cy+(h/2-cy)*mergulho+y*escala]);
+        }
+        function face(pontos,cor,op=1,camada){
+          if(op<.001)return;
+          const v=pontos.map(rot),z=camada??v.reduce((s,p)=>s+p[2],0)/v.length;
+          plano.push({v,cor,op,z});
+          return z;
+        }
+        let asaDireita;
+        for(const lado of [-1,1]){
+          const x=a*lado,dir=lado>0,ponta=[x,0,0],canto=[x,Math.min(a,b*.48),0],bordo=[x,Math.min(a*2.414,b*.92),0];
+          const fundo=[x,b,0],vinco=[x*.27,b*(1-.225*asas),0];
+          const tempo=t-(dir?52:0),cima=suave(tempo,50,369),segunda=suave(tempo,277,597);
+          const asa=p=>girar(girar(p,vinco,lado*1.55*asas),eixoY,-lado*1.40*dobra);
+          const luz=.50+.5*cos(proa+lado*banco*1.5-.74);
+          const cor=c=>rgb(base,c,abertura);
+          const refletir=(u,v)=>cor(u.map((x,i)=>x+(v[i]-x)*luz));
+          const raiz=asa(vinco),ext=asa(bordo),cauda=asa(fundo);
+          face([nariz,raiz,centro],cor(dir?[161,62,25]:[242,107,29]));
+          const camada=face([nariz,ext,cauda,raiz],dir?refletir([199,211,233],[255,251,236]):refletir([116,142,181],[218,231,246]));
+          if(dir){
+            asaDireita=[rot(nariz),rot(ext),rot(raiz)];
+            face([nariz,ext,cauda,raiz],'url(#uf-papel)',suave(t,2030,2280),camada+.002);
+          }
+          // O reflexo acompanha a dobra frontal e o friso do bordo de fuga.
+          const faixa=p=>p.map(v=>v*.927);
+          face([asa(faixa(fundo)),cauda,raiz,asa(faixa(vinco))],dir?'#ff8135':'#c44f17',suave(t,640,882),camada+.01);
+          face([nariz,ext,ext.map((v,i)=>v*.963+raiz[i]*.037)],'#fff4d7',suave(t,585,850)*(.27+.69*luz),camada+.02);
+          const dobrado=girar(canto,bordo,-lado*pi*segunda);
+          face([nariz,asa(dobrado),ext],cor(dir?[214,224,238]:[241,244,250]),1-suave(segunda,.75,.98));
+          const aba=girar(ponta,canto,-lado*pi*cima);
+          face([nariz,aba,canto],cor(dir?[251,160,94]:[255,201,157]),1-suave(cima,.74,.98));
+        }
+        // A circunferência inscrita na asa cobre a diagonal antes da troca de tela.
+        const [A,B,C]=asaDireita;
+        const dist=(u,v)=>hypot(u[0]-v[0],u[1]-v[1]);
+        const da=dist(B,C),db=dist(C,A),dc=dist(A,B),soma=da+db+dc;
+        const alvo=i=>(da*A[i]+db*B[i]+dc*C[i])/soma;
+        const raio=Math.abs((B[0]-A[0])*(C[1]-A[1])-(B[1]-A[1])*(C[0]-A[0]))/soma;
+        const m=escala+.60*diagonal*(aproximar**5)/Math.max(1,raio);
+        const px=cx+(w/2-cx)*mergulho-m*alvo(0)*aproximar;
+        const py=cy+(h/2-cy)*mergulho-m*alvo(1)*aproximar;
+        const colocar=([x,y])=>[px+x*m,py+y*m];
+        plano.sort((u,v)=>u.z-v.z);
+        desenho.style.opacity=suave(t,0,128);
+        for(let i=0;i<faces.length;i++){
+          const no=faces[i],f=plano[i];
+          if(!f){no.setAttribute('opacity',0);continue}
+          no.setAttribute('points',f.v.map(p=>ponto(colocar(p))).join(' '));
+          no.setAttribute('fill',f.cor);no.setAttribute('stroke',f.cor);no.setAttribute('opacity',f.op);
+        }
+        if(t>=864 && t<2080){
+          const antes=trilha.length;
+          for(;amostra<=Math.min(t,1970);amostra+=16)trilha.push(geometria(amostra,true));
+          if(antes!==trilha.length){
+            const caminho='M'+trilha.join(' L');
+            for(const linha of rastro.children)linha.setAttribute('d',caminho);
+          }
+          rastro.setAttribute('opacity',.86*suave(t,904,1050)*(1-suave(t,1760,2080)));
+        }else rastro.setAttribute('opacity',0);
+    }
+    function animar(agora){
+      if(fim||revelado)return;
+      try{
+        const t=Math.max(0,agora-inicio);
+        geometria(Math.min(2300,t));
+        if(t>=2300)return abrirPainel();
+        quadro=requestAnimationFrame(animar);
+      }catch(_){fechar()}
+    }
     document.body.appendChild(palco);
-    palco.onclick = fechar;
+    palco.onclick=fechar;
     document.addEventListener('visibilitychange',fechar);
     window.addEventListener('keydown',fechar);
-    window.addEventListener('resize',fechar);
-    limite=setTimeout(fechar,3100);
-    animar(performance.now());
+    window.addEventListener('resize',redimensionar);
+    inicio=performance.now();
+    // Um intervalo grande entre quadros não adia o acesso.
+    limite=setTimeout(()=>animar(inicio+2300),2300);
+    animar(inicio);
     return passagem;
-  } catch (_) { fechar(); }
+  }catch(_){fechar()}
 }
 
 /* ---------- Login ---------- */
@@ -1938,9 +2054,11 @@ async function entrar_() {
   ABA = abaValida(pedida) ? pedida : 'ini';
   history.replaceState(null, '', enderecoInterno(ABA));
   const membro = EU;
+  const daEntrada=!!app.querySelector('.folha-acesso [data-decolar]');
   await decolarPapel();
   if (!membro || EU !== membro) return;
   casca();
+  if (daEntrada) app.querySelector('#ufp-main.ufp-home')?.classList.add('apos-voo');
   convidado.then(m => { if (m && EU) desenharMenu(); });
 }
 const abaDoEndereco = () => { try { return decodeURIComponent(location.hash.slice(1)); } catch (e) { return ''; } };
@@ -15020,12 +15138,6 @@ html[data-modo=auto] #app .tema-voo::before{transform:translateX(100%);backgroun
 #app .tema-voo button:focus-visible{outline:2px solid var(--ui-tint)!important;outline-offset:-2px!important}
 #app .tema-voo svg{display:block;width:16px;height:16px;stroke:currentColor!important;fill:none!important;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 @media(max-width:425px){#app .ufp-header .tema-voo{--passo:26px;height:32px!important}#app .ufp-header-actions{gap:6px!important}#app .ufp-menu-trigger span{display:none!important}}
-#app #sd.ufp-side{background:color-mix(in srgb,var(--sf) 81%,transparent)!important;backdrop-filter:blur(24px) saturate(155%)!important;-webkit-backdrop-filter:blur(24px) saturate(155%)!important;border-left:1px solid color-mix(in srgb,var(--ui-text) 13%,transparent)!important;box-shadow:-22px 0 64px #0002,inset 1px 0 #ffffff14!important}
-#app #sc.ufp-scrim{background:#060e202e!important;backdrop-filter:none!important}
-#app #sd .nv.on{background:color-mix(in srgb,var(--ui-tint) 12%,transparent)!important}
-#app #sd .busca-paginas{background:color-mix(in srgb,var(--sf) 68%,transparent)!important}
-@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){#app #sd.ufp-side{background:var(--sf)!important}}
-@media(prefers-reduced-transparency:reduce){#app #sd.ufp-side{background:var(--sf)!important}}
 #agenda-flutuante{position:fixed;z-index:2000;pointer-events:none;width:min(300px,calc(100vw - 20px));padding:14px 16px;border-radius:17px;background:var(--sf)!important;color:var(--ui-text)!important;box-shadow:0 12px 44px #07142b36,0 1px 4px #07142b15;border:1px solid var(--bd);font:550 .89rem/1.4 Mulish,system-ui,sans-serif;overflow:hidden;overflow-wrap:anywhere}
 #agenda-flutuante strong{display:block;font-size:.96rem}
 #agenda-flutuante strong::first-letter{text-transform:uppercase}
@@ -15042,6 +15154,174 @@ html[data-modo=auto] #app .tema-voo::before{transform:translateX(100%);backgroun
 #app #kxh .kxm button.mq-cor:hover{filter:brightness(1.14)!important}
 #app #ufp-quadros:not([data-cor-quadro])::before,html:not([data-cor-quadro]) #app .ufp-shell[data-area-direta]{background-image:none!important;background-color:var(--ui-bg)!important}
 #app .ufp-app-frame>#kform:not(:empty){position:fixed!important;inset:0!important;z-index:250!important;overscroll-behavior:contain}
+}
+</style>
+<style id="utf-amanhecer30" data-temas-manuais>
+@layer painel {
+  .folha-ceu .alvorada {display:none}
+  html[data-tema=claro] .folha-ceu {
+    isolation:isolate;
+    background:linear-gradient(177deg,#5792c9 0%,#92c6e9 23%,#cce5ed 41%,#ffddbf 57%,#ffad7e 69%,#d4dfed 86%)!important
+  }
+  html[data-tema=claro] .folha-ceu :is(.folha-estrelas,.folha-sol,.folha-curva,.folha-topografia) {display:none}
+  html[data-tema=claro] .folha-ceu .alvorada {
+    --x-sol:18%;--y-sol:52%;--diam-sol:clamp(76px,min(9.5vw,15vh),178px);
+    display:block;position:absolute;inset:0;
+    background:radial-gradient(ellipse 53% 46% at var(--x-sol) 68%,#ffecae 0%,#ffd891a8 35%,transparent 80%)
+  }
+  html[data-tema=claro] .folha-ceu .alvorada::before {
+    content:"";position:absolute;inset:0;opacity:0;
+    background:linear-gradient(170deg,#253e7b 0%,#a86a95 46%,#f97439 65%,transparent 76%)
+  }
+  .alvorada-sol {
+    position:absolute;inset:0;
+    background:radial-gradient(circle at var(--x-sol) var(--y-sol),#fff6cdeb calc(var(--diam-sol) * .49),#ffda88a6 calc(var(--diam-sol) * .84),#ffe19b50 calc(var(--diam-sol) * 1.48),transparent calc(var(--diam-sol) * 3.1))
+  }
+  .alvorada-sol::before {
+    content:"";position:absolute;top:var(--y-sol);left:var(--x-sol);transform:translate(-50%,-50%);
+    width:var(--diam-sol);aspect-ratio:1;border-radius:50%;background:linear-gradient(#fff,#fff6cd);
+    box-shadow:0 0 10px #fff9d8,0 0 37px 9px #fff5c799
+  }
+  .alvorada-cirros {width:108%;height:66%;top:0;left:-4%}
+  .alvorada-serra {width:100%;height:43%;bottom:-1px;left:0}
+  html[data-tema=claro] .folha-ceu .folha-trajeto {
+    z-index:1;right:4%;left:auto;top:13%;width:min(38%,64vh);color:#385d81!important
+  }
+  @media(max-width:830px){
+    html[data-tema=claro] .folha-ceu .alvorada{--x-sol:11%}
+  }
+  @media(max-width:670px){
+    html[data-tema=claro] .folha-ceu .alvorada{
+      --x-sol:19%;--y-sol:max(33px,min(11vh,calc(50vh - 299px)));--diam-sol:clamp(44px,calc(38vh - 234px),65px);
+      background:radial-gradient(ellipse 65% 215px at 16% 0,#ffd3a1ba,transparent)
+    }
+    html[data-tema=claro] .folha-ceu .folha-trajeto {display:none}
+    .alvorada-cirros{height:29%;top:-5%}
+    .alvorada-serra{height:min(38%,245px);width:165%;left:-10%}
+  }
+  @media(prefers-reduced-motion:no-preference){
+    html[data-tema=claro] .alvorada-sol {animation:aero-amanhecer 3.6s cubic-bezier(.19,.64,.27,1) var(--inicio-dia,0ms) both}
+    html[data-tema=claro] .folha-ceu .alvorada::before {animation:aero-alva 3.45s ease-out var(--inicio-dia,0ms) both}
+    html[data-tema=claro] .alvorada-cirros {animation:aero-brisa 11s ease-out var(--inicio-dia,0ms) both}
+    @media(max-width:670px){html[data-tema=claro] .alvorada-sol{animation-name:aero-aurora}}
+  }
+  @keyframes aero-amanhecer {from{transform:translate(-2%,22%);opacity:.68}to{transform:translate(0);opacity:1}}
+  @keyframes aero-aurora {from{transform:translate(-2%,70px);opacity:.34}to{transform:translate(0);opacity:1}}
+  @keyframes aero-alva {from{opacity:.67}to{opacity:0}}
+  @keyframes aero-brisa {from{transform:translateX(-3%)}to{transform:translateX(2%)}}
+}
+</style>
+<style id="utf-explorar30" data-temas-manuais>
+/* O vidro fica apenas na gaveta. A máscara preserva o cenário por trás dela. */
+@layer painel {
+  #app #sc.ufp-scrim{
+    background:linear-gradient(100deg,#05091a40,#05091a29 70%,#05091a47)!important;
+    -webkit-backdrop-filter:none!important;backdrop-filter:none!important
+  }
+  html[data-tema=claro] #app #sc.ufp-scrim{
+    background:linear-gradient(100deg,#152b481e,#14284911 65%,#132b4e2b)!important
+  }
+  #app #sd.ufp-side{
+    --recuo:clamp(7px,1.2vw,16px);
+    --vidro:#0c1325ab;--reflexo:#ffffff12;--filete:#ffffff30;
+    --luz:#ff80261f;--tinta:#f8f9ff;--tom-menu:#d4dcee;
+    --realce:#ffb680;--botao:#ffffff0d;--marca:#ff7c342a;
+    --sombra-menu:#02051159;--separador:#eef4ff26;
+    inset:max(var(--recuo),env(safe-area-inset-top)) max(var(--recuo),env(safe-area-inset-right)) max(var(--recuo),env(safe-area-inset-bottom)) auto!important;
+    max-height:calc(100dvh - 2 * var(--recuo))!important;
+    width:min(350px,94vw)!important;
+    padding:16px!important;border-radius:25px!important;
+    border:1px solid var(--filete)!important;
+    color:var(--tinta)!important;background:var(--sf)!important;
+    box-shadow:inset 0 1px var(--reflexo),inset 1px 0 var(--reflexo),0 18px 56px -10px var(--sombra-menu),0 4px 14px #06183318!important
+  }
+  html[data-tema=claro] #app #sd.ufp-side{
+    --vidro:#eff7ffad;--reflexo:#ffffff54;--filete:#ffffffe0;
+    --luz:#ffad641f;--tinta:#101e36;--tom-menu:#283b55;
+    --realce:#883505;--botao:#ffffff66;--marca:#ff832d30;
+    --sombra-menu:#0c274e47;--separador:#15396620
+  }
+  @supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))) {
+    #app #sd.ufp-side{
+      background:
+        radial-gradient(ellipse 95% 167px at 0 0,var(--luz),transparent),
+        linear-gradient(135deg,var(--reflexo),transparent 19%,transparent 83%,var(--reflexo)),
+        var(--vidro)!important;
+      -webkit-backdrop-filter:blur(19px) saturate(158%)!important;
+      backdrop-filter:blur(19px) saturate(158%)!important
+    }
+  }
+  #app #sd .ufp-menu-head{border:none!important;padding:0 2px 0 8px!important;min-height:42px}
+  #app #sd .ufp-menu-heading b{
+    display:flex;align-items:center;gap:10px;color:var(--tinta)!important;
+    font-size:1.25rem!important;letter-spacing:-.035em!important
+  }
+  #app #sd .ufp-menu-heading b::before{
+    content:"";width:23px;height:22px;flex:none;
+    background:linear-gradient(147deg,var(--realce) 50%,var(--ui-sun) 51%);
+    clip-path:polygon(0 32%,100% 0,70% 100%,43% 66%,30% 85%,30% 62%,78% 17%,26% 52%)
+  }
+  #app #sd :is(.ufp-menu-footer button,.ufp-menu-close,.busca-paginas){
+    background:var(--botao)!important;border:1px solid var(--separador)!important;border-radius:15px!important
+  }
+  #app #sd button.ufp-menu-close{border-radius:50%!important;padding:0!important}
+  #app #sd .ufp-menu-footer{border-color:var(--separador)!important}
+  #app #sd .busca-paginas:focus-within{border-color:var(--ui-ring)!important}
+  #app #sd :is(.nv,.ufp-menu-account,.ufp-menu-footer button,.ufp-menu-close){color:var(--tinta)!important}
+  #app #sd :is(button.grp,button svg,#resultados-explorar small,#resultados-explorar p),
+  #app #sd button.grp::after,#app #sd #busca-paginas::placeholder{color:var(--tom-menu)!important;opacity:1!important}
+  #app #sd :is(nav,#resultados-explorar){scrollbar-color:var(--separador) transparent!important}
+  #app #sd nav button.grp{font-size:.7rem!important}
+  #app #sd button.nv{border-radius:13px!important}
+  #app #sd :is(button.nv.on,.ufp-menu-footer button[aria-current],.ufp-menu-account[aria-current]){
+    background:var(--marca)!important;color:var(--tinta)!important;font-weight:730!important
+  }
+  #app #sd button[aria-current] svg{color:var(--realce)!important}
+  @media (hover:hover){
+    #app #sd button:not(.grp,[aria-current]):hover{background:var(--separador)!important}
+    #app #sd button:is(.nv,.ufp-menu-account,.ufp-menu-footer button):hover svg{color:var(--realce)!important}
+  }
+  @media(max-height:530px),(max-width:370px){
+    #app #sd.ufp-side{--recuo:6px;border-radius:20px!important;padding:9px 10px!important}
+  }
+  @media(prefers-reduced-transparency:reduce),(prefers-contrast:more),(forced-colors:active){
+    #app #sd.ufp-side{background:var(--sf)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+  }
+  @media(prefers-reduced-motion:reduce){
+    #app #sd button,#app #sd button.nv:hover svg,#app #sd button svg{transition:none!important;translate:none!important}
+  }
+}
+</style>
+<style id="utf-chegada30" data-temas-manuais>
+/* A paisagem fica atrás da folha e a câmera enquadra só a área de acesso. */
+@layer painel {
+  #app>.lg.folha-acesso{overflow:clip}
+  #app .folha-acesso[inert] :is(.folha-trajeto,.folha-curva){opacity:0;transition:opacity .23s ease-out}
+  @media(max-height:675px) and (max-width:680px){
+    #app>.lg.folha-acesso{padding-block:max(62px,env(safe-area-inset-top)) max(54px,env(safe-area-inset-bottom))!important}
+    #app .folha-acesso .lgc{padding:18px 16px 13px!important}
+    .folha-acesso .folha-marca{margin-bottom:13px}
+    .folha-acesso .lgc .sub{margin-block:5px 9px!important;font-size:.85rem!important}
+    .folha-acesso .lgc :is(label:not([title]),.folha-amostra>span){margin:9px 0 4px!important}
+    .folha-acesso .lgc button.full{margin-top:15px!important}
+    .folha-acesso .folha-credito{bottom:max(10px,env(safe-area-inset-bottom))}
+  }
+  @media(max-width:370px){
+    .folha-acesso .lgc .folha-links{column-gap:4px;justify-content:space-between}
+    #app .folha-acesso .lgc .folha-links button{font-size:.765rem!important}
+  }
+  @media(prefers-reduced-motion:no-preference){
+    #app .folha-acesso .folha-base{animation:uf-folha-pousar .63s cubic-bezier(.16,.76,.21,1) backwards}
+    #app .folha-acesso .folha-base:focus-within, #app .folha-acesso[inert] .folha-base{animation:none}
+    html[data-tema=escuro] .folha-ceu .folha-estrelas{animation:uf-estrelas-entrada 4s ease-out backwards}
+    #app .ufp-home.apos-voo:not(.em-uso) .ufp-hero>*{animation-delay:0s!important;animation-duration:.56s!important}
+    #app .ufp-home.apos-voo:not(.em-uso) .ufp-hero>.ufp-lead{animation-delay:.07s!important}
+    #app .ufp-home.apos-voo:not(.em-uso) .ufp-hero>.ufp-actions{animation-delay:.12s!important}
+    #app .ufp-home.apos-voo:not(.em-uso) .ufp-sky{animation-delay:0s!important;animation-duration:.63s!important}
+    #app .ufp-home.apos-voo:not(.em-uso) .ufp-persp{animation-delay:.15s!important;animation-duration:.69s!important}
+  }
+  @keyframes uf-folha-pousar{from{translate:0 12px;opacity:.4}}
+  @keyframes uf-estrelas-entrada{from{transform:translateY(-8px);opacity:.35}}
 }
 </style>
 <script id="utf-tema-js">
