@@ -1754,20 +1754,22 @@ function decolarPapel() {
     const claro=document.documentElement.dataset.tema==='claro';
     const a=rect.width/2,b=rect.height,x0=rect.left+a,y0=rect.top+b/2;
     const {sin,cos,hypot,PI:pi}=Math;
-    const diagonal=hypot(w,h);
     palco=document.createElement('div');
     palco.className='folha-voando';
     palco.setAttribute('aria-hidden','true');
     palco.innerHTML=`<svg viewBox="0 0 ${w} ${h}" fill="none" stroke-linejoin="round">
       <defs>
-        <linearGradient id="uf-papel" x1=".14" y1=".12" x2=".8" y2=".95">
-          <stop stop-color="${claro?'#fffdf5':'#354966'}"/>
-          <stop offset=".58" stop-color="${claro?'#e7effc':'#1c283e'}"/>
-          <stop offset="1" stop-color="${claro?'#ffe5cc':'#101825'}"/>
+        <linearGradient id="papel-luz" x1=".1" y1=".9" x2=".8" y2=".06">
+          <stop stop-color="#d3e1f7"/><stop offset=".4" stop-color="#fffdf7"/>
+          <stop offset=".71" stop-color="#fff4db"/><stop offset="1" stop-color="#ffffff"/>
+        </linearGradient>
+        <linearGradient id="papel-sombra" x1=".07" y1=".85" x2=".69" y2=".15">
+          <stop stop-color="#596d92"/><stop offset=".46" stop-color="#8b9fc7"/>
+          <stop offset="1" stop-color="#e2eefd"/>
         </linearGradient>
       </defs>
       <g stroke-linecap="round"><path stroke="${claro?'#de6b21':'#ee7534'}" opacity=".25" stroke-width="5"/><path stroke="${claro?'#bd531f':'#ffb777'}" stroke-width="1.8" stroke-dasharray="6 5"/></g>
-      <g>${'<polygon/>'.repeat(12)}</g>
+      <g>${'<polygon/>'.repeat(16)}</g>
     </svg>`;
     const desenho=palco.lastElementChild,rastro=desenho.children[1],faces=desenho.lastElementChild.children;
     // O céu permanece no lugar, inclusive se o sol ainda estiver subindo.
@@ -1777,7 +1779,7 @@ function decolarPapel() {
     efeitos.push(ceu.animate([
       {scale:'1',translate:'0 0'}, {offset:.44,scale:'1.075',translate:'-1% -1%'},
       {offset:.7,scale:'1.045',translate:'1% 1.4%'}, {scale:'1.17',translate:'-3% 2%'}
-    ],{duration:2350,easing:'ease-in-out',fill:'forwards'}));
+    ],{duration:2540,easing:'ease-in-out',fill:'forwards'}));
     const suave=(t,i,f)=>{const x=Math.max(0,Math.min(1,(t-i)/(f-i)));return x*x*(3-2*x)};
     const rgb=(u,v,k)=>'rgb('+u.map((x,i)=>Math.round(x+(v[i]-x)*k)).join(',')+')';
     const base=claro?[255,255,255]:[23,29,41],nariz=[0,0,0],eixoY=[0,1],eixoX=[1,0];
@@ -1787,92 +1789,151 @@ function decolarPapel() {
       const c=cos(theta),s=sin(theta),k=(x*u+y*v)*(1-c);
       return [x*c+u*k+v*z*s,y*c+v*k-u*z*s,z*c+(u*y-v*x)*s];
     }
-    // A trajetória é amostrada em intervalos fixos. O rastro não vira uma
-    // poligonal irregular quando o navegador entrega menos quadros.
-    const trilha=[]; let amostra=864;
-    function abrirPainel(){
+    // Quatro trechos cúbicos com tangentes coincidentes. A proa segue a
+    // velocidade de cada ponto da curva, inclusive nos visores estreitos.
+    const inicioVolta=970, fimVolta=2390, duracao=790;
+    const rota=[
+      [.34,.625],[.553,.604],[.844,.583],[.844,.38],
+      [.844,.177],[.553,.119],[.356,.19],
+      [.159,.261],[.091,.382],[.144,.51],
+      [.197,.638],[.255,.665],[.34,.647]
+    ].map(([x,y])=>[x*w,y*h]);
+    function arco(u){
+      const i=Math.min(3,Math.floor(u)),f=u-i,g=1-f;
+      const [A,B,C,D]=rota.slice(i*3,i*3+4);
+      const p=k=>g*g*g*A[k]+3*g*g*f*B[k]+3*g*f*f*C[k]+f*f*f*D[k];
+      const v=k=>g*g*(B[k]-A[k])+2*g*f*(C[k]-B[k])+f*f*(D[k]-C[k]);
+      return [p(0),p(1),Math.atan2(v(1),v(0))];
+    }
+    const comprimentos=[0];
+    let ant=arco(0);
+    for(let i=1;i<=128;i++){
+      const p=arco(i/32);
+      comprimentos.push(comprimentos[i-1]+hypot(p[0]-ant[0],p[1]-ant[1]));ant=p;
+    }
+    function posicao(f){
+      const d=comprimentos[128]*f;
+      let i=1;while(i<128&&comprimentos[i]<d)i++;
+      return arco((i-1+(d-comprimentos[i-1])/(comprimentos[i]-comprimentos[i-1]))/32);
+    }
+    const trilha=[];let amostra=1050,encaixe;
+    function atravessar(){
       if(fim||revelado)return;
-      revelado=true;
-      clearTimeout(limite);cancelAnimationFrame(quadro);
-      // A asa já cobre o visor. O navegador move o grupo inteiro enquanto
-      // o aplicativo monta os controles por baixo, sem recalcular os vincos.
+      revelado=true;clearTimeout(limite);cancelAnimationFrame(quadro);
+      // O céu é a única parte da tela de entrada que acompanha o avião.
+      // O recorte desliza atrás da cauda e descobre o painel da esquerda para a direita.
+      const fundo=document.createElement('div'), luz=document.createElement('div');
+      fundo.style.cssText='position:absolute;inset:0;overflow:hidden;background:var(--ac-night)';
+      luz.style.cssText='position:absolute;inset:0;background:linear-gradient(172deg,#ffa44915,#ffbd7899 36%,#ff832edd 58%,#ff94551a)';
+      palco.prepend(luz,fundo);
+      const caixa=entrada.getBoundingClientRect();
+      ceu.style.inset=caixa.top+'px auto auto '+caixa.left+'px';
+      ceu.style.width=caixa.width+'px';ceu.style.height=caixa.height+'px';
+      ceu.querySelectorAll('.folha-curva,.folha-trajeto').forEach(el=>el.remove());
+      if(fundo.moveBefore)fundo.moveBefore(ceu,null);
+      else{
+        const instantes=new Map(ceu.getAnimations({subtree:true}).filter(a=>a.animationName).map(a=>[a.animationName,a.currentTime]));
+        fundo.append(ceu);
+        for(const a of ceu.getAnimations({subtree:true}))if(instantes.has(a.animationName))a.currentTime=instantes.get(a.animationName);
+      }
+      const [x,y]=rota[12],aviao=[],recorte=[],brilho=[];
+      const ampliacao=Math.min(.88*w,.94*h)/Math.min(.36*w,.33*h);
+      // O limite entre as duas cenas segue o vinco central. A abertura
+      // se alarga progressivamente à medida que o papel atravessa a tela.
+      const limiteLuz=Math.min(w*.285,h*.5);
+      function marcar(tx,ty,faixa){
+        const pontos=[[w,0],[w,h]];
+        for(let j=16;j>=-16;j--){
+          const r=j/16,p=Math.abs(r);
+          const largura=(j<0?1:.74)*limiteLuz*(1-Math.pow(1-p,2.75));
+          pontos.push([tx-largura-faixa*(1-.87*p),ty+r*(j<0?ty:h-ty)]);
+        }
+        return 'polygon('+pontos.map(([x,y])=>x.toFixed(1)+'px '+y.toFixed(1)+'px').join(',')+')';
+      }
+      for(let i=0;i<=36;i++){
+        const u=i/36,f=u*(.52+1.12*u-.64*u*u);
+        const dx=1.32*w*f,dy=-h*.285*f;
+        const m=1+(Math.max(1,ampliacao)-1)*suave(f,0,.58);
+        aviao.push({transform:`translate(${x+dx}px,${y+dy}px) scale(${m}) translate(${-x}px,${-y}px)`});
+        const frente=x+dx+(encaixe[0]-x)*m-w*.35*(1-suave(f,0,.34))+w*.09*suave(f,.76,1);
+        const altura=y+dy+(encaixe[1]-y)*m;
+        recorte.push({clipPath:marcar(frente,altura,0)});
+        brilho.push({clipPath:marcar(frente,altura,Math.min(20,w*.018))});
+      }
+      const tempo={duration:duracao,fill:'both',easing:'linear'};
+      const sair=desenho.lastElementChild.animate(aviao,tempo);
+      efeitos.push(sair,fundo.animate(recorte,tempo),luz.animate(brilho,tempo));
+      sair.onfinish=fechar;
+      limite=setTimeout(fechar,duracao+140);
       liberar();
-      const saida=desenho.lastElementChild.animate([
-        {transform:'translate(0px,0px)'},
-        {transform:`translate(${diagonal*4}px,${-diagonal*1.8}px)`}
-      ],{duration:350,delay:35,easing:'cubic-bezier(.3333,0,.6667,1)',fill:'both'});
-      efeitos.push(saida);
-      saida.onfinish=fechar;
-      limite=setTimeout(fechar,475);
     }
     let inicio;
     function geometria(t,soCauda=false){
-        const abertura=suave(t,0,350),pega=suave(t,230,885);
-        const dobra=suave(t,420,798),asas=suave(t,602,935),subida=suave(t,368,1010);
-        const giro=suave(t,848,2190),ang=1.24-giro*2*pi;
-        const mergulho=suave(t,1740,2270),aproximar=suave(t,1970,2300);
-
-        const rx=w*(.238+.046*suave(w/h,.64,1.35)),ry=h*.225;
-        // A proa acompanha a tangente da curva mesmo nas telas estreitas.
-        const tangente=ang+Math.atan2((rx-ry)*sin(ang)*cos(ang),ry*cos(ang)**2+rx*sin(ang)**2);
-        const proa=(-.1*abertura+(tangente+.1)*subida)*(1-mergulho)+(.96-2*pi)*mergulho;
-        const banco=-subida*(.76+.33*sin(2*pi*giro)-.50*sin(pi*giro))+.47*mergulho;
-        const arfagem=-.33*subida+.24*sin(pi*giro)+.27*mergulho;
+        const abertura=suave(t,0,325),pega=suave(t,285,1090);
+        const dobra=suave(t,500,830),asas=suave(t,696,995),subida=suave(t,550,1090);
+        const u=Math.max(0,Math.min(1,(t-inicioVolta)/(fimVolta-inicioVolta)));
+        const volta=u*u*(2.32-1.32*u);
+        const [x,y,rumo]=posicao(volta);
+        const proa=(pi/2+rumo)*subida;
+        const banco=-subida*(.71+.32*sin(2*pi*volta)-.42*sin(pi*volta)+.31*suave(volta,.75,1));
+        const arfagem=-.21*subida+.23*sin(pi*volta)+.15*suave(volta,.75,1);
         const rot=p=>{
-          const [x,y,z]=girar(girar([p[0],p[1]-b/2,p[2]],eixoY,banco),eixoX,arfagem);
+          const [xx,yy,z]=girar(girar([p[0],p[1]-b/2,p[2]],eixoY,banco),eixoX,arfagem);
           const k=1/(1-z/1800);
-          return [k*(x*cos(proa)-y*sin(proa)),k*(x*sin(proa)+y*cos(proa)),z];
+          return [k*(xx*cos(proa)-yy*sin(proa)),k*(xx*sin(proa)+yy*cos(proa)),z];
         };
         const plano=[],centro=[0,b*(1-.105*asas),0];
-        const tamanho=Math.min(.72,.31*h/b,.62*w/b);
-        const escala=(1-.14*abertura+(tamanho-.86)*pega)*(1-.60*sin(pi*giro));
-        const cx=x0+(w*.5-x0)*abertura+rx*(cos(ang)-cos(1.24));
-        const cy=y0+(h*.625-y0)*abertura+ry*(sin(ang)-sin(1.24));
-        if(soCauda){
-          const [x,y]=rot(centro);
-          return ponto([cx+(w/2-cx)*mergulho+x*escala,cy+(h/2-cy)*mergulho+y*escala]);
-        }
+        const tamanho=Math.min(.36*w,.33*h)/b;
+        const escala=(1-.14*abertura+(tamanho-.86)*pega)*(1-.57*sin(pi*volta));
+        const cx=x0+(x-x0)*suave(t,220,1070),cy=y0+(y-y0)*suave(t,220,1070);
+        const colocar=([x,y])=>[cx+escala*x,cy+escala*y];
+        if(soCauda)return ponto(colocar(rot(centro)));
         function face(pontos,cor,op=1,camada){
           if(op<.001)return;
           const v=pontos.map(rot),z=camada??v.reduce((s,p)=>s+p[2],0)/v.length;
           plano.push({v,cor,op,z});
           return z;
         }
-        let asaDireita;
         for(const lado of [-1,1]){
-          const x=a*lado,dir=lado>0,ponta=[x,0,0],canto=[x,Math.min(a,b*.48),0],bordo=[x,Math.min(a*2.414,b*.92),0];
+          const x=a*lado,dir=lado>0;
+          const ponta=[x,0,0],canto=[x,Math.min(a,b*.49),0];
+          const bordo=[x,Math.min(a*(1+Math.SQRT2),b*.92),0];
           const fundo=[x,b,0],vinco=[x*.27,b*(1-.225*asas),0];
-          const tempo=t-(dir?52:0),cima=suave(tempo,50,369),segunda=suave(tempo,277,597);
+          const tempo=t-(dir?56:0),cima=suave(tempo,64,347),segunda=suave(tempo,330,617);
           const asa=p=>girar(girar(p,vinco,lado*1.55*asas),eixoY,-lado*1.40*dobra);
           const luz=.50+.5*cos(proa+lado*banco*1.5-.74);
           const cor=c=>rgb(base,c,abertura);
           const refletir=(u,v)=>cor(u.map((x,i)=>x+(v[i]-x)*luz));
           const raiz=asa(vinco),ext=asa(bordo),cauda=asa(fundo);
+          const papel=dir?refletir([199,211,233],[255,251,236]):refletir([116,142,181],[218,231,246]);
           face([nariz,raiz,centro],cor(dir?[161,62,25]:[242,107,29]));
-          const camada=face([nariz,ext,cauda,raiz],dir?refletir([199,211,233],[255,251,236]):refletir([116,142,181],[218,231,246]));
-          if(dir){
-            asaDireita=[rot(nariz),rot(ext),rot(raiz)];
-            face([nariz,ext,cauda,raiz],'url(#uf-papel)',suave(t,2030,2280),camada+.002);
-          }
-          // O reflexo acompanha a dobra frontal e o friso do bordo de fuga.
+          const camada=face([nariz,ext,cauda,raiz],papel);
+          if(dir&&t===fimVolta)encaixe=colocar(rot(raiz));
+          face([nariz,ext,cauda,raiz],dir?'url(#papel-luz)':'url(#papel-sombra)',
+            suave(t,2000,fimVolta)*.84,camada+.006);
           const faixa=p=>p.map(v=>v*.927);
           face([asa(faixa(fundo)),cauda,raiz,asa(faixa(vinco))],dir?'#ff8135':'#c44f17',suave(t,640,882),camada+.01);
           face([nariz,ext,ext.map((v,i)=>v*.963+raiz[i]*.037)],'#fff4d7',suave(t,585,850)*(.27+.69*luz),camada+.02);
-          const dobrado=girar(canto,bordo,-lado*pi*segunda);
-          face([nariz,asa(dobrado),ext],cor(dir?[214,224,238]:[241,244,250]),1-suave(segunda,.75,.98));
-          const aba=girar(ponta,canto,-lado*pi*cima);
-          face([nariz,aba,canto],cor(dir?[251,160,94]:[255,201,157]),1-suave(cima,.74,.98));
+          // A aba acompanha o segundo vinco e a asa. As duas faces compartilham
+          // os mesmos pontos, inclusive quando os vincos se movem juntos.
+          if(segunda<1){
+            const mover=p=>asa(girar(p,bordo,-lado*pi*segunda));
+            const joelho=mover(canto);
+            const tom=(de,para,k)=>cor(de.map((v,i)=>v+(para[i]-v)*k));
+            const luz2=suave(segunda,.22,.72);
+            face([nariz,joelho,ext],tom([237,242,250],[255,179,111],luz2),
+              1-suave(segunda,.86,1),camada+.04);
+            if(cima<1){
+              const aba=mover(girar(ponta,canto,-lado*pi*cima));
+              face([nariz,aba,joelho],tom([210,223,240],[255,163,85],suave(cima,.23,.68)),
+                1-suave(cima,.81,1),camada+.06);
+            }
+            // O brilho migra da primeira diagonal para o bordo da asa.
+            const f=suave(cima,.67,1),linha=joelho.map((v,i)=>v+(ext[i]-v)*f);
+            face([nariz,linha,linha.map((v,i)=>v*.981+raiz[i]*.019)],'#fff6d8',
+              .93*suave(cima,.05,.38)*(1-suave(segunda,.74,1)),camada+.08);
+          }
         }
-        // A circunferência inscrita na asa cobre a diagonal antes da troca de tela.
-        const [A,B,C]=asaDireita;
-        const dist=(u,v)=>hypot(u[0]-v[0],u[1]-v[1]);
-        const da=dist(B,C),db=dist(C,A),dc=dist(A,B),soma=da+db+dc;
-        const alvo=i=>(da*A[i]+db*B[i]+dc*C[i])/soma;
-        const raio=Math.abs((B[0]-A[0])*(C[1]-A[1])-(B[1]-A[1])*(C[0]-A[0]))/soma;
-        const m=escala+.60*diagonal*(aproximar**5)/Math.max(1,raio);
-        const px=cx+(w/2-cx)*mergulho-m*alvo(0)*aproximar;
-        const py=cy+(h/2-cy)*mergulho-m*alvo(1)*aproximar;
-        const colocar=([x,y])=>[px+x*m,py+y*m];
         plano.sort((u,v)=>u.z-v.z);
         desenho.style.opacity=suave(t,0,128);
         for(let i=0;i<faces.length;i++){
@@ -1881,22 +1942,22 @@ function decolarPapel() {
           no.setAttribute('points',f.v.map(p=>ponto(colocar(p))).join(' '));
           no.setAttribute('fill',f.cor);no.setAttribute('stroke',f.cor);no.setAttribute('opacity',f.op);
         }
-        if(t>=864 && t<2080){
+        if(t>=1050 && t<fimVolta){
           const antes=trilha.length;
-          for(;amostra<=Math.min(t,1970);amostra+=16)trilha.push(geometria(amostra,true));
+          for(;amostra<=Math.min(t,fimVolta-20);amostra+=16)trilha.push(geometria(amostra,true));
           if(antes!==trilha.length){
             const caminho='M'+trilha.join(' L');
             for(const linha of rastro.children)linha.setAttribute('d',caminho);
           }
-          rastro.setAttribute('opacity',.86*suave(t,904,1050)*(1-suave(t,1760,2080)));
+          rastro.setAttribute('opacity',.86*suave(t,1040,1320)*(1-suave(t,2130,fimVolta)));
         }else rastro.setAttribute('opacity',0);
     }
     function animar(agora){
       if(fim||revelado)return;
       try{
         const t=Math.max(0,agora-inicio);
-        geometria(Math.min(2300,t));
-        if(t>=2300)return abrirPainel();
+        geometria(Math.min(fimVolta,t));
+        if(t>=fimVolta)return atravessar();
         quadro=requestAnimationFrame(animar);
       }catch(_){fechar()}
     }
@@ -1907,7 +1968,7 @@ function decolarPapel() {
     window.addEventListener('resize',redimensionar);
     inicio=performance.now();
     // Um intervalo grande entre quadros não adia o acesso.
-    limite=setTimeout(()=>animar(inicio+2300),2300);
+    limite=setTimeout(()=>animar(inicio+fimVolta),fimVolta);
     animar(inicio);
     return passagem;
   }catch(_){fechar()}
@@ -15152,7 +15213,7 @@ html[data-modo=auto] #app .tema-voo::before{transform:translateX(100%);backgroun
 #app #kxh .kxm button.mq-cor.sem{grid-column:1/-1;display:flex!important;justify-content:center;align-items:center;gap:9px;color:var(--ui-text)!important;font-size:.84rem!important}
 #app #kxh .kxm button.sem:before{content:"";height:16px;width:16px;border-radius:4px;background:repeating-conic-gradient(#acafbd 0 25%,#f3f4f7 0 50%) 0 0/8px 8px!important}
 #app #kxh .kxm button.mq-cor:hover{filter:brightness(1.14)!important}
-#app #ufp-quadros:not([data-cor-quadro])::before,html:not([data-cor-quadro]) #app .ufp-shell[data-area-direta]{background-image:none!important;background-color:var(--ui-bg)!important}
+#app #ufp-quadros:not([data-cor-quadro])::before,html:not(.emb):not([data-cor-quadro]) #app .ufp-shell[data-area-direta]{background-image:none!important;background-color:var(--ui-bg)!important}
 #app .ufp-app-frame>#kform:not(:empty){position:fixed!important;inset:0!important;z-index:250!important;overscroll-behavior:contain}
 }
 </style>
