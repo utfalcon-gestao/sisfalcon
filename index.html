@@ -1684,10 +1684,51 @@ const abas = () => {
 const tituloAba = () => ABA.startsWith('ar:') ? esc((AREAS[+ABA.slice(3)] || {}).area || 'Área') : (ESPACOS_GESTAO[ABA]?.nome || TIT[ABA]);
 const TIT = { check: 'Checklist', inv: 'Inventário', tar: 'Minhas tarefas', quad: 'Visão dos quadros', com: 'Comunidade', ini: 'Início', falt: 'Minha frequência', traj: 'Minha trajetória', conta: 'Minha conta', docs: 'Documentos', cod: 'Códigos', reun: 'Reuniões e marcos', nova: 'Novo evento', freq: 'Frequência da equipe', just: 'Justificativas', mem: 'Membros', aprov: 'Trajetórias e honrarias', tick: 'Tickets', pass: 'Pacotes', gcap: 'Capitania', gadm: 'Gerência do Administrativo', gproj: 'Gerência de Projetos' };
 
+function buscarPagina(campo) {
+  const menu = $('sd'), lista = menu.querySelector('nav'), painel = $('resultados-explorar');
+  const normal = t => t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+  const busca = normal(campo.value);
+  menu.classList.toggle('buscando', !!busca);
+  painel.hidden = !busca;
+  lista.inert = !!busca;
+  painel.replaceChildren();
+  if (!busca) return;
+  const termos = busca.split(/\s+/);
+  const sinonimos = {ini:'painel',reun:'agenda calendario eventos',falt:'presença faltas',freq:'presença',docs:'arquivos',tar:'prazos entregas',conta:'perfil trajetória',tick:'ajuda suporte',quad:'trello kanban'};
+  const destinos = paginasExplorar().filter(([id,nome,,grupo]) => {
+    const texto = normal([nome,grupo,sinonimos[id]].filter(Boolean).join(' '));
+    return termos.every(t => texto.includes(t));
+  });
+  const status = document.createElement('p');
+  status.setAttribute('role','status');
+  status.textContent = !destinos.length ? 'Nenhuma página encontrada.' : destinos.length === 1 ? '1 resultado' : destinos.length + ' resultados';
+  painel.append(status);
+  for (const item of destinos) {
+    const [id, nome,, grupo] = item, botao = document.createElement('button');
+    botao.className = 'nv menu-resultado';
+    botao.innerHTML = ic(iconeDe(item)) + '<span>' + esc(nome) + '<small>' + esc(grupo) + '</small></span>';
+    botao.onclick = () => { irPara(id); gaveta(false); };
+    painel.append(botao);
+  }
+}
+function teclaBuscaPagina(ev) {
+  if (ev.isComposing) return;
+  const campo = ev.currentTarget, lista = $('resultados-explorar');
+  if (ev.key === 'Escape' && campo.value) {
+    ev.preventDefault(); ev.stopPropagation(); campo.value = ''; buscarPagina(campo);
+  } else if (ev.key === 'Enter' && lista.querySelectorAll('button').length === 1) {
+    ev.preventDefault(); lista.querySelector('button').click();
+  } else if (ev.key === 'ArrowDown' && lista.querySelector('button')) {
+    ev.preventDefault(); lista.querySelector('button').focus();
+  }
+}
+
 function gaveta(a) {
   const side = $('sd'), scrim = $('sc');
   if (!side || !scrim) return;
   const aberta = !!a;
+  const busca = $('busca-paginas');
+  if (aberta && busca) { busca.value = ''; buscarPagina(busca); }
   const devolverFoco = !aberta && side.contains(document.activeElement);
   if (devolverFoco) document.querySelector('.ufp-menu-trigger')?.focus({preventScroll:true});
   side.classList.toggle('open', aberta);
@@ -1763,12 +1804,17 @@ function vigiarAltura() {
   setTimeout(pedirAjuste, 400);   // mede de novo depois da animação do menu lateral (0,32 s)
 }
 addEventListener('resize', pedirAjuste);
+const itemExplorar = a => !ESPACOS_GESTAO[a[0]] && !(a[0].startsWith('ar:') && ['Projetos','Administrativo'].includes(a[3]));
+function paginasExplorar() {
+  const paginas = abas().filter(itemExplorar);
+  return [...paginas, ['conta','Minha conta',true,'Meu espaço'], ['tick','Tickets',true,'Atendimento']];
+}
 function htmlMenu() {
   if (GRUPOS_DE !== EU.id) { GRUPOS_DE = EU.id; GRUPOS = lerLocal('grupos'); }
   const lista = abas(), atual = (lista.find(a => a[0] === ABA) || [])[3];
   const aberto = g => GRUPOS[g] ?? ['Meu espaço', 'Equipe', 'Biblioteca', 'Quadros compartilhados', meuGrupo(), atual].includes(g);
   let g = '';
-  return lista.filter(a => !ESPACOS_GESTAO[a[0]] && !(a[0].startsWith('ar:') && (a[3] === 'Projetos' || a[3] === 'Administrativo'))).map(a => (a[3] !== g ? (g = a[3], `<button class="grp" aria-expanded="${aberto(g)}" data-g="${esc(g)}" onclick="alternarGrupo(this)">${esc(g)}</button>`) : '')
+  return lista.filter(itemExplorar).map(a => (a[3] !== g ? (g = a[3], `<button class="grp" aria-expanded="${aberto(g)}" data-g="${esc(g)}" onclick="alternarGrupo(this)">${esc(g)}</button>`) : '')
     + (aberto(a[3]) ? `<button class="nv ${a[0] === ABA ? 'on' : ''}" ${a[0] === ABA ? 'aria-current="page"' : ''} onclick="irPara('${a[0]}');gaveta(false)">${ic(iconeDe(a))}<span>${esc(a[1])}</span></button>` : '')).join('');
 }
 function alternarGrupo(b) { GRUPOS[b.dataset.g] = b.getAttribute('aria-expanded') !== 'true'; gravarLocal('grupos', GRUPOS); desenharMenu(); }
@@ -2050,6 +2096,8 @@ function casca() {
       <div class="scrim ufp-scrim" id="sc" onclick="gaveta(false)" aria-hidden="true"></div>
       <aside class="side ufp-side" id="sd" inert aria-label="Navegação completa" aria-hidden="true">
         <div class="ufp-menu-head"><div class="ufp-menu-heading"><small>NAVEGAÇÃO</small><b>Explorar áreas</b></div><button class="ufp-menu-close" aria-label="Fechar menu" onclick="gaveta(false)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19"/></svg></button></div>
+        <label class="busca-paginas">${marcaResumo('busca')}<input type="search" id="busca-paginas" placeholder="Buscar página" aria-label="Buscar página" aria-controls="resultados-explorar" autocomplete="off" oninput="buscarPagina(this)" onkeydown="teclaBuscaPagina(event)"></label>
+        <div id="resultados-explorar" hidden></div>
         <button class="ufp-menu-account" onclick="irPara('conta');gaveta(false)">${ic('conta')}<span>Minha conta</span></button>
         <nav>${nav}</nav>
         <div class="usr-b ufp-menu-footer">
@@ -2128,6 +2176,7 @@ function casca() {
 const htmlFixo = () => `<div class="ix-grade">
   <div class="c-tar" id="h_tar"><section class="ix-p"><h3>Minhas tarefas</h3></section></div>
   <div class="ix-p ix-ag">
+    <div class="agenda-cab"><h3>Agenda</h3><button class="agenda-abrir" onclick="irPara('reun')">Reuniões e marcos ${marcaResumo('abrir')}</button></div>
     <div class="ag-visao" role="group" aria-label="Visualização da agenda">
       <button data-v="lista" aria-controls="prox" onclick="verIni('lista')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h12M9 12h12M9 18h12M3 6h1M3 12h1M3 18h1"/></svg>Lista</button>
       <button data-v="cal" aria-controls="cal" onclick="verIni('cal')"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4m8-4v4"/></svg>Calendário</button>
@@ -2216,6 +2265,60 @@ async function lerAgenda() {
   return data.eventos;
 }
 
+// Resumo inicial. Agenda e entregas pessoais têm fontes e destinos diferentes.
+const marcaResumo = nome => '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' +
+  ({prazo:'<path d="M5 21V4c5-4 9 4 15 0v10c-6 4-10-4-15 0"/>',
+    agenda:'<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18M8 15h3"/>',
+    decisao:'<rect x="4" y="4" width="16" height="16" rx="4"/><path d="m8 12 3 3 5-6"/>',
+    mencao:'<circle cx="12" cy="12" r="4"/><path d="M16 8v5a2.5 2.5 0 0 0 5 0v-1a9 9 0 1 0-3.5 7"/>',
+    busca:'<circle cx="10" cy="10" r="6.6"/><path d="m15 15 6 6"/>',
+    abrir:'<path d="M8 6h10v10M6 18 18 6"/>'})[nome] + '</svg>';
+const relogioEquipe = d => d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit',hourCycle:'h23',timeZone:'America/Sao_Paulo'});
+function dataResumo(iso, hoje = hojeIso()) {
+  if (iso === hoje) return 'Hoje';
+  const amanha = diaAgenda(hoje);
+  amanha.setDate(amanha.getDate()+1);
+  if (iso === isoAgenda(amanha)) return 'Amanhã';
+  const d = diaAgenda(iso);
+  return d.getDate() + ' de ' + MESES[d.getMonth()] + (iso.slice(0,4) === hoje.slice(0,4) ? '' : ' de ' + d.getFullYear());
+}
+function atualizarEvento() {
+  const alvo = $('h_evento');
+  if (!alvo || !alvo.hasAttribute('data-carregado')) return;
+  const hoje = hojeIso(), agora = relogioEquipe(new Date());
+  const evento = EVT.find(e => /^\d{4}-\d{2}-\d{2}$/.test(e.data) &&
+    (e.data > hoje || (e.data === hoje && (!hh(e) || hh(e) >= agora))));
+  const chave = JSON.stringify([evento, hoje, AGERR]);
+  if (alvo._evento === chave) return;
+  alvo._evento = chave;
+  const texto = evento ? tituloAgenda(evento) : AGERR ? 'Agenda parcialmente disponível' : 'Nenhum evento previsto';
+  const quando = evento ? [dataResumo(evento.data), hh(evento), evento.escopo].filter(Boolean).join(' · ') : 'Consultar agenda';
+  alvo.innerHTML = `<button class="resumo-evento" type="button">
+    <span class="resumo-rotulo">${marcaResumo('agenda')}Próximo evento${marcaResumo('abrir')}</span>
+    <b>${esc(texto)}</b><small>${esc(quando)}</small></button>`;
+  alvo.firstElementChild.onclick = () => {
+    if (evento) irDia(evento.data);
+    else { irHoje(); irSecao('reun'); }
+  };
+}
+function grupoTarefa(x, agora) {
+  if (x.status === 'aguardando_aprovacao') return 'analise';
+  if (!x.prazo_em) return 'sem';
+  const falta = new Date(x.prazo_em).getTime() - agora;
+  return falta < 0 ? 'atrasadas' : falta <= 864e5 ? 'breve' : 'depois';
+}
+function filtrarPrazos(seletor) {
+  const lista = seletor.closest('.ix-p').querySelector('.ix-lista');
+  lista.querySelectorAll('[data-grupo]').forEach(el => { el.hidden = !!seletor.value && el.dataset.grupo !== seletor.value; });
+  lista.scrollTop = 0;
+}
+function resumoPendencias(titulo, resumo, html, tipo = 'decisao') {
+  return `<details class="resumo-pend" data-tipo="${tipo}"><summary>${marcaResumo(tipo)}
+    <b>${esc(titulo)}</b><span>${esc(resumo)}</span>
+    <svg class="pend-seta" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="m5 8 5 5 5-5"/></svg>
+    </summary><div class="pend-linhas">${html}</div></details>`;
+}
+
 /* Início • As três vistas usam o mesmo conjunto de compromissos e filtros. */
 const diaAgenda = iso => new Date(iso + 'T12:00:00');
 const isoAgenda = d => d.toLocaleDateString('en-CA');
@@ -2274,10 +2377,12 @@ function pintarContagem() {
     el.querySelectorAll('.ix-cron b').forEach((b, i) => { b.textContent = String(v[i]).padStart(2, '0'); });
     el.classList.toggle('atrasada', atrasada);
     el.style.setProperty('--voo', Math.min(96, Math.max(4, 100 - (el.dataset.ate - Date.now()) / 12096e5 * 100)) + '%');
-    el.querySelector('.ix-prox-l').textContent = atrasada ? 'Sua entrega está atrasada há' : 'Sua próxima entrega vence em';
+    const label = el.querySelector('.ix-prox-l'), texto = atrasada ? 'Entrega atrasada há' : 'Próxima entrega';
+    if (label.textContent !== texto) label.textContent = texto;
   });
 }
 setInterval(pintarContagem, 1000);
+setInterval(atualizarEvento, 60000);
 
 /* ---------- Início: túnel de vento ----------
    Escoamento ideal em torno de um aerofólio de Joukowski, desenhado como uma nervura de asa.
@@ -2448,13 +2553,17 @@ async function telaIni() {
   alvo.innerHTML = `<div class="ix${'b_reun' in antes ? '' : ' ix-nova'}">
     <div class="ix-voo"><canvas class="ix-tunel" aria-hidden="true"></canvas>
       <div class="ix-eu"><div class="ix-ola">${avatar(EU.nome, 60, FOTOS[EU.id])}<div><h2 class="ix-hi">${(h => h < 5 ? 'Boa noite' : h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite')(new Date().getHours())}, ${esc(EU.nome.split(' ')[0])}.</h2>
-        <p class="ix-data">${esc(dt.charAt(0).toUpperCase() + dt.slice(1))}<span>${esc(nomeCargo(EU))}</span>${onde ? `<span>${esc(onde)}</span>` : ''}</p></div></div><div id="h_foco">${mem.foco || ''}</div></div>
+        <p class="ix-data">${esc(dt.charAt(0).toUpperCase() + dt.slice(1))}<span>${esc(nomeCargo(EU))}</span>${onde ? `<span>${esc(onde)}</span>` : ''}</p></div></div></div>
       <div class="ix-vao" aria-hidden="true"></div>
-      <div class="ix-lado"><div class="ix-acoes">${EH_DEV ? '<button class="sino perfil-dev" onclick="devPerfil()">⇄<span>Alternar perfil</span></button>' : ''}<button class="sino aviso" title="Notificações" aria-label="Notificações" onclick="verAvisos()">${ic('sino')}</button></div>
-        <div class="ix-inst"><span id="h_freq">${antes.h_freq ?? '<span class="ix-i ix-vz"></span>'.repeat(4)}</span></div></div>
+      <div class="ix-acoes">${EH_DEV ? '<button class="sino perfil-dev" onclick="devPerfil()">⇄<span>Alternar perfil</span></button>' : ''}<button class="sino aviso" title="Notificações" aria-label="Notificações" onclick="verAvisos()">${ic('sino')}</button></div>
+      <div class="resumo-duplo">
+        <div id="h_foco">${mem.foco || '<p class="ix-livre">Carregando entregas…</p>'}</div>
+        <div id="h_evento"><p class="ix-livre">Carregando agenda…</p></div>
+      </div>
+      <div class="ix-lado"><div class="ix-inst"><span id="h_freq">${antes.h_freq ?? '<span class="ix-i ix-vz"></span>'.repeat(4)}</span></div></div>
       <p class="ix-leitura" title="Simulação ilustrativa de escoamento ideal"></p>
     </div>
-    ${qr}<div class="bloco" id="b_reun">${antes.b_reun || ''}</div><section class="ix-rota" id="ix_rota" aria-label="Próximos 14 dias"></section><div class="bloco" id="b_pend"></div>${htmlFixo()}</div><div id="kextra" class="jan"></div><div id="kform" class="jan"></div>`;
+    ${qr}<div class="bloco" id="b_reun">${antes.b_reun || ''}</div><div class="bloco" id="b_pend"></div><section class="ix-rota" id="ix_rota" aria-label="Próximos 14 dias"></section>${htmlFixo()}</div><div id="kextra" class="jan"></div><div id="kform" class="jan"></div>`;
   $('b_pend').innerHTML = antes.b_pend || ''; $('b_pulso').innerHTML = antes.b_pulso || ''; let ver = 'lista'; try { ver = localStorage.getItem('ini_ver') || ver; } catch (e) {} verIni(ver); if (antes.h_tar) $('h_tar').innerHTML = antes.h_tar;
   desenharRota(); pintarContagem(); ligarTunel(alvo.querySelector('.ix-voo'));
 
@@ -2504,9 +2613,17 @@ async function telaIni() {
     if (alvo.isConnected) { AGERR = ''; agendaEv = ev; if (mudou) juntar(); }
   }).catch(e => { if (alvo.isConnected && !agendaEv) { AGERR = msg(e); agendaEv = []; juntar(); } });
 
-  const por = (id, fn) => fn().then(html => { if (alvo.isConnected) { antes[id] = html; $(id).innerHTML = html; } })
+  const por = (id, fn) => fn().then(html => { if (alvo.isConnected) { const expandido = id === 'b_pend' && $(id).querySelector('details')?.open;
+      const filtro = id === 'h_tar' && $(id).querySelector('.tarefas-painel select')?.value;
+      antes[id] = html; $(id).innerHTML = html;
+      if (expandido && $(id).querySelector('details')) $(id).querySelector('details').open = true;
+      if (filtro) {
+        const seletor = $(id).querySelector('.tarefas-painel select');
+        if (seletor && [...seletor.options].some(o => o.value === filtro)) { seletor.value = filtro; filtrarPrazos(seletor); }
+      } } })
     .catch(e => { if (alvo.isConnected) $(id).innerHTML = id === 'h_freq' ? '' : `<section><p class="err">Não consegui carregar este bloco: ${esc(msg(e))}</p></section>`;
       if (id === 'h_freq' && $('ufp-presence-summary')) $('ufp-presence-summary').innerHTML = '<div class="ufp-empty">Não foi possível carregar sua frequência agora.</div>';
+      if (id === 'h_tar' && $('h_foco')) $('h_foco').innerHTML = '<p class="ix-livre">Não foi possível consultar as entregas.</p>';
       if (id === 'h_tar' && $('ufp-task-route-view')) $('ufp-task-route-view').innerHTML = '<div class="ufp-empty">Não foi possível carregar suas tarefas agora.</div>';
       if (id.startsWith('h_')) nota('gerr', 'Não consegui carregar seus números: ' + msg(e)); });
   // Na primeira vez, o calendário só aparece depois dos avisos que ficam acima dele, para nada pular de lugar.
@@ -2537,6 +2654,7 @@ const datasExtras = y => [y, y + 1].flatMap(a => [...(FER_VER ? feriados(a) : []
 
 function desenharCal() {
   if (!$('cal') || !$('prox')) return;
+  if ($('h_evento')) { $('h_evento').setAttribute('data-carregado',''); atualizarEvento(); }
   const ano=CAL.getFullYear(), mes=CAL.getMonth(), agora=new Date(), hoje=isoAgenda(agora);
   const mesIso=isoAgenda(CAL).slice(0,7), ini=new Date(ano,mes,1).getDay();
   const dias=new Date(ano,mes+1,0).getDate(), linhas=Math.ceil((ini+dias)/7);
@@ -2833,7 +2951,7 @@ async function excluirAcesso(id) {
 
 /* ---------- Frequência: faixas e cálculo ---------- */
 const FAIXAS = [
-  { nivel: 3, min: 75, meses: 12, rotulo: 'Pleno gozo de seus direitos' },
+  { nivel: 3, min: 75, meses: 12, rotulo: 'Direitos integrais' },
   { nivel: 2, min: 50, meses: 6, rotulo: 'Pode votar' },
   { nivel: 1, min: 25, meses: 6, rotulo: 'Aceitável' }
 ];
@@ -3011,6 +3129,7 @@ async function iniFrequencia() {
   return `<button class="utf-freq" onclick="irPara('falt')"><span><b>${v(st.janelas[12].pct)}</b> presença em 12 meses</span><span><b>${v(st.janelas[6].pct)}</b> em 6 meses</span><span><b class="${st.nivel == null || st.nivel >= 2 ? 'ok' : 'aviso'}">${esc({ 3: 'Em dia', 2: 'Pode votar', 1: 'Atenção' }[st.nivel] || '—')}</b></span><span><b>${semJus}</b> sem justificativa</span><i>Ver frequência →</i></button>`;
 }
 async function iniTarefas() {
+  const painelOrigem = $('ct');
   const pRep = sb.from('kanban_reprovacoes').select('id').eq('membro_id', EU.id).then(r => r);   // vai junto, sem esperar na fila
   const tr = await sb.from('kanban_cartoes').select('id,status,prazo_em,titulo,area')
     .eq('tipo', 'tarefas').or(`responsavel.eq.${EU.id},participantes.cs.{${EU.id}}`).or('arquivado_em.is.null,status.eq.concluida').eq('modelo', false);
@@ -3024,23 +3143,41 @@ async function iniTarefas() {
   const vistos = new Set();   // vale o último passo da conclusão de cada tarefa
   const devolvidas = (hist.data || []).filter(h => /conclu/.test(h.acao) && !vistos.has(h.cartao_id) && vistos.add(h.cartao_id) && h.acao === 'conclusao_devolvida').length;
   const reprovadas = (await pRep).data?.length || 0;
-  const st = (n, nome, cls) => `<span class="st ${n ? cls : 'zero'}"><b>${n}</b>${nome}</span>`;
-  const hojeD = new Date(hojeIso());
+  if (!painelOrigem?.isConnected) return '';
   const fim = x => x.prazo_em ? new Date(x.prazo_em).getTime() : Infinity;
-  const lista = t.filter(x => x.status !== 'concluida').sort((a, b) => fim(a) - fim(b)).map(x => {
-    const espera = x.status === 'aguardando_aprovacao', tarde = !espera && x.prazo_em && kanbanPrazoVencido(x.prazo_em);
-    const quando = x.prazo_em ? isoDe(x.prazo_em).split('-').reverse().slice(0, 2).join('/') : '';
-    const dias = x.prazo_em ? Math.round((new Date(isoDe(x.prazo_em)) - hojeD) / 864e5) : null;
-    const [n, u, cls] = espera ? ['✓', 'análise', 'espera'] : dias == null ? ['—', 'sem prazo', 'calma']
-      : tarde ? ['!', 'atrasada', 'tarde'] : dias <= 0 ? ['0', 'é hoje', ''] : [dias, dias === 1 ? 'dia' : 'dias', dias > 14 ? 'calma' : ''];
-    const etapa = x.status === 'concluida' ? 3 : espera ? 2 : ['em_andamento', 'em revisão', 'Em andamento', 'Em revisão'].includes(x.status) ? 1 : 0;
-    const pctRota = etapa / 3 * 100;
-    const rota = `<span class="ix-tk-rota" aria-label="Etapa ${etapa + 1} de 4"><i style="width:${pctRota}%"></i>${[0,1,2,3].map(i => `<b class="${i <= etapa ? 'on' : ''}"></b>`).join('')}<u style="left:${pctRota}%"></u></span>`;
-    return `<button class="ix-tk ${cls}" onclick="abrirMinha('${x.id}','${recCod(x.area)}')"><span class="ix-stub"><b>${n}</b><small>${u}</small></span><span><b>${esc(x.titulo)}</b><small>${esc(nomeOrigemKanban(x.area))}${espera ? ' · em aprovação' : ''}</small>${rota}</span><em>${quando}</em></button>`;
-  }).join('');
+  const agora = Date.now(), hoje = hojeIso();
+  const grupos = [
+    ['atrasadas','Atrasadas'], ['breve','Próximas 24 h'], ['depois','Próximas entregas'],
+    ['sem','Sem prazo'], ['analise','Em análise']
+  ];
+  const filas = Object.fromEntries(grupos.map(([id]) => [id, []]));
+  const ativas = t.filter(x => x.status !== 'concluida').sort((a,b) => fim(a) - fim(b));
+  for (const x of ativas) filas[grupoTarefa(x, agora)].push(x);
+  const comItens = grupos.filter(([id]) => filas[id].length);
+  const cartaoResumo = x => {
+    const grupo = grupoTarefa(x, agora);
+    const etapa = grupo === 'analise' ? 'Em análise' : ['em_andamento','em revisão','Em andamento','Em revisão'].includes(x.status) ? 'Em andamento' : 'A fazer';
+    const iso = x.prazo_em && isoDe(x.prazo_em);
+    const dia = iso ? dataResumo(iso, hoje) : '';
+    const hora = iso && relogioEquipe(new Date(x.prazo_em));
+    const prazo = !iso ? '' : iso === hoje ? 'Hoje · ' + hora : grupo === 'breve' ? 'Amanhã · ' + hora :
+      iso.slice(0,4) !== hoje.slice(0,4) ? dataBr(iso).slice(0,6)+iso.slice(2,4) : dia.replace(' de ', ' ');
+    return `<button type="button" class="ix-tk tarefa-resumo" onclick="abrirMinha('${x.id}','${recCod(x.area)}')">
+      <span class="tarefa-status" aria-hidden="true" data-etapa="${etapa}"></span>
+      <span class="tarefa-info"><b>${esc(x.titulo)}</b><small>${esc(nomeOrigemKanban(x.area))} · ${etapa}</small></span>
+      ${prazo ? `<time datetime="${esc(x.prazo_em)}" title="${esc(dataBr(iso)+' às '+relogioEquipe(new Date(x.prazo_em)))}">${esc(prazo)}</time>` : ''}
+    </button>`;
+  };
+  const lista = comItens.map(([id,nome]) => `<div class="tarefa-grupo" data-grupo="${id}">
+    <h4>${nome}<span>${filas[id].length}</span></h4>${filas[id].map(cartaoResumo).join('')}</div>`).join('');
+  const filtro = comItens.length > 1 ? `<select aria-label="Filtrar tarefas em aberto" onchange="filtrarPrazos(this)">
+    <option value="">Todas em aberto (${ativas.length})</option>
+    ${comItens.map(([id,nome]) => `<option value="${id}">${nome} (${filas[id].length})</option>`).join('')}</select>` : '';
+  const retornos = [devolvidas ? devolvidas + (devolvidas===1?' devolvida':' devolvidas') : '',
+    reprovadas ? reprovadas + (reprovadas===1?' reprovada':' reprovadas') : ''].filter(Boolean).join(' · ');
   const rotaPreview = $('ufp-task-route-view'), avisosPreview = $('ufp-task-alerts');
   if (rotaPreview) {
-    const abertasPreview = [...t].filter(x => x.status !== 'concluida').sort((a, b) => fim(a) - fim(b));
+    const abertasPreview = grupos.flatMap(([id]) => filas[id]);
     const etapas = x => x.status === 'aguardando_aprovacao' ? 2 : ['em_andamento', 'em revisão', 'Em andamento', 'Em revisão'].includes(x.status) ? 1 : x.status === 'concluida' ? 3 : 0;
     rotaPreview.innerHTML = `<div class="ufp-tile-head"><div><span class="ufp-kicker">SUAS ENTREGAS</span><h3>Suas tarefas em rota</h3></div><span class="ufp-count">${abertasPreview.length} abertas</span></div>`
       + (abertasPreview.length ? abertasPreview.slice(0, 6).map(x => {
@@ -3058,15 +3195,21 @@ async function iniTarefas() {
     ];
     avisosPreview.innerHTML = '<h3>Avisos</h3>' + (itens.length ? itens.map(([n, label, tipo]) => `<button class="ufp-alert-item ${tipo}" onclick="irPara('tar')"><b>${n}</b><span>${label}</span><i>→</i></button>`).join('') : '<div class="ufp-empty">Nenhum prazo vencido ou aguardando ação.</div>');
   }
-  const px = t.filter(x => !['concluida', 'aguardando_aprovacao'].includes(x.status) && x.prazo_em).sort((a, b) => fim(a) - fim(b))[0];
-  const foco = px ? `<button class="ix-prox" data-ate="${fim(px)}" onclick="abrirMinha('${px.id}','${recCod(px.area)}')"><span class="ix-prox-l">Sua próxima entrega vence em</span><span class="ix-prox-t">${esc(px.titulo)}</span>
-      <span class="ix-cron">${['dias', 'h', 'min', 's'].map(u => `<span><b>00</b><small>${u}</small></span>`).join('')}</span><span class="ix-trilha" aria-hidden="true"><svg viewBox="-12 -11 24 22"><circle r="7"/></svg></span></button>`
-    : '<p class="ix-livre">Nenhuma entrega com prazo no seu nome agora.</p>';
+  const px = filas.atrasadas[0] || filas.breve[0] || filas.depois[0];
+  const foco = px ? `<button class="ix-prox" data-ate="${fim(px)}" onclick="abrirMinha('${px.id}','${recCod(px.area)}')">
+      <span class="resumo-rotulo">${marcaResumo('prazo')}<span class="ix-prox-l">Próxima entrega</span></span>
+      <span class="ix-prox-t">${esc(px.titulo)}</span>
+      <small class="entrega-data">${esc(dataResumo(isoDe(px.prazo_em),hoje))} · ${relogioEquipe(new Date(px.prazo_em))} · ${esc(nomeOrigemKanban(px.area))}</small>
+      <span class="ix-cron">${['dias', 'h', 'min', 's'].map(u => `<span><b>00</b><small>${u}</small></span>`).join('')}</span>
+      <span class="ix-trilha" aria-hidden="true"><svg viewBox="-12 -11 24 22"><circle r="7"/></svg></span></button>`
+    : `<button type="button" class="resumo-evento" onclick="irPara('tar')"><span class="resumo-rotulo">${marcaResumo('prazo')}Minhas entregas</span>
+      <b>${ativas.length ? 'Nenhum prazo pendente' : 'Nenhuma tarefa em aberto'}</b>
+      <small>${[filas.sem.length ? filas.sem.length + ' sem prazo' : '', filas.analise.length ? filas.analise.length + ' em análise' : ''].filter(Boolean).join(' · ') || 'Consultar tarefas'}</small></button>`;
   memoriaIni().foco = foco; if ($('h_foco')) { $('h_foco').innerHTML = foco; pintarContagem(); }
-  return `<section class="ix-p"><div class="ix-cab"><h3>Minhas tarefas</h3><button class="sec sm" onclick="irPara('tar')">Ver todas</button></div>
-    <div class="ix-prog"><span class="kprog"><i style="width:${pct}%"></i></span>${pct}% concluído</div>
-    <div class="ix-st">${st(total - feitas, 'em aberto', '')}${st(feitas, 'concluídas', '')}${st(vencidas, 'atrasadas', 'ruim')}${st(em24, 'vencem 24h', 'logo')}${semAprovacao() && !devolvidas ? '' : st(devolvidas, 'devolvidas', 'ruim')}${semAprovacao() && !reprovadas ? '' : st(reprovadas, 'reprovadas', 'ruim')}</div>
-    <div class="ix-lista">${lista || '<p class="meta">Nenhuma tarefa em aberto.</p>'}</div></section>`;
+  return `<section class="ix-p tarefas-painel" aria-label="Minhas tarefas"><div class="ix-cab"><h3>Minhas tarefas</h3><button class="sec sm" onclick="irPara('tar')">Ver todas</button></div>
+    <div class="tarefas-total"><span>${feitas} de ${total} concluídas</span><b>${pct}%</b><span class="barra-total"><i style="width:${pct}%"></i></span></div>
+    ${retornos?`<button class="tarefas-retorno" onclick="irPara('tar')">${esc(retornos)} →</button>`:''}${filtro}
+    <div class="ix-lista" tabindex="0" aria-label="Entregas por prazo">${lista || '<p class="meta">Nenhuma tarefa em aberto.</p>'}</div></section>`;
 }
 
 // Ranking: só totais por área, sem nomes de pessoas. A função pulso_equipe (pulso_equipe.sql) libera esses dois números a todo membro.
@@ -3085,14 +3228,14 @@ async function iniPulso() {
   const trofeu=`<svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M6 3h12v6a6 6 0 0 1-12 0V3ZM6 5H2v1a6 6 0 0 0 5 6m11-7h4v1a6 6 0 0 1-5 6m-5 3v5m-4 1h8"/></svg>`;
   return `<section class="ix-p equipe"><h3>${trofeu}Ranking da equipe</h3>
     ${parcial && (EH_DEV || ehCapitania(EU)) ? '<p class="meta">Falta rodar pulso_equipe.sql para todos verem todas as áreas.</p>' : ''}
-    ${total?`<div class="equipe-total"><b>${prontas}</b><span>de ${total} tarefas concluídas</span></div>`:''}
+    ${total?`<div class="tarefas-total"><span>${prontas} de ${total} concluídas</span><b>${Math.round(prontas*100/total)}%</b><span class="barra-total"><i style="width:${prontas*100/total}%"></i></span></div><div class="rank-legenda"><span>Área</span><span>Concluídas</span></div>`:''}
     <div class="equipe-lista">${l.map((x,i)=>{
       const abre=podeAbrirQuadro(x.area), nome=esc(nomeOrigemKanban(x.area));
       return `<button type="button" class="equipe-linha" ${abre?`onclick="abrirQuadroPorCodigo(decodeURIComponent('${recCod(x.area)}'))"`:'disabled'}
         aria-label="${i+1}º lugar, ${nome}, ${x.concluidas} de ${x.abertas} concluídas, ${pct(x)}%">
         <span class="equipe-pos">${i+1}º</span><b>${nome}</b><strong>${x.concluidas}</strong>
         <span class="equipe-prog"><i style="width:${Math.max(0,Math.min(100,pct(x)))}%"></i></span>
-        <small>${x.concluidas} de ${x.abertas}</small><small>${pct(x)}%</small></button>`;
+        <small>${x.abertas} tarefas</small><small>${pct(x)}%</small></button>`;
     }).join('')||'<p class="meta">Ainda não há tarefas.</p>'}</div></section>`;
 }
 
@@ -3115,12 +3258,15 @@ async function iniPendencias() {
   const pt = (t.count || 0) + (hn.count || 0), porQuadro = {};
   (ap.data || []).forEach(x => { porQuadro[x.area] = (porQuadro[x.area] || 0) + 1; });
   const linha = (texto, acao, rotulo) => `<div class="ix-pd"><span>${texto}</span><button class="sm" onclick="${acao}">${rotulo}</button></div>`;
+  const nTarefas = Object.values(porQuadro).reduce((n,x) => n+x, 0);
+  const resumo = [[nTarefas,'tarefa','tarefas'],[tk.count,'ticket','tickets'],[ps.count,'passagem','passagens'],[pj,'justificativa','justificativas'],[pt,'registro','registros']]
+    .filter(([n]) => n).map(([n,s,p]) => n+' '+(n===1?s:p)).join(' · ');
   const l = Object.entries(porQuadro).map(([q, n]) => linha(`<b>${n}</b> ${n === 1 ? 'tarefa' : 'tarefas'} aguardando aprovação em ${esc(nomeOrigemKanban(q))}`, `abrirQuadroPorCodigo(decodeURIComponent('${recCod(q)}'))`, 'Analisar')).join('')
     + (tk.count ? linha(`${tk.count} ${tk.count === 1 ? 'ticket aberto' : 'tickets abertos'}`, "irPara('tick')", 'Ver') : '')
     + (ps.count ? linha(`${ps.count} ${ps.count === 1 ? 'passagem' : 'passagens'} de cargos em andamento`, "irPara('pass')", 'Abrir') : '')
     + (pj ? linha(`${pj} ${pj === 1 ? 'justificativa' : 'justificativas'} aguardando análise`, "irPara('just')", 'Analisar') : '')
     + (pt ? linha(`${pt} ${pt === 1 ? 'registro' : 'registros'} de trajetória ou honraria aguardando aprovação`, "irPara('aprov')", 'Analisar') : '');
-  return l ? `<section class="ix-pend"><h3>Esperando por você</h3>${l}</section>` : '';
+  return l ? resumoPendencias('Pendências de gestão', resumo, l) : '';
 }
 
 async function telaQuadros() {
@@ -6177,10 +6323,12 @@ telaIni = async function () {
   const alvo = $('ct'), mem = memoriaIni();
   const pintar = lista => {
     if (!alvo.isConnected) return;
+    const aberta = $('kmenc')?.querySelector('details')?.open;
     $('kmenc')?.remove();
     if (!lista.length) return;
-    const heroi = $('ct').querySelector('.ix-voo');
-    (heroi || $('ct')).insertAdjacentHTML(heroi ? 'afterend' : 'afterbegin', `<section id="kmenc"><h3>Citaram você</h3>${lista.map(c => `<div class="item"><div class="top"><span><b>${esc(c.kanban_cartoes?.titulo || 'Cartão')}</b><br><span class="meta">${esc(kanbanPrazoBr(c.criado_em))}</span></span>${AREAS.some(a => a.area === c.kanban_cartoes?.area && podeVerArea(a)) ? `<button class="sm sec" onclick="irPara('ar:${AREAS.findIndex(a => a.area === c.kanban_cartoes.area)}')">Abrir quadro</button>` : ''}</div><div class="txt">${esc(c.texto)}</div></div>`).join('')}</section>`);
+    const heroi = $('ct').querySelector('#b_reun') || $('ct').querySelector('.ix-voo');
+    (heroi || $('ct')).insertAdjacentHTML(heroi ? 'afterend' : 'afterbegin', `<div id="kmenc">${resumoPendencias('Menções recentes',lista.length + (lista.length===1?' comentário':' comentários'),lista.map(c => `<div class="item"><div class="top"><span><b>${esc(c.kanban_cartoes?.titulo || 'Cartão')}</b><br><span class="meta">${esc(kanbanPrazoBr(c.criado_em))}</span></span>${AREAS.some(a => a.area === c.kanban_cartoes?.area && podeVerArea(a)) ? `<button class="sm sec" onclick="irPara('ar:${AREAS.findIndex(a => a.area === c.kanban_cartoes.area)}')">Abrir quadro</button>` : ''}</div><div class="txt">${esc(c.texto)}</div></div>`).join(''), 'mencao')}</div>`);
+    if (aberta) $('kmenc').querySelector('details').open = true;
   };
   MENC_P = sb.from('kanban_comentarios').select('texto,criado_em,kanban_cartoes(titulo,area)').contains('mencionados', [EU.id]).gte('criado_em', new Date(Date.now() - 14 * 864e5).toISOString()).order('criado_em', { ascending: false }).limit(5)
     .then(r => { if (!r.error) pintar(mem.menc = r.data || []); });
@@ -13584,6 +13732,124 @@ html[data-tema=claro]{
   }
   @media(prefers-reduced-motion:reduce){
     #app#app#app *,#app#app#app *::before,#app#app#app *::after {animation:none!important;transition:none!important;scroll-behavior:auto!important}
+  }
+}
+</style>
+<style id="utf-organizacao" data-temas-manuais>
+/* Leitura do painel: compromisso pessoal, agenda e resultados por área. */
+@layer painel {
+  .ix .ix-voo.ix-voo{display:grid!important;grid-template-columns:minmax(0,1fr) auto!important;grid-template-rows:auto auto auto!important;align-items:center!important;gap:16px 12px!important}
+  .ix-voo .ix-eu{grid-area:1/1!important;min-width:0!important}
+  .ix-voo .ix-acoes{grid-area:1/2!important;display:flex!important;position:static!important;justify-self:end;align-items:center;gap:6px!important;margin:0!important}
+  .ix-voo .ix-lado{grid-area:3/1/4/-1!important;min-width:0!important;padding-top:12px!important;margin-top:0!important}
+  .ix-voo .resumo-duplo{grid-area:2/1/3/-1;display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:22px;align-items:stretch;padding:16px 0 0;border-top:1px solid var(--ui-line);z-index:1}
+  .ix-voo .resumo-duplo>div{min-width:0!important;display:flex;align-items:center}
+  .ix-voo #h_evento{padding-left:22px;border-left:1px solid var(--ui-line)}
+  .ix .resumo-duplo button,.ix .resumo-duplo button:hover{appearance:none!important;cursor:pointer!important;border:0!important;background:none!important;box-shadow:none!important;min-height:0!important;width:100%!important;max-width:none!important;line-height:1.35!important;padding:0!important;transform:none!important;translate:none!important;scale:1!important;filter:none!important;border-radius:6px!important;text-align:left!important;margin:0!important;color:var(--ui-text)!important;text-shadow:none!important;white-space:normal!important}
+  .ix .resumo-duplo button::before,.ix .resumo-duplo button::after,.ix button.tarefa-resumo::before,.ix button.tarefa-resumo::after{display:none!important}
+  .ix .resumo-duplo .ix-prox{display:grid!important;grid-template-columns:minmax(0,1fr) auto!important;gap:4px 16px!important;align-items:center!important}
+  .ix .resumo-duplo .ix-prox .ix-cron{grid-area:1/2/4/3!important;display:flex!important;gap:12px!important;align-items:baseline}
+  .ix .resumo-duplo .ix-cron b{font-size:clamp(1.28rem,2.05vw,1.82rem)!important}
+  .ix .resumo-duplo .ix-trilha{grid-column:1/-1!important;height:3px!important;margin:10px 5px 2px!important}
+  .ix .resumo-duplo .ix-prox-t,.ix .resumo-evento>b{display:block;min-width:0!important;overflow-wrap:anywhere!important;font:690 1.12rem/1.3 var(--ufp-font)!important;letter-spacing:-.021em!important;color:var(--ui-text)!important;transition:color .15s}
+  .ix .resumo-duplo button:hover :is(.ix-prox-t,b:not(.ix-cron b)){color:var(--ui-tint)!important}
+  .ix .resumo-duplo .resumo-evento{display:flex!important;flex-direction:column!important;align-items:stretch!important;justify-content:start!important;gap:5px!important;height:100%!important}
+  .ix .resumo-rotulo,.ix .resumo-rotulo .ix-prox-l{font:650 .82rem/1.35 var(--ufp-font)!important;color:var(--ui-sub)!important;letter-spacing:normal!important}
+  .ix .resumo-rotulo{display:flex;align-items:center;gap:7px;grid-column:1}
+  .ix .resumo-rotulo svg,.resumo-pend summary svg,.agenda-cab svg,.busca-paginas svg{display:block;flex:none;width:18px;height:18px;color:var(--ui-tint);fill:none;stroke:currentColor}
+  .ix #h_evento .resumo-rotulo svg:first-child{color:var(--ui-blue)}
+  .ix .resumo-evento .resumo-rotulo svg:last-child{margin-left:auto;color:var(--ui-quiet)}
+  .ix .resumo-duplo .atrasada :is(.ix-prox-l,.resumo-rotulo svg){color:var(--ui-red)!important}
+  .ix .resumo-evento small,.ix .resumo-duplo .entrega-data{display:block;grid-column:1;font:510 .83rem/1.42 var(--ufp-font)!important;color:var(--ui-sub)!important;overflow-wrap:anywhere!important}
+  .ix .ix-lado .utf-freq {display:flex!important;align-items:center!important;width:100%!important;white-space:normal!important}
+  .ix .ix-lado .utf-freq i{margin-left:auto}
+  .ix .ix-voo .ix-ola .bdg{flex:none!important}
+  /* Avisos de gestão e menções permanecem acessíveis sem alongar a página. */
+  .ix #b_pend,.ix #kmenc{margin:0!important;max-width:100%;min-width:0}
+  .ix .resumo-pend{margin:0;min-width:0;color:var(--ui-text);background:var(--sf);border:1px solid var(--ui-line);border-radius:15px}
+  .ix .resumo-pend summary{display:grid!important;grid-template-columns:auto auto minmax(0,1fr) auto;align-items:center;gap:10px;min-height:52px;list-style:none!important;cursor:pointer;padding:12px 18px;border-radius:14px;line-height:1.4;font-size:.92rem;outline-offset:-3px}
+  .resumo-pend summary::-webkit-details-marker{display:none}
+  .ix .resumo-pend summary:hover{background:var(--ui-soft)}
+  .resumo-pend summary span{font-size:.825rem;color:var(--ui-sub);text-align:right;overflow-wrap:anywhere}
+  .resumo-pend summary .pend-seta{color:var(--ui-sub);transition:rotate .16s}
+  .resumo-pend[open] summary .pend-seta{rotate:180deg}
+  .resumo-pend[data-tipo=mencao] summary svg:first-child{color:var(--ui-blue)}
+  .ix .pend-linhas{padding:0 16px 6px;max-height:min(45dvh,320px);overflow:auto;scrollbar-width:thin;scrollbar-color:var(--ui-track) transparent}
+  .ix .pend-linhas :is(.ix-pd,.item){max-width:none!important;margin:0!important;background:transparent!important;padding:10px 0!important;border:0!important;border-top:1px solid var(--ui-line)!important;box-shadow:none!important;border-radius:0!important;overflow-wrap:anywhere;font-size:.88rem;line-height:1.4}
+  .ix .pend-linhas .ix-pd{display:flex;gap:10px;align-items:center;justify-content:space-between}
+  .ix .pend-linhas .sm{color:var(--ui-tint)!important;border:0!important;font-size:.82rem!important;padding:8px 12px!important;background:var(--ui-soft)!important;box-shadow:none!important;border-radius:9px!important}
+  .ix .pend-linhas .sm:hover{background:var(--hv)!important}
+  /* O número de concluídas é comparável nas duas escalas. */
+  .ix .tarefas-total{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;color:var(--ui-sub);line-height:1.3;font-size:.845rem;font-variant-numeric:tabular-nums}
+  .tarefas-total b{color:var(--ui-text);font-size:.9rem}
+  .tarefas-total .barra-total{width:100%;grid-column:1/-1;display:block;height:5px;border-radius:8px;background:var(--ui-track);overflow:hidden}
+  .tarefas-total .barra-total i{display:block;height:100%;background:var(--ui-sun);border-radius:inherit}
+  .equipe .tarefas-total .barra-total i{background:var(--ui-blue)}
+  .ix .rank-legenda{display:flex;justify-content:space-between;font-size:.79rem;line-height:1.4;color:var(--ui-sub);font-weight:650;gap:6px}
+  .ix .equipe .equipe-linha{gap:6px 9px!important;padding:13px 2px!important}
+  .ix .equipe .equipe-linha>.equipe-pos{width:29px;height:29px}
+  .ix .tarefas-painel select{padding:7px 10px!important;min-height:35px!important;background:var(--ui-soft)!important;color:var(--ui-text)!important;border:1px solid var(--ui-line)!important;border-radius:10px!important;box-shadow:none!important;font:600 .85rem/1.3 var(--ufp-font)!important;cursor:pointer;width:100%;max-width:100%;margin:0!important}
+  .ix .tarefas-painel option{background:var(--sf);color:var(--ui-text)}
+  .ix .tarefas-painel .tarefas-retorno{font-size:.81rem!important;line-height:1.4!important;font-weight:650!important;text-align:left!important;background:none!important;color:var(--ui-red)!important;padding:0!important;border:0!important;box-shadow:none!important}
+  .ix .tarefas-painel .ix-lista{display:block!important;margin:0!important;padding:0 2px!important;outline-offset:-2px}
+  .tarefa-grupo[hidden]{display:none!important}
+  .ix .tarefa-grupo h4{display:flex;align-items:center;gap:7px;justify-content:space-between;font:680 .82rem/1.35 var(--ufp-font)!important;color:var(--ui-sub)!important;margin:0!important;padding:3px 3px 4px!important}
+  .ix .tarefa-grupo h4 span{font-weight:600;color:inherit}
+  .ix .tarefa-grupo+.tarefa-grupo h4{padding-top:12px!important;border-top:1px solid var(--ui-line)}
+  .ix .tarefa-grupo[data-grupo=atrasadas] :is(h4,time){color:var(--ui-red)!important}
+  .ix .tarefa-grupo[data-grupo=breve] :is(h4,time){color:var(--ui-tint)!important}
+  .ix .tarefa-grupo .ix-tk.tarefa-resumo{display:grid!important;width:100%!important;min-height:56px!important;max-height:none!important;height:auto!important;grid-template-columns:12px minmax(0,1fr) auto!important;gap:9px!important;align-items:baseline!important;white-space:normal!important;text-align:left!important;padding:11px 3px!important}
+  .tarefa-status{display:block;width:12px;height:12px;border-radius:50%;border:1.6px solid var(--ui-quiet);align-self:start;margin-top:4px}
+  .tarefa-status[data-etapa="Em andamento"]{border-color:var(--ui-blue);background:linear-gradient(90deg,var(--ui-blue) 50%,transparent 50%)}
+  .tarefa-status[data-etapa="Em análise"]{border:1px solid var(--ui-violet);box-shadow:inset 0 0 0 2px var(--sf);background:var(--ui-violet)}
+  .ix .tarefa-resumo .tarefa-info,.ix .tarefa-resumo .tarefa-info :is(b,small){display:block!important;min-width:0!important;overflow:visible!important;white-space:normal!important;overflow-wrap:anywhere!important;max-width:none!important;line-height:1.36!important}
+  .ix .tarefa-info small{margin-top:3px}
+  .ix .tarefa-resumo time{white-space:nowrap;font:610 .78rem/1.3 var(--ufp-font);color:var(--ui-sub);font-variant-numeric:tabular-nums}
+  .ix .agenda-cab,.ix .ix-cab{display:flex!important;align-items:center!important;justify-content:space-between!important;flex-wrap:wrap;gap:5px 10px!important;min-height:24px}
+  .ix .agenda-cab h3{font:720 1.06rem/1.25 var(--ufp-font)!important;color:var(--ui-text)!important;margin:0!important;letter-spacing:-.028em!important}
+  .ix .agenda-cab .agenda-abrir{display:flex!important;gap:4px;align-items:center;font-size:.82rem!important;font-weight:650!important;color:var(--ui-tint)!important;padding:3px!important}
+  .ix .agenda-abrir svg{width:15px;height:15px}
+  .ix .agenda-abrir:hover,.ix .ix-cab button:hover{text-decoration:underline}
+  .ix .tarefas-painel select:focus-visible,.ix .ix-lista:focus-visible,.resumo-pend summary:focus-visible{outline:2px solid var(--ui-ring)!important;outline-offset:-2px}
+  /* Localizar uma página inclusive com a categoria recolhida. */
+  #sd .busca-paginas{display:flex;align-items:center;gap:9px;padding:7px 12px;flex:none;background:var(--ui-soft)!important;border:1px solid var(--ui-line);border-radius:11px;margin:13px 0 0!important;cursor:text}
+  #sd .busca-paginas:focus-within{border-color:var(--ui-ring)}
+  #sd .busca-paginas svg{color:var(--ui-sub)}
+  #sd #busca-paginas{font:530 .9rem/1.4 var(--ufp-font)!important;background:transparent!important;border:0!important;color:var(--ui-text)!important;border-radius:0!important;width:100%!important;padding:3px 0!important;box-shadow:none!important;outline:none!important;min-width:0!important;min-height:0!important;margin:0!important}
+  #sd #busca-paginas::placeholder{color:var(--ui-sub)!important}
+  #sd.buscando :is(nav,.ufp-menu-account),#resultados-explorar[hidden]{display:none!important}
+  #sd #resultados-explorar{flex:1;min-height:0;overflow:auto;padding:10px 0;scrollbar-width:thin;scrollbar-color:var(--ui-track) transparent}
+  #sd #resultados-explorar p{color:var(--ui-sub);font-size:.82rem;margin:4px 10px}
+  #sd #resultados-explorar .nv{display:flex!important;text-align:left!important;width:100%!important}
+  #sd #resultados-explorar small{display:block;margin-top:3px;font-size:.76rem;font-weight:480;color:var(--ui-sub)}
+  @media(min-width:1001px){
+    .ix .ix-grade.ix-grade{grid-template-columns:minmax(0,33fr) minmax(0,43fr) minmax(0,24fr)!important;grid-template-rows:minmax(578px,auto)!important}
+  }
+  @media(max-width:1000px){
+    .ix-voo .resumo-duplo{grid-template-columns:minmax(0,1.38fr) minmax(0,1fr);gap:16px}
+    .ix-voo #h_evento{padding-left:16px}
+    .ix .resumo-duplo .ix-prox{grid-template-columns:minmax(0,1fr)!important}
+    .ix .resumo-duplo .ix-prox .ix-cron{grid-area:auto/1!important;margin-top:5px!important}
+    .ix .resumo-duplo .ix-prox .ix-trilha{display:none!important}
+    .ix .ix-lado .utf-freq{gap:5px 13px!important}
+  }
+  @media(max-width:700px){
+    .ix .ix-voo.ix-voo{gap:12px 5px!important}
+    .ix .ix-voo .ix-acoes{flex-direction:column;max-width:66px}
+    .ix .ix-voo .ix-acoes button{max-width:100%!important}
+    .ix-voo .resumo-duplo{grid-template-columns:minmax(0,1fr);gap:12px;padding-top:12px}
+    .ix-voo #h_evento{padding:12px 0 0;border-left:none;border-top:1px solid var(--ui-line)}
+    .ix .resumo-duplo .ix-prox-t,.ix .resumo-evento>b{font-size:1.02rem!important}
+    .ix .ix-lado .utf-freq{flex-wrap:wrap!important;font-size:.77rem!important}
+    .ix .ix-lado .utf-freq i{margin-left:0}
+    .ix .resumo-pend summary{grid-template-columns:auto minmax(0,1fr) auto;gap:3px 9px;padding:11px 13px}
+    .ix .resumo-pend summary span{grid-area:2/2;text-align:left}
+    .ix .resumo-pend summary .pend-seta{grid-area:1/3/3/4}
+    #sd #busca-paginas{font-size:16px!important}
+  }
+  @container(max-width:300px){
+    .ix .tarefa-grupo .ix-tk.tarefa-resumo{grid-template-columns:12px minmax(0,1fr)!important;gap:5px 8px!important}
+    .ix .tarefa-resumo time{grid-column:2}
   }
 }
 </style>
