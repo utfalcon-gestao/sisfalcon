@@ -1736,24 +1736,12 @@ function folhaDeAcesso(html, voa = false) {
       <svg class="folha-estrelas" viewBox="0 0 1440 500" preserveAspectRatio="none" fill="currentColor">
         ${Array.from({length:78},(_,i)=>`<circle cx="${(i*919+76)%1439}" cy="${(i*i*31+201*i+56)%490}" r="${i%9===0?1.2:.76}" opacity="${.22+i%6*.099}"/>`).join('')}
       </svg>
-      <i class="folha-sol"></i>
+      <i class="folha-lua"></i>
       <svg class="folha-topografia" viewBox="0 0 1440 360" preserveAspectRatio="none">
         <path fill="var(--ac-alt)" d="M0 65L88 83L180 64L273 89L341 74L430 103L495 99L588 128L792 85L866 91L928 69L993 88L1021 81L1107 96L1178 93L1262 82L1331 48L1440 39V360H0Z"/>
         <path fill="var(--ac-far)" d="M0 28L46 38L65 35L171 64L232 89L290 91L431 135L601 139L761 141L906 105L950 110L1005 100L1082 121L1190 102L1287 97L1321 81L1399 55L1440 57V360H0Z"/>
         <path fill="var(--ac-near)" d="M0 116L86 99L199 121L251 112L287 128L376 141L457 188L558 174L735 190L900 151L970 131L1080 139L1160 129L1222 130L1332 102L1423 107L1440 99V360H0Z"/>
         <path fill="var(--ac-base)" d="M0 97L68 124L153 132L202 152L307 176L341 168L475 203L721 194L820 207L945 181L1012 186L1110 166L1182 171L1258 142L1320 149L1390 132L1440 124V360H0Z"/>
-        <path stroke="var(--ac-lights)" stroke-width="1.4" opacity=".68" stroke-dasharray="2 10 1 8 1 3 1 3 3 42 2 27 7 18 1 6" fill="none" d="M13 90Q228 155 457 172 M942 164Q1189 159 1366 123"/>
-      </svg>
-      <svg class="folha-curva" viewBox="0 0 620 320" fill="none">
-        <path d="M-2 206C208 201 166 33 305 41C407 47 362 217 268 154C179 94 297 -17 620 133" stroke="currentColor" opacity=".53" stroke-dasharray="6 7" stroke-width="1.3"/>
-      </svg>
-      <svg class="folha-trajeto" viewBox="0 0 570 338" fill="none">
-        <path d="M0 330C247 334 364 135 459 98" stroke="currentColor" opacity=".6" stroke-dasharray="6 7" stroke-width="1.35"/>
-        <path d="M445 86L536 46L472 98Z" fill="#fff6e8"/>
-        <path d="M472 98L536 46L479 120Z" fill="#c25721"/>
-        <path d="M479 120L492 106L480 102Z" fill="#974323"/>
-        <path d="M480 102L536 46L509 120Z" fill="#ff934d"/>
-        <path d="M480 102L536 46L490 97Z" fill="#ffcc93"/>
       </svg>
       <div class="alvorada">
         <div class="alvorada-sol"></div>
@@ -2199,7 +2187,7 @@ async function iniciar() {
 }
 
 // Preserve apenas o parâmetro do quadro integrado. Tokens de QR e cadastro não entram no histórico.
-const ROTA_QUADRO = '?emb=1&v=35';
+const ROTA_QUADRO = '?emb=1&v=36';
 function enderecoInterno(id) {
   const integrada = document.documentElement.classList.contains('emb');
   return (integrada ? ROTA_QUADRO : '') + '#' + id;
@@ -2325,7 +2313,7 @@ const abas = () => {
     ['mem', 'Membros', true, 'Equipe'],
     ['freq', 'Frequência da equipe', ['Capitão', 'Vice-capitão', 'Gerente', 'Coordenador'].includes(EU.cargo), 'Equipe'],
     ['caixa', 'Portal da Transparência', true, 'Equipe'],
-    ['pontos', 'Bonificação e Penalidade', true, 'Equipe'],
+    ['pontos', 'Bonificação e Penalidade', EU.cargo!=='Conselheiro', 'Equipe'],
     ['com', 'Comunidade', true, 'Equipe'],
     ['check', 'Pendências gerais', CHECK_INV, 'Equipe'],
     ['inv', 'Inventário', CHECK_INV, 'Equipe'],
@@ -3073,27 +3061,28 @@ function casca() {
   vigiarAltura();
   document.title = (ESPACOS_GESTAO[ABA]?.nome || (ABA.startsWith('ar:') ? (AREAS[+ABA.slice(3)] || {}).area : TIT[ABA]) || 'Gestão') + ' · UTFalcon';
   if (ABA.startsWith('ar:') || ESPACOS_GESTAO[ABA]) return telaArea();
+  if (ABA==='pontos'&&EU.cargo==='Conselheiro')return irPara('ini');
   if (ABA === 'caixa' || ABA === 'pontos') return telaGestao34(ABA);
   ({ tar: telaMinhas, ini: telaIni, quad: telaQuadros, com: telaCom, falt: telaFalt, mem: telaMem, conta: () => CONTA_VISTA === 'traj' ? telaTraj() : telaConta(), docs: telaDocs, cod: telaCod, aprov: telaAprov, reun: telaReun, nova: telaNova, freq: telaFreq, just: telaJust, tick: telaTick, pass: telaPass, check: telaCheck, inv: telaInv })[ABA]();
 }
 
 // Duas telas sob demanda. O servidor devolve apenas os registros que o perfil pode consultar.
-function entrarPortal34() {
+function entrarPortal34(destino='caixa') {
   // A barra do Financeiro também é montada no quadro integrado ao painel.
   if (window.parent !== window && document.documentElement.classList.contains('emb')) {
     try {
       if (window.parent.document.querySelector('.v6-quadro iframe')?.contentWindow === window
-          && typeof window.parent.irPara === 'function') return window.parent.irPara('caixa');
+          && typeof window.parent.irPara === 'function') return window.parent.irPara(destino);
     } catch (_) { /* O quadro pode ter sido aberto em outra origem. */ }
   }
-  irPara('caixa');
+  irPara(destino);
 }
 const semestre34 = dia => dia.slice(0,4)+(dia.slice(5,7)<'07'?'-01-01':'-07-01');
 const periodo34 = iso => (iso.slice(5,7)==='01'?'1º':'2º')+' semestre de '+iso.slice(0,4);
 function erroGestao34(e) {
   if (/PGRST202|42883/.test(e?.code || '') || /could not find the function|function .*sf_gestao.*does not exist/i.test(msg(e)))
-    return 'Este módulo ainda não foi ativado. A Capitania pode consultar a seção 35 da documentação para concluir a instalação.';
-  if(/Operação inválida|Escolha o início do semestre|Atualize o SQL/i.test(msg(e)))return 'Execute o instalador da seção 35 da documentação no Supabase e tente novamente.';
+    return 'Este módulo ainda não foi ativado. A Capitania pode consultar a seção 36 da documentação para concluir a instalação.';
+  if(/Operação inválida|Escolha o início do semestre|Atualize o SQL/i.test(msg(e)))return 'Execute o instalador da seção 36 da documentação no Supabase e tente novamente.';
   if(e?.code==='P0001'||e?.code==='42501')return traduzir(msg(e));
   if(/failed to fetch|networkerror|jwt expired|invalid jwt|load failed/i.test(msg(e)))return traduzir(msg(e));
   return 'Não foi possível consultar o sistema. Confira sua conexão e tente novamente.';
@@ -3125,8 +3114,11 @@ function ranking34(ctx) {
   });
   d.lastElementChild.innerHTML=`<p><b>Ano de ${ctx.ano}</b> · Visível para a equipe</p>
     <p>O ranking soma apenas as bonificações dos membros ativos. Pontuações iguais compartilham a posição.</p>
+    <div data-podio36>${ctx.ranking.length?podio36(ctx.ranking):''}</div>
     ${linhas.length?'<ol class="sf-ranking34">'+linhas.join('')+'</ol>':'<p class="sf-vazio34">Ainda não há bonificações com pontos neste ano.</p>'}`;
   d.showModal();
+  const perfil=EU;
+  if(ctx.ranking.length)fotosPodio36(ctx.ranking).then(()=>{if(d.open&&perfil===EU)d.querySelector('[data-podio36]').innerHTML=podio36(ctx.ranking)}).catch(()=>{});
 }
 function delegar34(ctx, alterar, estado={}) {
   if(!ctx.gestor || !ctx.el.isConnected)return;
@@ -3187,7 +3179,7 @@ async function notificacoes35(d,lista,pessoal) {
   try {
     const r=await pessoal;if(!r)return;
     if(!d.open||perfil!==EU)return;
-    const marcos=[[50,'Advertência verbal'],[100,'Advertência escrita'],[150,'Limite de desligamento · revisão pela Capitania']];
+    const marcos=marcos36(r);
     const avisos=marcos.filter(([n])=>r.penalidade>=n);
     if(!avisos.length&&!r.pendentes)return;
     const box=document.createElement('section');
@@ -3244,7 +3236,7 @@ function telaGestao34(modulo) {
     try {
       const res=await apiGestao34(modulo,{ano:ui.ano});
       if(!ativa()||pedido!==versao)return;
-      if(pontos&&(!Array.isArray(res.publicados)||!Array.isArray(res.criterios)||!Array.isArray(res.pedidos)||!res.info)) throw Error('Atualize o SQL');
+      if(pontos&&(!Array.isArray(res.limites)||res.limites.length!==3||!Array.isArray(res.cotas)||!Array.isArray(res.publicados)||!Array.isArray(res.criterios)||!Array.isArray(res.pedidos)||!res.info)) throw Error('Atualize o SQL');
       if(!pontos&&(!Number.isSafeInteger(res.anterior)||!Array.isArray(res.anos)))throw Error('Resposta incompleta');
       if(!Array.isArray(res.dados) || typeof res.editar!=='boolean' || (pontos&&(!Array.isArray(res.membros)||!Array.isArray(res.ranking))))throw Error('Resposta incompleta');
       const el=document.createElement('div');
@@ -3260,7 +3252,7 @@ function telaGestao34(modulo) {
           if(r.ok!==true)throw Error('Resposta incompleta');
           if(ativa()){
             await carregar(voltar);
-            if(pontos)aviso(({informacoes:'Informações atualizadas.',criterio_salvar:'Critério salvo.',criterio_excluir:'Critério excluído.',solicitar:'Solicitação enviada para análise.',cancelar_pedido:'Solicitação cancelada.',analisar:params.aprovar?'Bonificação aprovada e lançada.':'Pedido recusado.',publicar:params.publico?'Tabela publicada para a equipe.':'Consulta individual restaurada.',delegar:'Edição delegada.',revogar:'Delegação revogada.',pontos_remover:'Lançamento excluído.'})[op]||'Pontuação salva.');
+            if(pontos)aviso(({limites:'Limites atualizados.',cotas:'Cotas atualizadas.',informacoes:'Informações atualizadas.',criterio_salvar:'Critério salvo.',criterio_excluir:'Critério excluído.',solicitar:'Solicitação enviada para análise.',cancelar_pedido:'Solicitação cancelada.',analisar:params.aprovar?'Bonificação aprovada e lançada.':'Pedido recusado.',publicar:params.publico?'Tabela publicada para a equipe.':'Consulta individual restaurada.',delegar:'Edição delegada.',revogar:'Delegação revogada.',pontos_remover:'Lançamento excluído.'})[op]||'Pontuação salva.');
           }
           return true;
         }catch(e){
@@ -3693,6 +3685,9 @@ function montarPontos34(ctx) {
   const {el,ui,editar,ano,criterios,pedidos,publicados}=ctx;
   const q=s=>el.querySelector(s), hoje=hojeIso(), anoAtual=hoje.slice(0,4);
   const membros=[...ctx.membros].sort((a,b)=>a.nome.localeCompare(b.nome,'pt-BR'));
+  const ordem36=['Gestão','Projetos','Administrativo'];
+  const ordemGrupo=m=>ordem36.indexOf(grpMem(m))+1||99;
+  membros.sort((a,b)=>ordemGrupo(a)-ordemGrupo(b)||grpMem(a).localeCompare(grpMem(b),'pt-BR')||ORD_C.indexOf(a.cargo)-ORD_C.indexOf(b.cargo)||a.nome.localeCompare(b.nome,'pt-BR'));
   const porId=new Map(membros.map(m=>[m.id,m]));
   const texto=s=>sa(s).trim(), chave=m=>texto([m.nome,m.numero,m.area].join(' '));
   const fmt=n=>n==null?'Pendente':(n/10).toLocaleString('pt-BR',{maximumFractionDigits:1});
@@ -3703,10 +3698,10 @@ function montarPontos34(ctx) {
   const minhas=ctx.dados.filter(x=>x.membro===EU.id);
   const soma=(t,h=0)=>minhas.reduce((v,x)=>v+(x.tipo===t&&(!h||parteAno(x.data)===h)?x.valor||0:0),0);
   const pendentes=pedidos.filter(p=>p.estado==='pendente'&&(!editar||p.membro!==EU.id)).length;
-  const nomes={B:'Bonificações',P:'Penalidades',R:'Solicitações'+(pendentes?' ('+pendentes+')':''),CB:'Critérios de bonificação',CP:'Critérios de penalidade',I:'Informações'};
+  const nomes={B:'Bonificações',P:'Penalidades',R:'Solicitações'+(pendentes?' ('+pendentes+')':''),CB:'Critérios de bonificação',CP:'Critérios de penalidade',Q:'Cotas',I:'Informações'};
   const qual=t=>t==='B'?'bonificação':'penalidade';
   const tom=(t,n)=>n===0?'sub':t==='B'?'success':'danger';
-  const limite=n=>n>=150?'Limite de desligamento':n>=100?'Advertência escrita':n>=50?'Advertência verbal':'';
+  const limite=n=>marcos36(ctx).filter(([v])=>n>=v).at(-1)?.[1]||'';
   const rotulo=c=>c.nome+(c.nivel?' · '+c.nivel:'');
   const taxa=c=>c.valor?pts(c.valor)+(c.modo==='hora'?' por hora':''):c.modo==='hora'?'Por hora · definir na análise':'Definir no lançamento';
   const hora=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
@@ -3717,10 +3712,15 @@ function montarPontos34(ctx) {
   const evento=(id,fn)=>q('[data-bp="'+id+'"]')?.addEventListener('click',fn);
   const pendOuTaxa=v=>v?'Sugestão de '+pts(v):'Pontos a definir pelo editor';
   const ops=(t,livre=false)=>`<option value="">Selecionar atividade</option>${criterios.filter(c=>c.tipo===t).map(c=>`<option value="${c.id}">${esc(rotulo(c))}</option>`).join('')}${livre?'<option value="outro">Outro motivo</option>':''}`;
+  const exigeTempo36=(regra,dia)=>{
+    if(!regra?.cota||!dia)return false;
+    const cfg=meta36(semestre34(dia));
+    return regra.cota==='E'?cfg.extensao>0&&cfg.un_ext==='h':cfg.construcao>0&&cfg.un_con==='h';
+  };
   const tempos=`<div class="bp-dupla bp-tempos"><label>Entrada<input name="inicio" type="time"></label><label>Saída<input name="fim" type="time"></label></div>`;
   function sugestao(c,auto){
     const regra=criterios.find(x=>x.id===+c.motivo.value), porHora=regra?.modo==='hora';
-    const inicio=minutos(c.inicio.value),fim=minutos(c.fim.value),comHoras=inicio!=null||fim!=null||porHora;
+    const inicio=minutos(c.inicio.value),fim=minutos(c.fim.value),comHoras=inicio!=null||fim!=null||porHora||exigeTempo36(regra,c.dia.value);
     c.inicio.required=c.fim.required=comHoras;
     const aviso=c.motivo.form.querySelector('.bp-calculo');
     const intervalo=inicio!=null&&fim!=null&&fim>inicio?fim-inicio:0;
@@ -3755,7 +3755,90 @@ function montarPontos34(ctx) {
   const gravar=async(op,p)=>{
     if(!await ctx.mutar(op,p))throw Error('Atualize e confira o registro antes de repetir.');
   };
-  const infoPadrao="Como funciona o sistema\n\nO estatuto da UTFalcon prevê bonificações e penalidades para reconhecer o esforço dos membros e manter um ambiente colaborativo. A bonificação pode contar na seleção para eventos e outras oportunidades da equipe.\n\nAs bonificações somam pontos de janeiro a dezembro. As penalidades recomeçam em janeiro e julho. Ao atingir 5, 10 e 15 pontos no semestre, você recebe alertas no painel e no sino de notificações. O desligamento aos 15 pontos requer revisão da Capitania. Cada data pode ter vários lançamentos. O cálculo soma os pontos de cada controle, sem compensar penalidades com bonificações. Uma descrição sem pontuação fica pendente e não entra na soma.\n\nComo justificar uma falta\n\nComunique imprevistos à equipe assim que possível. A Capitania e a gerência avaliam cada situação com sensibilidade. Os exemplos abaixo ajudam a entender os critérios.\n\nSaúde e família. Doença, crise de ansiedade ou depressão, consulta médica, doença grave na família ou acompanhamento em consulta ou emergência.\n\nCompromissos prévios. Viagem agendada e comunicada à equipe, aulas ou compromissos acadêmicos.\n\nForça maior. Condições climáticas que inviabilizem a presença ou falta de transporte sem alternativa viável.\n\nImprevistos relevantes. Luto, emergência veterinária, problemas técnicos graves, falta prolongada de energia ou mudança de residência que impeça a participação.\n\nSituações específicas. Convocação oficial, serviço militar, juramento à bandeira, obrigações religiosas importantes, competição ou representação da universidade, entrevista de emprego ou estágio avisada previamente.\n\nO que normalmente não justifica uma falta\n\nDeixar de avisar quando era possível, esquecer o compromisso, desorganizar-se ou priorizar outra atividade por preferência pessoal sem motivo relevante.\n\nPara dúvidas ou sugestões, procure a gerência ou a Capitania.";
+  const [verbal,escrita,desligamento]=ctx.limites;
+  const cotas=ctx.cotas||[], progresso=ctx.progresso||[];
+  const familias={E:'Extensão',C:'Construção'};
+  const selCota=`<option value="">Não conta para cota</option><option value="E">Extensão</option><option value="C">Construção</option>`;
+  const periodo36=(a,h)=>String(a).padStart(4,'0')+(h===1?'-01-01':'-07-01');
+  const metade36=k=>k.slice(5,7)==='01'?1:2;
+  const antes36=k=>periodo36(+k.slice(0,4)-(metade36(k)===1?1:0),3-metade36(k));
+  const titulo36=k=>metade36(k)+'º semestre de '+k.slice(0,4);
+  const meta36=k=>cotas.find(c=>c.semestre===k)||{semestre:k,versao:0,un_ext:'n',un_con:'h',extensao:0,construcao:0};
+  const ate36=semestre34(ctx.hoje||hoje);
+  const fmt36=(v,u)=>u==='h'?(duracao(v)||'0 h'):String(v);
+  const ag36=new Map(progresso.map(g=>[[g.membro,g.semestre,g.cota].join('|'),g]));
+  function avaliar36(m,k){
+    const cfg=meta36(k),parcial=m.entrada&&semestre34(m.entrada)>k;
+    let falhou=false,semTempo=false;
+    const itens=['E','C'].map(id=>{
+      const n=id==='E'?cfg.extensao:cfg.construcao, u=id==='E'?cfg.un_ext:cfg.un_con;
+      if(!n)return null;
+      const g=ag36.get([m.id,k,id].join('|')),v=(u==='h'?g?.minutos:g?.quantidade)||0;
+      const faltaTempo=u==='h'&&g?.sem_tempo>0;
+      semTempo||=faltaTempo&&v<n;
+      falhou||=v<n&&!faltaTempo;
+      return {id,n,u,v,faltaTempo};
+    }).filter(Boolean);
+    return {itens,parcial,semTempo,abaixo:itens.length>0&&falhou&&!parcial&&k<ate36};
+  }
+  function editarLimites36(){
+    formulario('Limites de penalidade',`<p>Válidos para todos os semestres. Os alertas são recalculados ao salvar. Informe os limites em ordem crescente.</p>
+      ${marcos36(ctx).map(([n,t],i)=>`<label>${t}<input name="l${i}" required inputmode="decimal" maxlength="5" value="${fmt(n)}"></label>`).join('')}`,
+      'Salvar limites',a=>{
+        const [x,y,z]=[0,1,2].map(i=>num(a['l'+i].value));
+        if(!x||x>=y||y>=z)throw Error('Use três valores positivos e crescentes com até uma casa decimal.');
+        return gravar('limites',{verbal:x,escrita:y,desligamento:z,versao:ctx.info.versao});
+      });
+  }
+  function editarCotas36(k){
+    const cfg=meta36(k),pares=[['extensao','un_ext','Extensão'],['construcao','un_con','Construção']];
+    const {c}=formulario('Cotas de participação',`<p>${titulo36(k)} · Use zero para desativar um mínimo. A mudança recalcula a situação do semestre selecionado.</p>
+      ${pares.map(([id,u,t])=>`<div class="bp-dupla"><label>${t}<select name="${u}"><option value="n">Participações</option><option value="h">Horas</option></select></label>
+        <label>Mínimo<input name="${id}" type="text" inputmode="decimal" maxlength="8" value="${String(cfg[id]/(cfg[u]==='h'?60:1)).replace('.',',')}" required></label></div>`).join('')}
+      <p>Use horas decimais. O valor 2,5 corresponde a 2 h 30 min. Associe as atividades em Critérios de bonificação.</p>`,'Salvar cotas',a=>{
+        const payload={semestre:k,versao:cfg.versao};
+        for(const [id,u,t] of pares){
+          const horas=a[u].value==='h',s=a[id].value.trim();
+          if(!(horas?/^\d{1,5}(?:[.,]\d)?$/:/^\d{1,5}$/).test(s)||Number(s.replace(',','.'))>10000)
+            throw Error(t+' · Use de 0 a 10.000, '+(horas?'com até uma casa decimal.':'em participações inteiras.'));
+          payload[u]=a[u].value;payload[id]=Math.round(Number(s.replace(',','.'))*(horas?60:1));
+        }
+        return gravar('cotas',payload);
+      });
+    for(const [id,u] of pares){c[u].value=cfg[u];c[u].onchange=()=>c[id].value=''}
+  }
+  function mostrarCotas36(painel){
+    const k=periodo36(ano,ui.sem),cfg=meta36(k),prev=antes36(k);
+    const resumo=(v,u)=>!v?'Desativada':u==='h'?fmt36(v,u):v+(v===1?' participação':' participações');
+    const pessoas=editar?membros.filter(m=>m.ativo!==false):membros.filter(m=>m.id===EU.id);
+    const linhas=pessoas.map(m=>{
+      const a=avaliar36(m,k),b=avaliar36(m,prev),c=avaliar36(m,antes36(prev));
+      const revisar=k<ate36?a.abaixo&&b.abaixo:k===ate36&&b.abaixo&&c.abaixo;
+      const estado=!a.itens.length?'Sem metas':a.parcial?'Antes do ingresso':a.semTempo?'Conferir horários':
+        a.itens.every(i=>i.v>=i.n)?'Cumprida':k>=ate36?'Em andamento':'Abaixo do mínimo';
+      return {m,a,b,revisar,estado};
+    });
+    const semCriterio=['E','C'].filter(i=>(i==='E'?cfg.extensao:cfg.construcao)&&!criterios.some(c=>c.tipo==='B'&&c.cota===i));
+    const revisao=linhas.filter(x=>x.revisar);
+    painel.innerHTML=`<div class="bp-cab"><h2>Cotas · ${titulo36(k)}</h2><div class="bp-fatias">
+      ${[1,2].map(i=>`<button type="button" data-csem="${i}" aria-pressed="${i===ui.sem}">${i}º semestre</button>`).join('')}</div>
+      ${ctx.gestor?btn('cotas','Editar cotas'):''}</div>
+      <div class="metas36"><div>Extensão <strong>${resumo(cfg.extensao,cfg.un_ext)}</strong></div><div>Construção <strong>${resumo(cfg.construcao,cfg.un_con)}</strong></div></div>
+      ${editar&&semCriterio.length?'<p><b>Vincule as atividades de '+semCriterio.map(x=>familias[x]).join(' e ')+' em Critérios de bonificação.</b> Revise os lançamentos antigos antes de avaliar o semestre.</p>':''}
+      <p>Uma bonificação pontuada vale uma participação na cota vinculada. Para metas em horas, vale a duração registrada. Dois semestres seguidos abaixo do mínimo levam à revisão de desligamento pela Capitania.</p>
+      ${revisao.length?`<div class="bp-atencao" role="status"><b>Revisão de desligamento · ${titulo36(k===ate36?antes36(prev):prev)} e ${titulo36(k===ate36?prev:k)}</b><p>${esc(revisao.map(x=>x.m.nome).join(', '))}</p></div>`:''}
+      ${!cfg.extensao&&!cfg.construcao?'<p class="bp-sem">Não há mínimos definidos neste semestre.</p>':
+      `<div class="lista36">${linhas.map(({m,a,b,estado})=>`<article>
+        <div><b>${esc(m.nome)}</b><small>${esc(grpMem(m))} · ${esc(m.area||nomeCargo(m))}</small></div>
+        <div>${a.itens.map(i=>`<span>${familias[i.id]} · ${fmt36(i.v,i.u)} de ${fmt36(i.n,i.u)}${i.faltaTempo?' · há registro sem duração':''}</span>
+           <progress max="${i.n}" value="${Math.min(i.n,i.v)}" aria-label="${familias[i.id]}"></progress>`).join('')}</div>
+        <div><b>${estado}</b>${b.abaixo?'<small>Semestre anterior abaixo da cota</small>':''}</div>
+      </article>`).join('')}</div>`}`;
+    evento('cotas',()=>editarCotas36(k));
+    for(const b of painel.querySelectorAll('[data-csem]'))b.onclick=()=>{ui.sem=+b.dataset.csem;mostrarCotas36(painel)};
+  }
+
+  const infoPadrao="Como funciona o sistema\n\nO estatuto da UTFalcon prevê bonificações e penalidades para reconhecer o esforço dos membros e manter um ambiente colaborativo. A bonificação pode contar na seleção para eventos e outras oportunidades da equipe.\n\nAs bonificações somam pontos de janeiro a dezembro. As penalidades recomeçam em janeiro e julho. Os limites do semestre ficam em Critérios de penalidade. Os avisos aparecem no painel e no sino. A Capitania revisa o desligamento quando o limite é atingido ou quando faltar qualquer cota em dois semestres consecutivos. Cada data pode ter vários lançamentos. O cálculo soma os pontos de cada controle, sem compensar penalidades com bonificações. Uma descrição sem pontuação fica pendente e não entra na soma.\n\nComo justificar uma falta\n\nComunique imprevistos à equipe assim que possível. A Capitania e a gerência avaliam cada situação com sensibilidade. Os exemplos abaixo ajudam a entender os critérios.\n\nSaúde e família. Doença, crise de ansiedade ou depressão, consulta médica, doença grave na família ou acompanhamento em consulta ou emergência.\n\nCompromissos prévios. Viagem agendada e comunicada à equipe, aulas ou compromissos acadêmicos.\n\nForça maior. Condições climáticas que inviabilizem a presença ou falta de transporte sem alternativa viável.\n\nImprevistos relevantes. Luto, emergência veterinária, problemas técnicos graves, falta prolongada de energia ou mudança de residência que impeça a participação.\n\nSituações específicas. Convocação oficial, serviço militar, juramento à bandeira, obrigações religiosas importantes, competição ou representação da universidade, entrevista de emprego ou estágio avisada previamente.\n\nO que normalmente não justifica uma falta\n\nDeixar de avisar quando era possível, esquecer o compromisso, desorganizar-se ou priorizar outra atividade por preferência pessoal sem motivo relevante.\n\nPara dúvidas ou sugestões, procure a gerência ou a Capitania.";
   function editarInfo(){
     formulario('Editar informações',`<label>Orientações para todos os anos<textarea name="texto" rows="13" required maxlength="6000">${esc(ctx.info.texto??infoPadrao)}</textarea></label><p>O texto é visível para toda a equipe. Esta edição não altera os cálculos.</p>`,'Salvar informações',c=>{
       if(!c.texto.value.trim())throw Error('Escreva as orientações para a equipe.');
@@ -3768,13 +3851,15 @@ function montarPontos34(ctx) {
       <label>${t==='B'?'Nível':'Gravidade'} (opcional)<input name="nivel" maxlength="36" value="${esc(r?.nivel||'')}"></label>
       <div class="bp-dupla"><label>Cálculo<select name="modo"><option value="fixo">Pontos fixos</option><option value="hora">Por hora</option><option value="livre">Definir ao lançar</option></select></label>
       <label><span>Pontos</span><input inputmode="decimal" name="valor" maxlength="5" value="${r?.valor?fmt(r.valor):''}" placeholder="0,0"></label></div>
+      ${t==='B'?`<label>Cota de participação<select name="cota">${selCota}</select></label>`:''}
       <label>Quando utilizar<textarea name="obs" maxlength="360" rows="3">${esc(r?.obs||'')}</textarea></label>
       <p>Vale para todos os anos. Os lançamentos e pedidos existentes mantêm os dados originais.</p>`,'Salvar critério',a=>{
         const valor=a.modo.value==='livre'||!a.valor.value.trim()?null:num(a.valor.value);
         if(!a.nome.value.trim())throw Error('Preencha a atividade.');
         if(valor===0||(!valor&&a.modo.value==='fixo'))throw Error('Use de 0,1 a 999,9 pontos, com uma casa decimal.');
-        return gravar('criterio_salvar',{id:r?.id,versao:r?.versao,tipo:t,nome:a.nome.value.trim(),nivel:a.nivel.value.trim(),modo:a.modo.value,valor,obs:a.obs.value.trim()});
+        return gravar('criterio_salvar',{id:r?.id,versao:r?.versao,tipo:t,cota:a.cota?.value||null,nome:a.nome.value.trim(),nivel:a.nivel.value.trim(),modo:a.modo.value,valor,obs:a.obs.value.trim()});
       });
+    if(c.cota)c.cota.value=r?.cota||'';
     c.modo.value=r?.modo||'fixo';
     c.modo.onchange=()=>{
       c.valor.parentElement.hidden=c.modo.value==='livre';
@@ -3787,11 +3872,13 @@ function montarPontos34(ctx) {
     painel.innerHTML=`<div class="bp-bloco">
       <div class="bp-cab"><h2>${nomes['C'+t]}</h2>${editar?btn('adicionar','+ Novo critério','bp-primario'):''}</div>
       <p>${t==='B'?'A bonificação soma os pontos do ano inteiro.':'A contagem recomeça em janeiro e julho. Os alertas são pessoais.'} O valor sugerido pode ser ajustado na análise.</p>
-      <div class="bp-faixas">${(t==='B'?[[10,'Saiu da zona de conforto'],[20,'Está melhorando'],[30,'Se destacou'],[50,'Trabalho excepcional']]:[[5,'Advertência verbal'],[10,'Advertência escrita'],[15,'Limite de desligamento']]).map(([n,s])=>`<div><strong>${n} pts</strong> ${s}</div>`).join('')}</div>
-      <div class="bp-catalogo">${lista.map(c=>`<div class="bp-item35"><div><b>${esc(rotulo(c))}</b><small>${esc(c.obs)}</small></div>
+      ${t==='P'&&ctx.gestor?btn('limites','Editar limites'):''}
+      <div class="bp-faixas">${(t==='B'?[[10,'Saiu da zona de conforto'],[20,'Está melhorando'],[30,'Se destacou'],[50,'Trabalho excepcional']]:marcos36(ctx).map(([n,t])=>[fmt(n),t])).map(([n,s])=>`<div><strong>${n} pts</strong> ${s}</div>`).join('')}</div>
+      <div class="bp-catalogo">${lista.map(c=>`<div class="bp-item35"><div><b>${esc(rotulo(c))}</b><small>${esc([familias[c.cota]?'Cota de '+familias[c.cota]:'',c.obs].filter(Boolean).join(' · '))}</small></div>
         <strong>${taxa(c)}</strong>${editar?`<div><button type="button" data-edit="${c.id}" aria-label="Editar ${esc(rotulo(c))}">Editar</button>
         <button type="button" data-del="${c.id}" aria-label="Excluir ${esc(rotulo(c))}">Excluir</button></div>`:''}</div>`).join('')||'<p>Sem critérios cadastrados.</p>'}</div></div>`;
     if(!editar)return;
+    evento('limites',editarLimites36);
     evento('adicionar',()=>editarCriterio(t));
     painel.querySelector('.bp-catalogo').onclick=async e=>{
       const b=e.target.closest('[data-del],[data-edit]');if(!b)return;
@@ -3802,30 +3889,48 @@ function montarPontos34(ctx) {
       }
     };
   }
+  const testemunhas36=p=>p.testemunhas?.length?`<p><b>Testemunhas indicadas</b> · ${esc(p.testemunhas.join(', '))}</p>`:'';
   function solicitar(){
     const {c}=formulario('Solicitar bonificação',`<p>Pedido pessoal para análise de outro editor. Os horários e o relato ficam entre você e os editores.</p>
       <label>Atividade<select name="motivo" required>${ops('B')}</select></label>
       <label>Data<input name="dia" type="date" required min="${ano}-01-01" max="${ano===anoAtual?hoje:ano+'-12-31'}" value="${ano===anoAtual?hoje:''}"></label>
       <p class="bp-tempo-ajuda">Preencha os horários se a atividade for por hora.</p>${tempos}
       <div role="status" class="bp-calculo"></div>
+      ${ctx.opcoes?.length?`<details class="test36"><summary>Testemunhas <span>· opcional</span></summary>
+        <p>Indique quem acompanhou a atividade. Só você e os editores veem os nomes. A indicação não comprova presença.</p>
+        <input type="search" name="buscaTest" placeholder="Buscar por nome ou área" aria-label="Buscar testemunhas">
+        <div>${ctx.opcoes.map(m=>`<label><input name="test36" type="checkbox" value="${esc(m.id)}">${esc(m.nome)}${m.area?' · '+esc(m.area):''}</label>`).join('')}</div>
+        <p hidden>Nenhum membro encontrado.</p></details>`:''}
       <label>O que você fez?<textarea name="nota" maxlength="400" rows="3" required placeholder="Ex. Recortei as nervuras da asa no laboratório."></textarea></label>`,'Enviar solicitação',async a=>{
         const {regra,inicio,fim,invalido}=sugestao(a,false);
         if(!regra||invalido||!a.nota.value.trim())throw Error('Informe a atividade, os horários válidos e o relato.');
         const anterior=ui.aba;
         ui.aba='R';ui.filtroR='meus';
-        try{await gravar('solicitar',{criterio:regra.id,versao:regra.versao,data:a.dia.value,inicio,fim,nota:a.nota.value.trim()})}
+        try{await gravar('solicitar',{criterio:regra.id,versao:regra.versao,testemunhas:[...a.motivo.form.querySelectorAll('[name=test36]:checked')].map(x=>x.value),data:a.dia.value,inicio,fim,nota:a.nota.value.trim()})}
         catch(e){ui.aba=anterior;throw e}
       });
-    c.motivo.onchange=c.inicio.oninput=c.fim.oninput=()=>{
+    if(c.buscaTest){
+      const box=c.buscaTest.closest('details'),checks=[...box.querySelectorAll('[name=test36]')];
+      c.buscaTest.onkeydown=e=>{if(e.key==='Enter')e.preventDefault()};
+      c.buscaTest.oninput=()=>{
+        for(const b of checks)b.parentElement.hidden=!texto(b.parentElement.textContent).includes(texto(c.buscaTest.value));
+        box.lastElementChild.hidden=checks.some(b=>!b.parentElement.hidden);
+      };
+      box.onchange=()=>{
+        const n=checks.filter(b=>b.checked).length;
+        box.querySelector('summary span').textContent=n?'· '+n+' selecionada'+(n===1?'':'s'):'· opcional';
+      };
+    }
+    c.dia.onchange=c.motivo.onchange=c.inicio.oninput=c.fim.oninput=()=>{
       const {regra}=sugestao(c,false);
-      c.motivo.form.querySelector('.bp-tempo-ajuda').textContent=regra?.modo==='hora'?'Informe os horários de entrada e saída no laboratório.':'Horários opcionais. Use um pedido por período de trabalho.';
+      c.motivo.form.querySelector('.bp-tempo-ajuda').textContent=regra?.modo==='hora'||exigeTempo36(regra,c.dia.value)?'Informe os horários de entrada e saída da atividade.':'Horários opcionais. Use um pedido por período de trabalho.';
     };
     c.motivo.onchange();
   }
   const periodoPedido=p=>dia(p.data)+(p.inicio==null?'':' · '+hora(p.inicio)+' – '+hora(p.fim)+' · '+duracao(p.fim-p.inicio));
   function analisar(p){
     const {c}=formulario('Analisar solicitação',`<div class="bp-pessoa"><b>${esc(porId.get(p.membro)?.nome)}</b>
-      <p>${esc(p.descricao)} · ${esc(periodoPedido(p))}</p><p>${esc(p.nota)}</p></div>
+      <p>${esc(p.descricao)} · ${esc(periodoPedido(p))}</p><p>${esc(p.nota)}</p>${testemunhas36(p)}</div>
       <p>${pendOuTaxa(p.sugestao)}. A aprovação gera um lançamento para essa pessoa.</p>
       <div class="bp-dupla"><label>Decisão<select name="decisao"><option value="sim">Aprovar</option><option value="nao">Recusar</option></select></label>
       <label>Pontos<input type="text" inputmode="decimal" name="valor" required maxlength="5" value="${p.sugestao?fmt(p.sugestao):''}"></label></div>
@@ -3850,7 +3955,7 @@ function montarPontos34(ctx) {
       <div class="bp-pedidos">${lista.map(p=>{
         const meu=p.membro===EU.id,aberto=p.estado==='pendente',estado=aberto?'Em análise':p.estado==='recusado'?'Recusado':p.ponto?'Aprovado':'Lançamento removido';
         return `<article class="bp-item35"><div><small>${esc(meu?'Meu pedido':porId.get(p.membro)?.nome||'Membro')} · ${esc(periodoPedido(p))}</small><b>${esc(p.descricao)}</b>
-          <p>${esc(p.nota)}</p>${p.resposta?`<p><b>Parecer</b> · ${esc(p.resposta)}</p>`:''}</div>
+          <p>${esc(p.nota)}</p>${testemunhas36(p)}${p.resposta?`<p><b>Parecer</b> · ${esc(p.resposta)}</p>`:''}</div>
           <div><strong>${estado}</strong><small>${aberto?pendOuTaxa(p.sugestao):p.valor?pts(p.valor):''}</small></div>
           ${aberto?`<button type="button" data-pedido="${p.id}">${meu?'Cancelar pedido':'Analisar'}</button>`:''}</article>`;
       }).join('')||'<div class="bp-sem">Nenhum pedido nesta seleção.</div>'}</div>`;
@@ -3880,8 +3985,8 @@ function montarPontos34(ctx) {
     ${[0,1,2].map(h=>{
       const n=soma(h?'P':'B',h);
       return `<button type="button" data-resumo="${h}"><span>${h?'Penalidades · '+h+'º semestre':'Minhas bonificações · '+ano}</span>
-        <strong style="--cor:var(--ds-${tom(h?'P':'B',n)})">${fmt(n)} <small>${h?'/ 15':'pts'}</small></strong>
-        <small>${h?limite(n)||'Alertas em 5, 10 e 15 pontos':'Acumulado no ano'}</small></button>`
+        <strong style="--cor:var(--ds-${tom(h?'P':'B',n)})">${fmt(n)} <small>${h?'/ '+fmt(desligamento):'pts'}</small></strong>
+        <small>${h?limite(n)||'Alertas em '+ctx.limites.map(fmt).join(' · '):'Acumulado no ano'}</small></button>`
     }).join('')}</div>`:''}
     <div class="bp-tabs" role="group" aria-label="Controles e critérios">${Object.entries(nomes).map(([id,n])=>`<button type="button" data-painel="${id}" aria-pressed="${ui.aba===id}">${n}</button>`).join('')}</div>
     <div class="bp-conteudo"></div>`;
@@ -3899,6 +4004,7 @@ function montarPontos34(ctx) {
   };
   function mostrar(){
     const painel=q('.bp-conteudo'),t=ui.aba;
+    if(t==='Q')return mostrarCotas36(painel);
     if(t==='R')return fila(painel);
     if(t==='I'){
       painel.innerHTML=`<div class="bp-cab"><h2>Informações</h2>${editar?btn('info','Editar informações'):''}</div><p class="bp-texto35">${esc(ctx.info.texto??infoPadrao)}</p>`;
@@ -3913,11 +4019,11 @@ function montarPontos34(ctx) {
     const periodo=(h?h+'º semestre de ':'Ano de ')+ano;
     const totais=new Map();
     for(const p of dados)if(p.tipo===t)totais.set(p.membro,(totais.get(p.membro)||0)+(p.valor||0));
-    const atencao=quem.filter(m=>totais.get(m.id)>=150);
+    const atencao=quem.filter(m=>totais.get(m.id)>=desligamento);
     const topo=`<div class="bp-cab"><h2>${nomes[t]} · ${periodo}</h2>
       <div class="bp-fatias">${(t==='B'?[0,1,2]:[1,2]).map(i=>`<button type="button" data-fatia="${i}" aria-pressed="${i===h}">${i?i+'º semestre':'Ano'}</button>`).join('')}</div></div>
       ${individual&&!h&&ctx.publico?`<p>O total anual é pessoal. Para consultar a equipe, selecione o ${publicados[0]?1:2}º semestre publicado.</p>`:''}
-      ${t==='P'&&atencao.length?`<div class="bp-atencao" role="status"><b>Limite de 15 pontos atingido</b><p>${esc(atencao.map(m=>m.nome).join(', '))} · A Capitania deve revisar o desligamento. Nenhuma conta é excluída automaticamente.</p></div>`:''}`;
+      ${t==='P'&&atencao.length?`<div class="bp-atencao" role="status"><b>Limite de ${pts(desligamento)} atingido</b><p>${esc(atencao.map(m=>m.nome).join(', '))} · A Capitania deve revisar o desligamento. Nenhuma conta é excluída automaticamente.</p></div>`:''}`;
 
     painel.innerHTML=topo+`<div class="bp-filtros" ${individual?'hidden':''}>
       <input type="search" aria-label="Buscar por nome, ID ou área" placeholder="Buscar nome, ID ou área" value="${esc(ui.busca||'')}">
@@ -3948,7 +4054,7 @@ function montarPontos34(ctx) {
       colunas.set(x.data,Math.max(ocorrencias.length,colunas.get(x.data)||0));
     }
     const datas=[...colunas.keys()].sort().flatMap(data=>Array.from({length:colunas.get(data)},(_,n)=>({data,n})));
-    const tamanho=8, paginas=Math.ceil(datas.length/tamanho);
+    const tamanho=window.innerWidth<750?1:window.innerWidth<1150?2:4, paginas=Math.ceil(datas.length/tamanho);
     const pagina='pag'+t;
     const ir=n=>{ui[pagina]=n;desenhar()};
     function desenhar(){
@@ -3984,6 +4090,18 @@ function montarPontos34(ctx) {
         const rot=dia(data)+(colunas.get(data)>1?' · '+(n+1):'');
         return `<th scope="col"><div class="bp-par">${t==='B'?`<span>${rot}</span><b>Pontos</b>`:`<b>${rot}</b><span>Descrição</span>`}</div></th>`;
       }).join('');
+      const grupos36=new Map();
+      lista.forEach((m,i)=>{
+        const g=grpMem(m);
+        if(!grupos36.has(g))grupos36.set(g,[]);
+        grupos36.get(g).push(linha(m,i));
+      });
+      ui.fechados36??=new Set();
+      const gruposHTML=[...grupos36].map(([g,itens])=>{
+        const aberto=!!consulta||!ui.fechados36.has(g);
+        return `<tbody class="grupo36"><tr><th scope="rowgroup" colspan="${2+Math.max(1,parte.length)}">
+        <button type="button" data-grupo36="${esc(g)}" aria-expanded="${aberto}"><span>${aberto?'⌄':'›'}</span>${esc(g)} <small>${itens.length}</small></button></th></tr></tbody><tbody ${aberto?'':'hidden'}>${itens.join('')}</tbody>`;
+      }).join('');
       const tot=lista.reduce((v,m)=>v+(porPessoa.get(m.id)?.soma||0),0);
       q('.bp-tabela').innerHTML=`<div class="bp-resumo">
         <div aria-live="polite">${lista.length} ${lista.length===1?'membro':'membros'} · <b>${fmt(tot)} ${tot===10?'ponto':'pontos'}</b> no período</div>${botoes}
@@ -3991,13 +4109,21 @@ function montarPontos34(ctx) {
         <div class="bp-rolar" tabindex="0" role="region" aria-label="Controle de ${nomes[t].toLowerCase()}">
           <table class="bp-matriz" data-tipo="${t}" aria-label="${nomes[t]} do ${periodo}">
             <thead><tr><th scope="col" class="bp-fixo">Pontos</th><th scope="col" class="bp-nome">Nomes</th>${cab||'<th scope="col">Sem lançamentos</th>'}</tr></thead>
-            <tbody>${lista.map(linha).join('')}</tbody>
+            ${gruposHTML}
           </table>
         </div>`}
         <p class="bp-dica">${editar&&datas.length?'Selecione um lançamento para editar ou use + para preencher uma célula. ':''}Os totais incluem todas as datas do período. Pendências ficam fora da soma.</p>`;
       evento('voltar',()=>ir(atual-1));
       evento('avancar',()=>ir(atual+1));
       q('.bp-tabela').onclick=e=>{
+        const grupo=e.target.closest('[data-grupo36]');
+        if(grupo){
+          const g=grupo.dataset.grupo36,abrir=grupo.getAttribute('aria-expanded')!=='true';
+          grupo.setAttribute('aria-expanded',String(abrir));grupo.querySelector('span').textContent=abrir?'⌄':'›';
+          grupo.closest('tbody').nextElementSibling.hidden=!abrir;
+          if(abrir)ui.fechados36.delete(g);else ui.fechados36.add(g);
+          return;
+        }
         const b=e.target.closest('button[data-linha]');
         if(!b||!editar)return;
         const m=lista[+b.dataset.linha], k=Number(b.dataset.coluna);
@@ -4039,6 +4165,7 @@ function montarPontos34(ctx) {
         <label>Descrição<select name="motivo" required></select></label>
         <label hidden>Outro motivo<input type="text" name="outro" maxlength="120" placeholder="Descreva a atividade"><small>Mencione só a atividade. Evite dados pessoais ou de saúde, pois a tabela pode ser publicada para a equipe.</small></label>
         <div class="bp-horas" hidden>${tempos}</div>
+        <label data-campo36>Cota de participação<select name="cota">${selCota}</select></label>
         <div class="bp-calculo" role="status"></div>
         <div class="bp-dupla">
           <label>Pontos<input type="text" name="valor" inputmode="decimal" maxlength="5" placeholder="0,0" required value="${reg?.valor!=null?fmt(reg.valor):''}"></label>
@@ -4089,13 +4216,16 @@ function montarPontos34(ctx) {
       const livre=c.motivo.value==='outro';
       c.outro.parentElement.hidden=!livre;
       c.outro.required=livre;
-      const hora=criterios.find(x=>x.id===+c.motivo.value)?.modo==='hora';
+      const regra36=criterios.find(x=>x.id===+c.motivo.value);
+      const hora=regra36?.modo==='hora'||!!c.cota.value;
+      c.cota.parentElement.hidden=c.tipo.value!=='B';
       d.querySelector('.bp-horas').hidden=!hora;
       if(!hora)c.inicio.value=c.fim.value='';
       sugestao(c,auto);
       c.inicio.required=c.fim.required=false;
+      c.inicio.required=c.fim.required=false;
       if(hora&&!c.inicio.value&&!c.fim.value){
-        d.querySelector('.bp-calculo').textContent='Digite os horários para calcular a sugestão ou informe os pontos diretamente.';
+        d.querySelector('.bp-calculo').textContent=reg?.minutos?'Duração registrada · '+duracao(reg.minutos)+'. Preencha os dois horários para substituir.':exigeTempo36({cota:c.cota.value},c.dia.value)?'Informe a duração para contar na cota em horas.':'Horários opcionais. Para cotas em horas, preencha a entrada e a saída.';
       }
     }
     function opcoesTipo(inicial=false){
@@ -4104,10 +4234,12 @@ function montarPontos34(ctx) {
       c.motivo.value=original?String(original.id):inicial&&reg?'outro':'';
       c.outro.value=inicial&&reg&&!original?reg.descricao:'';
       c.inicio.value=c.fim.value='';
+      c.cota.value=inicial&&reg?reg.cota||'':'';
       atualizarSugestao(false);
     }
-    c.motivo.onchange=()=>{c.inicio.value=c.fim.value='';atualizarSugestao()};
-    c.inicio.oninput=c.fim.oninput=()=>atualizarSugestao();
+    c.motivo.onchange=()=>{c.inicio.value=c.fim.value='';c.cota.value=criterios.find(x=>x.id===+c.motivo.value)?.cota||'';atualizarSugestao()};
+    c.cota.onchange=c.dia.onchange=()=>atualizarSugestao(false);
+    c.inicio.oninput=c.fim.oninput=()=>atualizarSugestao(criterios.find(x=>x.id===+c.motivo.value)?.modo==='hora');
     c.tipo.onchange=()=>{c.valor.value='';opcoesTipo()};
     opcoesTipo(true);pendencia();
     d.addEventListener('cancel',e=>{if(campo.disabled)e.preventDefault()});
@@ -4143,7 +4275,10 @@ function montarPontos34(ctx) {
         erro.textContent='Informe de 0,1 a 999,9 pontos, com até uma casa decimal.';c.valor.focus();return
       }
       const t=c.tipo.value;
-      const payload=selecionados.map(m=>({...reg,tipo:t,membro:m.id,data:c.dia.value,descricao,valor}));
+      const cota=t==='B'?c.cota.value||null:null;
+      const tempo=t==='B'?(c.inicio.value?minutos(c.fim.value)-minutos(c.inicio.value):reg?.minutos||null):null;
+      if(cota&&!tempo&&exigeTempo36({cota},c.dia.value)){erro.textContent='Informe entrada e saída para a cota em horas.';return}
+      const payload=selecionados.map(m=>({...reg,tipo:t,membro:m.id,data:c.dia.value,descricao,valor,cota,minutos:tempo}));
       if(!reg && selecionados.length>1 && !(await confirmar(`Registrar ${qual(t)} para ${selecionados.length} membros em ${dia(c.dia.value)}?\n${descricao} · ${valor==null?'Pontos pendentes':fmt(valor)+(valor===10?' ponto':' pontos')+' por pessoa'}`)))return;
       await executar(async()=>{
         const anterior=ui.aba;
@@ -4175,11 +4310,6 @@ const htmlFixo = () => `<div class="ix-grade">
   </div>
   <div id="b_pulso"><section class="ix-p equipe">
     <h3>${ic('pontos')}Ranking da equipe</h3>
-    <div class="rank-modo35" role="group" aria-label="Classificação da equipe" hidden>
-      <button type="button" data-rank35="bonus" aria-controls="b_bonus35" aria-pressed="false">Bonificações</button>
-      <button type="button" data-rank35="tarefas" aria-controls="b_areas35" aria-pressed="true">Tarefas</button>
-    </div>
-    <div id="b_bonus35" class="rank-grupo35" hidden></div>
     <div id="b_areas35" class="rank-grupo35"></div>
   </section></div>
   </div>`;
@@ -4636,7 +4766,7 @@ async function telaIni() {
       <div class="ix-lado"><div class="ix-inst"><span id="h_freq">${antes.h_freq ?? '<span class="ix-i ix-vz"></span>'.repeat(4)}</span></div></div>
       <p class="ix-leitura" title="Simulação ilustrativa de escoamento ideal"></p>
     </div>
-    ${qr}<div id="b_avisos35" class="bloco" role="status" aria-live="polite"></div><div class="bloco" id="b_reun">${antes.b_reun || ''}</div><div class="bloco" id="b_pend"></div><section class="ix-rota" id="ix_rota" aria-label="Próximos 14 dias"></section>${htmlFixo()}</div><div id="kextra" class="jan"></div><div id="kform" class="jan"></div>`;
+    ${qr}<div id="b_avisos35" class="bloco" role="status" aria-live="polite"></div><div class="bloco" id="b_reun">${antes.b_reun || ''}</div><div class="bloco" id="b_pend"></div><section class="ix-rota" id="ix_rota" aria-label="Próximos 14 dias"></section>${htmlFixo()}<div id="resumos36"></div></div><div id="kextra" class="jan"></div><div id="kform" class="jan"></div>`;
   $('b_pend').innerHTML = antes.b_pend || ''; $('b_areas35').innerHTML = antes.b_areas35 || ''; let ver = 'lista'; try { ver = localStorage.getItem('ini_ver') || ver; } catch (e) {} verIni(ver); if (antes.h_tar) $('h_tar').innerHTML = antes.h_tar;
   desenharRota(); pintarContagem(); ligarTunel(alvo.querySelector('.ix-voo'));
 
@@ -5421,66 +5551,88 @@ async function iniTarefas() {
     <div class="ix-lista" tabindex="0" aria-label="Entregas por prazo">${lista || '<p class="meta">Nenhuma tarefa em aberto.</p>'}</div></section>`;
 }
 
-// A consulta do painel traz a classificação pública anual e avisos exclusivos do usuário.
-async function preencherRanking35(alvo,mem) {
-  if (ABA !== 'ini' || document.documentElement.classList.contains('emb')) return;
-  const painel=alvo.querySelector('#b_pulso'), avisos=alvo.querySelector('#b_avisos35');
-  const ativo=()=>painel.isConnected && EU===mem.perfil && ABA==='ini';
-  const modos=painel.querySelector('.rank-modo35');
-  const bonus=painel.querySelector('#b_bonus35'), areas=painel.querySelector('#b_areas35');
-  const exibir=modo=>{
-    bonus.hidden=modo!=='bonus';
-    areas.hidden=modo!=='tarefas';
-    for(const b of modos.querySelectorAll('button')) b.setAttribute('aria-pressed', String(modo===b.dataset.rank35));
-  };
-  modos.onclick=e=>{
-    const b=e.target.closest('[data-rank35]');
-    if(!b || !ativo())return;
-    mem.modoRanking=b.dataset.rank35;
-    exibir(mem.modoRanking);
-  };
-  let res;
-  try {
-    res=await junto('painel-pontos35',()=>apiGestao34('painel',{}));
-  } catch (_) {
-    // Os dados de tarefas permanecem disponíveis mesmo sem a migração do módulo de pontos.
-    return;
-  }
-  if(!ativo() || !res || !Array.isArray(res.ranking))return;
-  const pts=n=>(n/10).toLocaleString('pt-BR',{maximumFractionDigits:1});
-  const ano=Number(res.ano), semestre=Number(res.semestre), p=Number(res.penalidade), pendentes=Number(res.pendentes);
-  if(!Number.isInteger(ano)||![1,2].includes(semestre))return;
-
-  // O aviso persiste no painel enquanto a pontuação do semestre estiver acima do limite.
-  const link=(para,icone,titulo,texto,acao)=>`<button type="button" data-ir35="${para}">${ic(icone)}<span><b>${titulo}</b><small>${texto}</small></span><strong>${acao} <span aria-hidden="true">→</span></strong></button>`;
-  let itens='';
-  if (Number.isFinite(p) && p>=50) {
-    const faixa=p>=150?'Limite de 15 pontos atingido':p>=100?'Advertência escrita':'Advertência verbal';
-    const nota=p>=150?' A Capitania avaliará o desligamento.':'';
-    itens+=link('P','sino',faixa,`Você acumulou ${pts(p)} pontos de penalidade no ${semestre}º semestre de ${ano}.${nota}`,'Ver penalidades');
-  }
-  if (Number.isInteger(pendentes) && pendentes>0) {
-    itens+=link('R','pontos',pendentes===1?'1 solicitação de bonificação':pendentes+' solicitações de bonificação',
-      'Confira os pedidos que aguardam sua análise.','Analisar');
-  }
-  avisos.innerHTML=itens;
-  avisos.onclick=e=>{
-    const b=e.target.closest('[data-ir35]');
-    if(b && ativo())irPontos35(b.dataset.ir35);
-  };
-  const linhas=res.ranking.filter(x=>x && typeof x.nome==='string' && Number.isSafeInteger(x.total) && x.total>0);
+function marcos36(r){
+  const [a,b,c]=r.limites||[50,100,150];
+  return [[a,'Advertência verbal'],[b,'Advertência escrita'],[c,'Limite de desligamento']];
+}
+async function fotosPodio36(lista){
+  const perfil=EU,ids=lista.slice(0,3).map(p=>p.id).filter(Boolean);
+  if(!ids.length||Date.now()-FOTOS_EM<FOTOS_VALE)return;
+  try{
+    const salvo=JSON.parse(localStorage.getItem(FOTOS_CHAVE));
+    if(salvo?.f&&Date.now()-salvo.em<FOTOS_VALE){
+      for(const id of ids)if(id!==perfil.id)FOTOS[id]=salvo.f[id]||null;
+      return;
+    }
+  }catch(_){}
+  const faltam=ids.filter(id=>!Object.hasOwn(FOTOS,id));
+  if(!faltam.length)return;
+  const r=await junto('podio36-'+faltam.join(','),()=>sb.from('fotos').select('membro_id,foto').in('membro_id',faltam));
+  if(perfil!==EU||r?.error||!Array.isArray(r?.data))return;
+  for(const id of faltam)FOTOS[id]=r.data.find(row=>row.membro_id===id)?.foto||null;
+}
+function podio36(lista){
+  if(!lista.length)return '<p class="livre36">Ainda não há bonificações pontuadas neste ano.</p>';
   let pos=0;
-  const lista=linhas.map((x,i)=>{
-    if(i===0 || x.total!==linhas[i-1].total)pos=i+1;
-    return `<li class="equipe-linha${pos===1?' lider35':''}"><span class="equipe-pos">${pos}º</span><b>${esc(x.nome)}</b><strong>${pts(x.total)}</strong></li>`;
-  }).join('');
-  bonus.innerHTML=`<div class="rank-legenda"><span>Membros · ${ano}</span><span>Pontos</span></div>
-    ${lista?`<ol class="equipe-lista" tabindex="0" aria-label="Bonificações de ${ano}">${lista}</ol>`:
-      `<p class="rank-vazio35">Nenhuma bonificação pontuada em ${ano}.</p>`}
-    <button type="button" class="rank-abrir35">Ver ranking anual <span aria-hidden="true">→</span></button>`;
-  bonus.querySelector('button').onclick=()=>{if(ativo())irPontos35('rank')};
-  modos.hidden=false;
-  exibir(mem.modoRanking || (lista?'bonus':'tarefas'));
+  return `<div class="podio36" data-total="${Math.min(lista.length,3)}">${lista.slice(0,3).map((p,i)=>{
+    if(!i||p.total!==lista[i-1].total)pos=i+1;
+    return `<div class="lugar36" data-pos="${pos}">
+      <div class="retrato36">${avatar(p.nome,pos===1?54:43,FOTOS[p.id])}<span>${pos}º</span></div>
+      <b title="${esc(p.nome)}">${esc(p.nome)}</b>
+      <strong>${(p.total/10).toLocaleString('pt-BR')} ${p.total===10?'pt':'pts'}</strong></div>`;
+  }).join('')}</div>`;
+}
+async function preencherRanking35(alvo,mem) {
+  if(ABA!=='ini'||document.documentElement.classList.contains('emb'))return;
+  const ativo=()=>alvo.isConnected && EU===mem.perfil && ABA==='ini';
+  const base=alvo.querySelector('#resumos36'), avisos=alvo.querySelector('#b_avisos35');
+  let r;
+  try{r=await junto('painel-pontos36',()=>apiGestao34('painel',{}))}catch(_){return}
+  if(!ativo()||!base||!Array.isArray(r?.ranking))return;
+  const pts=n=>(n/10).toLocaleString('pt-BR'), ano=Number(r.ano), semestre=Number(r.semestre);
+  const link=(para,icone,titulo,texto,acao)=>`<button type="button" data-ir35="${para}">${ic(icone)}<span><b>${titulo}</b><small>${texto}</small></span><strong>${acao} →</strong></button>`;
+  const p=Number(r.penalidade), marca=marcos36(r).filter(([n])=>p>=n).at(-1);
+  let alertas='';
+  if(marca&&r.participa!==false)alertas+=link('P','sino',marca[1],`Você acumulou ${pts(p)} pontos de penalidade no ${semestre}º semestre de ${ano}.${marca[0]===r.limites?.[2]?' A Capitania avaliará o desligamento.':''}`,'Ver penalidades');
+  if(+r.pendentes>0)alertas+=link('R','pontos',+r.pendentes===1?'1 solicitação de bonificação':Number(r.pendentes)+' solicitações de bonificação','Confira os pedidos que aguardam sua análise.','Analisar');
+  avisos.innerHTML=alertas;
+  avisos.onclick=e=>{const b=e.target.closest('[data-ir35]');if(b&&ativo())irPontos35(b.dataset.ir35)};
+  const lista=r.ranking.filter(x=>x&&x.nome&&Number.isSafeInteger(x.total)&&x.total>0);
+  const cx=r.caixa, reais=v=> (v/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+  const mes=cx?.data?new Date(cx.data+'T12:00:00').toLocaleDateString('pt-BR',{month:'long',year:'numeric'}):'';
+  const corpo=cx&&[cx.saldo,cx.entradas,cx.saidas].every(Number.isSafeInteger)?`<div class="saldo36"><span>Saldo em caixa</span>
+    <strong>${reais(cx.saldo)}</strong>
+    <div><span>Entradas em ${mes}<b>${reais(cx.entradas)}</b></span><span>Saídas em ${mes}<b>${reais(cx.saidas)}</b></span></div></div>`:'<p class="livre36">Resumo do caixa indisponível.</p>';
+  base.innerHTML=`<section class="janela36">
+     <header><h3>Ranking de bonificações</h3><small>${ano}</small></header>
+     <div id="podio36">${podio36(lista)}</div>
+     <button type="button" data-res="rank">Ver ranking anual <span>→</span></button>
+    </section>
+    <section class="janela36"><header><h3>Portal da Transparência</h3><small>Realizado</small></header>
+      ${corpo}<button type="button" data-res="cx">Abrir extrato <span>→</span></button></section>`;
+  base.onclick=e=>{
+    const b=e.target.closest('[data-res]');if(!b||!ativo())return;
+    if(b.dataset.res==='cx')return irPara('caixa');
+    if(r.participa===false)return ranking34({el:base,ano,ranking:lista});
+    irPontos35('rank');
+  };
+  if(lista.length){
+    try{await fotosPodio36(lista);if(ativo())base.querySelector('#podio36').innerHTML=podio36(lista)}catch(_){}
+  }
+}
+function atalhos36(a){
+  if(!a||EU.cargo==='Conselheiro'||!['capitania','gerencia_administrativo'].includes(a.interno)&&(!EU.area||EU.area!==a.area)&&!(EU.cargo==='Gerente'&&a.interno&&a.gerencia===EU.gerencia))return '';
+  const perfil=EU;
+  queueMicrotask(async()=>{
+    let r;
+    try{r=await junto('acesso-pontos36',()=>apiGestao34('permissao',{}))}catch(_){return}
+    if(!r?.editar||EU!==perfil||areaAtual()?.area!==a.area)return;
+    if(a.interno==='capitania'&&!r.gestor)return;
+    if(a.interno==='gerencia_administrativo'&&!r.gestor&&a.gerencia!==EU.gerencia)return;
+    if(!a.interno&&r.gestor)return;
+    document.querySelectorAll('[data-atalho36]').forEach(b=>{b.hidden=false;b.style.removeProperty('display')});
+  });
+  return `<button type="button" class="sm sec" data-atalho36 hidden style="display:none!important" onclick="setVista('pontos')">Bonificação e Penalidade</button>`;
 }
 
 // Ranking: só totais por área, sem nomes de pessoas. A função pulso_equipe (pulso_equipe.sql) libera esses dois números a todo membro.
@@ -7380,10 +7532,10 @@ async function abrirMinha(id, codigo) {
 
 /* ---------- Quadro da área (estilo Trello) ---------- */
 let AVISTA = 'quadro', QCOL = [], QCAR = [], QMEM = [], QETQ = [], QCAR_ETQ = [], QF = null;
-const abasAreaBase = () => `<div class="acts" style="margin:0 0 14px"><button class="sm ${AVISTA === 'quadro' ? '' : 'sec'}" aria-pressed="${AVISTA === 'quadro'}" onclick="setVista('quadro')">Trello</button>${veMapa() ? `<button class="sm ${AVISTA === 'mapa' ? '' : 'sec'}" aria-pressed="${AVISTA === 'mapa'}" onclick="setVista('mapa')">Miro</button>` : ''}${veEspiral() ? `<button class="sm ${AVISTA === 'esp' ? '' : 'sec'}" aria-pressed="${AVISTA === 'esp'}" onclick="setVista('esp')">Espiral</button>` : ''}${COMP.includes(ARA) ? '' : `<button class="sm ${AVISTA === 'pasta' ? '' : 'sec'}" aria-pressed="${AVISTA === 'pasta'}" onclick="setVista('pasta')">Acessos</button>`}${areaAtual()?.area==='Financeiro' && podeVerAreaPropria(areaAtual()) ? `<button class="sm sec" onclick="setVista('caixa')" aria-label="Portal da Transparência" title="Portal da Transparência">Transparência</button>` : ''}${areaAtual()?.interno === 'capitania' && ehCapitania(EU) ? `<button class="sm ${AVISTA === 'ferr' ? '' : 'sec'}" aria-pressed="${AVISTA === 'ferr'}" onclick="setVista('ferr')">Ferramentas</button>` : ''}</div>`;
+const abasAreaBase = () => `<div class="acts" style="margin:0 0 14px"><button class="sm ${AVISTA === 'quadro' ? '' : 'sec'}" aria-pressed="${AVISTA === 'quadro'}" onclick="setVista('quadro')">Trello</button>${veMapa() ? `<button class="sm ${AVISTA === 'mapa' ? '' : 'sec'}" aria-pressed="${AVISTA === 'mapa'}" onclick="setVista('mapa')">Miro</button>` : ''}${veEspiral() ? `<button class="sm ${AVISTA === 'esp' ? '' : 'sec'}" aria-pressed="${AVISTA === 'esp'}" onclick="setVista('esp')">Espiral</button>` : ''}${COMP.includes(ARA) ? '' : `<button class="sm ${AVISTA === 'pasta' ? '' : 'sec'}" aria-pressed="${AVISTA === 'pasta'}" onclick="setVista('pasta')">Acessos</button>`}${atalhos36(areaAtual())}${areaAtual()?.area==='Financeiro' && podeVerAreaPropria(areaAtual()) ? `<button class="sm sec" onclick="setVista('caixa')" aria-label="Portal da Transparência" title="Portal da Transparência">Transparência</button>` : ''}${areaAtual()?.interno === 'capitania' && ehCapitania(EU) ? `<button class="sm ${AVISTA === 'ferr' ? '' : 'sec'}" aria-pressed="${AVISTA === 'ferr'}" onclick="setVista('ferr')">Ferramentas</button>` : ''}</div>`;
 const abasArea = () => ehConv(areaAtual()) ? '<p class="meta" style="margin:0 0 14px">Você vê neste quadro apenas as tarefas atribuídas a você. Abra o cartão para iniciar a tarefa e pedir a conclusão.</p>' : abasAreaBase();
 async function setVista(v) {
-  if (v === 'caixa') return entrarPortal34();
+  if (v === 'caixa'||v==='pontos') return entrarPortal34(v);
   const alvo = $('ct');
   if (!alvo || alvo._mudandoVista === v) return;
   AVISTA = v; ++AREA_VEZ;
@@ -17802,7 +17954,7 @@ dialog.kxs .kxs-p.tem button.sec:enabled:hover,.jan button.bad:not(.forte):enabl
   & .bp-sem{color:var(--ds-muted)!important;padding:24px;text-align:center}
   & .bp-dica{margin-top:12px!important}
   & .bp-rolar{
-    overflow:auto;max-height:min(62dvh,730px);max-width:100%;position:relative;isolation:isolate;
+    overflow-x:auto;max-width:100%;position:relative;isolation:isolate;
     scrollbar-color:var(--ds-field-line) var(--ds-inset);scrollbar-width:thin;
     border:1px solid var(--ds-line)!important;border-radius:var(--ds-radius);
     scroll-padding-top:48px;scroll-padding-left:calc(var(--bp-n) + var(--bp-nome));overscroll-behavior-x:contain;
@@ -18037,9 +18189,128 @@ dialog.kxs .kxs-p.tem button.sec:enabled:hover,.jan button.bad:not(.forte):enabl
 
 }
 </style>
+<style id="utf36" data-temas-manuais>
+@layer painel {
+  #app #ufp-main.ufp-home #ufp-dash{
+    background:transparent!important;border:none!important;box-shadow:none!important;padding:0!important
+  }
+  #app #kb .kc>b>button:is(.tlo,.dlo) {
+    opacity:0!important;pointer-events:none!important;
+    transition:opacity .14s ease!important
+  }
+  #app #kb .kc:hover>b>button:is(.tlo,.dlo),
+  #app #kb .kc>b>button:is(.tlo,.dlo):focus-visible{
+    opacity:1!important;pointer-events:auto!important
+  }
+  @media(hover:none) and (pointer:coarse){
+    #app #kb .kc>b>button:is(.tlo,.dlo){opacity:1!important;pointer-events:auto!important}
+  }
+  html[data-tema] #app .tema-voo{
+    background:radial-gradient(circle at 10% 20%,#fffb 0 .7px,transparent 1.2px),
+      radial-gradient(circle at 24% 73%,#fff9 0 .7px,transparent 1.2px),
+      radial-gradient(circle at 31% 25%,#fff 0 .8px,transparent 1.2px),
+      radial-gradient(ellipse 14px 8px at 81% 109%,#ffffffe0 97%,transparent),
+      radial-gradient(ellipse 14px 10px at 97% 97%,#fffd 95%,transparent),
+      linear-gradient(105deg,#0e1838 3%,#393166 29%,#866883 45%,#f9bf97 55%,#aeddf8 71%,#72bdef)!important
+  }
+  #app .tema-voo button[data-modo=escuro]:not([aria-checked=true]){color:#fff!important}
+  #app .tema-voo button[data-modo=auto]:not([aria-checked=true]){color:#fff!important;filter:drop-shadow(0 1px 2px #1c163e)}
+  #app .tema-voo button[data-modo=claro]{color:#14284d!important}
+  #app .tema-voo::before{box-shadow:0 1px 5px #08163460,inset 0 1px 1px #fff!important}
+  #app .folha-ceu .folha-lua{
+    position:absolute;left:80%;top:34%;width:clamp(70px,min(7vw,13vh),146px);aspect-ratio:1;
+    transform:translate(-50%,-50%);border-radius:50%;
+    background:radial-gradient(circle at 71% 65%,#9eabc425 0 8%,transparent 9%),
+      radial-gradient(circle at 64% 73%,#aebad525 0 4%,transparent 5%),
+      radial-gradient(circle at 37% 32%,#a9b7cf21 0 12%,transparent 13%),
+      radial-gradient(circle at 38% 33%,#fffef5 8%,#e2ebff 67%,#bacbed);
+    box-shadow:0 0 22px #c8e2ff60,0 0 60px 16px #96b6f431,0 0 154px 48px #6c91fa20
+  }
+  html[data-tema=claro] #app .folha-ceu .folha-lua{display:none}
+  html[data-tema=escuro] #app .folha-ceu{
+    --ac-alt:#403c60;--ac-far:#292e50;--ac-near:#171e36;--ac-base:#0b1224;
+    background:radial-gradient(ellipse 68% 29% at 78% 77%,#da8479ad,#78548463 47%,transparent 91%),
+      linear-gradient(#060d21,#122347 42%,#52537e 64%,#b57782 76%,#151629 90%)!important
+  }
+  html[data-tema=escuro] #app .folha-ceu::before{
+    content:'';position:absolute;inset:0;opacity:0;
+    background:linear-gradient(#142040 0%,#434573 40%,#c3797f 63%,#ffa65e 75%,#21213b)
+  }
+  @media(max-width:760px){
+    #app .folha-ceu .folha-lua{left:14%;top:clamp(42px,10vh,94px);width:clamp(43px,8vh,68px)}
+  }
+  @media(prefers-reduced-motion:no-preference){
+    html[data-tema=escuro] #app .folha-ceu::before{animation:anoitecer36 3.9s ease-out var(--inicio-dia,0ms) both}
+    html[data-tema=escuro] #app .folha-lua{animation:luar36 4.1s cubic-bezier(.2,.63,.22,1) var(--inicio-dia,0ms) both}
+    html[data-tema=escuro] #app .folha-estrelas{animation:estrelas36 3.5s ease-out var(--inicio-dia,0ms) both}
+    @media(max-width:760px){#app .folha-ceu{--subida36:70px}}
+  }
+  @keyframes anoitecer36{from{opacity:1}to{opacity:0}}
+  @keyframes luar36{from{opacity:.18;transform:translate(-82%,calc(var(--subida36,44vh) - 50%))}to{opacity:1;transform:translate(-50%,-50%)}}
+  @keyframes estrelas36{from{opacity:0}to{opacity:.95}}
+}
+
+@layer painel{
+#app #resumos36{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;min-width:0}
+#app #resumos36:empty{display:none!important}
+#app #resumos36 .janela36{display:flex!important;flex-direction:column;justify-content:space-between;gap:14px;min-width:0;
+  padding:18px 20px!important;background:var(--ds-surface)!important;border:1px solid var(--ds-line)!important;
+  border-radius:var(--ds-radius-lg)!important;box-shadow:var(--ds-shadow)!important;color:var(--ds-text)!important}
+#app #resumos36 .janela36 header{position:static!important;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:5px;background:none!important;box-shadow:none!important;border:none!important;padding:0!important}
+#app #resumos36 h3{margin:0!important;color:var(--ds-text)!important;font:700 1.05rem/1.28 var(--ds-display)!important;letter-spacing:-.035em}
+#app #resumos36 :is(small,.livre36,.saldo36 span){color:var(--ds-sub)!important;font-size:.81rem!important}
+#app #resumos36 .janela36>button{display:flex!important;justify-content:space-between!important;align-items:center!important;border:0!important;border-top:1px solid var(--ds-line)!important;
+  width:100%!important;min-height:36px!important;border-radius:0!important;padding:10px 0 0!important;color:var(--ds-accent-text)!important;font-weight:650!important;font-size:.84rem!important;background:none!important;box-shadow:none!important}
+#app #resumos36 .janela36>button:hover{text-decoration:underline!important}
+#app #resumos36 .janela36>button span{font-size:1.14rem}
+#app .podio36{display:flex;align-items:flex-end;justify-content:center;text-align:center;gap:6px;margin:2px 0 0;min-width:0}
+#app .lugar36{display:grid;justify-items:center;gap:4px;flex:1 1 0;min-width:0;--medalha:#956033}
+#app .podio36[data-total="3"] .lugar36:first-child{order:2}
+#app .podio36[data-total="3"] .lugar36:last-child{order:3}
+#app .lugar36[data-pos="2"]{--medalha:#60758c}
+#app .lugar36[data-pos="1"]{--medalha:var(--ds-accent-text);padding-bottom:13px}
+#app .retrato36{position:relative;border-radius:50%;box-shadow:0 0 0 2px var(--ds-surface),0 0 0 4px color-mix(in srgb,var(--medalha) 75%,transparent);margin:5px auto 10px}
+#app .retrato36>.bdg{display:grid!important;border-radius:50%;object-fit:cover;place-items:center}
+#app .retrato36>span:last-child{position:absolute;bottom:-8px;right:-7px;background:var(--medalha)!important;color:white!important;border:2px solid var(--ds-surface);font-weight:750;font-size:.69rem!important;line-height:20px;min-width:24px;padding:0 3px;border-radius:13px}
+#app .lugar36[data-pos="1"] .retrato36>span:last-child{background:#bb4b08!important}
+#app .lugar36 b{max-width:100%;font-size:.87rem!important;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:var(--ds-text)!important}
+#app .lugar36 strong{font-size:.85rem!important;color:var(--ds-accent-text)!important}
+#app .saldo36>strong{display:block;font-family:var(--ds-display);font-size:clamp(1.55rem,3vw,2.1rem)!important;letter-spacing:-.04em;overflow-wrap:anywhere;color:var(--ds-text)!important}
+#app .saldo36>div{display:flex;flex-wrap:wrap;gap:12px;margin-top:16px}
+#app .saldo36>div span{flex:1 1 120px;min-width:0}
+#app .saldo36 b{display:block;margin-top:4px;color:var(--ds-success)!important;font-size:1rem!important;overflow-wrap:anywhere}
+#app .saldo36 span+span b{color:var(--ds-danger)!important}
+@media(max-width:810px){#app #resumos36{grid-template-columns:minmax(0,1fr)}#app #resumos36 .janela36{padding:15px!important}}
+}
+
+@layer painel{
+#app .sf-pontos34{
+  & .bp-rolar{max-height:none!important;overflow-x:auto!important;overflow-y:hidden!important}
+  & .bp-matriz tbody.grupo36 th{background:var(--ds-inset)!important}
+  & .bp-matriz tbody.grupo36 button{position:sticky;left:0;display:flex!important;gap:9px!important;align-items:center;padding:8px 12px!important;color:var(--ds-text)!important;
+    background:none!important;border:0!important;font-weight:680!important;box-shadow:none!important;white-space:nowrap}
+  & .grupo36 span{display:inline-block;color:var(--ds-accent-text)!important;width:14px}
+  & .grupo36 small{margin:0!important;font-size:.78rem!important}
+  & .metas36{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:14px 0}
+  & .metas36>div{padding:14px;background:var(--ds-inset);border-radius:14px;font-size:.84rem;color:var(--ds-sub)}
+  & .metas36 strong{display:block;font-size:1.1rem;color:var(--ds-text)!important;overflow-wrap:anywhere}
+  & .lista36 article{display:grid;grid-template-columns:1fr 1.6fr .85fr;align-items:center;gap:16px;margin-top:12px;font-size:.88rem;border-top:1px solid var(--ds-line);padding:14px 0 4px;overflow-wrap:anywhere}
+  & progress{display:block;width:100%;height:7px;accent-color:var(--ds-accent);margin:4px 0 9px}
+  & .test36{border:1px solid var(--ds-line);padding:12px;border-radius:12px}
+  & .test36 summary{cursor:pointer;font-weight:620;font-size:.9rem}
+  & .test36 div{max-height:160px;overflow:auto}
+  & .test36 label:not([hidden]){display:flex!important;flex-direction:row!important;gap:10px;align-items:center;cursor:pointer;margin:0!important;padding:6px 0}
+  & .test36 [type=search]{margin:8px 0}
+  & [data-campo36][hidden]{display:none!important}
+}
+#app .sf-jan34 .podio36{margin:20px 0}
+@media(max-width:650px){#app .sf-pontos34 .lista36 article{grid-template-columns:1fr;gap:8px}#app .sf-pontos34 .metas36{grid-template-columns:minmax(0,1fr)}}
+}
+
+</style>
 <style id="utf-painel35" data-temas-manuais>
 @layer painel {
-/* As duas classificações ocupam o mesmo espaço, cada uma com rolagem própria. */
+/* Ranking da equipe e avisos. */
 #app #b_pulso .rank-grupo35{display:contents!important}
 #app #b_pulso :is(.rank-grupo35,.rank-modo35)[hidden],#app #b_avisos35:empty{display:none!important}
 #app #b_pulso .rank-modo35{
