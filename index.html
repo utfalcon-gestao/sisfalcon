@@ -1488,7 +1488,7 @@ button.cf-mes:hover{background:#fff7ed}
 <div id="toasts" role="status" aria-live="polite"></div>
 <noscript>Ative o JavaScript para usar o sistema.</noscript>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0"></script>
-<script src="config.js"></script>
+<script id="configSisFalcon" src="config.js?v=43.1"></script>
 <script>
 const LOGO = "data:image/png;base64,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";
 // Só o passarinho da logo, desenhado em SVG para ficar nítido em qualquer tamanho.
@@ -1548,6 +1548,7 @@ const nota = (id, t, ok) => {
   if (id === 'gerr' && t && !ok) telaTravada();
 };
 const ICO = {
+  justperm:'<path d="M9 5H5v16h14V5h-4M8 13l3 3 5-6"/><rect x="9" y="3" width="6" height="4" rx="1"/>',
   permanencia:'<rect x="3" y="4" width="18" height="17" rx="4"/><path d="M7 2v5m10-5v5M3 10h18M9 15l2 2 4-4"/>',
   capacitacao:'<path d="m2 9 10-5 10 5-10 5zM6 11v6l6 3 6-3v-6M22 9v7"/>',
   maisEvento: '<rect x="3" y="3" width="18" height="18" rx="5"/><path d="M12 8v8M8 12h8"/>',
@@ -1625,6 +1626,7 @@ try { Object.keys(localStorage).filter(k => /^sb-.*-auth-token/.test(k)).forEach
 // A sentinela sobrevive a recarregamentos da mesma aba e some quando a aba/navegador é fechado.
 const FOTOS_CHAVE = 'utf-fotos', FOTOS_SESSAO = 'utf-fotos-sessao', FOTOS_VALE = 864e5;
 const limparCacheSessao = id => {
+  if(id)qrPermanencia44='';pendenciaDePonto44=null;
   drive43.fechar();
   fotos15.parar();pararMidias15(true);tempoReal15.sair();
   try {sessionStorage.removeItem(FOTOS_CHAVE); Object.keys(localStorage).filter(k => k.startsWith('kc:')).forEach(k => localStorage.removeItem(k)); if (id) localStorage.removeItem('agenda:' + id); localStorage.removeItem(FOTOS_CHAVE); sessionStorage.removeItem(FOTOS_SESSAO); } catch (e) {} };
@@ -1645,6 +1647,12 @@ sb.rpc = (nome, ...resto) => {
     : { ...r, data: r.data.filter(m => !ehContaDesenvolvedor(m) || (nome === 'frequencia_lista' && EU && m.membro_id === EU.id)) });
 };
 
+let qrPermanencia44=(()=>{
+  const p=new URLSearchParams(location.search),codigo=p.get('permanencia');
+  if(!codigo)return '';
+  history.replaceState(null,'',location.pathname+'#permanencia');
+  return /^\d{6,12}\.[\w-]{28}$/.test(codigo)?codigo:'invalido';
+})();
 let QRP = (() => { const p = new URLSearchParams(location.search), r = p.get('r'), t = p.get('t'); if (r && t) history.replaceState(null, '', location.pathname); return r && t ? { r, t } : null; })();
 let ULT = null;
 let CONV = [], MEUS = new Set();
@@ -2193,7 +2201,7 @@ async function iniciar() {
 }
 
 // Preserve apenas o parâmetro do quadro integrado. Tokens de QR e cadastro não entram no histórico.
-const ROTA_QUADRO = '?emb=1&v=43';
+const ROTA_QUADRO = '?emb=1&v=44';
 function enderecoInterno(id) {
   const integrada = document.documentElement.classList.contains('emb');
   return (integrada ? ROTA_QUADRO : '') + '#' + id;
@@ -2204,7 +2212,7 @@ async function entrar_() {
     const { data, error } = await sb.rpc('confirmar_presenca', { p_id: q.r, p_token: q.t });
     ULT = error ? { ok: false, erro: error.message } : Object.assign({ ok: true }, data);
   }
-  const pedida = abaDoEndereco(), convidado = carregarConvidado();
+  const pedida = qrPermanencia44?'permanencia':abaDoEndereco(), convidado = carregarConvidado();
   if (pedida.startsWith('ar:') || ESPACOS_GESTAO[pedida]) await convidado;
   ABA = abaValida(pedida) ? pedida : 'ini';
   history.replaceState(null, '', enderecoInterno(ABA));
@@ -2313,7 +2321,7 @@ const abas = () => {
   const base = [
     ['ini', 'Início', true, 'Meu espaço'],
     ['tar', 'Minhas tarefas', true, 'Meu espaço'],
-    ['permanencia','Permanência', (drive43.ativo||ehCapitania(EU))&&EU.cargo!=='Conselheiro','Meu espaço'],
+    ['permanencia','Minha permanência', (drive43.ativo||ehCapitania(EU))&&EU.cargo!=='Conselheiro','Meu espaço'],
     ['falt', 'Minha frequência', true, 'Meu espaço'],
     ['nova', 'Novo evento', podeNovoEvento(), 'Equipe'],
     ['reun', 'Reuniões e marcos', true, 'Equipe'],
@@ -2328,7 +2336,8 @@ const abas = () => {
     ['capacitacao','Capacitação',drive43.ativo,'Biblioteca'],
     ['cod', 'Códigos', true, 'Biblioteca'],
     ['quad', 'Visão dos quadros', quadrosDoPainelKanban().length > 0 && !(EU.cargo === 'Coordenador' && CG.alcance !== 'Todos'), CG.alcance === 'Todos' || ['Gerente', 'Coordenador'].includes(EU.cargo) ? 'Gestão' : 'Equipe'],
-    ['just', 'Justificativas', PJ(), 'Gestão'],
+    ['just', 'Justificativas de reuniões', PJ(), 'Gestão'],
+    ['justperm','Justificativas de permanência',drive43.ativo&&acessoPerm44(), 'Gestão'],
     ['aprov', 'Trajetórias e honrarias', ehCapitania(EU), 'Gestão'],
     ['pass', 'Pacotes', ehCapitania(EU), 'Gestão'],
     ['capacidade','Uso do banco',ehCapitania(EU),'Gestão']
@@ -2361,7 +2370,7 @@ const abas = () => {
   return principais;
 };
 const tituloAba = () => ABA.startsWith('ar:') ? esc((AREAS[+ABA.slice(3)] || {}).area || 'Área') : (ESPACOS_GESTAO[ABA]?.nome || TIT[ABA]);
-const TIT = { permanencia:'Permanência',capacitacao:'Capacitação',capacidade:'Uso do banco', caixa:'Portal da Transparência', pontos:'Bonificação e Penalidade', check: 'Checklist', inv: 'Inventário', tar: 'Minhas tarefas', quad: 'Visão dos quadros', com: 'Comunidade', ini: 'Início', falt: 'Minha frequência', traj: 'Minha trajetória', conta: 'Minha conta', docs: 'Documentos', cod: 'Códigos', reun: 'Reuniões e marcos', nova: 'Novo evento', freq: 'Frequência da equipe', just: 'Justificativas', mem: 'Membros', aprov: 'Trajetórias e honrarias', tick: 'Tickets', pass: 'Pacotes', gcap: 'Capitania', gadm: 'Gerência do Administrativo', gproj: 'Gerência de Projetos' };
+const TIT = { justperm:'Justificativas de permanência',permanencia:'Minha permanência',capacitacao:'Capacitação',capacidade:'Uso do banco', caixa:'Portal da Transparência', pontos:'Bonificação e Penalidade', check: 'Checklist', inv: 'Inventário', tar: 'Minhas tarefas', quad: 'Visão dos quadros', com: 'Comunidade', ini: 'Início', falt: 'Minha frequência', traj: 'Minha trajetória', conta: 'Minha conta', docs: 'Documentos', cod: 'Códigos', reun: 'Reuniões e marcos', nova: 'Novo evento', freq: 'Frequência da equipe', just: 'Justificativas de reuniões', mem: 'Membros', aprov: 'Trajetórias e honrarias', tick: 'Tickets', pass: 'Pacotes', gcap: 'Capitania', gadm: 'Gerência do Administrativo', gproj: 'Gerência de Projetos' };
 
 function buscarPagina(campo) {
   const menu = $('sd'), lista = menu.querySelector('nav'), painel = $('resultados-explorar');
@@ -2373,7 +2382,7 @@ function buscarPagina(campo) {
   painel.replaceChildren(); painel.scrollTop = 0;
   if (!busca) return;
   const termos = busca.split(/\s+/);
-  const sinonimos = {permanencia:'laboratório horários grade comprovante matrícula inscrições',capacitacao:'treinamento documentos material aulas',capacidade:'armazenamento espaço supabase consumo cron manutenção capacidade banco de dados',caixa:'caixa financeiro saldo entradas saídas fluxo de caixa extrato',pontos:'bonificações bônus pontos penalidades pontuação ranking solicitar critérios laboratório horas',ini:'painel',reun:'agenda calendario eventos',falt:'presença faltas',freq:'presença',docs:'arquivos',tar:'prazos entregas',conta:'perfil trajetória cadastro senha foto dados configurações',tick:'ajuda suporte chamados',quad:'progresso ranking',ferramentas:'trello kanban miro acessos quadro',aprov:'honras',mem:'pessoas diretório',nova:'criar agendar',cod:'codigo',just:'faltas'};
+  const sinonimos = {justperm:'laboratório análise faltas atrasos saída antecipada',permanencia:'laboratório horários grade comprovante matrícula inscrições',capacitacao:'treinamento documentos material aulas',capacidade:'armazenamento espaço supabase consumo cron manutenção capacidade banco de dados',caixa:'caixa financeiro saldo entradas saídas fluxo de caixa extrato',pontos:'bonificações bônus pontos penalidades pontuação ranking solicitar critérios laboratório horas',ini:'painel',reun:'agenda calendario eventos',falt:'presença faltas',freq:'presença',docs:'arquivos',tar:'prazos entregas',conta:'perfil trajetória cadastro senha foto dados configurações',tick:'ajuda suporte chamados',quad:'progresso ranking',ferramentas:'trello kanban miro acessos quadro',aprov:'honras',mem:'pessoas diretório',nova:'criar agendar',cod:'codigo',just:'faltas'};
   const destinos = paginasExplorar().filter(([id,nome,,grupo]) => {
     const quadro = id.startsWith('ar:') || ESPACOS_GESTAO[id];
     const texto = normal([nome,grupo,sinonimos[id],quadro && 'quadro trello'].filter(Boolean).join(' '));
@@ -3074,6 +3083,8 @@ function casca() {
   document.title = (ESPACOS_GESTAO[ABA]?.nome || (ABA.startsWith('ar:') ? (AREAS[+ABA.slice(3)] || {}).area : TIT[ABA]) || 'Gestão') + ' · UTFalcon';
   if (ABA.startsWith('ar:') || ESPACOS_GESTAO[ABA]) return telaArea();
   if (ABA==='pontos'&&EU.cargo==='Conselheiro')return irPara('ini');
+  if(ABA==='justperm'&&acessoPerm44())return permanencias44($('ct'),'just');
+  if(ABA==='permanencia'&&drive43.ativo)return permanencias44($('ct'),'minha');
   if(ABA==='permanencia'||ABA==='capacitacao')return drive43.tela(ABA==='permanencia'?'matricula':'capacitacao');
   if (ABA === 'capacidade')return capacidade15.abrir();
   if (ABA === 'caixa' || ABA === 'pontos') return telaGestao34(ABA);
@@ -3296,7 +3307,31 @@ const drive43=(()=>{
     const ct=$('ct');
     if(!ativo){
       if(!ehCapitania(EU))return irPara('ini');
-      ct.innerHTML='<p>Para habilitar os envios ao Drive, siga a seção 43 da documentação.</p>';return;
+      const causa=url?'Confira se a URL do Apps Script em SISFALCON_DRIVE_URL começa com https://script.google.com/macros/s/ e termina em /exec.':
+        'A configuração carregada não contém SISFALCON_DRIVE_URL. Se você já publicou o config.js, o navegador pode estar usando uma cópia anterior.';
+      ct.innerHTML=`<section class="arq43" aria-labelledby="tituloConfigDrive">
+        <div class="arq43-top"><span class="arq43-selo">Permanência</span>
+        <h2 id="tituloConfigDrive">Configuração do Drive</h2><p>${causa}</p></div>
+        <div class="arq43-tools"><button type="button" class="arq43-enviar" id="relerConfigDrive">Recarregar configuração</button></div>
+        <div class="arq43-status" role="status" aria-live="polite"></div>
+        <p>Se o aviso continuar, confira o arquivo publicado e a seção 43 da documentação.</p></section>`;
+      const botao=$('relerConfigDrive'),aviso=ct.querySelector('.arq43-status');
+      botao.onclick=async()=>{
+        if(botao.disabled)return;
+        botao.disabled=true;aviso.classList.remove('erro');aviso.textContent='Buscando a configuração publicada…';
+        const ac=new AbortController(),timer=setTimeout(()=>ac.abort(),12000);
+        try{
+          // Atualiza o cache do script de mesma origem. O HTML carrega a configuração uma única vez por página.
+          const r=await fetch($('configSisFalcon').src,{cache:'reload',mode:'same-origin',redirect:'error',signal:ac.signal});
+          if(!r.ok)throw Error();
+          await r.arrayBuffer();
+          if(botao.isConnected&&!TRAVADO)location.reload();
+        }catch(_){
+          aviso.classList.add('erro');aviso.textContent='Não foi possível atualizar. Verifique a conexão e a publicação do config.js.';
+          botao.disabled=false;
+        }finally{clearTimeout(timer)}
+      };
+      return;
     }
     if(tipo==='matricula'&&EU.cargo==='Conselheiro')return irPara('ini');
     ct.innerHTML='<div class="arq43"></div>';montar(ct.firstElementChild,tipo,'equipe','');
@@ -3314,8 +3349,500 @@ const drive43=(()=>{
     const b=e.target.closest('button[data-arq43]');if(!b)return;
     e.preventDefault();e.stopPropagation();abrir(b.dataset.arq43,b.dataset.ref43,b.dataset.ano43,b.dataset.legenda43);
   },true);
-  return {ativo,tela,botao,abrir,fechar,validar,preparar,chamar};
+  return {ativo,tela,botao,abrir,fechar,validar,preparar,chamar,obter};
 })();
+
+// Grade UTFPR enviada pela equipe. Cada aula dura 50 minutos.
+const AULAS44=[
+ ['M1','07:30','08:20'],['M2','08:20','09:10'],['M3','09:10','10:00'],
+ ['M4','10:20','11:10'],['M5','11:10','12:00'],['M6','12:00','12:50'],
+ ['T1','13:00','13:50'],['T2','13:50','14:40'],['T3','14:40','15:30'],
+ ['T4','15:50','16:40'],['T5','16:40','17:30'],['T6','17:30','18:20'],
+ ['N1','18:40','19:30'],['N2','19:30','20:20'],['N3','20:20','21:10'],
+ ['N4','21:20','22:10'],['N5','22:10','23:00']
+];
+const bloco44=i=>Number.isInteger(i)&&i>=0&&i<16&&AULAS44[i][0][0]===AULAS44[i+1][0][0];
+const inicio44=ref=>ref.slice(0,4)+(ref.endsWith('1')?'-01-01':'-07-01');
+const fim44=ref=>ref.slice(0,4)+(ref.endsWith('1')?'-06-30':'-12-31');
+const dia44=d=>new Date(d+'T12:00:00Z').getUTCDay();
+const data44=d=>typeof d==='string'&&/^20\d\d-\d\d-\d\d$/.test(d)&&Number.isFinite(Date.parse(d))&&new Date(d+'T12:00:00Z').toISOString().slice(0,10)===d;
+const soma44=(d,n)=>new Date(Date.parse(d+'T12:00:00Z')+n*86400000).toISOString().slice(0,10);
+const minuto44=h=>60*Number(h.slice(0,2))+Number(h.slice(3,5));
+const dias44=['','Segunda','Terça','Quarta','Quinta','Sexta','Sábado'];
+
+
+let pendenciaDePonto44=null;
+const acessoPerm44=()=>!!EU&&(ehCapitania(EU)||(EU.cargo==='Gerente'&&EU.gerencia==='Administrativo')||
+  (EU.area==='Talentos Humanos'&&['Coordenador','Membro'].includes(EU.cargo)));
+function atalhoPerm44(){
+  return drive43.ativo&&acessoPerm44()&&areaAtual()?.area==='Talentos Humanos'?
+    `<button type="button" class="sm ${AVISTA==='permanencias'?'':'sec'}" aria-pressed="${AVISTA==='permanencias'}" onclick="setVista('permanencias')">Permanências</button>`:'';
+}
+function abrirPenalidade44(id,data,texto,busca){
+  pendenciaDePonto44={perfil:EU,id,data,texto,busca};irPontos35('P');
+}
+async function permanencias44(alvo,modo){
+  const perfil=EU,gestao=modo!=='minha',soJust=modo==='just';
+  if(!perfil||gestao&&!acessoPerm44())return;
+  const hoje=hojeIso(),ano=+hoje.slice(0,4);
+  let ref=ano+'-'+(hoje.slice(5,7)<'07'?1:2);
+  let pagina=soJust?'just':gestao?'insc':'resumo',r=null,ocupado=false,rasc=null,mudou=false;
+  let atual='',busca='',filtro='',dataFiltro='',pontua=false,publicarEm='';
+  const vivo=()=>alvo.isConnected&&EU===perfil&&!TRAVADO&&alvo.contains(raiz);
+  const raiz=document.createElement('div');raiz.className='pm44';alvo.replaceChildren(raiz);
+  const q=s=>raiz.querySelector(s),todos=s=>[...raiz.querySelectorAll(s)];
+  const opt=(v,t,sel)=>`<option value="${esc(v)}" ${String(v)===String(sel)?'selected':''}>${esc(t)}</option>`;
+  const select=(id,label,html)=>`<select id="${id}" aria-label="${esc(label)}">${html}</select>`;
+  const ac=(nome,t,valor='',cls='')=>`<button type="button" class="p44-btn ${cls}" data-ac44="${nome}" data-v44="${esc(valor)}">${t}</button>`;
+  const tag=(t,c='')=>`<span class="p44-tag ${c}">${esc(t)}</span>`;
+  const vazio=t=>`<p class="p44-vazio">${esc(t)}</p>`;
+  const data=d=>d?dataBr(d):'';
+  const faixa=i=>AULAS44[i][0]+' + '+AULAS44[i+1][0]+' · '+AULAS44[i][1]+' – '+AULAS44[i+1][2];
+  const periodo=x=>dias44[x.dia||dia44(x.data)]+' · '+faixa(x.i);
+  const horario=x=>dias44[x.dia]+' · '+x.inicio+' – '+x.fim;
+  const itensaula=(sel,rot)=>opt('',rot,sel)+AULAS44.map((a,i)=>bloco44(i)?opt(i,faixa(i),sel):'').join('');
+  const itensdia=sel=>opt('','Escolha o dia',sel)+dias44.slice(1).map((d,i)=>opt(i+1,d,sel)).join('');
+  const match=(pref,x)=>pref.dia===x.dia&&pref.inicio<=AULAS44[x.i][1]&&pref.fim>=AULAS44[x.i+1][2];
+  const abas=()=>soJust?[]:gestao?[['insc','Inscrições'],['grade','Montar escala'],['acomp','Acompanhamento'],['just','Justificativas']]:
+    [['resumo','Minha permanência'],['ficha','Inscrição'],['just','Justificativas']];
+  const opcoes=[ano-1,ano,ano+1].flatMap(a=>[1,2].map(n=>opt(a+'-'+n,a+' · '+n+'º semestre',ref))).join('');
+  raiz.innerHTML=`<header class="p44-head"><div><span class="p44-kicker">${gestao?'Talentos Humanos':'Laboratório'}</span>
+    <h2>${soJust?'Análise de permanências':gestao?'Permanências':'Sua semana no laboratório'}</h2></div>
+    <div class="p44-actions">${select('p44sem','Semestre',opcoes)}${ac('atualizar','Atualizar')}</div></header>
+    <div class="p44-nav"></div><div class="p44-outras"></div><div class="p44-msg" role="status" aria-live="polite"></div><div class="p44-corpo"></div>`;
+  const corpo=q('.p44-corpo'),sem=q('#p44sem');
+  function mensagem(t,erro=false){
+    if(!vivo())return;
+    const el=q('.p44-msg');el.classList.toggle('p44-erro',erro);el.textContent=t;
+    if(t&&erro)el.scrollIntoView({block:'nearest',behavior:'instant'});
+  }
+  const chamar=op=>drive43.chamar(perfil,{tipo:'permanencia',equipe:gestao,ref,...op});
+  const matricula=op=>drive43.chamar(perfil,{tipo:'matricula',equipe:gestao,ref,...op});
+  const membros=()=>r.membros||[],nome=id=>membros().find(x=>x.id===id)?.nome||'Fora da equipe atual';
+  const ficha=id=>r.inscricoes.find(x=>x.membro===id);
+  const turno=id=>rasc?.plano.find(x=>x.id===id);
+  const fichas=id=>ficha(id)?.ficha.horarios||[];
+  const recebido=()=>membros().filter(m=>ficha(m.id)).length;
+  const br=t=>t?data(t.slice(0,10))+' às '+t.slice(11,16):'';
+  const avisoIns=()=>r.aberta?(r.ate?'Até '+br(r.ate):'Abertas até o encerramento manual'):'Inscrições encerradas';
+  const aprovarSaida=()=>!mudou||confirm('Sair sem salvar as alterações da escala?');
+  function estado(msg='',err=false){
+    const nav=q('.p44-nav');
+    nav.innerHTML=abas().map(([k,t])=>`<button type="button" data-ac44="aba" data-v44="${k}" aria-pressed="${pagina===k}">${t}${k==='just'&&r?.registros.some(z=>z.pendente)?' · '+r.registros.filter(z=>z.pendente).length:''}</button>`).join('');
+    nav.hidden=soJust;
+    q('.p44-outras').innerHTML=(r?.outrosAbertos||[]).map(k=>ac('inscrever','Inscrições abertas · '+esc(k[5])+'º semestre de '+esc(k.slice(0,4))+' →',k,'pref')).join('');
+    mensagem(msg,err);
+  }
+  function trava(b){
+    ocupado=b;raiz.setAttribute('aria-busy',String(b));
+    for(const e of todos('button,select,input,textarea')){
+      if(b){if(!e.disabled){e.dataset.trava44='';e.disabled=true}}
+      else if(e.hasAttribute('data-trava44')){delete e.dataset.trava44;e.disabled=false}
+    }
+  }
+  async function rodar(fn){
+    if(ocupado||!vivo())return;
+    trava(true);mensagem('Aguarde…');
+    try{await fn()}
+    catch(e){
+      if(!vivo())return;
+      const t=/Operação inválida|versão 44/i.test(e.message)?'Atualize o Apps Script para a revisão 44, execute instalar() e publique a nova versão. Veja a seção 44.':e.message;
+      mensagem(t,true);
+      if(!r)corpo.innerHTML=vazio('Tente atualizar quando a conexão e a publicação estiverem disponíveis.');
+    }finally{trava(false)}
+  }
+  function receber(d,m=''){
+    if(!vivo())return;
+    if(!d||d.versao!==44)throw Error('Confira a versão 44 do Apps Script.');
+    if(d.ref!==ref){ref=d.ref;sem.value=ref}
+    r=d;mudou=false;rasc=gestao?JSON.parse(JSON.stringify(r.cfg)):null;
+    if(gestao){
+      rasc.plano=rasc.plano.filter(x=>membros().some(y=>y.id===x.id));
+      if(!membros().some(y=>y.id===atual))atual=membros().find(x=>!turno(x.id))?.id||membros()[0]?.id||'';
+    }
+    desenhar(m||d.aviso||'');
+  }
+  async function registrar(op){
+    const d=await chamar(op);
+    if(!d.confirmarSaida||!vivo())return d;
+    if(!confirm('Seu bloco termina às '+d.fim+'. Confirmar saída antecipada agora?'))return chamar({acao:'consultar'});
+    return chamar({...op,confirmarSaida:true});
+  }
+  const enviar=op=>rodar(async()=>receber(op.acao==='registrar'?await registrar(op):await chamar(op)));
+  function reler(){
+    if(!aprovarSaida())return;
+    r=null;q('.p44-outras').replaceChildren();corpo.innerHTML=vazio('Carregando o semestre…');
+    return enviar({acao:'consultar'});
+  }
+  function desenhar(m=''){
+    estado(m);
+    if(!r)return;
+    if(pagina==='grade')grade();
+    else if(pagina==='insc')inscricoes();
+    else if(pagina==='ficha')minhaFicha();
+    else if(pagina==='resumo')resumo();
+    else historico();
+    if(m)q('.p44-msg').scrollIntoView({block:'nearest',behavior:'instant'});
+  }
+  sem.onchange=()=>{
+    if(!aprovarSaida()){sem.value=ref;return}
+    ref=sem.value;busca=filtro=dataFiltro=publicarEm=atual='';mudou=false;reler();
+  };
+  const quadro=(titulo,corpo,extra='',classe='')=>`<section class="p44-card ${classe}"><div class="p44-row"><h3>${esc(titulo)}</h3>${extra}</div>${corpo}</section>`;
+  const kpis=a=>`<div class="p44-kpis">${a.map(([t,n,c])=>`<div><span>${esc(t)}</span><b class="${c||''}">${esc(n)}</b></div>`).join('')}</div>`;
+  const pesquisa=()=>`<input class="p44-busca" type="search" aria-label="Buscar por nome ou área" placeholder="Buscar por nome ou área" value="${esc(busca)}">`;
+  const filtrar=(lista,fn)=>lista.filter(x=>!busca||sa(fn(x)).includes(sa(busca.trim())));
+  const cab=(titulo,nota)=>`<div><b>${esc(titulo)}</b><small>${esc(nota)}</small></div>`;
+  const arquivo=x=>x?ac('baixar','Baixar grade',x.id):'';
+  const preferencias=x=>x?`<div class="p44-opcoes">${x.ficha.horarios.map((h,i)=>tag((i+1)+'ª · '+horario(h))).join('')}</div>${x.ficha.obs?`<p>${esc(x.ficha.obs)}</p>`:''}`:tag('Não respondeu','aviso');
+  function inscricoes(){
+    const n=recebido();
+    corpo.innerHTML=kpis([['Membros',membros().length],['Responderam',n,'ok'],['Sem resposta',membros().length-n,'alerta'],['Na escala',rasc.plano.length]])+
+      quadro('Inscrições do semestre',`<div class="p44-row"><div>${tag(r.aberta?'Abertas':'Fechadas',r.aberta?'ok':'aviso')}<p>${esc(avisoIns())} · Brasília</p></div>
+      ${r.editar?`<div class="p44-actions"><label>Encerrar em (opcional)<input id="p44ate" type="datetime-local" value="${r.aberta?esc(r.ate):''}"></label>
+       ${ac('abrir',r.aberta?'Atualizar prazo':'Abrir inscrições','','primario')}${r.aberta?ac('fechar','Encerrar agora','','perigo'):''}</div>`:tag('Somente consulta')}</div>`)+
+      quadro('Respostas da equipe',`<div class="p44-lista" id="p44lista"></div>`,`<div class="p44-actions">${pesquisa()}${select('p44filtro','Situação da inscrição',opt('','Todos',filtro)+opt('sim','Responderam',filtro)+opt('nao','Não responderam',filtro)+opt('sem','Sem horário',filtro))}</div>`);
+    function lista(){
+      const visiveis=filtrar(membros(),m=>m.nome+' '+m.area).filter(m=>filtro==='sem'?!turno(m.id):!filtro||!!ficha(m.id)===(filtro==='sim'));
+      q('#p44lista').innerHTML=visiveis.map(m=>{
+        const x=ficha(m.id),p=turno(m.id);
+        return `<article class="p44-aluno">${cab(m.nome,m.area)}<div>${preferencias(x)}${p?`<small>${rasc.publicada?'Publicado':'Rascunho'} · ${periodo(p)}</small>`:''}</div>
+         <div class="p44-actions">${arquivo(x)}${ac('escalar',r.editar?(p?'Alterar horário':'Atribuir horário'):'Ver escala',m.id)}</div></article>`;
+      }).join('')||vazio('Nenhum membro nesta seleção.');
+    }
+    q('.p44-busca').oninput=e=>{busca=e.target.value;lista()};
+    q('#p44filtro').onchange=e=>{filtro=e.target.value;lista()};lista();
+  }
+  function minhaFicha(){
+    const x=ficha(perfil.id);
+    corpo.innerHTML=quadro('Inscrição semestral',`<p>${esc(avisoIns())} · Brasília</p>${x?`<div class="p44-resposta">${preferencias(x)}<div class="p44-row">${cab(x.nome,'Comprovante enviado em '+data(x.quando.slice(0,10)))}${arquivo(x)}</div></div>`:vazio('Você ainda não enviou a inscrição para este semestre.')}`,tag(x?'Enviada':'Sem resposta',x?'ok':'aviso'));
+    if(!r.aberta)return;
+    corpo.insertAdjacentHTML('beforeend',quadro(x?'Atualizar preferências':'Preferências de horário',`<p>Escolha até três opções de duas aulas, em ordem de preferência. O horário vale após a publicação pelo TH.</p>
+      <form id="p44form" class="p44-form">
+      ${[0,1,2].map(i=>{
+        const h=x?.ficha.horarios[i],k=h?AULAS44.findIndex((a,j)=>bloco44(j)&&a[1]===h.inicio&&AULAS44[j+1][2]===h.fim):-1;
+        return `<div class="p44-pair"><label>${i+1}ª opção${i?' (opcional)':''}<select name="dia${i}" ${i?'':'required'}>${itensdia(h?.dia)}</select></label>
+         <label>Horário<select name="bloco${i}" ${i?'':'required'}>${itensaula(k,'Escolha duas aulas')}</select></label></div>`;
+      }).join('')}
+      <label>Observações (opcional)<textarea name="obs" maxlength="400" rows="2" placeholder="Restrições de horário">${esc(x?.ficha.obs)}</textarea></label>
+      <label>${x?'Substituir comprovante (opcional)':'Comprovante de matrícula com a grade horária'}<input type="file" name="arquivo" accept=".pdf,.jpeg,.jpg,.png" ${x?'':'required'}></label>
+      <small>PDF, JPG ou PNG de até 5 MB. O arquivo fica restrito à sua conta e aos responsáveis.</small>
+      <button type="submit" class="p44-btn primario">${x?'Salvar alterações':'Enviar inscrição'}</button></form>`));
+    const form=q('#p44form');
+    form.onsubmit=e=>{
+      e.preventDefault();const els=form.elements,ps=[];
+      for(let i=0;i<3;i++){
+        const dia=+els['dia'+i].value,v=els['bloco'+i].value,b=+v;
+        if(i&&!dia&&!v)continue;
+        if(!dia||v===''||!bloco44(b))return mensagem('Complete o dia e as duas aulas da opção '+(i+1)+'.',true);
+        if(ps.some(h=>h.dia===dia&&h.inicio===AULAS44[b][1]))return mensagem('Escolha horários diferentes.',true);
+        ps.push({dia,inicio:AULAS44[b][1],fim:AULAS44[b+1][2]});
+      }
+      const file=els.arquivo.files[0];
+      rodar(async()=>{
+        const pedido={acao:file?'enviar':'preferencias',id:x?.id,anterior:x?.id||'',obs:els.obs.value,preferencias:ps,pedido:crypto.randomUUID()};
+        if(file)pedido.arquivo=await drive43.preparar(file,'matricula');
+        const res=await matricula(pedido);
+        r.inscricoes=res.arquivos.map(a=>({...a,membro:perfil.id}));if(vivo())desenhar('Inscrição salva. Acompanhe seu horário em Minha permanência.');
+      });
+    };
+  }
+  function grade(){
+    const habil=r.editar;
+    const vig=r.dia<inicio44(ref)?inicio44(ref):r.dia;
+    if(publicarEm<vig)publicarEm=vig;
+    corpo.innerHTML=quadro('Escala semanal',`<p>${r.ultima?'Última publicação com vigência em '+data(r.ultima.vigencia)+'.':'Os membros ainda não veem horários deste semestre.'} Cada pessoa ocupa duas aulas seguidas. Os intervalos da UTFPR são preservados.</p>
+      <div class="p44-calendario">
+        <label>Início das atividades<input type="date" id="p44ini" min="${inicio44(ref)}" max="${fim44(ref)}" value="${rasc.inicio}"></label>
+        <label>Fim das atividades<input type="date" id="p44fim" min="${inicio44(ref)}" max="${fim44(ref)}" value="${rasc.fim}"></label>
+        <label>Publicar a partir de<input type="date" id="p44vig" min="${vig}" max="${fim44(ref)}" value="${esc(publicarEm)}"></label>
+        <div><label>Dia sem permanência<input type="date" id="p44exc" min="${inicio44(ref)}" max="${fim44(ref)}"></label>${habil?ac('excluirDia','Adicionar'):''}</div>
+      </div><div class="p44-actions" id="p44folga"></div>`,habil?`<div class="p44-actions"><span id="p44status"></span>${ac('salvar','Salvar rascunho') }${ac('publicar','Publicar escala','','primario')}</div>`:tag('Somente consulta'))+
+      `<div class="p44-organizar"><section class="p44-card p44-lado"><div class="p44-row"><h3>Membros</h3><b id="p44tot"></b></div>
+        ${pesquisa()}${select('p44filtro','Filtrar membros',opt('','Todos',filtro)+opt('sem','Sem horário',filtro)+opt('nao','Não responderam',filtro))}
+        <div id="p44pessoa"></div><div id="p44nomes"></div></section>
+        <section class="p44-card p44-matriz"><div class="p44-row"><h3>Segunda a sábado</h3><small>${habil?'Selecione um membro e clique na primeira aula ou arraste o nome.':'Clique em um nome para conferir.'}</small></div>
+        <div class="p44-legenda">${tag('Preferência','ok')}${tag('Seleção','ativo')}${tag('Fora da preferência','aviso')}</div>
+        <div class="p44-scroll" tabindex="0" aria-label="Grade semanal, role horizontalmente"><table id="p44tabela"></table></div></section></div>`;
+    q('#p44vig').onchange=e=>publicarEm=e.target.value;
+    q('#p44ini').onchange=e=>{rasc.inicio=e.target.value;alterar()};
+    q('#p44fim').onchange=e=>{rasc.fim=e.target.value;alterar()};
+    if(!habil)todos('.p44-calendario input').forEach(el=>el.disabled=true);
+    q('.p44-busca').oninput=e=>{busca=e.target.value;nomes()};
+    q('#p44filtro').onchange=e=>{filtro=e.target.value;nomes()};
+    q('#p44nomes').ondragstart=e=>{
+      const b=e.target.closest('[data-ac44=pessoa]');if(!b||!habil)return;
+      e.dataTransfer.setData('text/plain',b.dataset.v44);e.dataTransfer.effectAllowed='move';
+    };
+    const tabela=q('#p44tabela');
+    tabela.ondragover=e=>{if(habil&&e.target.closest('[data-pos44]'))e.preventDefault()};
+    tabela.ondrop=e=>{
+      const el=e.target.closest('[data-pos44]');if(!habil||!el)return;
+      e.preventDefault();const id=e.dataTransfer.getData('text/plain');
+      if(membros().some(m=>m.id===id))atribuir(id,el.dataset.pos44);
+    };
+    preencher();
+  }
+  function nomes(){
+    const visiveis=filtrar(membros(),x=>x.nome+' '+x.area).filter(m=>filtro==='sem'?!turno(m.id):filtro==='nao'?!ficha(m.id):true);
+    q('#p44nomes').innerHTML=visiveis.map(m=>`<button type="button" data-ac44="pessoa" draggable="${r.editar}" data-v44="${esc(m.id)}" aria-pressed="${m.id===atual}">
+       <b>${esc(m.nome)}</b><small>${turno(m.id)?periodo(turno(m.id)):ficha(m.id)?'Sem horário':'Não respondeu'}</small></button>`).join('')||vazio('Nenhum resultado.');
+  }
+  function alterar(){mudou=true;legenda()}
+  function legenda(){
+    if(q('#p44status'))q('#p44status').innerHTML=tag(mudou?'Não salvo':rasc.publicada?'Publicado':'Rascunho',mudou?'aviso':rasc.publicada?'ok':'');
+  }
+  function preencher(){
+    nomes();legenda();
+    const membro=membros().find(m=>m.id===atual),p=turno(atual),ps=fichas(atual);
+    q('#p44folga').innerHTML=rasc.exceto.map(d=>r.editar?ac('diaLetivo',data(d)+' ×',d):tag(data(d))).join('');
+    q('#p44tot').textContent=rasc.plano.length+' de '+membros().length;
+    q('#p44pessoa').innerHTML=!membro?vazio('Nenhum membro ativo.'):`${cab(membro.nome,membro.area)}
+      ${p?`<p><b>${periodo(p)}</b></p>`:''}
+      ${ps.map((h,j)=>{
+        const k=AULAS44.findIndex((b,i)=>bloco44(i)&&match(h,{dia:h.dia,i}));
+        return r.editar&&k>=0&&h.dia<=6?ac('atribuir',(j+1)+'ª · '+dias44[h.dia]+' '+AULAS44[k][1]+' – '+AULAS44[k+1][2],h.dia+':'+k,'pref'):tag(horario(h));
+      }).join('')||tag('Não respondeu','aviso')}
+      <small>${esc(ficha(atual)?.ficha.obs)}</small>
+      <div class="p44-actions">${arquivo(ficha(atual))}${p&&r.editar?ac('remover','Remover horário',atual,'perigo'):''}</div>
+      ${r.editar?`<div class="p44-manual">${select('p44dia','Dia da semana',itensdia(p?.dia))}${select('p44bloco','Bloco de aulas',itensaula(p?.i,'Duas aulas'))}${ac('aplicar',p?'Mudar horário':'Atribuir horário','','primario')}</div>`:''}`;
+    q('#p44tabela').innerHTML=`<thead><tr><th scope="col">Aula</th>${dias44.slice(1).map(d=>`<th scope="col">${d}</th>`).join('')}</tr></thead><tbody>`+
+      AULAS44.map(([cod,ini,fim],i)=>{
+        const pausa=i&&AULAS44[i-1][2]!==ini;
+        return `<tr class="${pausa?'p44-pausa':''}"><th scope="row"><b>${cod}</b><small>${ini} – ${fim}</small></th>`+dias44.slice(1).map((dia,n)=>{
+          const itens=rasc.plano.filter(o=>o.dia===n+1&&(o.i===i||o.i+1===i));
+          const pos=(n+1)+':'+i,livre=bloco44(i)&&r.editar&&atual;
+          const deseja=ps.some(h=>h.dia===n+1&&h.inicio<=ini&&h.fim>=fim);
+          return `<td class="${deseja?'p44-pref':''}" ${livre?'data-pos44="'+pos+'"':''}>${itens.map(o=>{
+            const fora=fichas(o.id).length&&!fichas(o.id).some(h=>match(h,o));
+            const titulo=nome(o.id);
+            return `<button type="button" class="p44-posto ${o.id===atual?'sel':fora?'fora':''}" data-ac44="pessoa" data-v44="${esc(o.id)}" title="${esc(titulo+' · '+periodo(o))}">${esc(titulo)}</button>`;
+          }).join('')}${livre?`<button type="button" class="p44-mais" data-ac44="atribuir" data-v44="${pos}" aria-label="Atribuir ${dia} ${faixa(i)}">+</button>`:''}</td>`
+        }).join('')+'</tr>';
+      }).join('')+'</tbody>';
+  }
+  function atribuir(id,pos){
+    if(!r.editar||!id)return;
+    const [dia,i]=pos.split(':').map(Number);
+    if(!dia||!bloco44(i)||!pos.split(':')[1])return mensagem('Escolha o dia e um bloco de duas aulas.',true);
+    const x={id,dia,i},ps=fichas(id);
+    if(ps.length&&!ps.some(h=>match(h,x))&&!confirm('Este horário está fora das preferências de '+nome(id)+'. Atribuir mesmo assim?'))return;
+    rasc.plano=rasc.plano.filter(z=>z.id!==id).concat(x);atual=id;alterar();preencher();mensagem('');
+  }
+
+
+  function calcular(lista){
+    const base=lista.filter(z=>z.encerrada&&!z.pendente&&!z.justificada);
+    const presentes=base.filter(z=>z.presente).length;
+    return {presentes,total:base.length,faltas:base.length-presentes,perc:base.length?Math.round(100*presentes/base.length)+'%':'—',pendentes:lista.filter(x=>x.pendente).length};
+  }
+  const proxima=z=>cab(dias44[dia44(z.data)]+' · '+data(z.data),faixa(z.i));
+  function resumo(){
+    const s=calcular(r.registros),prox=r.seguintes,hoje=r.registros.find(z=>z.data===r.dia);
+    corpo.innerHTML=kpis([['Frequência',s.perc],['Presenças',s.presentes,'ok'],['Faltas',s.faltas,'alerta'],['Em análise',s.pendentes]])+
+      `<div class="p44-duas">${quadro('Seu horário',`${prox.length?`<div class="p44-prox"><b>${periodo(prox[0])}</b><p>Próxima data · ${data(prox[0].data)}</p></div>
+        ${prox.length>1?`<details><summary>Próximas semanas</summary>${prox.slice(1).map(proxima).join('')}</details>`:''}`:vazio(r.temPublicacao?'Nenhum horário futuro atribuído para este semestre.':'A gestão ainda não publicou a escala.')}`)}
+        ${quadro('Inscrição',`<p>${esc(avisoIns())}</p>${ficha(perfil.id)?preferencias(ficha(perfil.id)):''}${ac('aba',r.aberta?(ficha(perfil.id)?'Editar inscrição':'Fazer inscrição'):'Consultar inscrição','ficha','primario')}`,tag(ficha(perfil.id)?'Enviada':'Sem resposta'))}</div>`+
+      (hoje?quadro('Hoje · '+faixa(hoje.i),`<p>${hoje.acao?'Leia o QR do terminal com a câmera do celular para registrar sua '+(hoje.acao==='entrada'?'entrada':'saída')+'.':'Consulte abaixo os registros de hoje.'}</p>
+        ${hoje.acao?`<details><summary>Sem energia, internet no laboratório ou terminal indisponível</summary>
+        <p>O servidor registra o horário do envio. A gestão precisa aprovar. Se você também estiver sem conexão, justifique depois.</p>
+        <form id="p44queda" class="p44-form"><label>Testemunha (opcional)<input name="testemunha" maxlength="100"></label>
+        <label class="p44-check"><input type="checkbox" required> Confirmo a indisponibilidade do terminal</label>
+        <button class="p44-btn primario">Registrar ${hoje.acao==='entrada'?'entrada':'saída'} agora</button></form></details>`:''}`,tag(hoje.estado,hoje.presente?'ok':'aviso')):'')+
+      quadro('Frequência do semestre',`<p>Presenças entre os horários encerrados. Justificativas aceitas e registros em análise ficam fora do cálculo. Atrasos e saídas antecipadas passam por análise.</p>
+        <div class="p44-lista">${linhas([...r.registros].reverse())}</div>`,ac('aba','Justificativas','just'));
+    const queda=q('#p44queda');
+    if(queda)queda.onsubmit=e=>{e.preventDefault();enviar({acao:'registrar',indisponivel:true,chave:hoje.chave,mov:hoje.acao,testemunha:queda.elements.testemunha.value})};
+  }
+  function linhas(lista){
+    return lista.map(z=>{
+      const k=z.chave,pode=gestao&&r.editar&&z.id!==perfil.id&&(z.encerrada||z.data===r.dia&&r.hora>=z.inicio);
+      const acoes=[];
+      if(!gestao&&z.justificar)acoes.push(ac('justificar',z.falha?'Complementar relato':'Justificar',k));
+      if(z.just||z.falha)acoes.push(ac('comprovante','Anexos',k));
+      if(pode)acoes.push(ac('avaliar',z.decisao?'Reabrir':z.pendente?'Analisar':'Registrar',k,'primario'));
+      if(pode&&z.revisar&&pontua)acoes.push(ac('pontos','Revisar penalidade',k,'perigo'));
+      const st=z.presente?'ok':z.pendente?'aviso':z.falta?'ruim':'';
+      return `<article class="p44-hist">
+        <div>${gestao?cab(nome(z.id),data(z.data)+' · '+periodo(z)):proxima(z)}
+        <p>Entrada ${z.entrada||'—'} · Saída ${z.saida||'—'}</p>
+        ${z.decisao==='presente'?`<small>Horário validado pela gestão · ${z.inicio} – ${z.fim}</small>`:''}
+        ${z.falha?`<p>Terminal indisponível${z.testemunha?' · Testemunha informada — '+esc(z.testemunha):''}</p>`:''}
+        ${z.just?`<p><b>Justificativa</b> · ${esc(z.just.relato)}</p><small>${esc(br(z.just.quando))}${z.just.testemunha?' · Testemunha — '+esc(z.just.testemunha):''}</small>`:''}
+        ${z.por?`<small>${esc(z.por)} · ${esc(br(z.quando))} ${esc(z.nota)}</small>`:''}</div>
+        <div>${tag(z.estado,st)}${z.causas.length&&z.estado!==z.causas.join(' · ')?`<small>${esc(z.causas.join(' · '))}</small>`:''}
+          ${z.revisar?`<small>Revisar na pontuação</small>`:z.falta?'<small>Prazo de justificativa · 48 h após o término</small>':''}</div>
+        <div class="p44-actions">${acoes.join('')}</div></article>`;
+    }).join('')||vazio('Nenhum registro nesta seleção.');
+  }
+  function historico(){
+    const j=pagina==='just';
+    const base=[...r.registros].reverse(),p=base.filter(z=>z.pendente).length;
+    const op=j?[['','Todos'],['pendente','Em análise'],['decidida','Decisões'],['falta','Sem justificativa']]:
+      [['','Todos'],['hoje','Hoje'],['alerta','Atraso ou problema na saída'],['falta','Faltas'],['pendente','Em análise'],['revisar','Revisar penalidade']];
+    const s=calcular(base);
+    corpo.innerHTML=(gestao&&!j?kpis([['Frequência da equipe',s.perc],['Presenças',s.presentes,'ok'],['Faltas',s.faltas,'alerta'],['Em análise',p]])+
+      quadro('Resumo por membro',`<details><summary>Conferir frequência individual</summary><div class="p44-lista" id="p44totais"></div></details><p>Considera os horários encerrados no semestre. Pendências e ausências justificadas não entram no denominador.</p>`,r.editar?ac('terminal','Terminal QR','','primario'):''):'')+
+      quadro(j?'Justificativas de permanência':'Registros e ocorrências',`<div class="p44-actions p44-filtros">${gestao?pesquisa():''}
+        ${select('p44filtro','Situação do registro',op.map(([k,t])=>opt(k,t,filtro)).join(''))}
+        <input type="date" id="p44data" aria-label="Filtrar por dia" value="${esc(dataFiltro)}">${ac('limpar','Limpar filtros')}</div>
+        ${j?'<p>Aqui ficam os pedidos por indisponibilidade, as justificativas e as faltas em aberto. A análise de reuniões continua separada.</p>':
+          '<p>Use Registrar para confirmar o bloco inteiro em nome de um membro. Atrasos de 15 minutos ou mais, saídas antecipadas e saídas sem registro passam por análise.</p>'}
+        <div class="p44-lista" id="p44reg"></div>`,gestao&&!r.editar?tag('Somente consulta'):tag(p+' em análise',p?'aviso':''));
+    function filtrarReg(){
+      const situacoes={hoje:z=>z.data===r.dia,pendente:z=>z.pendente,decidida:z=>!!z.decisao,falta:z=>z.falta&&(!j||!z.just),
+        alerta:z=>z.causas.some(c=>['Atraso','Saída antecipada','Sem saída'].includes(c)),revisar:z=>z.revisar};
+      const lista=base.filter(z=>(!j||z.pendente||z.just||z.falha||z.falta||z.justificar||z.decisao==='justificada')&&
+        (!filtro||situacoes[filtro]?.(z))&&(!dataFiltro||dataFiltro===z.data));
+      if(j)lista.sort((a,b)=>Number(b.pendente)-Number(a.pendente));
+      const visiveis=filtrar(membros(),x=>x.nome+' '+x.area);
+      const ids=new Set(visiveis.map(m=>m.id));
+      const dados=lista.filter(z=>!busca||ids.has(z.id));
+      let limite=40;
+      const desenha=()=>{
+        q('#p44reg').innerHTML=linhas(dados.slice(0,limite))+(dados.length>limite?ac('mais','Ver mais ('+(dados.length-limite)+')'):'');
+        const mais=q('[data-ac44=mais]');if(mais)mais.onclick=()=>{limite+=40;desenha()};
+      };
+      desenha();
+      if(q('#p44totais'))q('#p44totais').innerHTML=visiveis.map(m=>{
+        const s=calcular(base.filter(z=>z.id===m.id));
+        return `<article class="p44-row">${cab(m.nome,m.area)}<div>${tag(s.perc)} ${s.presentes}/${s.total} · ${s.pendentes} em análise</div></article>`;
+      }).join('')||vazio('Sem resultados.');
+    }
+    if(q('.p44-busca'))q('.p44-busca').oninput=e=>{busca=e.target.value;filtrarReg()};
+    q('#p44filtro').onchange=e=>{filtro=e.target.value;filtrarReg()};
+    q('#p44data').onchange=e=>{dataFiltro=e.target.value;filtrarReg()};
+    filtrarReg();
+  }
+  function dialogo(titulo,conteudo){
+    const d=document.createElement('dialog');d.className='p44-dialog';d.setAttribute('aria-label',titulo);
+    d.innerHTML=`<div class="p44-row"><h3>${esc(titulo)}</h3><button type="button" aria-label="Fechar" class="p44-btn">×</button></div>${conteudo}`;
+    d.querySelector('button').onclick=()=>d.close();
+    d.addEventListener('close',()=>d.remove());raiz.append(d);d.showModal();return d;
+  }
+  function analisar(z,pessoal){
+    const op=z.decisao?[['reabrir','Reabrir análise']]:[['presente','Validar presença no bloco completo'],
+      ...(z.encerrada?[['justificada','Aceitar justificativa e abonar'],['falta','Recusar ou confirmar falta']]:[])];
+    const d=dialogo(pessoal?'Justificar permanência':'Revisar registro',`<p>${esc(gestao?nome(z.id)+' · ':'')}${data(z.data)} · ${periodo(z)}</p>
+     ${linhas([z]).replace(/<div class="p44-actions">.*?<\/div>/g,'')}
+     <form class="p44-form">
+      ${pessoal?'':`<label>Decisão<select name="decisao" required>${opt('','Escolha uma ação','')}${op.map(([k,v])=>opt(k,v)).join('')}</select></label>`}
+      <label>${pessoal?'Motivo':'Parecer'}<textarea name="relato" rows="4" maxlength="${pessoal?1000:400}" ${pessoal?'required minlength="4"':''}></textarea></label>
+      ${pessoal?'<label>Testemunha (opcional)<input name="testemunha" maxlength="100"></label><small>Depois de enviar, use Anexos para incluir um comprovante.</small>':
+       '<small>Reabrir e confirmar falta exigem parecer. Uma falta segue para revisão dos editores de pontuação.</small>'}
+      <p role="alert"></p><button type="submit" class="p44-btn primario">${pessoal?'Enviar justificativa':'Confirmar decisão'}</button>
+     </form>`);
+    const form=d.querySelector('form'),c=form.elements;
+    form.onsubmit=async e=>{
+      e.preventDefault();if(ocupado||!vivo())return;
+      const op=pessoal?{acao:'justificar',relato:c.relato.value,testemunha:c.testemunha.value}:{acao:'decidir',nota:c.relato.value,decisao:c.decisao.value};
+      trava(true);d.querySelector('[role=alert]').textContent='Salvando…';
+      try{
+        const ret=await chamar({...op,chave:z.chave,rev:z.rev});
+        if(vivo()){d.close();receber(ret)}
+      }catch(err){d.querySelector('[role=alert]').textContent=err.message}
+      finally{trava(false)}
+    };
+  }
+  async function terminal(){
+    const d=dialogo('Terminal de permanência',`<p>Use a câmera do celular para registrar a entrada ou a saída.</p>
+       <div class="p44-qr"></div><p class="p44-rot" role="status">Preparando códigos…</p>
+       <small>Mantenha esta tela supervisionada. O código muda a cada 30 segundos.</small>`);
+    const caixa=d.querySelector('.p44-qr'),txt=d.querySelector('.p44-rot');
+    let lote,ajuste,ultimo='',timer,carregando=false;
+    const aberto=()=>d.open&&d.isConnected&&vivo();
+    d.onclose=()=>clearTimeout(timer);
+    async function giro(){
+      if(!aberto()||carregando)return;
+      carregando=true;
+      try{
+        const agora=()=>Date.now()+(ajuste||0);
+        const codigo=()=>lote?.codigos.find(c=>c.startsWith(Math.floor(agora()/30000)+'.'));
+        if(!codigo()){
+          caixa.replaceChildren();txt.textContent='Atualizando códigos…';
+          const [,res]=await Promise.all([carregarLib('https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js'),chamar({acao:'terminal'})]);
+          if(!aberto())return;
+          lote=res;ajuste=res.agora-Date.now();
+        }
+        const c=codigo();
+        if(!c)throw Error('Relógio indisponível. Reabra o terminal.');
+        if(c!==ultimo){
+          const url=new URL(location.pathname,location.origin);url.searchParams.set('permanencia',c);url.hash='permanencia';
+          caixa.replaceChildren();new QRCode(caixa,{text:url.href,width:256,height:256,correctLevel:QRCode.CorrectLevel.M});ultimo=c;
+        }
+        txt.textContent='Novo código em '+Math.ceil((30000-agora()%30000)/1000)+' s';
+        timer=setTimeout(giro,500);
+      }catch(e){caixa.replaceChildren();txt.textContent=e.message}
+      finally{carregando=false}
+    }
+    giro();
+  }
+  raiz.addEventListener('click',e=>{
+    const b=e.target.closest('[data-ac44]');if(!b||!vivo()||ocupado)return;
+    const acao=b.dataset.ac44,v=b.dataset.v44;
+    if(!r)return acao==='atualizar'?reler():undefined;
+    const z=r.registros.find(x=>x.chave===v);
+    if(acao==='atualizar')return reler();
+    if(acao==='inscrever'&&!gestao){pagina='ficha';sem.value=v;return sem.onchange()}
+    if(acao==='aba'||acao==='escalar'){
+      if(acao==='aba'&&v===pagina||!aprovarSaida())return;
+      if(mudou){rasc=JSON.parse(JSON.stringify(r.cfg));mudou=false}
+      pagina=acao==='escalar'?'grade':v;if(acao==='escalar')atual=v;
+      filtro=busca=dataFiltro='';desenhar();return;
+    }
+    if(acao==='abrir'||acao==='fechar'){
+      if(acao==='fechar'&&!confirm('Encerrar as inscrições deste semestre agora? As respostas já recebidas serão mantidas.'))return;
+      return enviar({acao:'inscricoes',rev:r.cfg.rev,aberta:acao==='abrir',ate:q('#p44ate').value});
+    }
+    if(acao==='baixar')return rodar(async()=>{
+      const res=await matricula({acao:'baixar',id:v});
+      if(vivo()){drive43.obter(res);mensagem('Download solicitado.')}
+    });
+    if(acao==='atribuir')return atribuir(atual,v);
+    if(acao==='aplicar')return atribuir(atual,q('#p44dia').value+':'+q('#p44bloco').value);
+    if(acao==='pessoa'){atual=v;preencher();return}
+    if(acao==='remover'){rasc.plano=rasc.plano.filter(x=>x.id!==v);alterar();preencher();return}
+    if(acao==='excluirDia'||acao==='diaLetivo'){
+      const dia=v||q('#p44exc').value;
+      if(acao==='excluirDia'&&(!dia||dia<rasc.inicio||dia>rasc.fim))return mensagem('Escolha uma data dentro do calendário letivo.',true);
+      rasc.exceto=acao==='diaLetivo'?rasc.exceto.filter(d=>d!==dia):[...new Set([...rasc.exceto,dia])].sort();
+      alterar();preencher();mensagem('');return;
+    }
+    if(acao==='salvar'||acao==='publicar'){
+      const sem=membros().length-rasc.plano.length,publicar=acao==='publicar';
+      const vigencia=q('#p44vig').value;
+      if(publicar&&!confirm('Publicar a escala a partir de '+data(vigencia)+'? '+rasc.plano.length+' com horário e '+sem+' sem horário. '+(rasc.plano.length?'A nova versão substitui as escalas a partir dessa data.':'Todas as permanências futuras a partir dessa data serão suspensas.')))return;
+      return enviar({acao,rev:r.cfg.rev,plano:rasc.plano,inicio:rasc.inicio,fim:rasc.fim,exceto:rasc.exceto,vigencia,confirmarVazia:publicar&&!rasc.plano.length});
+    }
+    if(acao==='limpar'){busca=dataFiltro=filtro='';historico();return}
+    if(acao==='terminal')return terminal();
+    if(!z)return;
+    if(acao==='avaliar'||acao==='justificar')return analisar(z,acao==='justificar');
+    if(acao==='comprovante')return drive43.abrir('justificativa','perm:'+v,'',data(z.data)+' · '+periodo(z));
+    if(acao==='pontos'){
+      const busca=z.causas.includes('Atraso')?'atras':z.causas.includes('Saída antecipada')?'saida':z.causas.includes('Sem saída')?'sem saida':'falta';
+      const origem=document.documentElement.classList.contains('emb')&&parent!==window?parent:window;
+      return origem.abrirPenalidade44(z.id,z.data,z.causas.join(' / ')||'Falta confirmada',busca);
+    }
+  });
+  if(gestao)apiGestao34('permissao',{area:'Talentos Humanos'}).then(d=>{
+    if(!vivo())return;
+    pontua=!!d.editar;
+    if(r&&pontua&&['acomp','just'].includes(pagina)&&!ocupado&&!q('dialog[open]')&&!raiz.contains(document.activeElement))historico();
+  }).catch(()=>{});
+  const codigo=!gestao&&qrPermanencia44; if(codigo)qrPermanencia44='';
+  if(!codigo)return reler();
+  return rodar(async()=>{
+    try{
+      const dados=await registrar({acao:'registrar',qr:codigo});
+      receber(dados);
+      if(vivo()&&dados.aviso)dialogo('Permanência',`<p>${esc(dados.aviso)}</p>`);
+    }catch(e){
+      receber(await chamar({acao:'consultar'}));mensagem(e.message,true);
+    }
+  });
+}
+
 
 /* V1.5 • Uso do banco. Uma medição por dia, sem registro de navegação. */
 const capacidade15=(()=>{
@@ -3775,6 +4302,10 @@ function telaGestao34(modulo,alvo=$('ct')) {
   const perfil=EU, pontos=modulo==='pontos', aba=ABA, area=ARA, local=alvo.id==='pontos39';
   const ativa=()=>alvo.isConnected && EU===perfil && (local?ABA===aba&&ARA===area&&AVISTA==='pontos':$('ct')===alvo&&ABA===modulo);
   let ui={ano:hojeIso().slice(0,4),aba:pontos?destinoPontos35:'',abrir:pontos&&destinoPontos35==='rank'}, versao=0, gravando=false, ultima=0;
+  if(pontos&&pendenciaDePonto44?.perfil===perfil){
+    const item=pendenciaDePonto44;pendenciaDePonto44=null;
+    Object.assign(ui,{ano:item.data.slice(0,4),sem:item.data.slice(5,7)<'07'?1:2,aba:'P',perm44:item});
+  }
   async function carregar(reabrir=null) {
     if(!ativa())return;
     const pedido=++versao;
@@ -4652,6 +5183,24 @@ function montarPontos34(ctx) {
     <div class="bp-conteudo"></div>`;
   evento('solicitar',solicitar);
   evento('novo',()=>editarPonto());
+  if(ui.perm44){
+    const item=ui.perm44;delete ui.perm44;
+    queueMicrotask(()=>{
+      if(!el.isConnected)return;
+      const pessoa=porId.get(item.id);
+      if(!editar||!pessoa||pessoa.ativo===false)return aviso('Um editor da pontuação deve analisar este caso.',true);
+      if(ctx.dados.some(x=>x.membro===item.id&&x.data===item.data&&x.tipo==='P'))return aviso('Já há penalidade para essa pessoa nessa data. Confira os lançamentos antes de incluir outro.',true);
+      editarPonto(null,pessoa,item.data);
+      const campo=el.querySelector('dialog.bp-modal [name=motivo]');
+      if(campo){
+        const escolha=[...campo.options].find(x=>sa(x.textContent).includes('perman')&&sa(x.textContent).includes(item.busca));
+        if(!escolha){campo.value='';campo.dispatchEvent(new Event('change'))}
+        if(escolha){campo.value=escolha.value;campo.dispatchEvent(new Event('change'))}
+        const p=document.createElement('p');p.textContent='Permanência · '+item.texto+'. Confira o critério e os pontos antes de salvar.';
+        campo.form.prepend(p);
+      }
+    });
+  }
   evento('antes',()=>ctx.mudarAno(String(+ano-1)));
   evento('depois',()=>ctx.mudarAno(String(+ano+1)));
   for(const b of el.querySelectorAll('[data-resumo]'))b.onclick=()=>{
@@ -8075,8 +8624,14 @@ async function telaArea() {
   const a = ABA.startsWith('ar:') ? AREAS[+ABA.slice(3)] : ESPACOS_GESTAO[ABA];
   if (!a || !(podeVerArea(a) || ehConv(a))) { nota('gerr', 'Você não tem acesso a este espaço.'); return irPara('ini'); }
   if (ARA !== a.area) { ARA = a.area; PASTA = null; AQ = ''; AT = ''; AFORM = null; AVISTA = 'quadro'; QF = null; }
-  if (ehConv(a) || COMP.includes(a.area)) AVISTA = 'quadro';
+  if ((ehConv(a) || COMP.includes(a.area))&&!(AVISTA==='permanencias'&&acessoPerm44()&&a.area==='Talentos Humanos')) AVISTA = 'quadro';
   if (AVISTA === 'quadro') return telaQuadro(chave, a);
+  if(AVISTA==='permanencias'){
+    if(!acessoPerm44()||a.area!=='Talentos Humanos'||!drive43.ativo){AVISTA='quadro';return telaQuadro(chave,a)}
+    if($('escala44'))return;
+    $('ct').innerHTML=abasSimples39()+'<div id="escala44"></div>';
+    return permanencias44($('escala44'),'gestao');
+  }
   if (AVISTA === 'pontos') {
     if($('pontos39')?.dataset.area===a.area&&$('pontos39').querySelector('.sf-pontos34'))return retomarGestao34?.();
     $('ct').innerHTML=abasSimples39()+'<div id="pontos39"><p role="status">Carregando pontuação…</p></div>';
@@ -8529,9 +9084,10 @@ async function abrirMinha(id, codigo) {
 
 /* ---------- Quadro da área (estilo Trello) ---------- */
 let AVISTA = 'quadro', QCOL = [], QCAR = [], QMEM = [], QETQ = [], QCAR_ETQ = [], QF = null;
-const abasAreaBase = () => `<div class="acts" style="margin:0 0 14px"><button class="sm ${AVISTA === 'quadro' ? '' : 'sec'}" aria-pressed="${AVISTA === 'quadro'}" onclick="setVista('quadro')">Trello</button>${veMapa() ? `<button class="sm ${AVISTA === 'mapa' ? '' : 'sec'}" aria-pressed="${AVISTA === 'mapa'}" onclick="setVista('mapa')">Miro</button>` : ''}${veEspiral() ? `<button class="sm ${AVISTA === 'esp' ? '' : 'sec'}" aria-pressed="${AVISTA === 'esp'}" onclick="setVista('esp')">Espiral</button>` : ''}${COMP.includes(ARA) ? '' : `<button class="sm ${AVISTA === 'pasta' ? '' : 'sec'}" aria-pressed="${AVISTA === 'pasta'}" onclick="setVista('pasta')">Acessos</button>`}${coordenador39(areaAtual())?`<button type="button" class="sm sec" data-editar39 onclick="permissoes39()">Permissões</button>`:''}${atalhos36(areaAtual())}${areaAtual()?.area==='Financeiro' && podeVerAreaPropria(areaAtual()) ? `<button class="sm sec" onclick="setVista('caixa')" aria-label="Portal da Transparência" title="Portal da Transparência">Transparência</button>` : ''}${areaAtual()?.interno === 'capitania' && ehCapitania(EU) ? `<button class="sm ${AVISTA === 'ferr' ? '' : 'sec'}" aria-pressed="${AVISTA === 'ferr'}" onclick="setVista('ferr')">Ferramentas</button>` : ''}</div>`;
+const abasAreaBase = () => `<div class="acts" style="margin:0 0 14px"><button class="sm ${AVISTA === 'quadro' ? '' : 'sec'}" aria-pressed="${AVISTA === 'quadro'}" onclick="setVista('quadro')">Trello</button>${veMapa() ? `<button class="sm ${AVISTA === 'mapa' ? '' : 'sec'}" aria-pressed="${AVISTA === 'mapa'}" onclick="setVista('mapa')">Miro</button>` : ''}${veEspiral() ? `<button class="sm ${AVISTA === 'esp' ? '' : 'sec'}" aria-pressed="${AVISTA === 'esp'}" onclick="setVista('esp')">Espiral</button>` : ''}${COMP.includes(ARA) ? '' : `<button class="sm ${AVISTA === 'pasta' ? '' : 'sec'}" aria-pressed="${AVISTA === 'pasta'}" onclick="setVista('pasta')">Acessos</button>`}${coordenador39(areaAtual())?`<button type="button" class="sm sec" data-editar39 onclick="permissoes39()">Permissões</button>`:''}${atalhoPerm44()}${atalhos36(areaAtual())}${areaAtual()?.area==='Financeiro' && podeVerAreaPropria(areaAtual()) ? `<button class="sm sec" onclick="setVista('caixa')" aria-label="Portal da Transparência" title="Portal da Transparência">Transparência</button>` : ''}${areaAtual()?.interno === 'capitania' && ehCapitania(EU) ? `<button class="sm ${AVISTA === 'ferr' ? '' : 'sec'}" aria-pressed="${AVISTA === 'ferr'}" onclick="setVista('ferr')">Ferramentas</button>` : ''}</div>`;
 const abasArea = () => ehConv(areaAtual()) ? '<p class="meta" style="margin:0 0 14px">Você vê neste quadro apenas as tarefas atribuídas a você. Abra o cartão para iniciar a tarefa e pedir a conclusão.</p>' : abasAreaBase();
 async function setVista(v) {
+  if(v==='permanencias'&&(!acessoPerm44()||areaAtual()?.area!=='Talentos Humanos'))return;
   if (v === 'caixa') return entrarPortal34(v);
   if (v === 'pontos' && !document.querySelector('#ct [data-atalho36]:not([hidden])'))return;
   const alvo = $('ct');
@@ -19390,6 +19946,134 @@ dialog.kxs .kxs-p.tem button.sec:enabled:hover,.jan button.bad:not(.forte):enabl
 
 }
 </style>
+<style id="permanencias44" data-temas-manuais>
+@layer painel {
+ #app #ct .pm44{
+   --l44:var(--ds-line);--s44:var(--ds-surface);--i44:var(--ds-inset);--c44:var(--ds-text);--t44:var(--ds-sub);--a44:var(--ds-accent-text);
+   width:100%;min-width:0;max-width:1440px;margin:0 auto;padding:6px 0 36px;
+   display:block!important;text-align:left!important;color:var(--c44)!important;font:500 var(--ds-small)/1.5 var(--ds-font)!important;
+   container:perm / inline-size;
+   & *{box-sizing:border-box;min-width:0}
+   & :is(h2,h3,p,b,label,small,span){overflow-wrap:anywhere;white-space:normal}
+   & h2,& h3{font:740 1.04rem/1.28 var(--ds-display)!important;color:var(--c44)!important;margin:0!important;letter-spacing:-.025em}
+   & h2{font-size:clamp(1.22rem,2vw,1.6rem)!important;letter-spacing:-.035em}
+   & p,& small{font:500 var(--ds-small)/1.5 var(--ds-font)!important;color:var(--t44)!important;margin:4px 0!important;display:block}
+   & small{font-size:var(--ds-caption)!important}
+   & b{font-weight:710;color:var(--c44)}
+   & .p44-kicker{font-size:.68rem!important;font-weight:760;letter-spacing:.1em;text-transform:uppercase;color:var(--a44)}
+   & :is(.p44-row,.p44-head,.p44-actions,.p44-nav,.p44-opcoes,.p44-legenda){display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+   & .p44-row,& .p44-head{justify-content:space-between}
+   & .p44-head{gap:12px;padding:10px 2px 17px}
+   & .p44-nav:not([hidden]){border-bottom:1px solid var(--l44);margin:0 0 16px;gap:3px;overflow-x:auto;flex-wrap:nowrap;scrollbar-width:thin}
+   & .p44-outras:not(:empty){display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+   & .p44-nav[hidden],& [hidden]{display:none!important}
+   & button{cursor:pointer;appearance:none;letter-spacing:normal!important;min-height:34px;padding:7px 12px!important;border-radius:10px!important;margin:0!important;border:1px solid var(--l44)!important;background:var(--ds-field)!important;color:var(--c44)!important;box-shadow:none!important;font:650 var(--ds-small)/1.35 var(--ds-font)!important;width:auto!important;max-width:100%;transition:background .14s,color .14s,border-color .14s,box-shadow .14s!important}
+   & button:hover:not(:disabled){border-color:var(--a44)!important}
+   & button:focus-visible,& :is(input,select,textarea):focus-visible{outline:2px solid var(--ds-focus,var(--a44))!important;outline-offset:2px}
+   & button:disabled{cursor:wait;opacity:.58}
+   & button.primario{background:var(--ds-action)!important;color:var(--ds-on-accent)!important;border-color:transparent!important}
+   & button.perigo{color:var(--ds-danger)!important}
+   & .p44-nav button{background:none!important;border:0!important;border-radius:0!important;padding:10px 14px!important;color:var(--t44)!important;white-space:nowrap!important;flex:none}
+   & .p44-nav button[aria-pressed=true]{box-shadow:inset 0 -3px var(--a44)!important;color:var(--a44)!important}
+   & .p44-card,& .p44-kpis>div,& dialog{background:var(--s44)!important;color:var(--c44)!important;border:1px solid var(--l44)!important;border-radius:var(--ds-radius,18px)!important;box-shadow:var(--ds-shadow-sm)!important;padding:clamp(13px,2cqw,22px)!important;margin:0!important;text-align:left!important;max-width:100%}
+   & .p44-card{display:block!important;width:100%!important;overflow:visible!important;height:auto!important}
+   & .p44-card>.p44-row:first-child{margin-bottom:13px}
+   & .p44-corpo,& .p44-duas,& .p44-pair,& .p44-kpis,& .p44-organizar,& .p44-calendario,& .p44-form,& .p44-manual{display:grid;gap:14px;align-items:stretch}
+   & .p44-corpo{grid-template-columns:minmax(0,1fr)}
+   & .p44-duas,& .p44-pair{grid-template-columns:repeat(2,minmax(0,1fr))}
+   & .p44-kpis,& .p44-calendario{grid-template-columns:repeat(4,minmax(0,1fr))}
+   & .p44-kpis>div{box-shadow:none!important;padding:13px 17px!important}
+   & .p44-kpis span{font-size:var(--ds-caption);color:var(--t44)}
+   & .p44-kpis b{font:730 1.48rem/1.25 var(--ds-display);display:block;font-variant-numeric:tabular-nums}
+   & .p44-kpis .ok{color:var(--ds-success)}
+   & .p44-kpis .alerta{color:var(--a44)}
+   & .p44-calendario{margin:15px 0 0}
+   & .p44-calendario>div{display:flex;align-items:flex-end;gap:5px}
+   & .p44-calendario>div>label{flex:1}
+   & #p44folga:not(:empty){margin-top:14px}
+   & .p44-actions{align-items:flex-end}
+   & .p44-form{background:transparent!important;border:0!important;padding:10px 0 0!important;box-shadow:none!important;margin:0!important;max-width:760px}
+   & label{display:grid;gap:5px;color:var(--t44)!important;font:620 var(--ds-small)/1.35 var(--ds-font)!important;margin:0!important;max-width:100%}
+   & :is(select,input:not([type=checkbox]),textarea){display:block!important;max-width:100%;width:100%!important;min-height:37px!important;box-shadow:none!important;line-height:1.4!important;background:var(--ds-field)!important;color:var(--c44)!important;border:1px solid var(--ds-field-line)!important;font:500 var(--ds-small)/1.35 var(--ds-font)!important;border-radius:10px!important;margin:0!important;padding:8px 10px!important}
+   & .p44-actions>:is(select,input:not([type=checkbox])){width:auto!important;max-width:min(100%,240px)}
+   & input[type=file]{padding:14px!important;border-style:dashed!important}
+   & .p44-check{display:flex;align-items:center;gap:8px}
+   & .p44-check input{width:18px;height:18px;accent-color:var(--a44)}
+   & .p44-tag{display:inline-flex;align-items:center;padding:5px 9px;font:650 var(--ds-caption)/1.34 var(--ds-font);background:var(--i44);color:var(--t44);border-radius:9px}
+   & .p44-tag.ok,& .p44-msg:not(:empty),& button.pref{background:var(--ds-success-soft)!important;color:var(--ds-success)!important}
+   & .p44-tag.aviso,& .p44-prox,& button.p44-posto.fora{background:var(--ds-accent-soft)!important;color:var(--a44)!important}
+   & .p44-tag.ativo,& button.p44-posto.sel{background:var(--ds-action)!important;color:var(--ds-on-accent)!important}
+   & .p44-tag.ruim,& .p44-msg.p44-erro:not(:empty),& p[role=alert]:not(:empty){background:var(--ds-danger-soft)!important;color:var(--ds-danger)!important}
+   & .p44-vazio,& .p44-prox,& .p44-msg:not(:empty),& #p44pessoa,& .p44-resposta{display:block!important;border-radius:12px;padding:14px!important;margin:12px 0!important;scroll-margin-top:96px}
+   & .p44-vazio,& #p44pessoa,& .p44-resposta{background:var(--i44)!important}
+   & .p44-resposta>.p44-row{margin-top:12px}
+   & .p44-prox b{font-size:1.05rem}
+   & .p44-lista article{padding:14px 0!important;border:0!important;border-bottom:1px solid var(--l44)!important;background:transparent!important;box-shadow:none!important;border-radius:0!important;margin:0!important}
+   & .p44-lista article:last-child{border-bottom:0!important}
+   & :is(.p44-aluno,.p44-hist){display:grid!important;grid-template-columns:minmax(16%,1fr) minmax(240px,2fr) minmax(120px,auto);gap:14px;align-items:center}
+   & .p44-hist{grid-template-columns:minmax(240px,1.6fr) minmax(150px,1fr) auto}
+   & .p44-hist .p44-actions{max-width:320px}
+   & .p44-filtros{margin:10px 0}
+   & details{margin-top:12px}
+   & summary{cursor:pointer;color:var(--a44);font-weight:660;padding-block:5px}
+   & .p44-organizar{grid-template-columns:270px minmax(0,1fr);align-items:start}
+   & .p44-organizar>.p44-card{padding:14px!important}
+   & #p44filtro{margin-top:6px!important}
+   & .p44-manual{gap:6px;margin-top:10px}
+   & #p44pessoa{padding:10px!important}
+   & #p44pessoa button.pref{margin:3px 0!important;width:100%!important;font-size:var(--ds-caption)!important}
+   & #p44pessoa .p44-actions{margin:8px 0;gap:5px}
+   & #p44pessoa .p44-actions button{font-size:var(--ds-caption)!important;padding:5px 7px!important}
+   & #p44nomes{max-height:360px;overflow:auto;scrollbar-width:thin}
+   & #p44nomes button{display:block;width:100%!important;text-align:left!important;white-space:normal!important;overflow-wrap:anywhere!important;background:transparent!important;border-color:transparent!important}
+   & #p44nomes button[draggable=true]{cursor:grab}
+   & #p44nomes button[aria-pressed=true],& #p44nomes button:hover{background:var(--ds-accent-soft)!important}
+   & .p44-scroll{margin-top:12px;overflow:auto;max-width:100%;max-height:80vh;max-height:80dvh;scrollbar-width:thin;border:1px solid var(--l44);border-radius:12px}
+   & #p44tabela{display:table!important;width:100%!important;min-width:786px!important;table-layout:fixed;border-collapse:separate!important;border-spacing:0!important;font:540 var(--ds-caption)/1.3 var(--ds-font)!important}
+   & #p44tabela :is(td,th){display:table-cell!important;position:relative;background:var(--s44)!important;color:var(--c44)!important;vertical-align:middle;text-align:center!important;height:50px;padding:4px!important;border:0!important;border-inline-end:1px solid var(--l44)!important;border-bottom:1px solid var(--l44)!important}
+   & #p44tabela th{position:sticky;background:var(--i44)!important;z-index:1;left:0;font-weight:730!important}
+   & #p44tabela thead th{top:0;left:auto;z-index:2;height:40px}
+   & #p44tabela thead th:first-child{left:0;z-index:3}
+   & #p44tabela tr.p44-pausa :is(td,th){border-top:3px solid var(--ds-field-line)!important}
+   & #p44tabela .p44-pref{background:var(--ds-success-soft)!important}
+   & #p44tabela small{font-size:.68rem!important;white-space:nowrap!important;margin:1px 0!important}
+   & #p44tabela button{width:100%!important;display:block;padding:3px!important;border:none!important;min-height:24px;font-size:.73rem!important;white-space:normal!important;overflow-wrap:anywhere;margin:2px 0!important}
+   & #p44tabela button.p44-mais{color:var(--t44)!important;background:transparent!important;font-size:1rem!important}
+   & #p44tabela button.p44-mais:hover{background:var(--ds-accent-soft)!important;color:var(--a44)!important}
+   & dialog.p44-dialog{position:fixed!important;inset:0!important;margin:auto!important;width:min(540px,94vw)!important;max-height:88dvh!important;overflow:auto!important;padding:21px!important}
+   & dialog.p44-dialog::backdrop{background:var(--ds-backdrop);backdrop-filter:blur(5px)}
+   & dialog.p44-dialog .p44-hist{display:block!important;padding:12px 0}
+   & .p44-qr:not(:empty){background:white!important;width:288px;max-width:100%;margin:16px auto;padding:16px;border-radius:12px}
+   & .p44-qr :is(img,canvas){max-width:100%;height:auto!important}
+   & .p44-rot{text-align:center;font-weight:670!important}
+   @container perm (max-width:1020px){
+     & .p44-calendario{grid-template-columns:repeat(2,minmax(0,1fr))}
+     & :is(.p44-aluno,.p44-hist){grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+     & :is(.p44-aluno,.p44-hist) .p44-actions{grid-column:1/-1;max-width:100%}
+   }
+   @container perm (max-width:710px){
+     & .p44-kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+     & :is(.p44-duas,.p44-pair,.p44-aluno,.p44-hist,.p44-organizar,.p44-calendario){grid-template-columns:minmax(0,1fr);gap:10px}
+     & .p44-lado{display:grid!important;gap:6px}
+     & #p44nomes{max-height:200px}
+     & .p44-actions button{min-height:38px}
+     & .p44-actions{gap:6px}
+     & .p44-nav:not([hidden]){display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px}
+     & .p44-nav button{padding:10px 4px!important;white-space:normal!important;font-size:.8rem!important;overflow-wrap:anywhere}
+     & .p44-nav button:nth-child(3):last-child{grid-column:span 2}
+     & .p44-head .p44-actions{width:100%}
+     & .p44-head .p44-actions select{flex:1}
+   }
+ }
+ @media(max-width:710px){
+   #app #ufp-main #ct:has(#escala44) #kxh .kxl1:has([onclick^="setVista"]) .acts{
+     flex-wrap:wrap!important;gap:3px!important;
+     & button[onclick]{font-size:.8rem!important;padding-inline:8px!important}
+   }
+ }
+}
+</style>
+
 <style id="utf43" data-temas-manuais>
 @layer painel {
   #app #ct .arq43,html body dialog.arq43{
