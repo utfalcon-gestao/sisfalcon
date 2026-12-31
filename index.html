@@ -2187,7 +2187,7 @@ async function iniciar() {
 }
 
 // Preserve apenas o parâmetro do quadro integrado. Tokens de QR e cadastro não entram no histórico.
-const ROTA_QUADRO = '?emb=1&v=40';
+const ROTA_QUADRO = '?emb=1&v=41';
 function enderecoInterno(id) {
   const integrada = document.documentElement.classList.contains('emb');
   return (integrada ? ROTA_QUADRO : '') + '#' + id;
@@ -4408,10 +4408,18 @@ function montarPontos34(ctx) {
         const altura=topo&&['sticky','fixed'].includes(getComputedStyle(topo).position)?topo.offsetHeight:0;
         caixa.parentElement.style.setProperty('--topo40',altura+'px');
         faixa.max=String(max);
-        const destino=ui.irData?datas.findLastIndex(v=>v.data===ui.irData):-1;
+        let destino=-1;
+        if(ui.irData){
+          // As ocorrências de cada pessoa vêm em ordem de data e ID.
+          // A última coluna do dia pode pertencer a outra pessoa.
+          const {data,membro,id}=ui.irData;
+          const registros=porPessoa.get(membro)?.dias.get(data);
+          const n=id!=null?registros?.findIndex(x=>x.id===id):(registros?.length||0)-1;
+          destino=n>=0?datas.findIndex(v=>v.data===data&&v.n===n):datas.findLastIndex(v=>v.data===data);
+          delete ui.irData;
+        }
         if(destino>=0){
           caixa.scrollLeft=Math.max(0,destino*passo-Math.max(0,(livre-passo)/2));
-          delete ui.irData;
         }else caixa.scrollLeft=posicoes[chaveRolagem]??max;
         atualizar();
       }
@@ -4457,7 +4465,13 @@ function montarPontos34(ctx) {
           const rotulo=`Editar ${esc(x.descricao)}, ${fmt(x.valor)}`;
           const descricao=`<span>${esc(x?.descricao||'')}${x&&t==='B'&&(editar||x.membro===EU.id)?`<small>${esc(nome37(x.cota))}</small>`:''}</span>`, valor=`<b>${x?fmt(x.valor):'＋'}</b>`;
           const par=t==='B'?descricao+valor:valor+descricao;
-          return `<td class="${x.valor==null?'bp-pendente':''}">${ativo?`<button type="button" data-linha="${i}" data-coluna="${k}" title="${dia(data)} · ${esc(x.descricao)}" aria-label="${rotulo}, ${nome}, ${dia(data)}" class="bp-par">${par}</button>`:`<div class="bp-par">${par}</div>`}</td>`;
+          const registro=ativo?`<button type="button" data-linha="${i}" data-coluna="${k}" title="${dia(data)} · ${esc(x.descricao)}" aria-label="${rotulo}, ${nome}, ${dia(data)}" class="bp-par">${par}</button>`:`<div class="bp-par">${par}</div>`;
+          const conteudo=editar&&m.ativo!==false?`<div class="registro41">${registro}
+            <button type="button" class="adicionar41" data-incluir41 data-linha="${i}" data-coluna="${k}"
+              aria-label="Adicionar outra ${qual(t)} para ${nome} em ${dia(data)}" title="Adicionar outra ${qual(t)} em ${dia(data)}">
+              <span aria-hidden="true">+</span><span>Adicionar</span>
+            </button></div>`:registro;
+          return `<td class="${x.valor==null?'bp-pendente':''}">${conteudo}</td>`;
         }).join('');
         const pontos=`<strong style="--bp-cor:var(--ds-${tom(t,soma)})">${fmt(soma)}</strong>${t==='P'&&limite(soma)?`<small class="bp-marco">${limite(soma)}</small>`:''}`;
         return `<tr><td class="bp-fixo">${pontos}</td>
@@ -4494,7 +4508,7 @@ function montarPontos34(ctx) {
             ${gruposHTML}
           </table>
         </div>`}
-        <p class="bp-dica">${editar?'Use + Lançar junto ao nome para escolher outras datas. Selecione uma célula para incluir ou editar uma atividade. ':''}Os totais incluem todo o semestre e ignoram pontos pendentes.</p>`;
+        <p class="bp-dica">${editar?'Use o + da célula para adicionar uma atividade nessa data. Clique na descrição ou nos pontos para editar. Para escolher outro dia, use o botão junto ao nome. ':''}Os totais incluem todo o semestre e ignoram pontos pendentes.</p>`;
       rolagem40();
       q('.bp-tabela').onclick=e=>{
         const grupo=e.target.closest('[data-grupo36]');
@@ -4508,7 +4522,10 @@ function montarPontos34(ctx) {
         const b=e.target.closest('button[data-linha]');
         if(!b||!editar)return;
         const m=lista[+b.dataset.linha], k=Number(b.dataset.coluna);
-        editarPonto(parte[k]?item(m,k):null,m,parte[k]?.data);
+        if(!m)return;
+        const incluir=b.hasAttribute('data-incluir41');
+        if(incluir&&!parte[k])return;
+        editarPonto(!incluir&&parte[k]?item(m,k):null,m,parte[k]?.data);
       };
     }
     desenhar();
@@ -4516,7 +4533,7 @@ function montarPontos34(ctx) {
   mostrar();
 
   function editarPonto(reg=null,pessoa=null,data=null) {
-    if(!editar || !el.isConnected || ui.aba==='A')return;
+    if(!editar || !el.isConnected || ui.aba==='A' || (!reg&&pessoa?.ativo===false))return;
     const tipo=reg?.tipo||(ui.aba.endsWith('P')?'P':'B');
     const h=ui.sem;
     const semestre=periodo36(ano,h),fim=ano+(h===1?'-06-30':'-12-31'),periodo=titulo36(semestre);
@@ -4538,7 +4555,8 @@ function montarPontos34(ctx) {
         ${!reg?`<div class="varios40"><div class="dias40"></div>
           <button type="button" class="adicionar40">+ Adicionar data</button>
           <small hidden>O critério, os pontos e os horários se repetem em cada data. Para valores diferentes, faça lançamentos separados.</small></div>`:''}
-        ${pessoa?`<div class="bp-pessoa"><b>${esc(pessoa.nome)}</b><small>${pessoa.ativo===false?'Inativo · ':''}${esc(pessoa.area||'')}</small></div>`:`
+        ${pessoa?`<div class="bp-pessoa"><b>${esc(pessoa.nome)}</b><small>${pessoa.ativo===false?'Inativo · ':''}${esc(pessoa.area||'')}</small>
+          ${reg&&pessoa.ativo!==false?'<button type="button" data-mesmo41>+ Adicionar no mesmo dia</button>':''}</div>`:`
           <label>Selecionar membros<input type="search" name="busca" placeholder="Buscar por nome, ID ou área"></label>
           <div class="bp-selecao"><label><input type="checkbox" name="todos"> Todos os resultados</label><small aria-live="polite"></small></div>
           <div class="bp-lista" role="group" aria-label="Membros ativos">
@@ -4642,6 +4660,18 @@ function montarPontos34(ctx) {
     c.inicio.oninput=c.fim.oninput=()=>atualizarSugestao(criterios.find(x=>x.id===+c.motivo.value)?.modo==='hora');
     c.tipo.onchange=()=>{c.valor.value='';opcoesTipo()};
     opcoesTipo(true);pendencia();
+    const mesmoDia=d.querySelector('[data-mesmo41]');
+    if(mesmoDia){
+      const estado=()=>Array.from(form.elements,e=>e.type==='checkbox'?e.checked:e.value);
+      const inicial=JSON.stringify(estado());
+      mesmoDia.onclick=async()=>{
+        if(campo.disabled||!d.open)return;
+        if(JSON.stringify(estado())!==inicial&&!await confirmar('Descartar as alterações desta edição e abrir um novo lançamento em '+dia(reg.data)+'?'))return;
+        if(!el.isConnected||campo.disabled||!d.open)return;
+        d.close();d.remove();
+        editarPonto(null,pessoa,reg.data);
+      };
+    }
     d.addEventListener('cancel',e=>{if(campo.disabled)e.preventDefault()});
     d.querySelector('.bp-x').onclick=d.querySelector('.bp-cancelar').onclick=()=>{if(!campo.disabled)d.close()};
     d.onclose=()=>d.remove();
@@ -4689,7 +4719,7 @@ function montarPontos34(ctx) {
       }
       await executar(async()=>{
         const anterior={...ui};
-        ui.aba=t;ui.irData=datas.at(-1);
+        ui.aba=t;ui.irData={data:datas.at(-1),membro:selecionados.length===1?selecionados[0].id:null,id:reg?.id};
         if(t==='B'&&ui.grupo37!==(cota||'avulso'))delete ui.grupo37;
         ui.sem=h;
         if(!pessoa||!chave(pessoa).includes(texto(ui.busca)))ui.busca='';
@@ -18704,6 +18734,49 @@ dialog.kxs .kxs-p.tem button.sec:enabled:hover,.jan button.bad:not(.forte):enabl
   #app .sf-ranking34 li strong small{display:block}
 }
 
+}
+</style>
+<style id="utf41" data-temas-manuais>
+@layer painel{
+  /* A descrição e os pontos editam o registro. O + tem foco e ação próprios. */
+  #app .sf-pontos34 .bp-tabela table.bp-matriz{
+    & .registro41{
+      display:grid;grid-template-columns:minmax(0,1fr) 84px;align-items:center;
+      container-type:inline-size;--mais41:34px;
+      & button.bp-par{grid-area:1/1/2/-1}
+      & button.bp-par>span{padding-right:calc(var(--mais41) + 14px)!important}
+      & button.adicionar41{
+        grid-area:1/1;justify-self:end;position:relative;margin-right:7px!important;
+        width:var(--mais41)!important;min-height:34px!important;padding:0!important;gap:4px!important;
+        border-radius:10px!important;border:1px solid transparent!important;
+        background:var(--ds-accent-soft)!important;color:var(--ds-accent-text)!important;
+        font-size:var(--ds-caption)!important;
+        & span:first-child{font-size:1.12rem;line-height:1;font-weight:500}
+        & span:last-child{display:none}
+        &:is(:hover,:focus-visible){border-color:var(--ds-accent)!important}
+      }
+    }
+    &[data-tipo=P] .registro41{
+      grid-template-columns:84px minmax(0,1fr);
+      & button.adicionar41{grid-column:2}
+    }
+    @container (min-width:320px){
+      & .registro41 button{--mais41:104px}
+      & .registro41 button.adicionar41 span:last-child{display:inline}
+    }
+    @media(max-width:680px){
+      & .registro41, &[data-tipo=P] .registro41{
+        grid-template-columns:minmax(0,1fr) 42px;
+        & button.bp-par{grid-column:1}
+        & button.bp-par>span{padding-inline:5px!important}
+        & button.adicionar41{grid-column:2;width:36px!important;min-height:36px!important;margin-right:4px!important}
+        & button.adicionar41 span:last-child{display:none}
+      }
+    }
+  }
+  #app .sf-pontos34 .bp-modal .bp-pessoa button[data-mesmo41]{
+    color:var(--ds-accent-text)!important;margin-top:7px!important;font-size:var(--ds-caption)!important
+  }
 }
 </style>
 <style id="utf40" data-temas-manuais>
