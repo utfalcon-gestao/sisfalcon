@@ -1548,6 +1548,8 @@ const nota = (id, t, ok) => {
   if (id === 'gerr' && t && !ok) telaTravada();
 };
 const ICO = {
+  permanencia:'<rect x="3" y="4" width="18" height="17" rx="4"/><path d="M7 2v5m10-5v5M3 10h18M9 15l2 2 4-4"/>',
+  capacitacao:'<path d="m2 9 10-5 10 5-10 5zM6 11v6l6 3 6-3v-6M22 9v7"/>',
   maisEvento: '<rect x="3" y="3" width="18" height="18" rx="5"/><path d="M12 8v8M8 12h8"/>',
   agenda: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 10h18"/>',
   check: '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 13l2 2 4-4"/>',
@@ -1623,6 +1625,7 @@ try { Object.keys(localStorage).filter(k => /^sb-.*-auth-token/.test(k)).forEach
 // A sentinela sobrevive a recarregamentos da mesma aba e some quando a aba/navegador é fechado.
 const FOTOS_CHAVE = 'utf-fotos', FOTOS_SESSAO = 'utf-fotos-sessao', FOTOS_VALE = 864e5;
 const limparCacheSessao = id => {
+  drive43.fechar();
   fotos15.parar();pararMidias15(true);tempoReal15.sair();
   try {sessionStorage.removeItem(FOTOS_CHAVE); Object.keys(localStorage).filter(k => k.startsWith('kc:')).forEach(k => localStorage.removeItem(k)); if (id) localStorage.removeItem('agenda:' + id); localStorage.removeItem(FOTOS_CHAVE); sessionStorage.removeItem(FOTOS_SESSAO); } catch (e) {} };
 try {
@@ -2190,7 +2193,7 @@ async function iniciar() {
 }
 
 // Preserve apenas o parâmetro do quadro integrado. Tokens de QR e cadastro não entram no histórico.
-const ROTA_QUADRO = '?emb=1&v=15-42';
+const ROTA_QUADRO = '?emb=1&v=43';
 function enderecoInterno(id) {
   const integrada = document.documentElement.classList.contains('emb');
   return (integrada ? ROTA_QUADRO : '') + '#' + id;
@@ -2310,6 +2313,7 @@ const abas = () => {
   const base = [
     ['ini', 'Início', true, 'Meu espaço'],
     ['tar', 'Minhas tarefas', true, 'Meu espaço'],
+    ['permanencia','Permanência', (drive43.ativo||ehCapitania(EU))&&EU.cargo!=='Conselheiro','Meu espaço'],
     ['falt', 'Minha frequência', true, 'Meu espaço'],
     ['nova', 'Novo evento', podeNovoEvento(), 'Equipe'],
     ['reun', 'Reuniões e marcos', true, 'Equipe'],
@@ -2321,6 +2325,7 @@ const abas = () => {
     ['check', 'Pendências gerais', CHECK_INV, 'Equipe'],
     ['inv', 'Inventário', CHECK_INV, 'Equipe'],
     ['docs', 'Documentos', true, 'Biblioteca'],
+    ['capacitacao','Capacitação',drive43.ativo,'Biblioteca'],
     ['cod', 'Códigos', true, 'Biblioteca'],
     ['quad', 'Visão dos quadros', quadrosDoPainelKanban().length > 0 && !(EU.cargo === 'Coordenador' && CG.alcance !== 'Todos'), CG.alcance === 'Todos' || ['Gerente', 'Coordenador'].includes(EU.cargo) ? 'Gestão' : 'Equipe'],
     ['just', 'Justificativas', PJ(), 'Gestão'],
@@ -2356,7 +2361,7 @@ const abas = () => {
   return principais;
 };
 const tituloAba = () => ABA.startsWith('ar:') ? esc((AREAS[+ABA.slice(3)] || {}).area || 'Área') : (ESPACOS_GESTAO[ABA]?.nome || TIT[ABA]);
-const TIT = { capacidade:'Uso do banco', caixa:'Portal da Transparência', pontos:'Bonificação e Penalidade', check: 'Checklist', inv: 'Inventário', tar: 'Minhas tarefas', quad: 'Visão dos quadros', com: 'Comunidade', ini: 'Início', falt: 'Minha frequência', traj: 'Minha trajetória', conta: 'Minha conta', docs: 'Documentos', cod: 'Códigos', reun: 'Reuniões e marcos', nova: 'Novo evento', freq: 'Frequência da equipe', just: 'Justificativas', mem: 'Membros', aprov: 'Trajetórias e honrarias', tick: 'Tickets', pass: 'Pacotes', gcap: 'Capitania', gadm: 'Gerência do Administrativo', gproj: 'Gerência de Projetos' };
+const TIT = { permanencia:'Permanência',capacitacao:'Capacitação',capacidade:'Uso do banco', caixa:'Portal da Transparência', pontos:'Bonificação e Penalidade', check: 'Checklist', inv: 'Inventário', tar: 'Minhas tarefas', quad: 'Visão dos quadros', com: 'Comunidade', ini: 'Início', falt: 'Minha frequência', traj: 'Minha trajetória', conta: 'Minha conta', docs: 'Documentos', cod: 'Códigos', reun: 'Reuniões e marcos', nova: 'Novo evento', freq: 'Frequência da equipe', just: 'Justificativas', mem: 'Membros', aprov: 'Trajetórias e honrarias', tick: 'Tickets', pass: 'Pacotes', gcap: 'Capitania', gadm: 'Gerência do Administrativo', gproj: 'Gerência de Projetos' };
 
 function buscarPagina(campo) {
   const menu = $('sd'), lista = menu.querySelector('nav'), painel = $('resultados-explorar');
@@ -2368,7 +2373,7 @@ function buscarPagina(campo) {
   painel.replaceChildren(); painel.scrollTop = 0;
   if (!busca) return;
   const termos = busca.split(/\s+/);
-  const sinonimos = {capacidade:'armazenamento espaço supabase consumo cron manutenção capacidade banco de dados',caixa:'caixa financeiro saldo entradas saídas fluxo de caixa extrato',pontos:'bonificações bônus pontos penalidades pontuação ranking solicitar critérios laboratório horas',ini:'painel',reun:'agenda calendario eventos',falt:'presença faltas',freq:'presença',docs:'arquivos',tar:'prazos entregas',conta:'perfil trajetória cadastro senha foto dados configurações',tick:'ajuda suporte chamados',quad:'progresso ranking',ferramentas:'trello kanban miro acessos quadro',aprov:'honras',mem:'pessoas diretório',nova:'criar agendar',cod:'codigo',just:'faltas'};
+  const sinonimos = {permanencia:'laboratório horários grade comprovante matrícula inscrições',capacitacao:'treinamento documentos material aulas',capacidade:'armazenamento espaço supabase consumo cron manutenção capacidade banco de dados',caixa:'caixa financeiro saldo entradas saídas fluxo de caixa extrato',pontos:'bonificações bônus pontos penalidades pontuação ranking solicitar critérios laboratório horas',ini:'painel',reun:'agenda calendario eventos',falt:'presença faltas',freq:'presença',docs:'arquivos',tar:'prazos entregas',conta:'perfil trajetória cadastro senha foto dados configurações',tick:'ajuda suporte chamados',quad:'progresso ranking',ferramentas:'trello kanban miro acessos quadro',aprov:'honras',mem:'pessoas diretório',nova:'criar agendar',cod:'codigo',just:'faltas'};
   const destinos = paginasExplorar().filter(([id,nome,,grupo]) => {
     const quadro = id.startsWith('ar:') || ESPACOS_GESTAO[id];
     const texto = normal([nome,grupo,sinonimos[id],quadro && 'quadro trello'].filter(Boolean).join(' '));
@@ -2936,6 +2941,7 @@ const observarEnfeites = typeof IntersectionObserver === 'function'
   : null;
 
 function casca() {
+  drive43.fechar();
   fotos15.parar();pararMidias15();tempoReal15.sair();
   retomarGestao34 = null;
   observarEnfeites?.disconnect();
@@ -3068,10 +3074,248 @@ function casca() {
   document.title = (ESPACOS_GESTAO[ABA]?.nome || (ABA.startsWith('ar:') ? (AREAS[+ABA.slice(3)] || {}).area : TIT[ABA]) || 'Gestão') + ' · UTFalcon';
   if (ABA.startsWith('ar:') || ESPACOS_GESTAO[ABA]) return telaArea();
   if (ABA==='pontos'&&EU.cargo==='Conselheiro')return irPara('ini');
+  if(ABA==='permanencia'||ABA==='capacitacao')return drive43.tela(ABA==='permanencia'?'matricula':'capacitacao');
   if (ABA === 'capacidade')return capacidade15.abrir();
   if (ABA === 'caixa' || ABA === 'pontos') return telaGestao34(ABA);
   ({ tar: telaMinhas, ini: telaIni, quad: telaQuadros, com: telaCom, falt: telaFalt, mem: telaMem, conta: () => CONTA_VISTA === 'traj' ? telaTraj() : telaConta(), docs: telaDocs, cod: telaCod, aprov: telaAprov, reun: telaReun, nova: telaNova, freq: telaFreq, just: telaJust, tick: telaTick, pass: telaPass, check: telaCheck, inv: telaInv })[ABA]();
 }
+
+/* Arquivos · um único Apps Script privado da equipe. Nenhuma mídia no Supabase. */
+const drive43=(()=>{
+  const url=typeof SISFALCON_DRIVE_URL==='string'?SISFALCON_DRIVE_URL.trim():'';
+  const ativo=/^https:\/\/script\.google\.com\/macros\/s\/[\w-]{20,}\/exec$/.test(url);
+  const textos={
+    matricula:['Inscrição de permanência','Informe os horários em ordem de preferência. A escala será definida pela gestão.'],
+    capacitacao:['Materiais de capacitação','A equipe pode baixar os materiais. Quem administra Documentos pode adicionar novos arquivos.'],
+    fiscal:['Notas fiscais','Restrito aos editores do caixa.'],
+    bonus:['Comprovantes de bonificação','Somente quem solicitou e os editores da pontuação podem consultar.'],
+    justificativa:['Anexos da justificativa','Acesso do solicitante e da equipe de análise. Oculte dados pessoais desnecessários.'],
+    trello:['Arquivos do cartão','Visíveis para quem tem acesso a este cartão.']
+  };
+  const dias=['','Segunda-feira','Terça-feira','Quarta-feira','Quinta-feira','Sexta-feira','Sábado','Domingo'];
+  const tamanho=n=>n>=1048576?(n/1048576).toLocaleString('pt-BR',{maximumFractionDigits:2})+' MB':Math.max(1,Math.round(n/1024))+' KB';
+  const aceitaveis={'application/pdf':/\.pdf$/i,'image/jpeg':/\.jpe?g$/i,'image/png':/\.png$/i};
+  const office={
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document':/\.docx$/i,
+    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet':/\.xlsx$/i,
+    'application/vnd.openxmlformats-officedocument.presentationml.presentation':/\.pptx$/i
+  };
+  const todos={...aceitaveis,...office};
+  const amplo=tipo=>tipo==='capacitacao'||tipo==='trello';
+  const formatos=tipo=>amplo(tipo)?'PDF, JPG, PNG, DOCX, XLSX ou PPTX':'PDF, JPG ou PNG';
+  const tempo=d=>new Date(d).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo',dateStyle:'short',timeStyle:'short'});
+  const alinha=(x,t='')=>`<div class="arq43-linha">${x}${t}</div>`;
+  const botao=(tipo,ref,rot,ano='',legenda='')=>ativo?`<button type="button" class="arq43-abrir sm sec" data-legenda43="${esc(legenda)}" data-arq43="${tipo}" data-ref43="${esc(ref)}" data-ano43="${esc(ano)}">${esc(rot)}</button>`:'';
+  const upload=`<svg viewBox="0 0 24 24" width="23" height="23" aria-hidden="true" stroke="currentColor" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V3m-5 5 5-5 5 5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>`;
+  const baixar=`<svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" stroke="currentColor" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v13m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>`;
+  const sessao=perfil=>{if(!perfil||perfil!==EU||TRAVADO)throw Error('Sua sessão mudou. Reabra esta página.')};
+  async function chamar(perfil,op){
+    sessao(perfil);
+    if(!ativo)throw Error('Consulte a seção 43 da documentação para ativar os anexos.');
+    const r=await sb.auth.getSession(),s=r.data?.session;
+    if(r.error||!s?.access_token||s.user?.id!==perfil.id)throw Error('Entre novamente na sua conta.');
+    sessao(perfil);
+    const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),90000);
+    let resp;
+    try{
+      const res=await fetch(url,{method:'POST',credentials:'omit',referrerPolicy:'no-referrer',redirect:'follow',
+        headers:{'Content-Type':'text/plain;charset=UTF-8'},signal:ac.signal,cache:'no-store',
+        body:JSON.stringify({...op,conta:perfil.id,v:43,token:s.access_token})});
+      if(!res.ok)throw Error();
+      resp=await res.json();
+    }catch(_){
+      throw Error(op.acao==='enviar'||op.acao==='preferencias'?'Não houve confirmação. Atualize a lista antes de tentar novamente.':'Não foi possível consultar o Drive. Verifique a conexão ou a publicação do Apps Script.');
+    }finally{clearTimeout(tm)}
+    sessao(perfil);
+    if(resp?.ok!==true)throw Error(resp?.erro||'Resposta inesperada. Confira a instalação.');
+    return resp;
+  }
+  function validar(f,tipo){
+    const lista=amplo(tipo)?todos:aceitaveis;
+    const mime=f&&(!f.type||f.type==='application/octet-stream'||f.type==='application/zip')?Object.keys(lista).find(k=>lista[k].test(f.name)):f?.type;
+    if(!f||!f.size||f.size>5*1024*1024||!Object.hasOwn(lista,mime)||!lista[mime].test(f.name))throw Error('Escolha um arquivo válido de até 5 MB em '+formatos(tipo)+'.');
+    return mime;
+  }
+  async function preparar(f,tipo){
+    return {nome:f.name,mime:validar(f,tipo),base64:await blobB64(f)};
+  }
+  function obter(r){
+    if(!Object.hasOwn(todos,r.mime)||!todos[r.mime].test(r.nome)||!r.base64)throw Error('Formato inesperado.');
+    const raw=atob(r.base64),bytes=new Uint8Array(raw.length);
+    for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);
+    const u=URL.createObjectURL(new Blob([bytes],{type:r.mime}));
+    const a=document.createElement('a');a.href=u;a.download=r.nome;a.hidden=true;
+    document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);
+  }
+  function opcoes(pref=[]){
+    return [0,1,2].map(i=>{
+      const h=pref[i]||{};
+      return `<div class="arq43-hora"><label>${i+1}ª opção<select name="dia${i}" ${i?'':'required'}>
+        <option value="">${i?'Opcional':'Escolha o dia'}</option>${dias.slice(1).map((d,k)=>`<option value="${k+1}" ${h.dia===k+1?'selected':''}>${d}</option>`).join('')}
+        </select></label><label>Início<input type="time" aria-label="Início da opção ${i+1}" name="ini${i}" value="${esc(h.inicio)}" ${i?'':'required'}></label>
+        <label>Fim<input type="time" aria-label="Fim da opção ${i+1}" name="fim${i}" value="${esc(h.fim)}" ${i?'':'required'}></label></div>`;
+    }).join('');
+  }
+  function lerOpcoes(form){
+    const p=[];
+    for(let i=0;i<3;i++){
+      const dia=Number(form['dia'+i].value),inicio=form['ini'+i].value,fim=form['fim'+i].value;
+      if(i&&!dia&&!inicio&&!fim)continue;
+      if(!dia||!inicio||!fim||inicio>=fim)throw Error('Preencha o dia e um intervalo válido na '+(i+1)+'ª opção.');
+      if(p.some(h=>h.dia===dia&&h.inicio===inicio&&h.fim===fim))throw Error('Escolha opções diferentes.');
+      p.push({dia,inicio,fim});
+    }
+    return p;
+  }
+  function formulario(ctx,atual){
+    const mat=ctx.tipo==='matricula',cap=ctx.tipo==='capacitacao';
+    return `<form class="arq43-form">
+      ${mat?`<h3>Preferências de horário</h3>${opcoes(atual?.ficha.horarios)}
+      <label>Observações (opcional)<textarea rows="2" maxlength="400" name="obs" placeholder="Restrições de horário ou disponibilidade">${esc(atual?.ficha.obs)}</textarea></label>
+      <h3>Comprovante de matrícula</h3><p>${atual?'O comprovante atual será mantido se você não escolher outro arquivo.':'Anexe o comprovante com sua grade horária. Apenas você e os responsáveis pela escala poderão consultá-lo.'}</p>`:''}
+      ${cap?'<label>Título do material<input name="titulo" maxlength="110" minlength="3" placeholder="Ex. Introdução à aerodinâmica" required></label>':''}
+      <label class="arq43-drop">${upload}<span><b>${atual?'Substituir comprovante':'Escolher arquivo'}</b><small>${formatos(ctx.tipo)} · até 5 MB</small></span>
+        <input type="file" name="arquivo" accept=".pdf,.jpg,.jpeg,.png${amplo(ctx.tipo)?',.docx,.xlsx,.pptx':''}"  aria-label="Escolher arquivo"></label>
+      <div class="arq43-fim"><button class="arq43-enviar" type="submit">${mat?atual?'Salvar alterações':'Enviar inscrição':'Enviar arquivo'} →</button></div>
+    </form>`;
+  }
+  function lista(arquivos,ctx){
+    if(!arquivos.length)return ctx.tipo==='matricula'&&!ctx.equipe?'':'<p class="arq43-vazio">Nenhum arquivo nesta seleção.</p>';
+    const mat=ctx.tipo==='matricula';
+    return `<div class="arq43-lista">${arquivos.map((a,i)=>{
+      const nome=mat?(ctx.equipe?a.autor:'Sua inscrição'):(a.titulo||a.nome);
+      return `<article><div><b>${esc(nome)}</b>
+      <small>${mat||a.titulo?esc(a.nome)+' · ':''}${tamanho(a.bytes)} · ${esc(tempo(a.quando))}</small>
+      ${!mat?`<small>Enviado por ${esc(a.autor)}</small>`:''}
+      ${mat&&ctx.equipe?`<div class="arq43-pref">${a.ficha.horarios.map((x,j)=>`<span>${j+1}. ${esc(dias[x.dia])} · ${esc(x.inicio)} – ${esc(x.fim)}</span>`).join('')}</div>${a.ficha.obs?`<p>${esc(a.ficha.obs)}</p>`:''}`:''}
+      </div><button class="sm sec" type="button" data-bx43="${i}" aria-label="Baixar ${esc(a.nome)}">${baixar} Baixar</button></article>`;
+    }).join('')}</div>`;
+  }
+  const confirma=()=>crypto.randomUUID();
+  function montar(raiz,tipo,ref,ano,legenda=''){
+    const perfil=EU,mat=tipo==='matricula',cap=tipo==='capacitacao';
+    const ger=mat&&(ehCapitania(perfil)||(['Membro','Coordenador'].includes(perfil.cargo)&&perfil.area==='Talentos Humanos')||(perfil.cargo==='Gerente'&&perfil.gerencia==='Administrativo'));
+    const hoje=hojeIso(),agora=Number(hoje.slice(0,4));
+    let equipe=false,vez=0,ocupado=false;
+    if(mat)ref=agora+'-'+(+hoje.slice(5,7)<=6?1:2);
+    const q=s=>raiz.querySelector(s);
+    const valido=()=>raiz.isConnected&&perfil===EU&&!TRAVADO;
+    const opcoesSem=[agora-1,agora,agora+1].flatMap(y=>[1,2].map(n=>`<option value="${y}-${n}" ${ref===y+'-'+n?'selected':''}>${y} · ${n}º semestre</option>`)).join('');
+    raiz.innerHTML=`<div class="arq43-top">${alinha(`<span class="arq43-selo">${mat?'Laboratório':cap?'Biblioteca':'Anexos'}</span>`,raiz.tagName==='DIALOG'?'<button type="button" class="sec sm arq43-fechar" aria-label="Fechar">×</button>':'')}
+        <h2>${textos[tipo][0]}</h2>${legenda?`<b>${esc(legenda)}</b>`:''}<p>${textos[tipo][1]}</p></div>
+        <div class="arq43-tools">${mat?`<select aria-label="Semestre" class="arq43-sem">${opcoesSem}</select>`:''}
+        ${ger?'<button type="button" class="sm sec arq43-troca">Inscrições da equipe</button>':''}
+        <button type="button" class="sm sec arq43-reler">Atualizar</button></div>
+        <div class="arq43-status" role="status" aria-live="polite"></div><div class="arq43-corpo"></div>`;
+    if(q('.arq43-fechar'))q('.arq43-fechar').onclick=()=>raiz.close();
+    const corpo=q('.arq43-corpo');
+    function msg(t,erro=false){
+      if(!valido())return;
+      const el=q('.arq43-status');el.textContent=t;el.classList.toggle('erro',erro);
+      if(erro||t==='Inscrição salva.'||t==='Arquivo salvo.')el.scrollIntoView({block:'nearest',behavior:'instant'});
+    }
+    function trava(b){
+      ocupado=b;
+      raiz.querySelectorAll('button,select,textarea,input').forEach(x=>{if(!x.classList.contains('arq43-fechar'))x.disabled=b});
+      raiz.setAttribute('aria-busy',String(b));
+    }
+    function exibir(ctx,ret){
+      const arquivos=ret.arquivos||[],atual=mat&&!equipe?arquivos[0]:null;
+      const form=ret.escrever?formulario(ctx,atual):'';
+      const mostra=mat&&!arquivos.length&&!equipe?'':`<div class="arq43-pasta">${equipe||cap?alinha(`<h3>${equipe?'Inscrições':'Acervo'} (${arquivos.length})</h3>`,arquivos.length?'<input type="search" aria-label="Buscar arquivos" placeholder="Buscar">':''):''}
+        ${lista(arquivos,ctx)}</div>`;
+      corpo.innerHTML=cap?form+mostra:mostra+form;
+      const busca=q('input[type=search]');
+      if(busca)busca.oninput=()=>{
+        const norm=x=>x.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+        raiz.querySelectorAll('.arq43-lista article').forEach(el=>el.hidden=!norm(el.textContent).includes(norm(busca.value.trim())));
+      };
+      corpo.onclick=async ev=>{
+        const b=ev.target.closest('[data-bx43]');if(!b||ocupado)return;
+        trava(true);msg('Preparando o download…');
+        try{
+          const r=await chamar(perfil,{...ctx,acao:'baixar',id:arquivos[+b.dataset.bx43].id});
+          if(valido()){obter(r);msg('Download solicitado.')}
+        }catch(e){msg(e.message,true)}finally{trava(false)}
+      };
+      const f=q('form');
+      if(!f)return;
+      const campo=f.elements.arquivo,drop=q('.arq43-drop'),rotulo=drop.querySelector('b'),inicial=rotulo.textContent;
+      let selecionado=null,pedido=confirma();
+      function escolher(file){
+        try{validar(file,tipo);selecionado=file;pedido=confirma();rotulo.textContent=file.name+' · '+tamanho(file.size);msg('');}
+        catch(e){selecionado=null;campo.value='';rotulo.textContent=inicial;msg(e.message,true)}
+      }
+      campo.onchange=()=>escolher(campo.files[0]);
+      drop.ondragover=e=>{e.preventDefault();if(!ocupado)drop.classList.add('sobre')};
+      drop.ondragleave=()=>drop.classList.remove('sobre');
+      drop.ondrop=e=>{
+        e.preventDefault();drop.classList.remove('sobre');if(ocupado)return;
+        if(e.dataTransfer.files.length!==1){selecionado=null;campo.value='';rotulo.textContent=inicial;return msg('Escolha um arquivo por vez.',true)}
+        escolher(e.dataTransfer.files[0]);
+      };
+      f.onsubmit=async e=>{
+        e.preventDefault();if(ocupado)return;
+        if(!selecionado&&!atual)return msg('Escolha um arquivo para enviar.',true);
+        try{
+          const dados={...ctx,pedido,acao:selecionado?'enviar':'preferencias'};
+          if(mat){
+            dados.preferencias=lerOpcoes(f.elements);dados.obs=f.elements.obs.value;
+            dados.anterior=atual?.id||'';dados.id=atual?.id;
+          }
+          if(cap)dados.titulo=f.elements.titulo.value.trim();
+          trava(true);msg('Salvando…');
+          if(selecionado)dados.arquivo=await preparar(selecionado,tipo);
+          const resposta=await chamar(perfil,dados);
+          if(valido()){
+            const aviso=mat?'Inscrição salva.':resposta.repetido?'Esse arquivo já está na lista.':'Arquivo salvo.';
+            if(Array.isArray(resposta.arquivos)){exibir(ctx,resposta);msg(aviso)}
+            else await carregar(aviso);
+          }
+        }catch(err){msg(err.message,true)}finally{trava(false)}
+      };
+    }
+    async function carregar(sucesso=''){
+      const atual=++vez,ctx={tipo,ref:String(ref),ano,equipe};
+      corpo.replaceChildren();trava(true);msg(sucesso||'Consultando os arquivos…');
+      try{
+        const r=await chamar(perfil,{...ctx,acao:'listar'});
+        if(!valido()||atual!==vez)return;
+        exibir(ctx,r);msg(sucesso);
+      }catch(e){if(atual===vez)msg((sucesso?sucesso+' ':'')+e.message,true)}
+      finally{if(atual===vez)trava(false)}
+    }
+    q('.arq43-reler').onclick=()=>carregar();
+    if(mat)q('.arq43-sem').onchange=e=>{ref=e.target.value;carregar()};
+    if(ger)q('.arq43-troca').onclick=e=>{
+      equipe=!equipe;e.target.textContent=equipe?'Minha inscrição':'Inscrições da equipe';carregar();
+    };
+    carregar();
+  }
+  function tela(tipo){
+    const ct=$('ct');
+    if(!ativo){
+      if(!ehCapitania(EU))return irPara('ini');
+      ct.innerHTML='<p>Para habilitar os envios ao Drive, siga a seção 43 da documentação.</p>';return;
+    }
+    if(tipo==='matricula'&&EU.cargo==='Conselheiro')return irPara('ini');
+    ct.innerHTML='<div class="arq43"></div>';montar(ct.firstElementChild,tipo,'equipe','');
+  }
+  function fechar(){document.querySelectorAll('dialog.arq43').forEach(d=>{d.close();d.remove()})}
+  function abrir(tipo,ref,ano='',legenda=''){
+    if(!ativo||!EU||TRAVADO||!Object.hasOwn(textos,tipo))return;
+    if(tipo==='capacitacao')return irPara('capacitacao');
+    fechar();
+    const dlg=document.createElement('dialog');dlg.className='arq43';dlg.setAttribute('aria-label',textos[tipo][0]);
+    document.body.append(dlg);dlg.onclose=()=>dlg.remove();dlg.showModal();
+    montar(dlg,tipo,ref,ano,legenda);
+  }
+  document.addEventListener('click',e=>{
+    const b=e.target.closest('button[data-arq43]');if(!b)return;
+    e.preventDefault();e.stopPropagation();abrir(b.dataset.arq43,b.dataset.ref43,b.dataset.ano43,b.dataset.legenda43);
+  },true);
+  return {ativo,tela,botao,abrir,fechar,validar,preparar,chamar};
+})();
 
 /* V1.5 • Uso do banco. Uma medição por dia, sem registro de navegação. */
 const capacidade15=(()=>{
@@ -3832,7 +4076,7 @@ function montarCaixa34(ctx) {
         <div class="cx-info"><b>${esc(x.descricao)}</b><small>${esc(x.categoria)} · ${tipos[x.tipo]}${x.previsto?' · <em class="cx-'+x.prazo+'">'+situacao(x)+'</em>':''}</small></div>
         <b class="cx-valor cx-${x.tipo}">${x.tipo==='entrada'?'+':''}${reais(sinal(x))}</b>
         <span class="cx-acum">${x.previsto?'—':'<span>Saldo </span>'+reais(x.saldo)}</span>
-        ${ctx.editar?`<div class="cx-editar">${x.previsto?'<button type="button" data-acao="realizar">Realizar</button>':''}<button type="button" data-acao="editar">Editar</button></div>`:''}
+        ${ctx.editar?`<div class="cx-editar">${x.previsto?'<button type="button" data-acao="realizar">Realizar</button>':x.tipo!=='inicial'?drive43.botao('fiscal',x.id,'Notas',x.data.slice(0,4),x.descricao+' · '+dataBr(x.data)):''}<button type="button" data-acao="editar">Editar</button></div>`:''}
       </div>`).join('')}</div>` :
       `<div class="cx-vazio">${linhas.length?'Nenhum lançamento corresponde aos filtros deste período.':ctx.editar?'Nenhum lançamento registrado. Use “Novo lançamento” para informar o saldo inicial ou o primeiro movimento.':'O Financeiro ainda não registrou movimentos neste ano.'}</div>`;
     q('.cx-paginas').innerHTML=paginas>1?`<button type="button" data-passo="-1" ${ui.pagina===0?'disabled':''}>Anterior</button><span>${ui.pagina+1} de ${paginas}</span><button type="button" data-passo="1" ${ui.pagina+1===paginas?'disabled':''}>Próxima</button>`:'';
@@ -4270,7 +4514,7 @@ function montarPontos34(ctx) {
   }
   const testemunhas36=p=>p.testemunhas?.length?`<p><b>Testemunhas indicadas</b> · ${esc(p.testemunhas.join(', '))}</p>`:'';
   function solicitar(){
-    const {c}=formulario('Solicitar bonificação',`<p>Pedido pessoal para análise de outro editor. Os horários e o relato ficam entre você e os editores.</p>
+    const {c}=formulario('Solicitar bonificação',`<p>Pedido pessoal para análise de outro editor. Os horários e o relato ficam entre você e os editores.${drive43.ativo?' Após enviar, abra Comprovantes no seu pedido para anexar arquivos.':''}</p>
       <label>Atividade<select name="motivo" required>${ops('B')}</select></label>
       <label>Data<input name="dia" type="date" required min="${ano}-01-01" max="${ano===anoAtual?hoje:ano+'-12-31'}" value="${ano===anoAtual?hoje:''}"></label>
       <p class="bp-tempo-ajuda">Preencha os horários se a atividade for por hora.</p>${tempos}
@@ -4309,7 +4553,7 @@ function montarPontos34(ctx) {
   const periodoPedido=p=>dia(p.data)+(p.inicio==null?'':' · '+hora(p.inicio)+' – '+hora(p.fim)+' · '+duracao(p.fim-p.inicio));
   function analisar(p){
     const {c}=formulario('Analisar solicitação',`<div class="bp-pessoa"><b>${esc(porId.get(p.membro)?.nome)}</b>
-      <p>${esc(p.descricao)} · ${esc(nome37(p.cota))} · ${esc(periodoPedido(p))}</p><p>${esc(p.nota)}</p>${testemunhas36(p)}</div>
+      <p>${esc(p.descricao)} · ${esc(nome37(p.cota))} · ${esc(periodoPedido(p))}</p><p>${esc(p.nota)}</p>${testemunhas36(p)}${drive43.botao('bonus',p.id,'Comprovantes',p.data.slice(0,4),p.descricao+' · '+dataBr(p.data))}</div>
       <p>${pendOuTaxa(p.sugestao)}. A aprovação gera um lançamento para essa pessoa.</p>
       <div class="bp-dupla"><label>Decisão<select name="decisao"><option value="sim">Aprovar</option><option value="nao">Recusar</option></select></label>
       <label>Pontos<input type="text" inputmode="decimal" name="valor" required maxlength="5" value="${p.sugestao?fmt(p.sugestao):''}"></label></div>
@@ -4334,7 +4578,7 @@ function montarPontos34(ctx) {
       <div class="bp-pedidos">${lista.map(p=>{
         const meu=p.membro===EU.id,aberto=p.estado==='pendente',estado=aberto?'Em análise':p.estado==='recusado'?'Recusado':p.ponto?'Aprovado':'Lançamento removido';
         return `<article class="bp-item35"><div><small>${esc(meu?'Meu pedido':porId.get(p.membro)?.nome||'Membro')} · ${esc(periodoPedido(p))}</small><b>${esc(p.descricao)}</b><small>${esc(nome37(p.cota))}</small>
-          <p>${esc(p.nota)}</p>${testemunhas36(p)}${p.resposta?`<p><b>Parecer</b> · ${esc(p.resposta)}</p>`:''}</div>
+          <p>${esc(p.nota)}</p>${testemunhas36(p)}${drive43.botao('bonus',p.id,'Comprovantes',p.data.slice(0,4),p.descricao+' · '+dataBr(p.data))}${p.resposta?`<p><b>Parecer</b> · ${esc(p.resposta)}</p>`:''}</div>
           <div><strong>${estado}</strong><small>${aberto?pendOuTaxa(p.sugestao):p.valor?pts(p.valor):''}</small></div>
           ${aberto?`<button type="button" data-pedido="${p.id}">${meu?'Cancelar pedido':'Analisar'}</button>`:''}</article>`;
       }).join('')||'<div class="bp-sem">Nenhum pedido nesta seleção.</div>'}</div>`;
@@ -6473,10 +6717,11 @@ async function telaFalt(aviso) {
     + `<section><h3>Faixas de frequência</h3>${FAIXAS.map(f => `<div class="top" style="margin-top:8px"><span class="tag n${f.nivel}">${esc(f.rotulo)}</span><span class="meta">${f.min}% ou mais nos últimos ${f.meses} meses</span></div>`).join('')}</section>`
     + `<section><h3>Faltas nos últimos 12 meses</h3>${(fa.data || []).map(f => `<div class="item"><div class="top"><span><b>${esc(f.titulo)}</b><br><span class="meta">${dataBr(f.data)}${f.hora ? ' · ' + esc(hr(f.hora)) : ''} · ${esc(f.escopo)}</span></span>
         ${f.status ? `<span class="tag ${st(f)[1]}">${st(f)[0]}</span>` : `<button class="sm" onclick="abrirJust('${f.reuniao_id}')">Justificar</button>`}</div>
-        ${f.motivo ? `<div class="txt meta">${esc(f.motivo)}</div>` : ''}<div id="jf_${f.reuniao_id}" class="jan"></div></div>`).join('') || '<p class="meta">Nenhuma falta no período.</p>'}</section>`;
+        ${f.motivo ? `<div class="txt meta">${esc(f.motivo)}</div>` : ''}${f.status?drive43.botao('justificativa',f.reuniao_id+':'+EU.id,'Anexos','',f.titulo) :''}<div id="jf_${f.reuniao_id}" class="jan"></div></div>`).join('') || '<p class="meta">Nenhuma falta no período.</p>'}</section>`;
 }
 function abrirJust(id) {
   $('jf_' + id).innerHTML = `<div class="dp"><label for="jt_${id}">O que aconteceu?</label><textarea id="jt_${id}" rows="3" maxlength="2000"></textarea>
+    ${drive43.ativo?`<label for="arqj_${id}" class="arq43-anexo">Enviar anexo ao Drive (opcional)</label><input type="file" id="arqj_${id}" accept=".pdf,.jpg,.jpeg,.png"><p class="meta">PDF, JPG ou PNG de até 5 MB. Se preferir, use o link abaixo.</p>`:''}
     <label for="ja_${id}">Comprovante (opcional) · link do Google Drive</label><input id="ja_${id}" type="url" inputmode="url" maxlength="400" placeholder="https://drive.google.com/…">
     <p class="meta" style="margin:6px 0 0">Confira se quem analisa a justificativa pode abrir o arquivo no Drive. Compartilhe só com as pessoas responsáveis e oculte dados pessoais desnecessários.</p>
     <p class="err" id="je_${id}"></p><div class="acts"><button class="sm" onclick="enviarJust('${id}', this)">Enviar justificativa</button><button class="sm sec" onclick="$('jf_${id}').innerHTML=''">Cancelar</button></div></div>`;
@@ -6485,13 +6730,25 @@ async function enviarJust(id, b) {
   const t = $('jt_' + id).value.trim(), link = $('ja_' + id).value.trim();
   if (t.length < 3) return nota('je_' + id, 'Escreva o que aconteceu.');
   if (link && !/^https:\/\/(drive|docs)\.google\.com\/\S+$/.test(link)) return nota('je_' + id, 'O comprovante precisa ser um link do Google Drive (começa com https://drive.google.com/).');
+  const pessoa=EU,arq=$('arqj_'+id)?.files?.[0];
+  if(arq&&link)return nota('je_'+id,'Escolha entre enviar um arquivo e informar um link.');
+  if(arq)try{drive43.validar(arq)}catch(e){return nota('je_'+id,e.message)}
   b.disabled = true;
   try {
     const ins = await sb.from('justificativas').insert({ reuniao_id: id, membro_id: EU.id, motivo: t, anexo_link: link });
     if (ins.error) throw ins.error;
     let av = 'Justificativa enviada. O gerente do Administrativo foi avisado por e-mail.';
     try { const r = await sb.functions.invoke('avisos', { body: { acao: 'justificativa', reuniao_id: id } }); if (r.error || !r.data || !r.data.enviado) av = 'Justificativa enviada. (O aviso por e-mail não saiu, mas ela já aparece para quem analisa.)'; } catch (e) { av = 'Justificativa enviada. (O aviso por e-mail não saiu, mas ela já aparece para quem analisa.)'; }
-    telaFalt(av);
+    let pendente=false;
+    if(arq&&EU===pessoa)try{
+      b.textContent='Enviando anexo…';
+      await drive43.chamar(pessoa,{tipo:'justificativa',ref:id+':'+pessoa.id,acao:'enviar',pedido:crypto.randomUUID(),arquivo:await drive43.preparar(arq)});
+      av+=' Anexo salvo no Drive.';
+    }catch(_){pendente=true}
+    if(pessoa===EU&&ABA==='falt'){
+      await telaFalt(av);
+      if(pendente&&EU===pessoa&&ABA==='falt')nota('gerr','Justificativa salva. Não foi possível confirmar o anexo. Confira em Anexos e envie novamente se necessário.');
+    }
   } catch (e) { b.disabled = false; nota('je_' + id, 'Não consegui enviar: ' + msg(e)); }
 }
 
@@ -6789,6 +7046,7 @@ async function telaJust() {
 }
 const itemJust = x => `<div class="item"><div class="top"><span><b>${esc(x.nome)}</b> <span class="meta">${esc(x.lugar || '')}</span><br><span class="meta">${esc(x.reuniao)} · ${dataBr(x.data)} · ${esc(x.escopo)}</span></span>
   <span class="tag ${tagSt(x.status)}">${esc(x.status)}</span></div><div class="txt">${esc(x.motivo)}</div>
+  ${drive43.botao('justificativa',x.reuniao_id+':'+x.membro_id,'Anexos da justificativa','',x.nome+' · '+x.reuniao)}
   ${x.anexo_link ? `<div style="margin-top:8px"><a class="btnl sm sec" href="${hrefSeguro(x.anexo_link)}" target="_blank" rel="noopener noreferrer">Abrir comprovante (Drive)</a></div>` : ''}
   ${x.anexo_path ? `<div style="margin-top:8px"><button class="sm sec" data-p="${esc(x.anexo_path)}" onclick="verAnexo(this.dataset.p)">Ver anexo${x.anexo_nome ? ' (' + esc(x.anexo_nome) + ')' : ''}</button></div>` : ''}
   ${x.decisor ? `<div class="meta" style="margin-top:6px">${esc(x.status)} por ${esc(x.decisor)}</div>` : ''}
@@ -7438,7 +7696,7 @@ function desenharDocs() {
     <label for="dt">Título</label><input id="dt" maxlength="120" value="${esc(x ? x.titulo : '')}">
     <label for="du">Link (começa com https://)</label><input id="du" type="url" maxlength="600" value="${esc(x ? x.url : '')}">
     <p id="de" class="err"></p><div class="acts"><button onclick="addDoc()">${x ? 'Salvar' : 'Adicionar'}</button><button class="sec" onclick="DOCNOVO=false;DEDIT=null;desenharDocs()">Cancelar</button></div></section></div>` : '';
-  $('ct').innerHTML = `<div class="dtopo">${trilha}</div><div class="dbarra"><div>${botoes}</div><input type="search" id="dbusca" placeholder="Buscar em todas as pastas" title="Buscar em todas as pastas" aria-label="Buscar em todas as pastas" value="${esc(DBUSCA)}"><div class="dvisao" role="group" aria-label="Visualização">${[[false, 'Grade'], [true, 'Lista']].map(([v, n]) => `<button type="button" aria-pressed="${docsEmLista() === v}" onclick="verDocs(${v})">${n}</button>`).join('')}</div></div>${form}<div id="dlista" aria-label="Pastas e arquivos">${listaDocs()}</div>`;
+  $('ct').innerHTML = `<div class="dtopo">${trilha}</div><div class="dbarra"><div style="display:flex;flex-wrap:wrap;align-items:center;gap:7px">${botoes}${drive43.botao('capacitacao','equipe','Capacitação')}</div><input type="search" id="dbusca" placeholder="Buscar em todas as pastas" title="Buscar em todas as pastas" aria-label="Buscar em todas as pastas" value="${esc(DBUSCA)}"><div class="dvisao" role="group" aria-label="Visualização">${[[false, 'Grade'], [true, 'Lista']].map(([v, n]) => `<button type="button" aria-pressed="${docsEmLista() === v}" onclick="verDocs(${v})">${n}</button>`).join('')}</div></div>${form}<div id="dlista" aria-label="Pastas e arquivos">${listaDocs()}</div>`;
   $('dbusca').oninput = e => { DBUSCA = e.target.value; fecharMenuDoc(); $('dlista').innerHTML = listaDocs(); };
 }
 async function addDoc() {
@@ -9240,7 +9498,7 @@ async function comApi(acao, dados) {
 const blobB64 = b => new Promise((ok, no) => {
   const r = new FileReader();
   r.onload = () => ok(String(r.result).split(',')[1]);
-  r.onerror = () => no(new Error('Falha ao ler a imagem.'));
+  r.onerror = () => no(new Error('Falha ao ler o arquivo.'));
   r.readAsDataURL(b);
 });
 
@@ -10355,7 +10613,7 @@ async function conferirAvisos() {
   const c=ativos.find(c=>!o.data.some(x=>x.comunicado_id===c.id&&x.ciclo===cicloDe(c)));
   if (!c) { if (TRAVADO) { TRAVADO = false; await entrar_(); } return; }
   TRAVADO = true;
-  tempoReal15.sair();fotos15.parar();pararMidias15();
+  drive43.fechar();tempoReal15.sair();fotos15.parar();pararMidias15();
   $('uf-avisos')?.close();
   app.innerHTML = `<div class="trava"><section>${corpoAviso(c, true)}<p class="err" id="ave" role="alert"></p>
     ${c.tipo === 'dados' ? '<p class="meta">Informe seu RA, dia e mês de nascimento e data de entrada no projeto. Selecione Salvar dados para continuar.</p>' : `<button class="full" id="avok">${esc(c.botao || 'OK')}</button>${c.obrigatorio === false ? '<button class="full sec" id="avdp">Agora não</button>' : ''}`}
@@ -12227,6 +12485,7 @@ function tcMontar(sec, x) {
     barra.append(tcBotao(tcIco('etiqueta') + 'Etiquetas', etiquetas, 'tc-contorno'));
     if (!anot) barra.append(tcBotao(tcIco('prazo') + 'Prazos', datas, 'tc-contorno'), tcBotao(tcIco('checklist') + 'Checklist', irChk, 'tc-contorno'), tcBotao(tcIco('membros') + 'Membros', () => editarCartao(id), 'tc-contorno'), tcBotao(tcIco('link') + 'Link', irLink, 'tc-contorno'));
   }
+  if(drive43.ativo)barra.append(tcBotao(tcIco('link')+'Arquivos',()=>drive43.abrir('trello',id,'',x.titulo),'tc-contorno arq43-cartao'));
   if (ed) d.append(tcNo('<span class="tc-rot">Adicionar ao cartão</span>'));
   d.append(barra);
   ini?.remove(); rotIni?.remove();
@@ -19129,6 +19388,65 @@ dialog.kxs .kxs-p.tem button.sec:enabled:hover,.jan button.bad:not(.forte):enabl
   #app .sf-ranking34 li strong small{display:block}
 }
 
+}
+</style>
+<style id="utf43" data-temas-manuais>
+@layer painel {
+  #app #ct .arq43,html body dialog.arq43{
+    box-sizing:border-box;width:min(100%,820px)!important;max-width:100%;margin:0 auto!important;
+    background:var(--ds-surface)!important;color:var(--ds-text)!important;border:1px solid var(--ds-line)!important;
+    box-shadow:var(--ds-shadow)!important;border-radius:var(--ds-radius)!important;padding:clamp(16px,3vw,30px)!important;
+    font:500 var(--ds-small)/1.5 var(--ds-font)!important;text-align:left;
+    & *{box-sizing:border-box;min-width:0}
+    & :is(h2,h3,b,p,small,span){overflow-wrap:anywhere}
+    & .arq43-selo{font-size:var(--ds-caption);font-weight:750;letter-spacing:.08em;text-transform:uppercase;color:var(--ds-accent-text)}
+    & h2{font:750 var(--ds-title)/1.25 var(--ds-display)!important;letter-spacing:-.035em;margin:6px 0!important;color:var(--ds-text)!important}
+    & h3{font:700 1rem/1.3 var(--ds-display)!important;margin:4px 0!important;color:var(--ds-text)!important}
+    & p,& small{margin:4px 0!important;color:var(--ds-sub)!important;line-height:1.55!important;font-size:var(--ds-small)!important}
+    & small{display:block;font-size:var(--ds-caption)!important}
+    & :is(.arq43-linha,.arq43-tools,.arq43-fim){display:flex;align-items:center;gap:9px;flex-wrap:wrap;justify-content:space-between}
+    & .arq43-tools{margin:16px 0;justify-content:flex-start;gap:8px}
+    & .arq43-tools select{width:auto!important;flex:0 1 202px}
+    & .arq43-reler{margin-left:auto!important}
+    & .arq43-fechar{min-width:34px;font-size:1.15rem!important}
+    & button{display:inline-flex!important;justify-content:center;align-items:center;width:auto!important;margin:0;gap:6px;min-height:36px;padding:7px 13px!important;white-space:normal;font-size:var(--ds-small)!important;letter-spacing:0!important;border-radius:var(--ds-radius-sm)!important}
+    & button.sec{color:var(--ds-text)!important;background:var(--ds-field)!important;border:1px solid var(--ds-line)!important}
+    & button:not(:disabled):hover{filter:brightness(1.06);box-shadow:var(--ds-shadow-sm)}
+    & button:disabled{cursor:wait;opacity:.68}
+    & .arq43-enviar{min-height:43px!important;padding-inline:20px!important;background:var(--ds-action)!important;color:var(--ds-on-accent)!important;border:0!important;font-weight:700!important}
+    & .arq43-fim{justify-content:end}
+    & .arq43-status:not(:empty){color:var(--ds-success)!important;background:var(--ds-success-soft)!important;border-radius:10px;padding:10px 14px;margin-bottom:14px}
+    & .arq43-status.erro{color:var(--ds-danger)!important;background:var(--ds-danger-soft)!important}
+    & .arq43-form{display:grid;gap:14px;margin:0;padding:18px 0 0;border:0;border-top:1px solid var(--ds-line);background:none;box-shadow:none}
+    & label{display:grid;gap:5px;align-content:start;font:600 var(--ds-small)/1.4 var(--ds-font)!important;color:var(--ds-sub)!important;margin:0!important}
+    & :is(select,textarea,input:not([type=file])){font:500 var(--ds-small)/1.35 var(--ds-font)!important;width:100%;margin:0!important;min-height:40px;padding:8px 11px!important;border:1px solid var(--ds-field-line)!important;background:var(--ds-field)!important;color:var(--ds-text)!important;border-radius:10px!important}
+    & .arq43-hora{display:grid;grid-template-columns:1.7fr 1fr 1fr;gap:12px}
+    & .arq43-drop{position:relative;overflow:hidden;display:flex!important;align-items:center!important;justify-content:center;gap:13px;padding:20px!important;text-align:left;border:1px dashed var(--ds-field-line)!important;background:var(--ds-field)!important;border-radius:12px;cursor:pointer}
+    & .arq43-drop span{display:grid;gap:1px}
+    & .arq43-drop b,& .arq43-drop svg{color:var(--ds-accent-text);flex:none}
+    & .arq43-drop:is(:hover,:focus-within,.sobre){background:var(--ds-accent-soft)!important;border-color:var(--ds-accent-text)!important}
+    & .arq43-drop input{position:absolute!important;inset:0;width:100%!important;height:100%!important;cursor:pointer;opacity:0!important;margin:0!important}
+    & .arq43-pasta:not(:empty){padding-block:10px}
+    & .arq43-pasta input[type=search]{width:min(100%,235px)!important}
+    & .arq43-lista article:not([hidden]){display:flex;gap:12px;align-items:center;justify-content:space-between;margin:9px 0;padding:14px!important;background:var(--ds-inset)!important;border:0!important;border-radius:12px}
+    & .arq43-lista article[hidden]{display:none!important}
+    & .arq43-lista button{flex-shrink:0}
+    & .arq43-pref{display:grid;gap:2px;margin-top:6px}
+    & .arq43-vazio{padding:10px 0}
+    @media(max-width:550px){
+      & .arq43-hora{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;padding-bottom:12px;border-bottom:1px solid var(--ds-line)}
+      & .arq43-hora label:first-child{grid-column:1/-1}
+      & .arq43-tools{gap:8px}
+      & .arq43-tools select{flex:1 0 100%}
+      & .arq43-lista article:not([hidden]){flex-wrap:wrap}
+      & .arq43-enviar{width:100%!important}
+    }
+  }
+  html body dialog.arq43{position:fixed;inset:0;width:min(560px,94vw)!important;margin:auto!important;max-height:88dvh;overflow:auto;box-shadow:var(--ds-shadow-lg)!important;overscroll-behavior:contain}
+  html body dialog.arq43::backdrop{background:var(--ds-backdrop);backdrop-filter:blur(5px)}
+  #app .arq43-abrir:not(.tc-contorno){max-width:100%!important;white-space:normal!important;width:auto!important;line-height:1.3!important}
+  #app .arq43-anexo{margin:9px 0 5px!important}
+  #app .bp-item35 .arq43-abrir{margin-top:8px!important;display:inline-block!important}
 }
 </style>
 <style id="utf15-capacidade" data-temas-manuais>
