@@ -2187,7 +2187,7 @@ async function iniciar() {
 }
 
 // Preserve apenas o parâmetro do quadro integrado. Tokens de QR e cadastro não entram no histórico.
-const ROTA_QUADRO = '?emb=1&v=38';
+const ROTA_QUADRO = '?emb=1&v=39';
 function enderecoInterno(id) {
   const integrada = document.documentElement.classList.contains('emb');
   return (integrada ? ROTA_QUADRO : '') + '#' + id;
@@ -3082,8 +3082,8 @@ const semestre34 = dia => dia.slice(0,4)+(dia.slice(5,7)<'07'?'-01-01':'-07-01')
 const periodo34 = iso => (iso.slice(5,7)==='01'?'1º':'2º')+' semestre de '+iso.slice(0,4);
 function erroGestao34(e) {
   if (/PGRST202|42883/.test(e?.code || '') || /could not find the function|function .*sf_gestao.*does not exist/i.test(msg(e)))
-    return 'Este módulo ainda não foi ativado. A Capitania pode consultar a seção 37 da documentação para concluir a instalação.';
-  if(/Operação inválida|Escolha o início do semestre|Atualize o SQL/i.test(msg(e)))return 'Execute o instalador da seção 37 da documentação no Supabase e tente novamente.';
+    return 'Este módulo ainda não foi ativado. A Capitania pode consultar a seção 39 da documentação para concluir a instalação.';
+  if(/Operação inválida|Escolha o início do semestre|Atualize o SQL/i.test(msg(e)))return 'Execute o instalador da seção 39 da documentação no Supabase e tente novamente.';
   if(e?.code==='P0001'||e?.code==='42501')return traduzir(msg(e));
   if(/failed to fetch|networkerror|jwt expired|invalid jwt|load failed/i.test(msg(e)))return traduzir(msg(e));
   return 'Não foi possível consultar o sistema. Confira sua conexão e tente novamente.';
@@ -3194,12 +3194,172 @@ async function notificacoes35(d,lista,pessoal) {
     lista.before(box);
   }catch(_){ /* O sino continua exibindo os comunicados da equipe. */ }
 }
+function exportar39(ctx){
+  if(!ctx.editar)return;
+  const d=janela34(ctx.el,'Baixar planilha');
+  d.lastElementChild.innerHTML=`<p>Excel com as orientações, os critérios e os dois controles de toda a equipe. Inclui registros privados. Guarde o arquivo com cuidado.</p>
+    <label>Período<select>${[1,2,0].map(h=>`<option value="${h}">${h?h+'º semestre de ':'Ano de '}${ctx.ano}</option>`).join('')}</select></label>
+    <p>Inclui todos os membros do período, sem os filtros de busca ou cota. Solicitações, testemunhas e pareceres ficam de fora.</p>
+    <p role="alert"></p><button type="button" class="primario39">Baixar Excel (.xlsx)</button>`;
+  const campo=d.querySelector('select'),botao=d.lastElementChild.querySelector('button'),perfil=EU;
+  campo.value=String(ctx.ui.aba==='B'?ctx.ui.fatia||0:ctx.ui.sem||1);
+  botao.onclick=async()=>{
+    campo.disabled=botao.disabled=true;botao.textContent='Preparando…';
+    const h=+campo.value,ano=ctx.ano;
+    try{
+      const r=await apiGestao34('pontos',{ano});
+      if(!d.open||!d.isConnected||perfil!==EU)return;
+      if(!r.editar){d.close();ctx.atualizar();aviso('A edição de pontos não está mais disponível.',true);return}
+      const arquivo=planilha39(r,ano,h,ctx.infoPadrao39);
+      const a=document.createElement('a');
+      a.href=URL.createObjectURL(arquivo);
+      a.download='UTFalcon - Bonificação e Penalidades '+ano+(h?'_'+h:'')+'.xlsx';
+      a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);d.close();
+    }catch(e){
+      d.querySelector('[role=alert]').textContent=e.code?erroGestao34(e):'Não foi possível gerar a planilha. Tente um semestre por vez.';
+    }finally{campo.disabled=botao.disabled=false;botao.textContent='Baixar Excel (.xlsx)'}
+  };
+  d.showModal();
+}
+
+// Pacote Office Open XML sem serviço externo, cache ou envio de dados.
+function pacoteXlsx39(arquivos){
+  const utf=new TextEncoder(),corpo=[],indice=[];
+  const tabela=Uint32Array.from({length:256},(_,v)=>{
+    for(let j=0;j<8;j++)v=(v>>>1)^((v&1)?0xedb88320:0);
+    return v;
+  });
+  const bytes=(...campos)=>{
+    const a=new Uint8Array(campos.reduce((s,x)=>s+(Array.isArray(x)?4:2),0)),view=new DataView(a.buffer);
+    let i=0;
+    for(const v of campos){
+      if(Array.isArray(v)){view.setUint32(i,v[0],true);i+=4}
+      else{view.setUint16(i,v,true);i+=2}
+    }
+    return a;
+  };
+  let pos=0,central=0;
+  for(const [path,xml] of Object.entries(arquivos)){
+    const nome=utf.encode(path),dados=utf.encode('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'+xml);
+    let crc=-1;
+    for(const x of dados)crc=(crc>>>8)^tabela[(crc^x)&255];
+    const comum=[20,0,0,0,33,[~crc],[dados.length],[dados.length],nome.length,0];
+    const local=bytes([0x04034b50],...comum);
+    const dir=bytes([0x02014b50],20,...comum,0,0,0,[0],[pos]);
+    corpo.push(local,nome,dados);indice.push(dir,nome);
+    pos+=local.length+nome.length+dados.length;central+=dir.length+nome.length;
+  }
+  const n=indice.length/2;
+  return new Blob([...corpo,...indice,bytes([0x06054b50],0,0,n,n,[central],[pos],0)],
+    {type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+}
+function planilha39(r,ano,h,padrao){
+  if(!r.editar||![0,1,2].includes(h))throw Error('Exportação indisponível');
+  const ss='http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+  const rel='http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+  const pkg='http://schemas.openxmlformats.org/package/2006/relationships';
+  const tipo='application/vnd.openxmlformats-officedocument.spreadsheetml.';
+  const periodo=(h?h+'º semestre de ':'Ano de ')+ano;
+  const xml=s=>String(s??'').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g,'')
+    .replace(/_x[\da-f]{4}_/gi,t=>'_x005F_'+t.slice(1)).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  const coluna=n=>{let s='';while(n){n--;s=String.fromCharCode(65+n%26)+s;n=Math.floor(n/26)}return s};
+  const arq={},abas=[];
+  const tons=['202D44','EAF0F7','F4F7FA','DAF5E9','FDE7E6','FFF1CE','CDDAE8'];
+  const fontes=[['192539',false],['FFFFFF',true],['192539',true],['00694C',true],['A12B2A',true],['895400',true]];
+  // fonte, preenchimento, alinhamento e formato. Estilo 7 para datas numéricas.
+  const estilos=[[0,0],[1,2,1],[2,3],[0,4],[3,5,1],[4,6,1],[5,7,1],[2,8,1,164],[2,8,1],[0,0,1],[3,5],[4,6]];
+  arq['xl/styles.xml']=`<styleSheet xmlns="${ss}"><numFmts count="1"><numFmt numFmtId="164" formatCode="dd/mm"/></numFmts>
+    <fonts count="${fontes.length}">${fontes.map(([c,b])=>`<font>${b?'<b/>':''}<sz val="10"/><color rgb="FF${c}"/><name val="Arial"/></font>`).join('')}</fonts>
+    <fills count="${tons.length+2}"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>${tons.map(c=>`<fill><patternFill patternType="solid"><fgColor rgb="FF${c}"/><bgColor indexed="64"/></patternFill></fill>`).join('')}</fills>
+    <borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>
+    <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
+    <cellXfs count="${estilos.length}">${estilos.map(([f,b,c,n=0])=>`<xf xfId="0" fontId="${f}" fillId="${b}" borderId="0" numFmtId="${n}" applyFont="1" applyFill="1" applyAlignment="1" applyNumberFormat="1"><alignment horizontal="${c?'center':'left'}" vertical="center" wrapText="1"/></xf>`).join('')}</cellXfs>
+    <cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
+  // Dados de cadastro e lançamentos sempre como texto literal ou número. Só o total gera fórmula.
+  const cel=(valor,estilo=0,formula='')=>({valor,estilo,formula});
+  function folha(nome,larguras,fixas,mesclas=[]){
+    if(larguras.length>16384)throw Error('Limite de colunas');
+    const linhas=[];
+    const linha=(cells,altura=26)=>{
+      const i=linhas.length+1;
+      linhas.push(`<row r="${i}" ht="${altura}" customHeight="1">`+cells.map((c,j)=>{
+        if(!c)return '';
+        const {valor:v,estilo,formula}=c;
+        const a=`<c r="${coluna(j+1)}${i}" s="${estilo}"`;
+        return typeof v==='number'&&Number.isFinite(v)?a+'>'+(formula?'<f>'+formula+'</f>':'')+'<v>'+v+'</v></c>':
+          a+' t="inlineStr"><is><t xml:space="preserve">'+xml(v)+'</t></is></c>';
+      }).join('')+'</row>');
+    };
+    abas.push({nome,gerar:()=>`<worksheet xmlns="${ss}"><sheetViews><sheetView workbookViewId="0" showGridLines="1"><pane ${fixas?'xSplit="2" ':''}ySplit="${fixas?2:1}" topLeftCell="${fixas?'C3':'A2'}" activePane="${fixas?'bottomRight':'bottomLeft'}" state="frozen"/></sheetView></sheetViews>
+      <cols>${larguras.map((v,j)=>`<col min="${j+1}" max="${j+1}" width="${v}" customWidth="1"/>`).join('')}</cols>
+      <sheetData>${linhas.join('')}</sheetData>${mesclas.length?`<mergeCells count="${mesclas.length}">${mesclas.map(ref=>`<mergeCell ref="${ref}"/>`).join('')}</mergeCells>`:''}</worksheet>`});
+    return linha;
+  }
+  const info=folha('Informações',[32,94],false);
+  info([cel('UTFalcon · Gestão',1),cel('Sistema de Bonificação e Penalidades · '+periodo,1)],34);
+  info([cel('Uso interno',2),cel('Controles completos da equipe. As somas ignoram valores pendentes. Os limites de penalidade são semestrais, mesmo no arquivo anual.',3)],42);
+  info([cel('Limites por semestre',2),cel(['Advertência verbal','Advertência escrita','Revisão de desligamento'].map((t,i)=>t+' · '+(r.limites[i]/10).toLocaleString('pt-BR')).join('   '),3)]);
+  for(const p of (r.info.texto??padrao??'').split(/\r?\n/).filter(x=>x.trim())){
+    info([null,cel(p,3)],Math.min(405,Math.max(28,16*Math.ceil(p.length/78)+8)));
+  }
+  const cotas=new Map(r.tipos_cota.map(t=>[t.codigo,t.nome]));
+  for(const t of ['B','P']){
+    const b=t==='B';
+    const guia=folha('Descrições '+(b?'Bonificação':'Penalidade'),[40,16,64,24,24],false);
+    guia([b?'Bonificações':'Penalidades','Pontuação','Observações','Cálculo',b?'Cota':'Gravidade'].map(x=>cel(x,1)));
+    for(const c of r.criterios.filter(c=>c.tipo===t)){
+      guia([cel(c.nome+(b&&c.nivel?' · '+c.nivel:''),2),cel(c.valor==null?'A definir':c.valor/10,b?4:5),cel(c.obs||'—',3),
+        cel(c.modo==='hora'?'Por hora':c.modo==='livre'?'Livre':'Por lançamento',9),cel(b?cotas.get(c.cota)||'Sem cota':c.nivel||'—',3)],Math.min(405,Math.max(42,16*Math.ceil((c.obs||'').length/52)+8)));
+    }
+  }
+  const pessoas=r.membros.filter(m=>m.cargo!=='Conselheiro'&&m.cargo!=='Desenvolvedor'&&String(m.numero)!=='0');
+  for(const t of ['P','B']){
+    const b=t==='B',porId=new Map(pessoas.map(m=>[m.id,new Map()])),max=new Map();
+    for(const x of r.dados){
+      const dias=porId.get(x.membro);
+      if(!dias||x.tipo!==t||x.data.slice(0,4)!==ano||h&&h!==(x.data.slice(5,7)<'07'?1:2))continue;
+      if(!dias.has(x.data))dias.set(x.data,[]);
+      max.set(x.data,Math.max(max.get(x.data)||0,dias.get(x.data).push(x)));
+    }
+    const datas=[...max.keys()].sort().flatMap(d=>Array.from({length:max.get(d)},(_,i)=>[d,i]));
+    const larguras=[13,43,...datas.flatMap(()=>b?[34,15]:[15,34])];
+    const linha=folha('Controle de '+(b?'Bonificação':'Penalidades'),larguras,true,['A1:A2','B1:B2']);
+    linha([cel('PONTOS',1),cel('NOMES',1),...datas.flatMap(([d,i])=>[cel(periodo+(i?' · '+(i+1)+'º registro':''),b?10:11),cel('',b?4:5)])]);
+    linha([null,null,...datas.flatMap(([d])=>[cel(Date.parse(d+'T00:00:00Z')/86400000+25569,7),cel(b?'Pontuação':'Descrição',8)])]);
+    pessoas.forEach((m,j)=>{
+      const dias=porId.get(m.id),n=j+3;
+      let soma=0,altura=30;
+      const pares=datas.flatMap(([dia,i])=>{
+        const x=dias.get(dia)?.[i];
+        if(!x)return [null,null];
+        soma+=x.valor??0;
+        altura=Math.min(405,Math.max(altura,16*Math.ceil(x.descricao.length/28)+8));
+        const v=x.valor==null?cel('Pendente',6):cel(x.valor/10,b?4:5),texto=cel(x.descricao,3);
+        return b?[texto,v]:[v,texto];
+      });
+      linha([cel(soma/10,b?4:5,datas.length?`SUM(C${n}:${coluna(larguras.length)}${n})`:''),cel(m.nome,2),...pares],altura);
+    });
+  }
+  const relacao=(id,t,destino)=>`<Relationship Id="rId${id}" Type="${rel}/${t}" Target="${destino}"/>`;
+  const folhas=abas.map((a,i)=>'worksheets/sheet'+(i+1)+'.xml');
+  arq['[Content_Types].xml']=`<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="${tipo}sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="${tipo}styles+xml"/>${folhas.map(f=>`<Override PartName="/xl/${f}" ContentType="${tipo}worksheet+xml"/>`).join('')}</Types>`;
+  arq['_rels/.rels']=`<Relationships xmlns="${pkg}">${relacao(1,'officeDocument','xl/workbook.xml')}</Relationships>`;
+  arq['xl/_rels/workbook.xml.rels']=`<Relationships xmlns="${pkg}">${folhas.map((f,i)=>relacao(i+1,'worksheet',f)).join('')}${relacao(abas.length+1,'styles','styles.xml')}</Relationships>`;
+  arq['xl/workbook.xml']=`<workbook xmlns="${ss}" xmlns:r="${rel}"><sheets>${abas.map((a,i)=>`<sheet name="${xml(a.nome)}" sheetId="${i+1}" r:id="rId${i+1}"/>`).join('')}</sheets><calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>`;
+  abas.forEach((a,i)=>arq['xl/'+folhas[i]]=a.gerar());
+  return pacoteXlsx39(arq);
+}
+
+
 function barraPontos34(raiz, ctx, alterar) {
-  const marcados=ctx.publicados.map((p,i)=>p?i+1:null).filter(Boolean);
-  const acesso=marcados.length===2?'Ano visível para a equipe':marcados.length?marcados[0]+'º semestre publicado':ctx.editar?'Tabela privada':'Consulta individual';
+  const escopos={privado:'Consulta individual',B:'Só bonificações',P:'Só penalidades',ambos:'Bonificações e penalidades'};
+  const selecao=ctx.visibilidade.B.map((b,i)=>b?(ctx.visibilidade.P[i]?'ambos':'B'):(ctx.visibilidade.P[i]?'P':'privado'));
+  const acesso=selecao[0]===selecao[1]?(selecao[0]==='privado'?'Consulta individual':'Equipe · '+escopos[selecao[0]]):
+    selecao.map((v,i)=>(i+1)+'º sem. · '+escopos[v]).join('  /  ');
   raiz.innerHTML=`<div class="sf-barra34">
     <div class="sf-situacao34">${ic(ctx.publico?'mem':'conta')}<div><b>${acesso}</b><small>${ctx.gestor?'Gestão de pontos':ctx.editar?'Edição delegada':'Membro'} · ${ctx.ano}</small></div></div>
     <div class="sf-ops34"><button type="button" data-sf="rank">${ic('pontos')} Ranking de bonificações</button>
+      ${ctx.editar?'<button type="button" data-sf="excel">Baixar planilha</button>':''}
       ${ctx.gestor?`<button type="button" data-sf="delegar">Delegar edição</button>
       <button type="button" data-sf="publicar">Visibilidade</button>`:''}
       <button type="button" data-sf="atualizar" aria-label="Atualizar pontuação" title="Atualizar pontuação"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7"/></svg></button>
@@ -3207,28 +3367,44 @@ function barraPontos34(raiz, ctx, alterar) {
   const acao=k=>raiz.querySelector('[data-sf="'+k+'"]');
   acao('atualizar').onclick=ctx.atualizar;
   acao('rank').onclick=()=>ranking34(ctx);
+  if(ctx.editar)acao('excel').onclick=()=>exportar39(ctx);
   if(!ctx.gestor)return;
   acao('delegar').onclick=()=>delegar34(ctx,alterar);
   acao('publicar').onclick=()=>{
     const d=janela34(ctx.el,'Visibilidade da pontuação');
-    d.lastElementChild.innerHTML=`<p>Publicar libera a consulta de nomes, datas, pontos e descrições, inclusive penalidades. Pedidos e pareceres continuam privados. O ranking anual permanece disponível.</p>
-      ${ctx.publicados.map((v,i)=>`<div class="bp-pub"><b>${i+1}º semestre de ${ctx.ano}</b><button type="button" data-pub="${i}">${v?'Restringir':'Publicar para a equipe'}</button></div>`).join('')}<p role="alert"></p>`;
-    d.lastElementChild.onclick=async e=>{
-      const b=e.target.closest('[data-pub]');if(!b)return;
-      const k=+b.dataset.pub, publico=!ctx.publicados[k];
-      if(!await confirmar((publico?'Publicar as bonificações e penalidades de toda a equipe para os membros no ':'Restaurar a consulta individual no ')+(k+1)+'º semestre de '+ctx.ano+'?')||!d.open)return;
-      try{await alterar('publicar',{semestre:ctx.ano+(k?'-07-01':'-01-01'),publico})}
+    d.lastElementChild.innerHTML=`<p>Escolha o que publicar para a equipe em cada semestre. Na consulta individual, só o próprio membro e os editores veem os lançamentos.</p>
+      ${selecao.map((v,i)=>`<div class="publicar39"><label>${i+1}º semestre de ${ctx.ano}
+        <select data-escopo="${i}">${Object.entries(escopos).map(([k,t])=>`<option value="${k}" ${v===k?'selected':''}>${t}</option>`).join('')}</select></label></div>`).join('')}
+      <p>A publicação inclui nomes, datas, descrições, valores e pendências. Pedidos e pareceres ficam privados. O ranking anual de bonificações continua disponível para todos.</p><p role="alert"></p>
+      <div class="rodape39"><span role="status"></span><button type="button" class="primario39" data-pub disabled>Salvar visibilidade</button></div>`;
+    const campos=[...d.querySelectorAll('select')],salvar=d.querySelector('[data-pub]');
+    const mudancas=()=>campos.flatMap((c,i)=>c.value===selecao[i]?[]:[{semestre:ctx.ano+(i?'-07-01':'-01-01'),escopo:c.value}]);
+    function atualizar(){
+      const n=mudancas().length;
+      salvar.disabled=!n;
+      d.querySelector('[role=status]').textContent=n===2?'Dois semestres alterados':n?'Um semestre alterado':'';
+    }
+    d.onchange=atualizar;
+    salvar.onclick=async()=>{
+      const itens=mudancas();
+      const resumo=itens.map(v=>periodo34(v.semestre)+' · '+escopos[v.escopo]).join('\n');
+      if(!itens.length||!await confirmar('Aplicar esta visibilidade para a equipe?\n'+resumo)||!d.open)return;
+      salvar.disabled=true;
+      campos.forEach(c=>c.disabled=true);
+      try{await alterar('publicar',{itens})}
       catch(e){d.querySelector('[role=alert]').textContent=msg(e)}
+      finally{campos.forEach(c=>c.disabled=false);atualizar()}
     };
     d.showModal();
   };
 }
 
+
 // Não preserva extratos ou pontuação no armazenamento do dispositivo.
 let retomarGestao34 = null;
-function telaGestao34(modulo) {
-  const alvo=$('ct'), perfil=EU, pontos=modulo==='pontos';
-  const ativa=()=>alvo.isConnected && $('ct')===alvo && ABA===modulo && EU===perfil;
+function telaGestao34(modulo,alvo=$('ct')) {
+  const perfil=EU, pontos=modulo==='pontos', aba=ABA, area=ARA, local=alvo.id==='pontos39';
+  const ativa=()=>alvo.isConnected && EU===perfil && (local?ABA===aba&&ARA===area&&AVISTA==='pontos':$('ct')===alvo&&ABA===modulo);
   let ui={ano:hojeIso().slice(0,4),aba:pontos?destinoPontos35:'',abrir:pontos&&destinoPontos35==='rank'}, versao=0, gravando=false, ultima=0;
   async function carregar(reabrir=null) {
     if(!ativa())return;
@@ -3237,7 +3413,7 @@ function telaGestao34(modulo) {
     try {
       const res=await apiGestao34(modulo,{ano:ui.ano});
       if(!ativa()||pedido!==versao)return;
-      if(pontos&&(!Array.isArray(res.limites)||res.limites.length!==3||!Array.isArray(res.cotas)||!Array.isArray(res.tipos_cota)||!Array.isArray(res.publicados)||!Array.isArray(res.criterios)||!Array.isArray(res.pedidos)||!res.info)) throw Error('Atualize o SQL');
+      if(pontos&&(!Array.isArray(res.limites)||res.limites.length!==3||!Array.isArray(res.cotas)||!Array.isArray(res.tipos_cota)||!['B','P'].every(t=>Array.isArray(res.visibilidade?.[t])&&res.visibilidade[t].length===2&&res.visibilidade[t].every(v=>typeof v==='boolean'))||!Array.isArray(res.criterios)||!Array.isArray(res.pedidos)||!res.info)) throw Error('Atualize o SQL');
       if(!pontos&&(!Number.isSafeInteger(res.anterior)||!Array.isArray(res.anos)))throw Error('Resposta incompleta');
       if(!Array.isArray(res.dados) || typeof res.editar!=='boolean' || (pontos&&(!Array.isArray(res.membros)||!Array.isArray(res.ranking))))throw Error('Resposta incompleta');
       const el=document.createElement('div');
@@ -3251,9 +3427,13 @@ function telaGestao34(modulo) {
         try{
           const r=await apiGestao34(op,params);
           if(r.ok!==true)throw Error('Resposta incompleta');
+          if(op==='delegar'||op==='revogar'){
+            reverAtalho39(areaAtual(),true);
+            document.querySelector('.v6-quadro iframe')?.contentWindow?.reverAtalho39?.(undefined,true);
+          }
           if(ativa()){
             await carregar(voltar);
-            if(pontos)aviso(({limites:'Limites atualizados.',cota_salvar:'Cota salva.',cota_vincular:'Atividades atualizadas.',informacoes:'Informações atualizadas.',criterio_salvar:'Critério salvo.',criterio_excluir:'Critério excluído.',solicitar:'Solicitação enviada para análise.',cancelar_pedido:'Solicitação cancelada.',analisar:params.aprovar?'Bonificação aprovada e lançada.':'Pedido recusado.',publicar:params.publico?'Tabela publicada para a equipe.':'Consulta individual restaurada.',delegar:'Edição delegada.',revogar:'Delegação revogada.',pontos_remover:'Lançamento excluído.'})[op]||'Pontuação salva.');
+            if(pontos)aviso(({limites:'Limites atualizados.',cota_salvar:'Cota salva.',cota_vincular:'Atividades atualizadas.',informacoes:'Informações atualizadas.',criterio_salvar:'Critério salvo.',criterio_excluir:'Critério excluído.',solicitar:'Solicitação enviada para análise.',cancelar_pedido:'Solicitação cancelada.',analisar:params.aprovar?'Bonificação aprovada e lançada.':'Pedido recusado.',publicar:'Visibilidade atualizada.',delegar:'Edição delegada.',revogar:'Delegação revogada.',pontos_remover:'Lançamento excluído.'})[op]||'Pontuação salva.');
           }
           return true;
         }catch(e){
@@ -3294,7 +3474,7 @@ function telaGestao34(modulo) {
   };
   return carregar();
 }
-addEventListener('focus',()=>retomarGestao34?.());
+addEventListener('focus',()=>{retomarGestao34?.();if(document.querySelector('#ct [data-atalho36]'))reverAtalho39()});
 addEventListener('online',()=>retomarGestao34?.());
 document.addEventListener('visibilitychange',()=>retomarGestao34?.());
 
@@ -3683,7 +3863,7 @@ function montarCaixa34(ctx) {
 
 // O ano guia os controles. Cada semestre possui limite e visibilidade próprios.
 function montarPontos34(ctx) {
-  const {el,ui,editar,ano,criterios,pedidos,publicados}=ctx;
+  const {el,ui,editar,ano,criterios,pedidos}=ctx;
   const q=s=>el.querySelector(s), hoje=hojeIso(), anoAtual=hoje.slice(0,4);
   const membros=[...ctx.membros].sort((a,b)=>a.nome.localeCompare(b.nome,'pt-BR'));
   const ordem36=['Gestão','Projetos','Administrativo'];
@@ -3909,6 +4089,7 @@ function montarPontos34(ctx) {
   }
 
   const infoPadrao="Como funciona o sistema\n\nO estatuto da UTFalcon prevê bonificações e penalidades para reconhecer o esforço dos membros e manter um ambiente colaborativo. A bonificação pode contar na seleção para eventos e outras oportunidades da equipe.\n\nAs bonificações somam pontos de janeiro a dezembro. As penalidades recomeçam em janeiro e julho. Os limites do semestre ficam em Critérios de penalidade. Os avisos aparecem no painel e no sino. A Capitania revisa o desligamento quando o limite é atingido ou quando faltar qualquer cota em dois semestres consecutivos. Cada data pode ter vários lançamentos. O cálculo soma os pontos de cada controle, sem compensar penalidades com bonificações. Uma descrição sem pontuação fica pendente e não entra na soma.\n\nComo justificar uma falta\n\nComunique imprevistos à equipe assim que possível. A Capitania e a gerência avaliam cada situação com sensibilidade. Os exemplos abaixo ajudam a entender os critérios.\n\nSaúde e família. Doença, crise de ansiedade ou depressão, consulta médica, doença grave na família ou acompanhamento em consulta ou emergência.\n\nCompromissos prévios. Viagem agendada e comunicada à equipe, aulas ou compromissos acadêmicos.\n\nForça maior. Condições climáticas que inviabilizem a presença ou falta de transporte sem alternativa viável.\n\nImprevistos relevantes. Luto, emergência veterinária, problemas técnicos graves, falta prolongada de energia ou mudança de residência que impeça a participação.\n\nSituações específicas. Convocação oficial, serviço militar, juramento à bandeira, obrigações religiosas importantes, competição ou representação da universidade, entrevista de emprego ou estágio avisada previamente.\n\nO que normalmente não justifica uma falta\n\nDeixar de avisar quando era possível, esquecer o compromisso, desorganizar-se ou priorizar outra atividade por preferência pessoal sem motivo relevante.\n\nPara dúvidas ou sugestões, procure a gerência ou a Capitania.";
+  ctx.infoPadrao39=infoPadrao;
   function editarInfo(){
     formulario('Editar informações',`<label>Orientações para todos os anos<textarea name="texto" rows="13" required maxlength="6000">${esc(ctx.info.texto??infoPadrao)}</textarea></label><p>O texto é visível para toda a equipe. Esta edição não altera os cálculos.</p>`,'Salvar informações',c=>{
       if(!c.texto.value.trim())throw Error('Escreva as orientações para a equipe.');
@@ -4084,6 +4265,7 @@ function montarPontos34(ctx) {
     if(t==='CB'||t==='CP')return guia(t[1],painel);
     const h=t==='P'?ui.sem:ui.fatia||0;
     const filtrando=t==='B'&&!!ui.grupo37;
+    const publicados=ctx.visibilidade[t];
     const publico37=!editar&&(h?publicados[h-1]:publicados.every(Boolean));
     const individual=!editar&&(filtrando||!publico37);
     const base37=ctx.dados.filter(x=>x.tipo===t&&(!h||parteAno(x.data)===h)&&(!individual||x.membro===EU.id));
@@ -4116,7 +4298,7 @@ function montarPontos34(ctx) {
     const atencao=quem.filter(m=>totais.get(m.id)>=desligamento);
     const topo=`<div class="bp-cab"><h2>${nomes[t]} · ${periodo}</h2>
       <div class="bp-fatias">${(t==='B'?[0,1,2]:[1,2]).map(i=>`<button type="button" data-fatia="${i}" aria-pressed="${i===h}">${i?i+'º semestre':'Ano'}</button>`).join('')}</div></div>
-      ${individual&&!filtrando&&!h&&ctx.publico?`<p>O total anual é pessoal. Para consultar a equipe, selecione o ${publicados[0]?1:2}º semestre publicado.</p>`:''}
+      ${individual&&!filtrando&&!h&&publicados.some(Boolean)?`<p>O total anual é pessoal. Para consultar a equipe, selecione o ${publicados[0]?1:2}º semestre publicado.</p>`:''}
       ${t==='P'&&atencao.length?`<div class="bp-atencao" role="status"><b>Limite de ${pts(desligamento)} atingido</b><p>${esc(atencao.map(m=>m.nome).join(', '))} · A Capitania deve revisar o desligamento. Nenhuma conta é excluída automaticamente.</p></div>`:''}`;
 
     painel.innerHTML=topo+`${t==='B'?'<div class="separa37"></div>':''}<div class="bp-filtros" ${individual?'hidden':''}>
@@ -5726,20 +5908,112 @@ async function preencherRanking35(alvo,mem) {
     try{await fotosPodio36(lista);if(ativo())base.querySelector('#podio36').innerHTML=podio36(lista)}catch(_){}
   }
 }
-function atalhos36(a){
-  if(!a||EU.cargo==='Conselheiro'||!['capitania','gerencia_administrativo'].includes(a.interno)&&(!EU.area||EU.area!==a.area)&&!(EU.cargo==='Gerente'&&a.interno&&a.gerencia===EU.gerencia))return '';
-  const perfil=EU;
-  queueMicrotask(async()=>{
-    let r;
-    try{r=await junto('acesso-pontos36',()=>apiGestao34('permissao',{}))}catch(_){return}
-    if(!r?.editar||EU!==perfil||areaAtual()?.area!==a.area)return;
-    if(a.interno==='capitania'&&!r.gestor)return;
-    if(a.interno==='gerencia_administrativo'&&!r.gestor&&a.gerencia!==EU.gerencia)return;
-    if(!a.interno&&r.gestor)return;
-    document.querySelectorAll('[data-atalho36]').forEach(b=>{b.hidden=false;b.style.removeProperty('display')});
-  });
-  return `<button type="button" class="sm sec" data-atalho36 hidden style="display:none!important" onclick="setVista('pontos')">Bonificação e Penalidade</button>`;
+// A aba depende da delegação da área consultada. O cadastro do usuário define o direito de editar.
+let ultimoAtalho39, consultaAtalho39=0;
+function permiteAtalho39(a,r){
+  if(!r?.editar)return false;
+  if(a.interno==='capitania')return r.gestor;
+  if(a.interno==='gerencia_administrativo'&&r.gestor)return true;
+  if(a.interno)return r.individual&&EU.cargo==='Gerente'&&a.gerencia===EU.gerencia;
+  return r.area_delegada||r.individual&&EU.area===a.area;
 }
+async function reverAtalho39(a=areaAtual(),forcar=false){
+  const b=document.querySelector('#ct [data-atalho36]'),perfil=EU;
+  if(!b||!perfil||!a||a.area!==areaAtual()?.area)return;
+  const seq=++consultaAtalho39;
+  let mostrar=false;
+  try{
+    const pedir=()=>apiGestao34('permissao',{area:a.area});
+    const r=await (forcar?pedir():junto('acesso-pontos39:'+a.area,pedir));
+    if(perfil!==EU)return;
+    mostrar=!!permiteAtalho39(a,r);
+  }catch(_){return} // Uma falha de rede não deve tirar o usuário de uma edição.
+  if(!b.isConnected||a.area!==areaAtual()?.area||perfil!==EU||seq!==consultaAtalho39)return;
+  ultimoAtalho39={perfil,area:a.area,mostrar};
+  b.hidden=!mostrar;
+  if(mostrar)b.style.removeProperty('display');else b.style.setProperty('display','none','important');
+  if(mostrar&&AVISTA==='pontos')alinharVista39();
+  if(!mostrar&&AVISTA==='pontos'&&!document.querySelector('#pontos39 dialog[open]')&&!b.closest('[aria-busy=true]'))setVista('quadro');
+}
+function atalhos36(a){
+  if(!a||EU.cargo==='Conselheiro'||!podeVerAreaPropria(a)||COMP.includes(a.area))return '';
+  if(!ehCapitania(EU)&&EU.cargo!=='Gerente'&&EU.area!==a.area)return '';
+  const visivel=AVISTA==='pontos'||(ultimoAtalho39?.perfil===EU&&ultimoAtalho39.area===a.area&&ultimoAtalho39.mostrar);
+  queueMicrotask(()=>reverAtalho39(a));
+  return `<button type="button" class="sm ${AVISTA==='pontos'?'':'sec'}" data-atalho36 aria-pressed="${AVISTA==='pontos'}" ${visivel?'':'hidden style="display:none!important"'} onclick="setVista('pontos')">Bonificação e Penalidade</button>`;
+}
+function coordenador39(a){
+  return !!a?.area&&!a.interno&&EU?.cargo==='Coordenador'&&EU.area===a.area&&!COMP.includes(a.area);
+}
+function alinharVista39(){
+  const b=document.querySelector('#ct #kxh [onclick^="setVista"][aria-pressed=true]');
+  if(!b)return;
+  const faixa=b.parentElement;
+  if(faixa.scrollWidth<=faixa.clientWidth)return;
+  const a=faixa.getBoundingClientRect(),r=b.getBoundingClientRect();
+  if(r.right>a.right)faixa.scrollLeft+=r.right-a.right+4;
+  else if(r.left<a.left)faixa.scrollLeft-=a.left-r.left+4;
+}
+function abasSimples39(){
+  return '<div id="kxh"><div class="kxl1">'+abasArea()+'</div></div>';
+}
+async function permissoes39(){
+  const a=areaAtual(),perfil=EU;
+  if(!coordenador39(a))return;
+  const d=janela34($('ct'),'Permissões de edição');
+  const corpo=d.lastElementChild;
+  corpo.innerHTML='<p role="status">Carregando membros…</p>';
+  d.showModal();
+  const valido=()=>d.open&&d.isConnected&&perfil===EU&&a.area===areaAtual()?.area&&coordenador39(a);
+  try{
+    const r=await sb.from('membros').select('id,numero,nome,cargo,gerencia,area,ativo,edita_area').eq('area',a.area).eq('ativo',true).order('nome');
+    if(!valido())return;
+    if(r.error)throw r.error;
+    const lista=semContaDesenvolvedor(r.data||[]).filter(m=>m.ativo&&m.area===a.area&&podeEditaCons(m));
+    corpo.innerHTML=`<p>Marque quem pode editar as ferramentas de <b>${esc(a.area)}</b>. Desmarque para voltar à consulta. A delegação de pontos e os convites de quadros são independentes.</p>
+      ${a.area==='Financeiro'?'<p><b>Atenção</b> · Esta permissão também libera a edição do Portal da Transparência.</p>':''}
+      <div class="delegados39">${lista.map(m=>`<label><input type="checkbox" ${m.edita_area?'checked':''}><span>${esc(m.nome)}<small>${esc(m.cargo)} · ID ${esc(String(m.numero??'—'))}</small></span></label>`).join('')}</div>
+      <p role="alert"></p>${lista.length?'<div class="rodape39"><span role="status"></span><button type="button" class="primario39" disabled>Salvar alterações</button></div>':'<p>Nenhum membro ou conselheiro ativo nesta área.</p>'}`;
+    if(!lista.length)return;
+    const campos=[...corpo.querySelectorAll('input')],salvar=corpo.querySelector('button'),alerta=corpo.querySelector('[role=alert]'),status=corpo.querySelector('[role=status]');
+    const alterados=()=>campos.flatMap((c,i)=>c.checked!==!!lista[i].edita_area?[i]:[]);
+    const atualizar=()=>{
+      const n=alterados().length;
+      salvar.disabled=!n;
+      status.textContent=n?n+(n===1?' alteração':' alterações'):'';
+    };
+    corpo.onchange=atualizar;
+    salvar.onclick=async()=>{
+      const indices=alterados();
+      if(!indices.length||!valido()||salvar.disabled)return;
+      const erros=[];
+      alerta.textContent='';
+      d.oncancel=e=>e.preventDefault();
+      d.querySelectorAll('button,input').forEach(b=>b.disabled=true);
+      try{
+        for(const [j,i] of indices.entries()){
+          if(!valido())return;
+          const m=lista[i],v=campos[i].checked;
+          status.textContent='Salvando '+(j+1)+' de '+indices.length+'…';
+          try{
+            const {error}=await sb.rpc('area_definir_edicao',{p_membro:m.id,p_pode:v});
+            if(error)throw error;
+            m.edita_area=v;
+            const existente=MEMBROS.find(x=>x.id===m.id);
+            if(existente)existente.edita_area=v;
+          }catch(_){erros.push(m.nome)}
+        }
+      }finally{
+        d.oncancel=null;
+        d.querySelectorAll('button,input').forEach(b=>b.disabled=false);
+        atualizar();
+      }
+      if(erros.length)alerta.textContent='Não foi possível confirmar a edição de '+erros.join(', ')+'. Tente novamente.';
+      else status.textContent='Permissões salvas.';
+    };
+  }catch(_){if(valido())corpo.innerHTML='<p role="alert">Não foi possível consultar os membros. Reabra as permissões para tentar novamente.</p>'}
+}
+
 
 // Ranking: só totais por área, sem nomes de pessoas. A função pulso_equipe (pulso_equipe.sql) libera esses dois números a todo membro.
 async function iniPulso() {
@@ -7189,6 +7463,12 @@ async function telaArea() {
   if (ARA !== a.area) { ARA = a.area; PASTA = null; AQ = ''; AT = ''; AFORM = null; AVISTA = 'quadro'; QF = null; }
   if (ehConv(a) || COMP.includes(a.area)) AVISTA = 'quadro';
   if (AVISTA === 'quadro') return telaQuadro(chave, a);
+  if (AVISTA === 'pontos') {
+    if($('pontos39')?.dataset.area===a.area&&$('pontos39').querySelector('.sf-pontos34'))return retomarGestao34?.();
+    $('ct').innerHTML=abasSimples39()+'<div id="pontos39"><p role="status">Carregando pontuação…</p></div>';
+    $('pontos39').dataset.area=a.area;
+    return telaGestao34('pontos',$('pontos39'));
+  }
   if (AVISTA === 'ferr') return telaFerramentas();
   if (AVISTA === 'esp' && veEspiral()) return telaEspiral();
   if (AVISTA === 'mapa' && veMapa()) return telaMapa();
@@ -7313,7 +7593,7 @@ function desenharArea() {
   if (AVISTA !== 'pasta' || !$('ct') || !(ABA.startsWith('ar:') || ESPACOS_GESTAO[ABA])) return;
   fecharMenuDoc();
   const ed = podeEditArea(areaAtual());
-  $('ct').innerHTML = abasArea() + `<div class="dtopo" id="atrilha"></div><div class="dbarra"><div>${ed ? `<div class="acts dbotoes"><button class="sm" onclick="formArea('link')">+ Link</button><button class="sm sec" onclick="formArea('pasta')">+ Pasta</button>${LAYOUT_OK ? '<button class="sm sec" onclick="formPostit()">+ Post-it</button>' : ''}</div>` : ''}</div><input type="search" id="dbusca" placeholder="Buscar nos acessos" aria-label="Buscar nos acessos desta área" value="${esc(AQ)}" oninput="AQ=this.value;listaArea()"><div class="dvisao" role="group" aria-label="Visualização">${[[false, 'Grade'], [true, 'Lista']].map(([v, n]) => `<button type="button" aria-pressed="${docsEmLista() === v}" onclick="gravarLocal('docsvisao',{lista:${v}});desenharArea()">${n}</button>`).join('')}</div></div><div id="aform" class="jan"></div><div id="alst"></div>`;
+  $('ct').innerHTML = abasSimples39() + `<div class="dtopo" id="atrilha"></div><div class="dbarra"><div>${ed ? `<div class="acts dbotoes"><button class="sm" onclick="formArea('link')">+ Link</button><button class="sm sec" onclick="formArea('pasta')">+ Pasta</button>${LAYOUT_OK ? '<button class="sm sec" onclick="formPostit()">+ Post-it</button>' : ''}</div>` : ''}</div><input type="search" id="dbusca" placeholder="Buscar nos acessos" aria-label="Buscar nos acessos desta área" value="${esc(AQ)}" oninput="AQ=this.value;listaArea()"><div class="dvisao" role="group" aria-label="Visualização">${[[false, 'Grade'], [true, 'Lista']].map(([v, n]) => `<button type="button" aria-pressed="${docsEmLista() === v}" onclick="gravarLocal('docsvisao',{lista:${v}});desenharArea()">${n}</button>`).join('')}</div></div><div id="aform" class="jan"></div><div id="alst"></div>`;
   listaArea();
   if (AFORM) { if (AFORM.kind === 'mover') formMover(AFORM.id); else if (AFORM.kind === 'postit') formPostit(AFORM.id, AFORM.item); else formArea(AFORM.kind, AFORM.id); }
 }
@@ -7638,12 +7918,14 @@ async function abrirMinha(id, codigo) {
 
 /* ---------- Quadro da área (estilo Trello) ---------- */
 let AVISTA = 'quadro', QCOL = [], QCAR = [], QMEM = [], QETQ = [], QCAR_ETQ = [], QF = null;
-const abasAreaBase = () => `<div class="acts" style="margin:0 0 14px"><button class="sm ${AVISTA === 'quadro' ? '' : 'sec'}" aria-pressed="${AVISTA === 'quadro'}" onclick="setVista('quadro')">Trello</button>${veMapa() ? `<button class="sm ${AVISTA === 'mapa' ? '' : 'sec'}" aria-pressed="${AVISTA === 'mapa'}" onclick="setVista('mapa')">Miro</button>` : ''}${veEspiral() ? `<button class="sm ${AVISTA === 'esp' ? '' : 'sec'}" aria-pressed="${AVISTA === 'esp'}" onclick="setVista('esp')">Espiral</button>` : ''}${COMP.includes(ARA) ? '' : `<button class="sm ${AVISTA === 'pasta' ? '' : 'sec'}" aria-pressed="${AVISTA === 'pasta'}" onclick="setVista('pasta')">Acessos</button>`}${atalhos36(areaAtual())}${areaAtual()?.area==='Financeiro' && podeVerAreaPropria(areaAtual()) ? `<button class="sm sec" onclick="setVista('caixa')" aria-label="Portal da Transparência" title="Portal da Transparência">Transparência</button>` : ''}${areaAtual()?.interno === 'capitania' && ehCapitania(EU) ? `<button class="sm ${AVISTA === 'ferr' ? '' : 'sec'}" aria-pressed="${AVISTA === 'ferr'}" onclick="setVista('ferr')">Ferramentas</button>` : ''}</div>`;
+const abasAreaBase = () => `<div class="acts" style="margin:0 0 14px"><button class="sm ${AVISTA === 'quadro' ? '' : 'sec'}" aria-pressed="${AVISTA === 'quadro'}" onclick="setVista('quadro')">Trello</button>${veMapa() ? `<button class="sm ${AVISTA === 'mapa' ? '' : 'sec'}" aria-pressed="${AVISTA === 'mapa'}" onclick="setVista('mapa')">Miro</button>` : ''}${veEspiral() ? `<button class="sm ${AVISTA === 'esp' ? '' : 'sec'}" aria-pressed="${AVISTA === 'esp'}" onclick="setVista('esp')">Espiral</button>` : ''}${COMP.includes(ARA) ? '' : `<button class="sm ${AVISTA === 'pasta' ? '' : 'sec'}" aria-pressed="${AVISTA === 'pasta'}" onclick="setVista('pasta')">Acessos</button>`}${coordenador39(areaAtual())?`<button type="button" class="sm sec" data-editar39 onclick="permissoes39()">Permissões</button>`:''}${atalhos36(areaAtual())}${areaAtual()?.area==='Financeiro' && podeVerAreaPropria(areaAtual()) ? `<button class="sm sec" onclick="setVista('caixa')" aria-label="Portal da Transparência" title="Portal da Transparência">Transparência</button>` : ''}${areaAtual()?.interno === 'capitania' && ehCapitania(EU) ? `<button class="sm ${AVISTA === 'ferr' ? '' : 'sec'}" aria-pressed="${AVISTA === 'ferr'}" onclick="setVista('ferr')">Ferramentas</button>` : ''}</div>`;
 const abasArea = () => ehConv(areaAtual()) ? '<p class="meta" style="margin:0 0 14px">Você vê neste quadro apenas as tarefas atribuídas a você. Abra o cartão para iniciar a tarefa e pedir a conclusão.</p>' : abasAreaBase();
 async function setVista(v) {
-  if (v === 'caixa'||v==='pontos') return entrarPortal34(v);
+  if (v === 'caixa') return entrarPortal34(v);
+  if (v === 'pontos' && !document.querySelector('#ct [data-atalho36]:not([hidden])'))return;
   const alvo = $('ct');
   if (!alvo || alvo._mudandoVista === v) return;
+  if(AVISTA==='pontos'&&v!=='pontos')retomarGestao34=null;
   AVISTA = v; ++AREA_VEZ;
   alvo._mudandoVista = v;
   alvo.querySelectorAll('button[onclick^="setVista"]').forEach(b => {
@@ -7652,7 +7934,7 @@ async function setVista(v) {
     b.setAttribute('aria-pressed', String(ativo));
   });
   alvo.setAttribute('aria-busy','true');
-  try { await telaArea(); }
+  try { await telaArea(); if(AVISTA===v)alinharVista39(); }
   catch (e) {
     if (alvo.isConnected && alvo._mudandoVista === v) nota('gerr', 'Não foi possível carregar esta aba. Tente novamente.');
   } finally {
@@ -9634,7 +9916,7 @@ async function telaFerramentas() {
   const [a, m, o] = await Promise.all([sb.from('comunicados').select(COMUNICADOS_COLUNAS).eq('ativo', true).order('criado_em', { ascending: false }),
     sb.from('membros').select('id,numero,nome,cargo,gerencia,area').eq('ativo', true).order('nome'), sb.from('comunicado_oks').select('comunicado_id,membro_id,ciclo')]);
   if (!alvo.isConnected) return;
-  if (a.error) { alvo.innerHTML = abasArea() + '<section><p class="err">Falta rodar o SQL das ferramentas no Supabase.</p></section>'; return; }
+  if (a.error) { alvo.innerHTML = abasSimples39() + '<section><p class="err">Falta rodar o SQL das ferramentas no Supabase.</p></section>'; return; }
   FMEM = semContaDesenvolvedor(m.data || []); FAVS = a.data || [];
   const item = c => {
     const ciclo = cicloDe(c), quem = FMEM.filter(x => paraMim(c, x));
@@ -9644,7 +9926,7 @@ async function telaFerramentas() {
       ${ciclo && falta.length ? `<details><summary>Quem falta</summary><p class="meta">${falta.map(x => esc(x.nome)).join(', ')}</p></details>` : ''}
       <div class="acts"><button class="sm sec" onclick="novoAviso('${c.id}')">Editar aviso</button><button class="sm sec" onclick="encerrarAviso('${c.id}')">Encerrar</button></div></div>`;
   };
-  alvo.innerHTML = abasArea() + `<section><div class="top"><h3>Avisos e cobranças</h3><button class="sm" onclick="novoAviso()">+ Novo aviso</button></div>${(a.data || []).map(item).join('') || '<p class="meta">Nenhum aviso ativo.</p>'}</section><div id="fj" class="jan"></div>`;
+  alvo.innerHTML = abasSimples39() + `<section><div class="top"><h3>Avisos e cobranças</h3><button class="sm" onclick="novoAviso()">+ Novo aviso</button></div>${(a.data || []).map(item).join('') || '<p class="meta">Nenhum aviso ativo.</p>'}</section><div id="fj" class="jan"></div>`;
 }
 function maisLinha(id, tipo, dica) {
   const d = document.createElement('div'); d.className = 'lin';
@@ -9898,7 +10180,7 @@ telaFerramentas = async function () {
     sb.from('membros').select('id,numero,nome,cargo,gerencia,area').eq('ativo', true).order('nome'), sb.from('comunicado_oks').select('comunicado_id,membro_id,ciclo'),
     sb.from('convites_acesso').select('id,codigo,titulo,ativo,expira_em,limite,usos').order('criado_em'), sb.from('solicitacoes_acesso').select('*').eq('status', 'pendente').order('criado_em')]);
   if (!alvo.isConnected || AVISTA !== 'ferr' || vez !== AREA_VEZ) return;
-  if (a.error) { alvo.innerHTML = abasArea() + '<section><p class="err">Não foi possível carregar as notificações.</p></section>'; return; }
+  if (a.error) { alvo.innerHTML = abasSimples39() + '<section><p class="err">Não foi possível carregar as notificações.</p></section>'; return; }
   FMEM = semContaDesenvolvedor(m.data || []); FAVS = a.data || []; LINKS = l.data || []; SOLIC = s.data || [];
   const aviso = c => {
     const ciclo = cicloDe(c), quem = FMEM.filter(x => paraMim(c, x));
@@ -9916,7 +10198,7 @@ telaFerramentas = async function () {
       <div class="acts"><button class="sm" onclick="pacCopiarTexto(linkUrl(LINKS[${i}]),this)">Copiar link</button><button class="sm sec" onclick="mexerLink('${x.codigo}',{ativo:${!x.ativo}})">${x.ativo ? 'Desativar' : 'Ativar'}</button><button class="sm bad" onclick="mexerLink('${x.codigo}')">Excluir</button></div>${meus.map(pedido).join('')}`);
   };
   const semSql = l.error || s.error ? '<p class="err">Não foi possível carregar os links de acesso. Tente novamente ou avise a capitania.</p>' : '';
-  alvo.innerHTML = abasArea() + `<div class="kb ferr-kb">
+  alvo.innerHTML = abasSimples39() + `<div class="kb ferr-kb">
     ${colFerr('Notificações', FAVS.length, '<button class="sm" onclick="novoAviso()">+ Nova notificação</button>', FAVS.map(aviso).join(''))}
     ${colFerr('Links de acesso', LINKS.length, semSql || '<button class="sm" onclick="novoLink()">+ Novo link</button>', LINKS.map(link).join('') + (orfas().length ? fechavel('orfas', 'Sem link identificado (' + orfas().length + ')', orfas().map(pedido).join('')) : ''))}
     </div><div id="fj" class="jan"></div>`;
@@ -14188,11 +14470,11 @@ function mapaMental(raiz, op) {
   window.telaMapa = async () => {
     const raizArea = $('ct'), vez = AREA_VEZ;
     const chave = ABA, area = ARA, aberto = () => MZ && MZ.area === area && MZ.el.isConnected;
-    if (!aberto()) $('ct').innerHTML = abasArea() + '<p class="meta">Carregando…</p>';
+    if (!aberto()) $('ct').innerHTML = abasSimples39() + '<p class="meta">Carregando…</p>';
     await fila;
     const [q, c, k, d] = await Promise.all([sb.from('mapa_mental').select('dados').eq('area', area), sb.from('kanban_colunas').select('*').eq('area', area).order('pos'), sb.from('kanban_cartoes').select('*').eq('area', area).order('pos'), sb.rpc('diretorio')]);
     if (!raizArea?.isConnected || ABA !== chave || ARA !== area || AVISTA !== 'mapa' || vez !== AREA_VEZ) return;
-    if (q.error) { $('ct').innerHTML = abasArea() + '<section><p class="err">Não foi possível abrir o Miro. Se o problema persistir, avise a capitania.</p></section>'; return; }
+    if (q.error) { $('ct').innerHTML = abasSimples39() + '<section><p class="err">Não foi possível abrir o Miro. Se o problema persistir, avise a capitania.</p></section>'; return; }
     COLS = c.data || []; CARS = k.data || [];
     const dados = mmNorm(q.data?.[0]?.dados);
     mzCars = new Map(CARS.map(x => [x.id, x])); MIRO = { area, ...dados, cartoes: ligados(dados) }; mzNomes = Object.fromEntries((d.data || []).map(m => [m.id, m.nome]));
@@ -16160,7 +16442,7 @@ const prepararAbas=()=>{const ct=document.getElementById('ct');if(!ct)return;
 };
 new MutationObserver(prepararAbas).observe(document.getElementById('app'),{childList:true,subtree:true});
 prepararAbas();
-document.addEventListener('click',e=>{if(h.classList.contains('emb')&&e.target.closest('[onclick^="setVista"]'))scrollTo(0,0)},true)})();
+document.addEventListener('click',e=>{if(h.classList.contains('emb')&&e.target.closest('[onclick^="setVista"]'))scrollTo({top:0,behavior:"instant"})},true)})();
 </script>
 <style id="utf-v10">
 html[data-tema] :is(#app,#a#b#c) :is(.ix-voo,.ix-rota,.ix-p,#kxh,.tabs9,.kbox,#kb>.kcol,.jan>*){background:var(--sf)!important;border:1px solid var(--bd)!important;border-radius:18px!important;box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
@@ -18290,25 +18572,82 @@ dialog.kxs .kxs-p.tem button.sec:enabled:hover,.jan button.bad:not(.forte):enabl
 </style>
 <style id="utf38" data-temas-manuais>
 @layer painel {
-  /* Sem largura reservada para a ação oculta. O texto acompanha a abertura do controle. */
+  /* A ação mantém seu diâmetro. Só o recuo do título acompanha o movimento. */
   #app #kb .kc>b>button:is(.tlo,.dlo){
-    min-width:0!important;width:0!important;padding:0!important;
-    margin-inline:0!important;overflow:hidden!important;opacity:0!important;pointer-events:none!important;
-    & svg{flex:none!important}
+    min-width:26px!important;width:26px!important;padding:0!important;
+    margin-inline:0 -26px!important;overflow:visible!important;
+    opacity:0!important;pointer-events:none!important;
+    & svg{flex:none!important;scale:.68;transform-origin:center}
   }
   #app #kb .kc:has(>.tll,>.dll)>b{padding-inline-end:0}
   #app #kb .kc:is(:hover,:focus-visible,:has(:focus-visible)):has(>.tll,>.dll)>b{padding-inline-end:24px}
   #app #kb .kc:is(:hover,:focus-visible,:has(:focus-visible))>b>button:is(.tlo,.dlo),
   #app #kb .kc>b>button:is(.tlo,.dlo):focus{
-    width:26px!important;opacity:1!important;pointer-events:auto!important
+    margin-inline:0!important;opacity:1!important;pointer-events:auto!important;
+    & svg{scale:1}
   }
   @media(prefers-reduced-motion:no-preference){
-    #app #kb .kc>b>button:is(.tlo,.dlo){transition:width .16s ease-out,opacity .13s ease-out!important}
+    #app #kb .kc>b>button:is(.tlo,.dlo){
+      transition:margin-inline-end .18s cubic-bezier(.2,.75,.25,1),opacity .09s ease-out!important;
+      & svg{transition:scale .16s ease-out!important}
+    }
+    #app #kb .kc:is(:hover,:focus-visible,:has(:focus-visible))>b>button:is(.tlo,.dlo){
+      transition-delay:0s,.052s!important
+    }
+    #app #kb .kc:has(>.tll,>.dll)>b{transition:padding-inline-end .18s cubic-bezier(.2,.75,.25,1)!important}
+  }
+  /* O foco por teclado é imediato, mesmo quando o mouse não está no cartão. */
+  #app #kb .kc:has(:focus-visible)>b>button:is(.tlo,.dlo),
+  #app #kb .kc>b>button:is(.tlo,.dlo):focus{
+    transition:none!important;
+    & svg{transition:none!important}
   }
   @media(hover:none),(pointer:coarse){
     #app #kb .kc:has(>.tll,>.dll)>b{padding-inline-end:26px}
-    #app #kb .kc>b>button:is(.tlo,.dlo){width:32px!important;min-width:32px!important;opacity:1!important;pointer-events:auto!important}
+    #app #kb .kc>b>button:is(.tlo,.dlo){
+      width:32px!important;min-width:32px!important;margin-inline:0!important;opacity:1!important;pointer-events:auto!important;
+      & svg{scale:1}
+    }
   }
+  /* Uma única barra para todas as vistas da área. */
+  html.emb #app #ufp-main #ct>#kxh{
+    position:sticky!important;top:0!important;z-index:45!important;
+  }
+  #app #ufp-main #ct #kxh .kxl1:has([onclick^="setVista"]){
+    min-height:44px!important;align-items:center!important;gap:8px!important;
+    padding:4px 12px!important;
+    & .v6-nome{margin:0!important;flex:none}
+    & .acts{
+      min-width:0;max-width:100%;margin:0!important;display:flex!important;
+      flex-wrap:nowrap!important;align-items:center!important;gap:6px!important;
+      overflow-x:auto;overscroll-behavior-inline:contain;scrollbar-width:thin
+    }
+    & .acts button{flex:none;white-space:nowrap!important}
+    & .acts button:focus-visible{outline-offset:-3px!important}
+    & .acts [hidden]{display:none!important}
+  }
+  @media(max-width:1200px){
+    html.emb #app #ufp-main #ct #kxh .kxl1:has([onclick^="setVista"]){
+      gap:4px!important;padding-inline:7px!important;
+      & .v6-nome{display:none!important}
+      & .acts{flex:1 1 280px!important;gap:3px!important}
+      & .acts button[onclick]{padding-inline:8px!important;font-size:.82rem!important}
+    }
+  }
+  #app #pontos39{max-width:100%;min-width:0;padding-bottom:24px}
+  #app #pontos39 :is(input,select,button){scroll-margin-top:70px}
+  #app dialog.sf-jan34{
+    & .publicar39,& .rodape39{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:12px 0;border-top:1px solid var(--ds-line)}
+    & .publicar39 label{flex:1 1 225px;min-width:0}
+    & .publicar39 button{min-height:40px!important;align-self:end;margin-bottom:10px!important}
+    & :is(.primario39,.publicar39 button):enabled{background:#b84409!important;color:white!important;border-color:transparent!important}
+    & button:disabled{opacity:.55!important;cursor:default}
+    & .delegados39 label{display:flex;align-items:center;gap:12px;padding:10px 4px;border-top:1px solid var(--ds-line);cursor:pointer}
+    & .delegados39 input{width:18px!important;height:18px!important;min-height:18px!important;margin:0!important;accent-color:#b84409;flex:none}
+    & .delegados39 small{display:block;margin-top:2px;color:var(--ds-sub);font-weight:450}
+    & .rodape39{font-size:var(--ds-small);padding-bottom:0}
+  }
+
   #app #kform button.sm.salvar-cartao{
     background:#b84409!important;color:#fff!important;-webkit-text-fill-color:#fff!important;
     border-color:transparent!important;font-weight:660!important;text-shadow:none!important
@@ -18783,7 +19122,10 @@ function v6Abrir(el) {
 }
 function v6Area(b) {
   const el = b.closest('#ufp-quadros').querySelector('.v6-quadro');
-  if (el.dataset.a === b.dataset.a && el.firstChild) return;
+  if (el.dataset.a === b.dataset.a && el.firstChild) {
+    el.querySelector('iframe')?.contentWindow?.reverAtalho39?.(undefined,true);
+    return;
+  }
   el.dataset.a = b.dataset.a;
   try { sessionStorage.setItem('utf_ferr', b.dataset.a); } catch(e) {}
   b.parentElement.querySelectorAll('[data-a]').forEach(x => {
