@@ -1581,6 +1581,7 @@ const ICO = {
   freq: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
   just: '<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/>',
   tick: '<path d="M3 9a2 2 0 0 0 0 6v3a1 1 0 0 0 1 1h16a1 1 0 0 0 1-1v-3a2 2 0 0 0 0-6V6a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1z"/><path d="M13 6v2M13 11v2M13 16v2"/>',
+  capacidade: '<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 4 16 4 16 0V5M4 12c0 4 16 4 16 0"/>',
   pass: '<path d="M7 8h12l-3-3M17 16H5l3 3"/>',
   menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
   pontos: '<path d="M7 4h10v6a5 5 0 0 1-10 0V4ZM7 6H3v2a5 5 0 0 0 5 5m9-7h4v2a5 5 0 0 1-5 5m-4 2v5m-4 0h8"/>',
@@ -1621,7 +1622,9 @@ try { Object.keys(localStorage).filter(k => /^sb-.*-auth-token/.test(k)).forEach
 // Fotos ficam no navegador por até 24 horas, mas nunca atravessam o fim desta sessão.
 // A sentinela sobrevive a recarregamentos da mesma aba e some quando a aba/navegador é fechado.
 const FOTOS_CHAVE = 'utf-fotos', FOTOS_SESSAO = 'utf-fotos-sessao', FOTOS_VALE = 864e5;
-const limparCacheSessao = id => { try { Object.keys(localStorage).filter(k => k.startsWith('kc:')).forEach(k => localStorage.removeItem(k)); if (id) localStorage.removeItem('agenda:' + id); localStorage.removeItem(FOTOS_CHAVE); sessionStorage.removeItem(FOTOS_SESSAO); } catch (e) {} };
+const limparCacheSessao = id => {
+  fotos15.parar();pararMidias15(true);tempoReal15.sair();
+  try {sessionStorage.removeItem(FOTOS_CHAVE); Object.keys(localStorage).filter(k => k.startsWith('kc:')).forEach(k => localStorage.removeItem(k)); if (id) localStorage.removeItem('agenda:' + id); localStorage.removeItem(FOTOS_CHAVE); sessionStorage.removeItem(FOTOS_SESSAO); } catch (e) {} };
 try {
   if (sessionStorage.getItem(FOTOS_SESSAO) !== ABA_ID) localStorage.removeItem(FOTOS_CHAVE);
   sessionStorage.setItem(FOTOS_SESSAO, ABA_ID);
@@ -2187,7 +2190,7 @@ async function iniciar() {
 }
 
 // Preserve apenas o parâmetro do quadro integrado. Tokens de QR e cadastro não entram no histórico.
-const ROTA_QUADRO = '?emb=1&v=41';
+const ROTA_QUADRO = '?emb=1&v=15-42';
 function enderecoInterno(id) {
   const integrada = document.documentElement.classList.contains('emb');
   return (integrada ? ROTA_QUADRO : '') + '#' + id;
@@ -2322,7 +2325,8 @@ const abas = () => {
     ['quad', 'Visão dos quadros', quadrosDoPainelKanban().length > 0 && !(EU.cargo === 'Coordenador' && CG.alcance !== 'Todos'), CG.alcance === 'Todos' || ['Gerente', 'Coordenador'].includes(EU.cargo) ? 'Gestão' : 'Equipe'],
     ['just', 'Justificativas', PJ(), 'Gestão'],
     ['aprov', 'Trajetórias e honrarias', ehCapitania(EU), 'Gestão'],
-    ['pass', 'Pacotes', ehCapitania(EU), 'Gestão']
+    ['pass', 'Pacotes', ehCapitania(EU), 'Gestão'],
+    ['capacidade','Uso do banco',ehCapitania(EU),'Gestão']
   ].filter(a => a[2]);
 
   const meuEspaco = ['Meu espaço', 'Equipe'].flatMap(g => base.filter(a => a[3] === g));
@@ -2352,7 +2356,7 @@ const abas = () => {
   return principais;
 };
 const tituloAba = () => ABA.startsWith('ar:') ? esc((AREAS[+ABA.slice(3)] || {}).area || 'Área') : (ESPACOS_GESTAO[ABA]?.nome || TIT[ABA]);
-const TIT = { caixa:'Portal da Transparência', pontos:'Bonificação e Penalidade', check: 'Checklist', inv: 'Inventário', tar: 'Minhas tarefas', quad: 'Visão dos quadros', com: 'Comunidade', ini: 'Início', falt: 'Minha frequência', traj: 'Minha trajetória', conta: 'Minha conta', docs: 'Documentos', cod: 'Códigos', reun: 'Reuniões e marcos', nova: 'Novo evento', freq: 'Frequência da equipe', just: 'Justificativas', mem: 'Membros', aprov: 'Trajetórias e honrarias', tick: 'Tickets', pass: 'Pacotes', gcap: 'Capitania', gadm: 'Gerência do Administrativo', gproj: 'Gerência de Projetos' };
+const TIT = { capacidade:'Uso do banco', caixa:'Portal da Transparência', pontos:'Bonificação e Penalidade', check: 'Checklist', inv: 'Inventário', tar: 'Minhas tarefas', quad: 'Visão dos quadros', com: 'Comunidade', ini: 'Início', falt: 'Minha frequência', traj: 'Minha trajetória', conta: 'Minha conta', docs: 'Documentos', cod: 'Códigos', reun: 'Reuniões e marcos', nova: 'Novo evento', freq: 'Frequência da equipe', just: 'Justificativas', mem: 'Membros', aprov: 'Trajetórias e honrarias', tick: 'Tickets', pass: 'Pacotes', gcap: 'Capitania', gadm: 'Gerência do Administrativo', gproj: 'Gerência de Projetos' };
 
 function buscarPagina(campo) {
   const menu = $('sd'), lista = menu.querySelector('nav'), painel = $('resultados-explorar');
@@ -2364,7 +2368,7 @@ function buscarPagina(campo) {
   painel.replaceChildren(); painel.scrollTop = 0;
   if (!busca) return;
   const termos = busca.split(/\s+/);
-  const sinonimos = {caixa:'caixa financeiro saldo entradas saídas fluxo de caixa extrato',pontos:'bonificações bônus pontos penalidades pontuação ranking solicitar critérios laboratório horas',ini:'painel',reun:'agenda calendario eventos',falt:'presença faltas',freq:'presença',docs:'arquivos',tar:'prazos entregas',conta:'perfil trajetória cadastro senha foto dados configurações',tick:'ajuda suporte chamados',quad:'progresso ranking',ferramentas:'trello kanban miro acessos quadro',aprov:'honras',mem:'pessoas diretório',nova:'criar agendar',cod:'codigo',just:'faltas'};
+  const sinonimos = {capacidade:'armazenamento espaço supabase consumo cron manutenção capacidade banco de dados',caixa:'caixa financeiro saldo entradas saídas fluxo de caixa extrato',pontos:'bonificações bônus pontos penalidades pontuação ranking solicitar critérios laboratório horas',ini:'painel',reun:'agenda calendario eventos',falt:'presença faltas',freq:'presença',docs:'arquivos',tar:'prazos entregas',conta:'perfil trajetória cadastro senha foto dados configurações',tick:'ajuda suporte chamados',quad:'progresso ranking',ferramentas:'trello kanban miro acessos quadro',aprov:'honras',mem:'pessoas diretório',nova:'criar agendar',cod:'codigo',just:'faltas'};
   const destinos = paginasExplorar().filter(([id,nome,,grupo]) => {
     const quadro = id.startsWith('ar:') || ESPACOS_GESTAO[id];
     const texto = normal([nome,grupo,sinonimos[id],quadro && 'quadro trello'].filter(Boolean).join(' '));
@@ -2612,7 +2616,7 @@ function atualizarQuadrosPermitidos(alteradas = new Set()) {
   navegacaoTopo.atualizar();
 }
 
-const SUB = { tar: 'Tudo o que está com você, de todas as áreas.', reun: 'Reuniões, eventos e marcos da equipe.', mem: 'Quem faz parte da equipe.',
+const SUB = { capacidade:'Acompanhe o espaço utilizado no Supabase e a meta para dez anos.', tar: 'Tudo o que está com você, de todas as áreas.', reun: 'Reuniões, eventos e marcos da equipe.', mem: 'Quem faz parte da equipe.',
   quad: 'Andamento das tarefas por quadro.', falt: 'Sua presença nas reuniões e as justificativas.', traj: 'Cargos que você exerceu e honrarias recebidas.', conta: 'Seus dados, foto e senha.',
   tick: 'Bugs, sugestões e dúvidas sobre o sistema.', docs: 'Estatuto, regimento, atas e outros arquivos da equipe.', cod: 'Repositórios e pastas de código da equipe.', nova: 'Marque reuniões, capacitações e outros eventos.',
   freq: 'Presença dos membros nos últimos 6 e 12 meses.', just: 'Analise as justificativas de falta.', aprov: 'Registros de trajetória e honrarias aguardando decisão.', pass: 'Eleição, cadastro e desligamento de membros.' };
@@ -2932,6 +2936,7 @@ const observarEnfeites = typeof IntersectionObserver === 'function'
   : null;
 
 function casca() {
+  fotos15.parar();pararMidias15();tempoReal15.sair();
   retomarGestao34 = null;
   observarEnfeites?.disconnect();
   TUNEL.parar?.();
@@ -3063,9 +3068,129 @@ function casca() {
   document.title = (ESPACOS_GESTAO[ABA]?.nome || (ABA.startsWith('ar:') ? (AREAS[+ABA.slice(3)] || {}).area : TIT[ABA]) || 'Gestão') + ' · UTFalcon';
   if (ABA.startsWith('ar:') || ESPACOS_GESTAO[ABA]) return telaArea();
   if (ABA==='pontos'&&EU.cargo==='Conselheiro')return irPara('ini');
+  if (ABA === 'capacidade')return capacidade15.abrir();
   if (ABA === 'caixa' || ABA === 'pontos') return telaGestao34(ABA);
   ({ tar: telaMinhas, ini: telaIni, quad: telaQuadros, com: telaCom, falt: telaFalt, mem: telaMem, conta: () => CONTA_VISTA === 'traj' ? telaTraj() : telaConta(), docs: telaDocs, cod: telaCod, aprov: telaAprov, reun: telaReun, nova: telaNova, freq: telaFreq, just: telaJust, tick: telaTick, pass: telaPass, check: telaCheck, inv: telaInv })[ABA]();
 }
+
+/* V1.5 • Uso do banco. Uma medição por dia, sem registro de navegação. */
+const capacidade15=(()=>{
+  const MB=1e6,limite=500,meta=400,dia=86400000;
+  const numero=(v,n=2)=>v.toLocaleString('pt-BR',{maximumFractionDigits:n,minimumFractionDigits:n});
+  const data=x=>String(x).split('-').reverse().join('/');
+  const acesso=()=>!!EU&&ehCapitania(EU)&&!EU.deve_trocar_senha;
+  const cache=new WeakMap();
+  function avaliar(m){
+    const uso=m.projeto/MB, pct=uso/limite*100, livre=Math.max(0,limite-uso);
+    const dias=(Date.parse(m.dia)-Date.parse(m.referencia))/dia;
+    const decada=new Date(m.inicio+'T00:00:00Z');
+    decada.setUTCFullYear(decada.getUTCFullYear()+10);
+    const meses=(decada-Date.parse(m.hoje))/dia/30.4375;
+    const orcamento=meses>0?Math.max(0,(meta-uso)/meses):0;
+    const atrasada=(Date.parse(m.hoje)-Date.parse(m.dia))>dia;
+    const ritmo=!atrasada&&dias>=28&&dias<=35&&m.anterior>0?(m.diario-m.anterior)*30.4375/(MB*dias):null;
+    const marco=[95,85,70,50].find(l=>pct>=l)||0;
+    const alertas=[];
+    if(marco)alertas.push(`Banco com ${numero(pct,1)}% da cota. ${marco>=95?'Revise a capacidade agora.':marco>=85?'Planeje espaço adicional.':marco>=70?'Confira as tabelas que mais cresceram.':'Metade do espaço já foi utilizada.'}`);
+    if(!m.ativa||atrasada)alertas.push(!m.ativa?'Manutenção automática inativa.':'A medição diária está atrasada.');
+    if(meses>0&&ritmo!==null&&ritmo>orcamento)alertas.push('O crescimento mensal ultrapassou a meta de dez anos.');
+    return {uso,pct,livre,orcamento,meses,ritmo,alertas,marco,atrasada,ano:decada.getUTCFullYear()};
+  }
+  async function ler(agora){
+    const perfil=EU, anterior=cache.get(perfil);
+    if(!agora&&anterior&&Date.now()-anterior.em<6*3600000)return anterior.m;
+    const {data:m,error}=await junto('uso15-'+agora,()=>sb.rpc('sf_capacidade_v15',{p_agora:agora}));
+    if(perfil!==EU||!acesso())return;
+    if(error||!m?.projeto||!m.dia||!m.inicio||!m.hoje){
+      if(!agora)cache.set(perfil,{m:null,em:Date.now()});
+      throw error||new Error('Medição indisponível');
+    }
+    if(!anterior||agora||!anterior.m?.serie)cache.set(perfil,{m,em:Date.now()});
+    return m;
+  }
+  async function avisar(alvo){
+    if(!acesso()||document.documentElement.classList.contains('emb'))return;
+    try{
+      const m=await ler(false);
+      if(!m||!alvo.isConnected||ABA!=='ini')return;
+      const {alertas}=avaliar(m);
+      if(!alertas.length)return;
+      const b=document.createElement('button');
+      b.type='button';b.className='alerta15';b.textContent=alertas.join(' ')+' Ver uso do banco →';
+      b.onclick=()=>irPara('capacidade');
+      alvo.querySelector('.ix-voo')?.after(b);
+    }catch(_){/* A ativação do monitor é independente do painel. */}
+  }
+  function grafico(serie){
+    if(!serie||serie.length<2)return '<p>O gráfico aparece após a segunda medição diária.</p>';
+    const ys=serie.map(x=>x[1]/MB),min=Math.floor(Math.min(...ys)),max=Math.max(min+1,Math.ceil(Math.max(...ys)));
+    const x0=Date.parse(serie[0][0]),dx=Date.parse(serie.at(-1)[0])-x0||1;
+    const pontos=serie.map(([d],i)=>[6+588*(Date.parse(d)-x0)/dx,100-92*(ys[i]-min)/(max-min)]);
+    const linha=pontos.map(p=>p.join(',')).join(' ');
+    return `<div class="serie15"><svg viewBox="0 0 600 110" preserveAspectRatio="none" aria-hidden="true">
+        <path d="M0 8H600 M0 54H600 M0 100H600" stroke="var(--ds-line)" stroke-dasharray="4 5"/>
+        <polygon fill="var(--ds-accent-soft)" opacity=".68" points="6,105 ${linha} 594,105"/>
+        <polyline fill="none" stroke="var(--ds-accent)" stroke-width="2.5" stroke-linejoin="round" points="${linha}"/>
+      </svg><div><span>${max} MB</span><span>${min} MB</span></div></div>
+      <div class="par15"><span>${data(serie[0][0])} · ${numero(ys[0])} MB</span><span>${data(serie.at(-1)[0])} · ${numero(ys.at(-1))} MB</span></div>
+      <details><summary>Medições diárias</summary>${serie.slice().reverse().map(([d,v])=>`<div class="par15"><span>${data(d)}</span><b>${numero(v/MB,3)} MB</b></div>`).join('')}</details>`;
+  }
+  function html(m){
+    const a=avaliar(m),r=a.ritmo;
+    const cor=a.marco>=85?'danger':a.alertas.length?'accent-text':'success';
+    const resumo=r===null?(a.atrasada?'Confira o agendamento no Supabase.':'A comparação precisa de duas medições separadas por cerca de 30 dias.'):
+      r<=0?'Sem crescimento líquido no período.':a.meses<=0?'Ciclo de dez anos concluído.':r>a.orcamento?'Acima da meta. Revise o crescimento das tabelas.':'Dentro do orçamento atual.';
+    const itens=[['Tabelas do SisFalcon',m.site/MB],['Histórico de automações',m.cron/MB],['Demais objetos e bancos',Math.max(0,a.uso-(m.site+m.cron)/MB)]];
+    return `${a.alertas.length?`<p role="status" class="atencao15">${a.alertas.join(' ')}</p>`:''}
+      <div class="grade15">
+      <article style="--cor15:var(--ds-${cor})">
+        <h2>Espaço do projeto</h2>
+        <div class="par15"><strong>${numero(a.uso)} <small>de ${limite} MB</small></strong><b style="color:var(--cor15)">${numero(a.pct,1)}%</b></div>
+        <div class="trilho15" role="meter" aria-label="Espaço utilizado" aria-valuemin="0" aria-valuemax="${limite}" aria-valuenow="${Math.min(limite,a.uso)}">
+          <i style="width:${Math.min(100,a.pct)}%"></i></div>
+        <p>${numero(a.livre)} MB livres · plano gratuito</p>
+        ${itens.map(([n,v])=>`<div class="par15 linha15"><span>${n}</span><b>${numero(v,3)} MB</b></div>`).join('')}
+        ${m.grupos?.length?`<details><summary>Ver espaço por módulo</summary>
+          ${m.grupos.map(([g,b])=>`<div class="par15 linha15"><span>${esc(g)}</span><b>${numero(b/MB,3)} MB</b></div>`).join('')}
+          <small>Inclui os índices de cada tabela. O detalhamento é calculado ao abrir esta tela.</small></details>`:''}
+      </article>
+      <article>
+        <h2>Meta de dez anos</h2>
+        <strong>${a.meses>0?numero(a.orcamento)+' <small>MB/mês</small>':'Período encerrado'}</strong>
+        <p>Orçamento médio para chegar a ${a.ano} com pelo menos 100 MB de reserva.</p>
+        <div class="par15 linha15"><span>Ritmo mensal</span><b>${r===null?'Em medição':(r>0?'+':'')+numero(r)+' MB'}</b></div>
+        <p>${resumo}</p>
+        <small>O ritmo considera medições diárias comparáveis. Pode mudar com o uso da equipe.</small>
+      </article>
+      <article><h2>Evolução do projeto</h2>${grafico(m.serie)}</article>
+      <article><h2>Manutenção diária</h2>
+        <div class="par15 linha15"><span>Rotina</span><b>${!m.ativa?'Inativa':a.atrasada?'Verificar':'Ativa'}</b></div>
+        <div class="par15 linha15"><span>Última medição</span><b>${data(m.dia)}</b></div>
+        <p>O histórico técnico guarda sete dias de execuções encerradas. Os registros da equipe ficam preservados.</p>
+        <small>Alertas em 50%, 70%, 85% e 95%. Confira o tráfego mensal em Usage no Supabase.</small>
+      </article></div>`;
+  }
+  async function abrir(){
+    if(!acesso())return irPara('ini');
+    const alvo=$('ct'),perfil=EU;
+    alvo.innerHTML=`<div class="uso15"><div class="par15"><span>Supabase · Banco de dados</span><button class="sm sec" type="button">Atualizar</button></div><div class="saida15"></div></div>`;
+    const b=alvo.querySelector('.uso15 button'),saida=alvo.querySelector('.saida15');
+    async function atualizar(){
+      if(b.disabled||perfil!==EU||!acesso())return;
+      b.disabled=true;b.textContent='Medindo…';saida.setAttribute('aria-busy','true');
+      try{
+        const m=await ler(true);
+        if(m&&alvo.isConnected&&EU===perfil)saida.innerHTML=html(m);
+      }catch(e){
+        const texto=['PGRST202','42883'].includes(e.code)?'Para ativar o monitor, execute o instalador da seção 42 da documentação no Supabase.':e.code==='42501'?'Seu perfil não tem permissão para consultar o uso do banco.':'Não foi possível consultar o uso do banco. Confira a conexão e tente novamente.';
+        saida.innerHTML=`<p role="alert">${texto}</p>`;
+      }finally{b.disabled=false;b.textContent='Atualizar';saida.removeAttribute('aria-busy')}
+    }
+    b.onclick=atualizar;
+    await atualizar();
+  }
+  return {abrir,avisar};
+})();
 
 // Duas telas sob demanda. O servidor devolve apenas os registros que o perfil pode consultar.
 function entrarPortal34(destino='caixa') {
@@ -4793,40 +4918,113 @@ const lerReunioes = () => junto('reunioes', async () => {
   TEM_SEM_PRESENCA = !s.error; SEM_PRESENCA = new Set((s.data || []).map(x => String(x.reuniao_id)));
   return r;
 });
-// As fotos são o que mais pesa: ficam guardadas no navegador e só são baixadas de novo depois de 24 horas.
-let FOTOS_EM = 0;
-function carregarFotos() {
-  const perfil = EU;
-  if (Date.now() - FOTOS_EM < FOTOS_VALE) return Promise.resolve();
-  try {
-    const g = JSON.parse(localStorage.getItem(FOTOS_CHAVE));
-    if (g && Date.now() - g.em < FOTOS_VALE) {
-      // a própria foto fica de fora: ela é lida no login e pode ter mudado
-      Object.entries(g.f).forEach(([id, foto]) => { if (id !== EU.id) FOTOS[id] = foto; });
-      FOTOS_EM = g.em;
-      return Promise.resolve();
+// Retratos só para o trecho visível. As iniciais ocupam o mesmo espaço até a foto chegar.
+let FOTOS_EM=0;
+const fotos15=(()=>{
+  let perfil=null,alvo,mutacoes,observador,relogio;
+  const fila=new Set(),ativos=new Map();
+  function parar(){
+    mutacoes?.disconnect();observador?.disconnect();clearTimeout(relogio);fila.clear();alvo=null;
+  }
+  function iniciar(){
+    if(!EU)return;
+    if(perfil===EU&&Date.now()-FOTOS_EM<FOTOS_VALE)return;
+    perfil=EU;ativos.clear();
+    FOTOS_EM=Date.now();
+    FOTOS={[EU.id]:FOTOS[EU.id]||null};
+    try{
+      const salvo=JSON.parse(sessionStorage.getItem(FOTOS_CHAVE));
+      if(salvo?.de===perfil.id&&Date.now()-salvo.em<FOTOS_VALE){
+        FOTOS_EM=salvo.em;
+        for(const [id,url] of Object.entries(salvo.f||{}))if(id!==EU.id)FOTOS[id]=url;
+      }
+    }catch(_){}
+  }
+  async function obter(ids){
+    if(!EU)return;
+    iniciar();
+    const de=EU;
+    const novos=[...new Set(ids)].filter(id=>id&&!Object.hasOwn(FOTOS,id)&&!ativos.has(id));
+    if(novos.length){
+      const requisicao=lotes15(novos,l=>sb.from('fotos').select('membro_id,foto').in('membro_id',l)).then(r=>{
+        if(de!==EU||r.error)return;
+        const fotos=new Map(r.data.map(f=>[f.membro_id,f.foto]));
+        for(const id of novos)FOTOS[id]=fotos.get(id)||null;
+        try{sessionStorage.setItem(FOTOS_CHAVE,JSON.stringify({de:de.id,em:FOTOS_EM,f:FOTOS}))}catch(_){}
+      }).finally(()=>{for(const id of novos)if(ativos.get(id)===requisicao)ativos.delete(id)});
+      for(const id of novos)ativos.set(id,requisicao);
     }
-  } catch (e) {}
-  return junto('fotos', () => sb.from('fotos').select('membro_id,foto').then(r => {
-    if (r.error || perfil !== EU) return;
-    const f = Object.fromEntries((r.data || []).map(x => [x.membro_id, x.foto]));
-    Object.assign(FOTOS, f);
-    FOTOS_EM = Date.now();
-    try { localStorage.setItem(FOTOS_CHAVE, JSON.stringify({ em: FOTOS_EM, f })); } catch (e) {}   // sem espaço: segue sem guardar
-  }));
+    await Promise.allSettled([...new Set(ids.map(id=>ativos.get(id)).filter(Boolean))]);
+  }
+  function marcar(el){
+    fila.add(el);
+    clearTimeout(relogio);
+    relogio=setTimeout(async()=>{
+      const de=EU,l=[...fila].filter(x=>x.isConnected);
+      fila.clear();if(!l.length||!de)return;
+      await obter(l.map(x=>x.dataset.foto15));
+      if(de!==EU)return;
+      for(const x of l){
+        if(!x.isConnected)continue;
+        const f=FOTOS[x.dataset.foto15];
+        if(f)x.outerHTML=avatar('',parseInt(x.style.width,10)||32,f);
+      }
+    },28);
+  }
+  function vigiar(){
+    iniciar();
+    if(alvo===$('ct'))return;
+    parar();alvo=$('ct');if(!alvo)return;
+    observador=typeof IntersectionObserver==='function'?new IntersectionObserver(es=>{
+      for(const e of es)if(e.isIntersecting){observador?.unobserve(e.target);marcar(e.target)}
+    },{rootMargin:'140px'}):null;
+    function encontrar(n,incluindo){
+      if(n.nodeType!==1)return;
+      const aplicar=el=>incluindo?(observador?observador.observe(el):marcar(el)):observador?.unobserve(el);
+      if(n.matches('[data-foto15]'))aplicar(n);
+      n.querySelectorAll('[data-foto15]').forEach(aplicar);
+    }
+    mutacoes=new MutationObserver(ms=>{
+      for(const m of ms){
+        m.removedNodes.forEach(n=>encontrar(n,false));
+        m.addedNodes.forEach(n=>encontrar(n,true));
+      }
+    });
+    mutacoes.observe(alvo,{subtree:true,childList:true});encontrar(alvo,true);
+  }
+  return {parar,vigiar,obter};
+})();
+function retrato15(nome,px,id){
+  const html=avatar(nome,px,FOTOS[id]);
+  return !id||Object.hasOwn(FOTOS,id)?html:html.replace('<span ',`<span data-foto15="${esc(id)}" `);
 }
+
 let CAL = new Date(), EVT = [], ALVO = '', AGERR = '', PRZ = [], PRZ_VER = true, EVT_VER = true, REV_VER = true;
 const dataEquipe = new Intl.DateTimeFormat('en-CA', { timeZone:'America/Sao_Paulo' });
 const isoDe = d => { const data = new Date(d); return Number.isFinite(+data) ? dataEquipe.format(data) : ''; };
 // Quem vê: a própria área; gerente, a gerência dele; capitania, todos. Tarefas suas de fora também entram.
-async function carregarPrazos() {
-  const base = () => sb.from('kanban_cartoes').select('id,titulo,area,prazo_em,status,responsavel,participantes').eq('tipo', 'tarefas').eq('modelo', false)
-    .is('arquivado_em', null).neq('status', 'concluida').not('prazo_em', 'is', null);
-  const areas = quadrosDoPainelKanban().map(q => q.area);
-  const rs = await Promise.all([areas.length ? base().in('area', areas) : { data: [] }, base().or(`responsavel.eq.${EU.id},participantes.cs.{${EU.id}}`)]);
-  const falha = rs.find(x => x.error);
-  if (falha) throw falha.error;
-  return [...new Map(rs.flatMap(x => x.data || []).map(x => [x.id, x])).values()].sort((a, b) => new Date(a.prazo_em) - new Date(b.prazo_em));
+// A agenda usa a mesma leitura de entregas pessoais que alimenta o Painel.
+function tarefasProprias15(id,campos,op){
+  return sb.from('kanban_cartoes').select(campos,op).eq('tipo','tarefas')
+    .or(`responsavel.eq.${id},participantes.cs.{${id}}`).eq('modelo',false);
+}
+function abertas15(){
+  const id=EU.id;
+  return junto('tarefas-abertas15',()=>paginas15(()=>tarefasProprias15(id,'id,status,prazo_em,titulo,area')
+    .is('arquivado_em',null).or('status.neq.concluida,status.is.null').order('id')));
+}
+async function carregarPrazos(){
+  const areas=quadrosDoPainelKanban().map(q=>q.area);
+  const [porArea,meus]=await Promise.all([
+    areas.length?paginas15(()=>sb.from('kanban_cartoes').select('id,titulo,area,prazo_em')
+      .eq('tipo','tarefas').eq('modelo',false).is('arquivado_em',null).neq('status','concluida')
+      .not('prazo_em','is',null).in('area',areas).order('id')):{data:[]},
+    abertas15()
+  ]);
+  if(porArea.error||meus.error)throw porArea.error||meus.error;
+  const prazos=new Map(porArea.data.map(x=>[x.id,x]));
+  for(const x of meus.data)if(x.prazo_em&&x.status!=null&&x.status!=='concluida')prazos.set(x.id,x);
+  return [...prazos.values()].sort((a,b)=>new Date(a.prazo_em)-new Date(b.prazo_em));
 }
 CAL.setDate(1);
 const nomeAtv = e => String(e.titulo || 'Atividade').trim();
@@ -5021,7 +5219,7 @@ function pintarContagem() {
     if (label.textContent !== texto) label.textContent = texto;
   });
 }
-setInterval(pintarContagem, 1000);
+setInterval(()=>{if(!document.hidden&&ABA==='ini'&&EU)pintarContagem()}, 1000);
 setInterval(() => { if (!document.hidden) atualizarEvento(); }, 60000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { pintarContagem(); atualizarEvento(); } });
 
@@ -5223,6 +5421,7 @@ async function telaIni() {
     </div>
     ${qr}<div id="b_avisos35" class="bloco" role="status" aria-live="polite"></div><div class="bloco" id="b_reun">${antes.b_reun || ''}</div><div class="bloco" id="b_pend"></div><section class="ix-rota" id="ix_rota" aria-label="Próximos 14 dias"></section>${htmlFixo()}</div><div id="kextra" class="jan"></div><div id="kform" class="jan"></div>`;
   $('b_pend').innerHTML = antes.b_pend || ''; $('b_areas35').innerHTML = antes.b_areas35 || ''; let ver = 'lista'; try { ver = localStorage.getItem('ini_ver') || ver; } catch (e) {} verIni(ver); if (antes.h_tar) $('h_tar').innerHTML = antes.h_tar;
+  capacidade15.avisar(alvo);
   desenharRota(); pintarContagem(); ligarTunel(alvo.querySelector('.ix-voo'));
 
   ALVO = '';
@@ -5524,8 +5723,9 @@ async function telaMem() {
   if (ABA !== 'mem' || !$('ct')) return;
   const alvo = $('ct');
   // O diretório contém apenas dados institucionais; e-mail, RA e aniversário não são públicos.
-  const [dr, cm, fotos] = await Promise.all([sb.rpc('diretorio'),
-    sb.from('membros').select('id,numero,nome,cargo,gerencia,area,ativo,entrada,edita_area').order('numero'), carregarFotos()]);
+  fotos15.vigiar();
+  const [dr, cm] = await Promise.all([diretorio15(),
+    sb.from('membros').select('id,numero,nome,cargo,gerencia,area,ativo,entrada,edita_area').order('numero')]);
   if (!alvo.isConnected) return;
   if (dr.error) return nota('gerr', dr.error.message);
   if (cm.error) return nota('gerr', cm.error.message);
@@ -5574,7 +5774,7 @@ function limparBuscaMem(){
   $('bq').focus();
 }
 
-const linhaMem = m => `<div class="mw ${m.ativo ? '' : 'off'}"><button type="button" class="mli" onclick="abrirMem('${m.id}')">${avatar(m.nome, 32, FOTOS[m.id])}
+const linhaMem = m => `<div class="mw ${m.ativo ? '' : 'off'}"><button type="button" class="mli" onclick="abrirMem('${m.id}')">${retrato15(m.nome,32,m.id)}
   <span class="mn">${esc(m.nome)}${m.ativo ? '' : ' <span class="tag x">Inativo</span>'}</span>
   <span class="mc2">${esc(nomeCargo(m))}${grpMem(m) !== 'Gestão' && m.area ? ' · ' + esc(m.area) : ''}</span><span class="adm-id">${m.numero != null ? 'ID ' + esc(String(m.numero)) : ''}</span></button><div id="dm_${m.id}"  class="jan"></div></div>`;
 
@@ -5622,7 +5822,7 @@ async function abrirMem(id) {
   PRIV[id] = p;
   const kv = (r, v) => `<div><small>${r}</small><span>${v ? esc(v) : '—'}</span></div>`;
   const remBtn = x => CG.trajetoria && id !== EU.id ? `<button class="sm bad" onclick="remHon('${x.id}','${id}')">Remover</button>` : '';
-  el.innerHTML = `<div class="dp"><div class="mem-top">${avatar(m.nome, 44, FOTOS[m.id])}<h3>${esc(m.nome)}</h3></div><div class="kv">${kv('ID UTFalcon', String(m.numero))}${kv('Cargo', nomeCargo(m))}${kv('Gerência', m.gerencia)}${kv('Área', m.area || (lugar(m) === 'Gestão' ? 'Gestão' : ''))}
+  el.innerHTML = `<div class="dp"><div class="mem-top">${retrato15(m.nome,44,m.id)}<h3>${esc(m.nome)}</h3></div><div class="kv">${kv('ID UTFalcon', String(m.numero))}${kv('Cargo', nomeCargo(m))}${kv('Gerência', m.gerencia)}${kv('Área', m.area || (lugar(m) === 'Gestão' ? 'Gestão' : ''))}
     ${kv('Entrada na equipe', mesAno2(m.entrada))}${['Conselheiro', 'Membro'].includes(m.cargo) && m.edita_area !== undefined ? kv('Edição na área', m.edita_area ? 'Permitida' : 'Somente leitura') : ''}
     ${ok ? kv('RA', p.ra) + kv('Aniversário', aniversarioBr(p)) : ''}</div>
     ${podeEditaCons(m) ? `<label class="chk" style="padding:10px 0 0;font-size:.88rem"><input type="checkbox" ${m.edita_area ? 'checked' : ''} onchange="editaArea('${m.id}', this.checked)">Permitir edição na área${m.area === 'Financeiro' ? ' e no Portal da Transparência' : ''}</label>` : ''}
@@ -5908,7 +6108,7 @@ function renderUfpPresence(st, faltas) {
 }
 async function iniFrequencia(reunioes) {
   const alvo = $('ct');
-  const [fl, fa] = await Promise.all([sb.rpc('frequencia_lista'), sb.rpc('minhas_faltas')]);
+  const [fl, fa] = await Promise.all([junto('frequencia_lista',()=>sb.rpc('frequencia_lista')), junto('minhas_faltas',()=>sb.rpc('minhas_faltas'))]);
   if (!alvo?.isConnected) return '';
   if (fl.error || fa.error) throw (fl.error || fa.error);
   const eu = (fl.data || []).find(x => x.membro_id === EU.id);
@@ -5921,19 +6121,21 @@ async function iniFrequencia(reunioes) {
 }
 async function iniTarefas() {
   const painelOrigem = $('ct');
-  const pRep = sb.from('kanban_reprovacoes').select('id').eq('membro_id', EU.id).then(r => r);   // vai junto, sem esperar na fila
-  const tr = await sb.from('kanban_cartoes').select('id,status,prazo_em,titulo,area')
-    .eq('tipo', 'tarefas').or(`responsavel.eq.${EU.id},participantes.cs.{${EU.id}}`).or('arquivado_em.is.null,status.eq.concluida').eq('modelo', false);
-  if (tr.error) throw tr.error;
-  const t = tr.data || [], total = t.length, feitas = t.filter(x => x.status === 'concluida').length, pct = total ? Math.round(feitas * 100 / total) : 0;
+  const pRep=sb.from('kanban_reprovacoes').select('id',{count:'exact',head:true}).eq('membro_id',EU.id).then(r=>r);   // vai junto, sem esperar na fila
+  const [tr,prontas]=await Promise.all([
+    abertas15(),
+    tarefasProprias15(EU.id,'id',{head:true,count:'exact'}).eq('status','concluida')
+  ]);
+  if(tr.error||prontas.error)throw tr.error||prontas.error;
+  const t=tr.data.filter(x=>x.status!=='concluida'),feitas=prontas.count||0,total=t.length+feitas,pct=total?Math.round(feitas*100/total):0;
   const vencidas = t.filter(x => !['concluida', 'aguardando_aprovacao'].includes(x.status) && x.prazo_em && kanbanPrazoVencido(x.prazo_em)).length;
   const em24 = t.filter(x => { if (['concluida', 'aguardando_aprovacao'].includes(x.status) || !x.prazo_em || kanbanPrazoVencido(x.prazo_em)) return false;
     return new Date(x.prazo_em) - Date.now() <= 864e5; }).length;
   const abertas = t.filter(x => x.status !== 'concluida').map(x => x.id);
-  const hist = abertas.length ? await sb.from('kanban_atividades').select('cartao_id,acao,criado_em').in('cartao_id', abertas).order('criado_em', { ascending: false }) : {};
+  const hist=HISTORICO?await lotes15(abertas,ids=>sb.from('kanban_atividades').select('cartao_id,acao,criado_em').in('cartao_id',ids).order('criado_em',{ascending:false})):{};
   const vistos = new Set();   // vale o último passo da conclusão de cada tarefa
   const devolvidas = (hist.data || []).filter(h => /conclu/.test(h.acao) && !vistos.has(h.cartao_id) && vistos.add(h.cartao_id) && h.acao === 'conclusao_devolvida').length;
-  const reprovadas = (await pRep).data?.length || 0;
+  const reprovadas = (await pRep).count || 0;
   if (!painelOrigem?.isConnected) return '';
   const fim = x => x.prazo_em ? new Date(x.prazo_em).getTime() : Infinity;
   const agora = Date.now(), hoje = hojeIso();
@@ -6009,22 +6211,7 @@ function marcos36(r){
   const [a,b,c]=r.limites||[50,100,150];
   return [[a,'Advertência verbal'],[b,'Advertência escrita'],[c,'Limite de desligamento']];
 }
-async function fotosPodio36(lista){
-  const perfil=EU,ids=lista.slice(0,3).map(p=>p.id).filter(Boolean);
-  if(!ids.length||Date.now()-FOTOS_EM<FOTOS_VALE)return;
-  try{
-    const salvo=JSON.parse(localStorage.getItem(FOTOS_CHAVE));
-    if(salvo?.f&&Date.now()-salvo.em<FOTOS_VALE){
-      for(const id of ids)if(id!==perfil.id)FOTOS[id]=salvo.f[id]||null;
-      return;
-    }
-  }catch(_){}
-  const faltam=ids.filter(id=>!Object.hasOwn(FOTOS,id));
-  if(!faltam.length)return;
-  const r=await junto('podio36-'+faltam.join(','),()=>sb.from('fotos').select('membro_id,foto').in('membro_id',faltam));
-  if(perfil!==EU||r?.error||!Array.isArray(r?.data))return;
-  for(const id of faltam)FOTOS[id]=r.data.find(row=>row.membro_id===id)?.foto||null;
-}
+const fotosPodio36=lista=>fotos15.obter(lista.slice(0,3).map(x=>x.id));
 function podio36(lista){
   if(!lista.length)return '<p class="livre36">Ainda não há bonificações pontuadas neste ano.</p>';
   let pos=0;
@@ -6217,7 +6404,7 @@ async function iniPendencias() {
   const tudo = CG.alcance === 'Todos';
   const [ap, j, t, hn, tk, ps] = await Promise.all([
     espacos.length ? sb.from('kanban_cartoes').select('area').in('area', espacos).eq('tipo', 'tarefas').eq('status', 'aguardando_aprovacao').is('arquivado_em', null).eq('modelo', false) : nada,
-    PJ() ? sb.rpc('justificativas_lista') : nada,
+    PJ() ? junto('justificativas_lista',()=>sb.rpc('justificativas_lista')) : nada,
     ehCapitania(EU) ? conta('trajetoria').eq('status', 'Pendente') : nada,
     ehCapitania(EU) ? conta('honrarias').eq('status', 'Pendente') : nada,
     tudo ? conta('tickets').eq('status', 'Aberto') : nada,
@@ -6275,7 +6462,7 @@ async function kanbanAcaoMinhaTarefa(id, acao) {
 async function telaFalt(aviso) {
   if (ABA !== 'falt' || !$('ct')) return;
   const alvo = $('ct');
-  const [fl, fa] = await Promise.all([sb.rpc('frequencia_lista'), sb.rpc('minhas_faltas')]);
+  const [fl, fa] = await Promise.all([junto('frequencia_lista',()=>sb.rpc('frequencia_lista')), junto('minhas_faltas',()=>sb.rpc('minhas_faltas'))]);
   if (!alvo.isConnected) return;
   if (fa.error) return nota('gerr', fa.error.message);
   const eu = (fl.data || []).find(x => x.membro_id === EU.id), s = eu ? statFreq(eu) : null;
@@ -6369,7 +6556,7 @@ async function planilhaPresenca(b) {
   const reunioes = reunioesDaPlanilha();
   b.disabled = true; b.textContent = 'Gerando…';
   try {
-    const [fl, ju] = await Promise.all([sb.rpc('frequencia_lista'), sb.rpc('justificativas_lista')]);
+    const [fl, ju] = await Promise.all([junto('frequencia_lista',()=>sb.rpc('frequencia_lista')), junto('justificativas_lista',()=>sb.rpc('justificativas_lista'))]);
     if (fl.error || ju.error) throw (fl.error || ju.error);
     // Mesma regra de acesso da tela de frequência.
     const visiveis = new Set(semContaDesenvolvedor(fl.data || []).filter(m => ehCapitania(EU) || (EU.cargo === 'Gerente' ? m.gerencia === EU.gerencia : m.area === EU.area)).map(m => m.membro_id));
@@ -6570,13 +6757,14 @@ const grupoDe = m => GESTAO.includes(m.cargo) ? 'Gestão' : (m.area || m.gerenci
 const linhaJan = (w, n, nivel) => w.tot
   ? `<div class="jn"><span>${n} meses</span><span class="pg"><i class="n${nivel == null ? '' : nivel}" style="width:${w.pct}%"></i></span><span>${w.pct}% · ${w.pr} de ${w.tot}${w.jus ? ' (+' + w.jus + ' just.)' : ''}</span></div>`
   : `<div class="jn"><span>${n} meses</span><span class="pg"></span><span>sem reuniões</span></div>`;
-const itemFreq = m => { const s = statFreq(m); return `<div class="fi"><div>${avatar(m.nome, 40, FOTOS[m.membro_id])}</div>
+const itemFreq = m => { const s = statFreq(m); return `<div class="fi"><div>${retrato15(m.nome,40,m.membro_id)}</div>
   <div><b>${esc(m.nome)}</b><div class="meta">${esc(nomeCargo(m))}</div></div>
   <div class="bars">${linhaJan(s.janelas[12], 12, s.nivel)}${linhaJan(s.janelas[6], 6, s.nivel)}</div>
   <span class="tag ${tagNivel(s.nivel)}">${esc(s.faixa)}</span></div>`; };
 async function telaFreq() {
   const alvo = $('ct');
-  const [fl, re] = await Promise.all([sb.rpc('frequencia_lista'), lerReunioes(), carregarFotos()]);
+  fotos15.vigiar();
+  const [fl, re] = await Promise.all([junto('frequencia_lista',()=>sb.rpc('frequencia_lista')), lerReunioes()]);
   if (!alvo.isConnected) return;
   REUN_PLAN = re.data || [];
   const baixar = reunioesDaPlanilha().length ? '<div class="novo"><button class="sm sec" onclick="planilhaPresenca(this)">Baixar planilha de presença</button></div>' : '';
@@ -6594,7 +6782,7 @@ let JL = [];
 async function telaJust() {
   if (ABA !== 'just' || !$('ct')) return;
   const alvo = $('ct');
-  const { data, error } = await sb.rpc('justificativas_lista');
+  const { data, error } = await junto('justificativas_lista',()=>sb.rpc('justificativas_lista'));
   if (!alvo.isConnected) return;
   if (error) return nota('gerr', error.message);
   JL = data || []; desenharJust();
@@ -6628,7 +6816,9 @@ const reduzirFoto = f => new Promise((ok, no) => {
     const t = Math.min(im.width, im.height), c = document.createElement('canvas');
     c.width = c.height = 128;
     c.getContext('2d').drawImage(im, (im.width - t) / 2, (im.height - t) / 2, t, t, 0, 0, 128, 128);
-    URL.revokeObjectURL(url); ok(c.toDataURL('image/jpeg', .8));
+    URL.revokeObjectURL(url);
+    const webp=c.toDataURL('image/webp',.76),jpeg=c.toDataURL('image/jpeg',.8);
+    ok(webp.startsWith('data:image/webp')&&webp.length<jpeg.length?webp:jpeg);
   };
   im.onerror = () => { URL.revokeObjectURL(url); no(new Error('Não consegui abrir essa imagem.')); };
   im.src = url;
@@ -7575,7 +7765,7 @@ async function carregarConvidado() {
   const mudouPartilha = await consultarPartilhas();
   if (EU !== perfil) return false;
   let r;
-  try { r = await sb.rpc('kanban_meus'); } catch (_) { return mudouPartilha; }
+  try { r = await junto('kanban_meus',()=>sb.rpc('kanban_meus')); } catch (_) { return mudouPartilha; }
   if (EU !== perfil || !r || r.error) return mudouPartilha;
   MEUS = new Set((r.data || []).map(x => x.id));
   const novo = [...new Set((r.data || []).map(x => x.area))].filter(n => AREAS.some(a => a.area === n && !podeVerArea(a))).sort();
@@ -7972,13 +8162,15 @@ async function excluirItem(id) {
 
 /* ---------- Minhas tarefas: tudo o que é meu, de todas as áreas, por situação ---------- */
 async function telaMinhas() {
+  tempoReal15.observar();
   if (ABA !== 'tar' || !$('ct')) return;
   const alvo = $('ct');
   await carregarConvidado();
   if (!alvo.isConnected) return;
   const extrasP = Promise.allSettled([colunaReprovadas(), colunaPedidos()]);   // consultados junto, desenhados junto
-  const tr = await sb.from('kanban_cartoes').select('*').eq('tipo', 'tarefas')
-    .or(`responsavel.eq.${EU.id},participantes.cs.{${EU.id}}`).or('arquivado_em.is.null,status.eq.concluida').eq('modelo', false);
+  const campos15='id,tipo,area,titulo,status,prioridade,cor,prazo_em,responsavel,participantes,coluna_id,arquivado_em';
+  const tr = await paginas15(()=>sb.from('kanban_cartoes').select(campos15).eq('tipo','tarefas')
+    .or(`responsavel.eq.${EU.id},participantes.cs.{${EU.id}}`).or('arquivado_em.is.null,status.eq.concluida').eq('modelo',false).order('id'));
   if (!alvo.isConnected) return;
   if (tr.error) return nota('gerr', tr.error.message);
   const tarefas = tr.data || [];
@@ -7986,11 +8178,11 @@ async function telaMinhas() {
   const ids = [...MEUS].filter(id => !tarefas.some(x => x.id === id));
   let outros = [];
   if (ids.length) {
-    const o = await sb.from('kanban_cartoes').select('*').in('id', ids).or('arquivado_em.is.null,status.eq.concluida').eq('modelo', false);
+    const o=await lotes15(ids,l=>sb.from('kanban_cartoes').select(campos15).in('id',l).or('arquivado_em.is.null,status.eq.concluida').eq('modelo',false));
     outros = (o.data || []).filter(x => CONV.includes(x.area));
   }
   const cols = [...new Set(tarefas.concat(outros).map(x => x.coluna_id))];
-  const c = cols.length ? await sb.from('kanban_colunas').select('id,nome').in('id', cols) : { data: [] };
+  const c = await lotes15(cols,l=>sb.from('kanban_colunas').select('id,nome').in('id',l));
   const [reprovadas, pedidos] = (await extrasP).map(x => x.status === 'fulfilled' ? x.value : '<div class="kcol"><p class="err">Não foi possível carregar esta coluna.</p><button class="sm sec" onclick="telaMinhas()">Tentar de novo</button></div>');
   if (!alvo.isConnected) return;
   const nomeCol = Object.fromEntries((c.data || []).map(x => [x.id, x.nome]));
@@ -8043,12 +8235,7 @@ async function abrirMinha(id, codigo) {
   const area = decodeURIComponent(codigo);
   ARA = area; AVISTA = 'quadro'; PASTA = null; AFORM = null; QF = null;
   const a = areaAtual() || { area };
-  const [c, k, d, e, ce] = await Promise.all([
-    sb.from('kanban_colunas').select('*').eq('area', area).order('pos'),
-    sb.from('kanban_cartoes').select('*').eq('area', area).order('pos'),
-    sb.rpc('diretorio'),
-    sb.from('kanban_etiquetas').select('id,nome,cor').eq('area', area).order('nome'),
-    sb.from('kanban_cartao_etiquetas').select('cartao_id,etiqueta_id')]);
+  const [c, k, d, e, ce] = await origem15(area);
   if (!alvo.isConnected || alvo._abrirMinha !== vez || !['tar', 'ini'].includes(ABA) || ARA !== area) return;
   const erro = c.error || k.error || d.error || e.error || ce.error;
   if (erro) return nota('gerr', msg(erro));
@@ -8205,57 +8392,107 @@ function abrirQuadroDaMinhaArea() {
   abrirQuadroDaArea(EU.area);
 }
 
-// Cartões guardados no navegador: só baixa de novo os que mudaram (precisa do cache_cartoes.sql; sem ele, baixa tudo).
-async function lerCartoes(area) {
-  const tab = () => sb.from('kanban_cartoes');
-  const tudo = () => tab().select('*').eq('area', area).order('pos');
-  const chave = 'kc:' + EU.id + ':' + area;
-  const guardar = d => { try { localStorage.setItem(chave, JSON.stringify(d)); } catch (e) {} };
-  let velho = [];
-  try { velho = JSON.parse(localStorage.getItem(chave)) || []; } catch (e) {}
-  if (velho.length) {
-    const v = await tab().select('id,atualizado_em').eq('area', area).order('pos');
-    if (!v.error) {
-      const m = new Map(velho.map(x => [x.id, x]));
-      const faltam = v.data.filter(x => !x.atualizado_em || m.get(x.id)?.atualizado_em !== x.atualizado_em).map(x => x.id);
-      let falhou = false;
-      const lotes = [];
-      for (let n = 0; n < faltam.length; n += 80) {
-        lotes.push(tab().select('*').in('id', faltam.slice(n, n + 80)));
-      }
-      const rsLotes = await Promise.all(lotes);
-      for (const r of rsLotes) {
-        if (r.error) { falhou = true; break; }
-        r.data.forEach(x => m.set(x.id, x));
-      }
-      if (!falhou) { const data = v.data.map(x => m.get(x.id)).filter(Boolean); guardar(data); return { data, error: null }; }
+// Compartilha somente consultas simultâneas do mesmo perfil.
+const diretorio15=()=>junto('diretorio15',()=>sb.rpc('diretorio'));
+async function paginas15(criar){
+  const data=[],lote=500;
+  for(let de=0;;de+=lote){
+    const r=await criar().range(de,de+lote-1);
+    if(r.error)return r;
+    data.push(...(r.data||[]));
+    if(!r.data||r.data.length<lote)return {data,error:null};
+  }
+}
+async function lotes15(ids,buscar){
+  const lotes=[];
+  for(let i=0;i<ids.length;i+=60)lotes.push(ids.slice(i,i+60));
+  let indice=0;
+  const rs=[];
+  async function rodar(){
+    while(indice<lotes.length){
+      const i=indice++;
+      rs[i]=await buscar(lotes[i]);
     }
   }
-  const r = await tudo();
-  if (!r.error) guardar(r.data);
+  await Promise.all(Array.from({length:Math.min(3,lotes.length)},rodar));
+  return {data:rs.flatMap(r=>r.data||[]),error:rs.find(r=>r.error)?.error||null};
+}
+const etiquetas15=cards=>lotes15(cards.map(x=>x.id),ids=>paginas15(()=>sb.from('kanban_cartao_etiquetas')
+  .select('cartao_id,etiqueta_id').in('cartao_id',ids).order('cartao_id').order('etiqueta_id')));
+const itens15=cards=>lotes15(cards.filter(x=>(x.tipo||'tarefas')==='tarefas').map(x=>x.id),ids=>
+  paginas15(()=>sb.from('kanban_checklist_itens').select('*').in('cartao_id',ids).order('id')));
+
+// Sempre valida a lista de IDs e as versões no servidor antes de aproveitar dados.
+async function lerCartoes(area){
+  const perfil=EU,chave='kc:'+perfil.id+':'+area,tab=()=>sb.from('kanban_cartoes');
+  const lista=campos=>paginas15(()=>tab().select(campos).eq('area',area).order('pos').order('id'));
+  const guardar=data=>{
+    if(perfil!==EU)return;
+    try{
+      if(data.length)localStorage.setItem(chave,JSON.stringify(data));
+      else localStorage.removeItem(chave);
+    }catch(_){/* Sem espaço local, o Supabase continua sendo a fonte. */}
+  };
+  let velho;
+  try{velho=JSON.parse(localStorage.getItem(chave))}catch(_){}
+  if(Array.isArray(velho)&&velho.length&&velho.every(x=>x&&x.area===area&&x.id)){
+    const v=await lista('id,atualizado_em');
+    if(!v.error){
+      const m=new Map(velho.map(x=>[x.id,x]));
+      const faltam=v.data.filter(x=>!x.atualizado_em||m.get(x.id)?.atualizado_em!==x.atualizado_em).map(x=>x.id);
+      if(!faltam.length&&v.data.length===velho.length&&v.data.every((x,i)=>x.id===velho[i].id))return {data:velho,error:null};
+      if(!faltam.length||faltam.length<v.data.length){
+        // Removidos e transferidos nunca reaparecem a partir de uma cópia anterior.
+        faltam.forEach(id=>m.delete(id));
+        const novos=await lotes15(faltam,ids=>tab().select('*').eq('area',area).in('id',ids));
+        if(!novos.error){
+          novos.data.forEach(x=>m.set(x.id,x));
+          const data=v.data.map(x=>m.get(x.id)).filter(Boolean);
+          guardar(data);return {data,error:null};
+        }
+      }
+    }
+  }
+  const r=await lista('*');
+  if(!r.error&&r.data.every(x=>x.atualizado_em))guardar(r.data);
   return r;
+}
+async function origem15(area){
+  const a=areaAtual()||{area};
+  const [c,k,d,e]=await Promise.all([
+    sb.from('kanban_colunas').select('*').eq('area',area).order('pos'),
+    lerCartoes(area),diretorio15(),
+    sb.from('kanban_etiquetas').select('id,nome,cor').eq('area',area).order('nome')
+  ]);
+  const cards=(k.data||[]).filter(x=>!ehConv(a)||MEUS.has(x.id)||souResp(x));
+  const ce=await etiquetas15(cards);
+  return [c,k,d,e,ce];
+}
+// Alguns bancos antigos ainda não possuem status_personalizado ou delegado_por.
+// Mantém o filtro de acesso e a paginação nas duas leituras.
+const colunasAntigas15=new Set();
+async function camposCartoes15(campos,ler){
+  if(colunasAntigas15.has(campos))return ler('*');
+  const r=await ler(campos);
+  if(!['42703','PGRST204'].includes(r.error?.code))return r;
+  const anterior=await ler('*');
+  if(!anterior.error)colunasAntigas15.add(campos);
+  return anterior;
 }
 
 let AREA_VEZ = 0, QUADRO_EXTRAS = null;
 async function telaQuadro(chave, a) {
+  tempoReal15.observar();
   const vez = ++AREA_VEZ, extras = QUADRO_EXTRAS, raizArea = $('ct');
   const [c, k, d, e] = await Promise.all([
     sb.from('kanban_colunas').select('*').eq('area', a.area).order('pos'),
     lerCartoes(a.area),
-    sb.rpc('diretorio'),
+    diretorio15(),
     sb.from('kanban_etiquetas').select('id,nome,cor').eq('area', a.area).order('nome'),
   ]);
   if (!raizArea?.isConnected || ABA !== chave || AVISTA !== 'quadro' || vez !== AREA_VEZ) return;
-  const ids = (k.data || []).map(x => x.id), blocos = [];
-  for (let n = 0; n < ids.length; n += 80) blocos.push(sb.from('kanban_cartao_etiquetas').select('cartao_id,etiqueta_id').in('cartao_id', ids.slice(n, n + 80)));
-  const chkIds = (k.data || []).filter(x => (x.tipo || 'tarefas') === 'tarefas').map(x => x.id);
-  const chkBlocos = [];
-  for (let n = 0; n < chkIds.length; n += 80) chkBlocos.push(sb.from('kanban_checklist_itens').select('*').in('cartao_id', chkIds.slice(n, n + 80)));
-  const [rs, rchk] = await Promise.all([
-    Promise.all(blocos),
-    Promise.all(chkBlocos)
-  ]);
-  const ce = { data: rs.flatMap(r => r.data || []), error: (rs.find(r => r.error) || {}).error };
+  const permitidos=(k.data||[]).filter(x=>!ehConv(a)||MEUS.has(x.id)||souResp(x));
+  const [ce,checklist]=await Promise.all([etiquetas15(permitidos),itens15(permitidos)]);
   if (!raizArea?.isConnected || ABA !== chave || AVISTA !== 'quadro' || vez !== AREA_VEZ) return;
   if (c.error || k.error) return nota('gerr', (c.error || k.error).message);
   if (e.error || ce.error) return nota('gerr', 'Não consegui carregar etiquetas: ' + msg(e.error || ce.error));
@@ -8265,8 +8502,8 @@ async function telaQuadro(chave, a) {
   QETQ = e.data || [];
   QCAR_ETQ = (ce.data || []).filter(x => idsVisiveis.has(x.cartao_id));
   // Só grava depois de saber que esta ainda é a tela atual. Falha no checklist não impede o quadro de abrir.
-  QCHK = [];
-  rchk.forEach(r => { if (r.error) console.warn('Checklist indisponível:', r.error.message); else QCHK.push(...(r.data || []).filter(i => idsVisiveis.has(i.cartao_id))); });
+  if(checklist.error)console.warn('Checklist indisponível:',checklist.error.message);
+  QCHK=checklist.data.filter(i=>idsVisiveis.has(i.cartao_id));
   const diretorio = semContaDesenvolvedor(d.data || []);
   QMEM = diretorio.filter(m => kanbanResponsavelElegivel(m, a));
   QMEM.sort((x, y) => x.nome.localeCompare(y.nome, 'pt-BR'));
@@ -8952,12 +9189,10 @@ async function chkMover(id, dir) {
 }
 async function chkCarregar() {
   const raiz = $('ct'), cards = QCAR, vista = AVISTA;
-  const ids = QCAR.filter(x => (x.tipo || 'tarefas') === 'tarefas').map(x => x.id), blocos = [];
-  for (let n = 0; n < ids.length; n += 80) blocos.push(ids.slice(n, n + 80));
-  const rs = await Promise.all(blocos.map(b => sb.from('kanban_checklist_itens').select('*').in('cartao_id', b)));
-  if (!raiz?.isConnected || QCAR !== cards || AVISTA !== vista) return;
-  QCHK = [];
-  rs.forEach(r => { if (r.error) console.warn('Checklist indisponível:', r.error.message); else QCHK.push(...(r.data || [])); });
+  const r=await itens15(cards);
+  if(!raiz?.isConnected||QCAR!==cards||AVISTA!==vista)return;
+  if(r.error)console.warn('Checklist indisponível:',r.error.message);
+  QCHK=r.data;
 }
 
 /* ---------- Histórico de atividades (Etapa 17) ---------- */
@@ -9036,7 +9271,7 @@ async function comprimir(file) {
 let APEL = {}, CDIR = {};
 async function comPerfil() {
   const alvo = $('ct'), estado = COM;
-  const [a, d] = await Promise.all([sb.from('comunidade_apelidos').select('membro_id,apelido'), sb.rpc('diretorio')]);
+  const [a, d] = await Promise.all([sb.from('comunidade_apelidos').select('membro_id,apelido'), diretorio15()]);
   if (!alvo?.isConnected || estado !== COM) return;
   if (a.error || d.error) throw (a.error || d.error);
   APEL = {}; (a.data || []).forEach(x => { APEL[x.membro_id] = x.apelido; });
@@ -9096,14 +9331,14 @@ async function telaCom(editar) {
       <input id="cm_f" type="file" accept="image/*" multiple hidden onchange="comEscolher(this)">
       <button class="tpost" id="cm_pb" onclick="comPublicar()" disabled>Publicar</button></div></div></div>
     <div id="cm_feed"><p class="tw-empty" role="status">Carregando publicações…</p></div><div id="cm_mais"></div></div>${comLateral()}</div>`;
-  try { await carregarFotos(); } catch (e) {}
+  fotos15.vigiar();
   if (!alvo.isConnected || estado !== COM || !$('cm_feed')) return;
   comCarregar(true);
 }
 // Coluna da direita (computador): quem já entrou na Comunidade; clique abre o perfil.
 function comLateral() {
   const ids = Object.keys(APEL).filter(id => CDIR[id]).sort((a, b) => APEL[a].localeCompare(APEL[b], 'pt-BR')).slice(0, 12);
-  return `<aside class="tw-side"><div class="twside"><h3>Quem está aqui</h3>${ids.map(id => `<button class="twside-i" onclick="abrirPerfil('${id}')">${avatar(CDIR[id].nome, 36, FOTOS[id])}<span class="tw-h">${comQuem(id, CDIR[id].nome, false)}</span></button>`).join('') || '<p class="meta">Ninguém ainda.</p>'}</div></aside>`;
+  return `<aside class="tw-side"><div class="twside"><h3>Quem está aqui</h3>${ids.map(id => `<button class="twside-i" onclick="abrirPerfil('${id}')">${retrato15(CDIR[id].nome,36,id)}<span class="tw-h">${comQuem(id, CDIR[id].nome, false)}</span></button>`).join('') || '<p class="meta">Ninguém ainda.</p>'}</div></aside>`;
 }
 const PF_ABAS = [['posts', 'Publicações'], ['republicacoes', 'Republicações'], ['curtidas', 'Curtidas']];
 async function abrirPerfil(id) {
@@ -9112,7 +9347,7 @@ async function abrirPerfil(id) {
   COM = { posts: [], proximo: '', anexos: [], carregando: false, abertos: {}, enviando: false, filtro: { autor: id, aba: 'posts' } };
   $('ct').innerHTML = `<div class="tw-layout"><div class="twt">
     <div class="twh twh-p"><button class="tib" aria-label="Voltar" onclick="telaCom()">${twi('volta', 22)}</button><div><b>${esc(ap)}</b><div class="tw-sub">${esc(nomeCargo(m))}${lugar(m) ? ' · ' + esc(lugar(m)) : ''}</div></div></div>
-    <div class="tpf">${avatar(m.nome, 76, FOTOS[id])}<div class="tpf-nm"><div class="tpf-ap">${esc(ap)}</div><div class="tpf-full">${esc(m.nome)}</div><div class="tpf-full">${esc(nomeCargo(m))}${lugar(m) ? ' · ' + esc(lugar(m)) : ''}</div></div></div>
+    <div class="tpf">${retrato15(m.nome,76,id)}<div class="tpf-nm"><div class="tpf-ap">${esc(ap)}</div><div class="tpf-full">${esc(m.nome)}</div><div class="tpf-full">${esc(nomeCargo(m))}${lugar(m) ? ' · ' + esc(lugar(m)) : ''}</div></div></div>
     <div class="tpf-tabs">${PF_ABAS.map(([k, r]) => `<button data-aba="${k}" aria-pressed="${k === 'posts'}" class="${k === 'posts' ? 'on' : ''}" onclick="perfilAba('${k}')">${r}</button>`).join('')}</div>
     <div id="cm_feed"><p class="tw-empty">Carregando…</p></div><div id="cm_mais"></div></div>${comLateral()}</div>`;
   window.scrollTo(0, 0);
@@ -9227,9 +9462,9 @@ const twTexto = t => esc(t).replace(/(https?:\/\/(?:(?!&quot;|&#39;|&lt;|&gt;)\S
 const comAcoes = p => `<button class="ta ta-r" aria-label="Comentários" onclick="comComents('${p.id}')"><span class="ti">${twi('resp', 18)}</span><span class="n">${p.comentarios || ''}</span></button><button class="ta ta-t" aria-label="Republicar com comentário" title="Republicar com comentário" onclick="comRT('${p.id}')"><span class="ti">${twi('rt', 18)}</span><span class="n">${p.retweets || ''}</span></button><button class="ta ta-l ${p.curti ? 'on' : ''}" aria-label="${p.curti ? 'Descurtir' : 'Curtir'}" onclick="comCurtir('${p.id}')"><span class="ti">${twi('cur', 18, p.curti)}</span><span class="n">${p.curtidas || ''}</span></button>`;
 // Publicação citada dentro de outra (retweet com comentário). x pode ser uma publicação ou o objeto "cita".
 const comEmbed = x => x.apagada ? '<div class="twe twe-x">Esta publicação não está mais disponível.</div>'
-  : `<div class="twe"><div class="tw-h">${avatar(x.autor_nome, 20, FOTOS[x.autor_id])}${comQuem(x.autor_id, x.autor_nome)}<span class="tw-t">· ${comTempo(x.criado_em)}</span></div>${x.texto ? `<div class="tw-x">${twTexto(x.texto)}</div>` : ''}${x.midias && x.midias.length ? `<img class="twe-i" alt="" data-img="${esc(x.midias[0].mini || x.midias[0].id)}">` : ''}</div>`;
+  : `<div class="twe"><div class="tw-h">${retrato15(x.autor_nome,20,x.autor_id)}${comQuem(x.autor_id, x.autor_nome)}<span class="tw-t">· ${comTempo(x.criado_em)}</span></div>${x.texto ? `<div class="tw-x">${twTexto(x.texto)}</div>` : ''}${x.midias && x.midias.length ? `<img class="twe-i" alt="" data-img="${esc(x.midias[0].mini || x.midias[0].id)}">` : ''}</div>`;
 const comCard = p => `<article class="tw" id="cp_${p.id}">
-  <div class="tw-av" onclick="abrirPerfil('${p.autor_id}')">${avatar(p.autor_nome, 48, FOTOS[p.autor_id])}</div>
+  <div class="tw-av" onclick="abrirPerfil('${p.autor_id}')">${retrato15(p.autor_nome,48,p.autor_id)}</div>
   <div class="tw-b"><div class="tw-h">${comQuem(p.autor_id, p.autor_nome)}<span class="tw-t">· ${comTempo(p.criado_em)}</span><span class="tw-sp"></span>${p.pode_apagar ? `<span class="tw-mw"><button class="tw-mo" aria-label="Mais opções" onclick="comMenu(event,'${p.id}')">${TWI_MAIS}</button></span>` : ''}</div>
   ${p.texto ? `<div class="tw-x">${twTexto(p.texto)}</div>` : ''}
   ${p.midias.length ? `<div class="cimgs n${p.midias.length}">${p.midias.map(m => `<button class="cimg" aria-label="Abrir foto" onclick="comAbrirImg('${esc(m.id)}')"><img alt="" data-img="${esc(m.mini || m.id)}"></button>`).join('')}</div>` : ''}
@@ -9280,17 +9515,61 @@ function comAtualiza(id) {
   if (p && el) el.innerHTML = comAcoes(p);
 }
 
-async function comImg(id) {
-  if (IMGS.has(id)) return IMGS.get(id);
-  const r = await comApi('ver_imagem', { id });
-  const b = await (await fetch('data:' + r.mime + ';base64,' + r.base64)).blob();
-  const u = URL.createObjectURL(b); IMGS.set(id, u); return u;
+let visaoImg15=null, filaImg15=[], baixando15=0;
+function pararMidias15(sair=false){
+  visaoImg15?.disconnect();filaImg15=[];
+  if(sair){
+    for(const url of IMGS.values())URL.revokeObjectURL(url);
+    IMGS.clear();
+    document.querySelectorAll('.cview').forEach(o=>o.remove());
+  }
 }
-async function comImagens() {
-  const lista = [...document.querySelectorAll('img[data-img]:not([src])')];
-  let i = 0;
-  const w = async () => { while (i < lista.length) { const el = lista[i++]; try { el.src = await comImg(el.dataset.img); } catch (e) {} } };
-  await Promise.all([w(), w()]);
+async function comImg(id){
+  if(IMGS.has(id)){
+    const u=IMGS.get(id);IMGS.delete(id);IMGS.set(id,u);return u;
+  }
+  const perfil=EU;
+  return junto('midia15:'+id,async()=>{
+    if(!perfil||EU!==perfil)throw new Error('Sessão encerrada.');
+    const r=await comApi('ver_imagem',{id});
+    const texto=atob(r.base64),bytes=new Uint8Array(texto.length);
+    for(let i=0;i<texto.length;i++)bytes[i]=texto.charCodeAt(i);
+    const b=new Blob([bytes],{type:r.mime});
+    if(EU!==perfil)throw new Error('Sessão encerrada.');
+    const u=URL.createObjectURL(b);IMGS.set(id,u);
+    if(IMGS.size>48){
+      const [antigo,url]=IMGS.entries().next().value;
+      IMGS.delete(antigo);URL.revokeObjectURL(url);
+    }
+    return u;
+  });
+}
+function baixarImg15(){
+  while(baixando15<2&&filaImg15.length){
+    const el=filaImg15.shift();
+    if(!el.isConnected||el.hasAttribute('src'))continue;
+    baixando15++;
+    comImg(el.dataset.img).then(u=>{if(el.isConnected)el.src=u}).catch(()=>{el.alt='Imagem indisponível'})
+      .finally(()=>{delete el.dataset.fila15;baixando15--;baixarImg15()});
+  }
+}
+function comImagens(){
+  const enfileirar=el=>{
+    if(!el.isConnected||el.dataset.fila15||el.hasAttribute('src'))return;
+    el.dataset.fila15='1';filaImg15.push(el);
+  };
+  if(!visaoImg15&&typeof IntersectionObserver==='function'){
+    visaoImg15=new IntersectionObserver(es=>{
+      for(const e of es)if(e.isIntersecting){visaoImg15.unobserve(e.target);enfileirar(e.target)}
+      baixarImg15();
+    },{rootMargin:'180px'});
+  }
+  visaoImg15?.disconnect();
+  for(const el of document.querySelectorAll('img[data-img]:not([src])')){
+    el.decoding='async';
+    if(visaoImg15)visaoImg15.observe(el);else enfileirar(el);
+  }
+  baixarImg15();
 }
 async function comAbrirImg(id) {
   const o = document.createElement('div');
@@ -9322,7 +9601,7 @@ async function comComents(id) {
 }
 function comDesenhaComents(id, lista) {
   const box = $('cc_' + id); if (!box) return;
-  box.innerHTML = `<div class="ccs">${lista.map(c => `<div class="cc">${avatar(c.autor_nome, 32, FOTOS[c.autor_id])}<div class="ccb"><div class="tw-h">${comQuem(c.autor_id, c.autor_nome)}<span class="tw-t">· ${comTempo(c.criado_em)}</span>${c.pode_apagar ? `<button class="tdel" onclick="comApagarCom('${id}','${c.id}')">Apagar</button>` : ''}</div><div class="tw-x">${twTexto(c.texto)}</div></div></div>`).join('') || '<p class="tw-nc">Nenhuma resposta ainda.</p>'}
+  box.innerHTML = `<div class="ccs">${lista.map(c => `<div class="cc">${retrato15(c.autor_nome,32,c.autor_id)}<div class="ccb"><div class="tw-h">${comQuem(c.autor_id, c.autor_nome)}<span class="tw-t">· ${comTempo(c.criado_em)}</span>${c.pode_apagar ? `<button class="tdel" onclick="comApagarCom('${id}','${c.id}')">Apagar</button>` : ''}</div><div class="tw-x">${twTexto(c.texto)}</div></div></div>`).join('') || '<p class="tw-nc">Nenhuma resposta ainda.</p>'}
     <div class="trc">${avatar(EU.nome, 32, FOTOS[EU.id])}<input id="cn_${id}" maxlength="500" placeholder="Publique sua resposta" onkeydown="if(event.key==='Enter')comComentar('${id}')"><button class="trb" onclick="comComentar('${id}')">Responder</button></div><p class="err" id="ce_${id}"></p></div>`;
 }
 async function comComentar(id) {
@@ -9400,7 +9679,8 @@ abrirCartao = function (id, col) {
   comsCarregar(id);
 };
 async function comsCarregar(id) {
-  const [r, d] = await Promise.all([sb.from('kanban_comentarios').select('id,autor,criado_em,texto').eq('cartao_id', id).order('criado_em'), QDIR.length ? { data: QDIR } : sb.rpc('diretorio')]);
+  tempoReal15.observar();
+  const [r, d] = await Promise.all([sb.from('kanban_comentarios').select('id,autor,criado_em,texto').eq('cartao_id', id).order('criado_em'), QDIR.length ? { data: QDIR } : diretorio15()]);
   QDIR = semContaDesenvolvedor(d.data || []);
   const el = $('kcom'); if (!el || QF?.id !== id) return;
   if (r.error) return el.textContent = 'Não consegui carregar: ' + r.error.message;
@@ -9490,22 +9770,88 @@ function verCartao(id, motivo) {
   else { b.textContent = 'Restaurar'; b.onclick = () => arquivar(id, false); }
   pe.prepend(b);
 }
-let qEspera;
-sb.channel('quadros')
-  .on('postgres_changes', { event: '*', schema: 'public', table: 'kanban_cartoes' }, p => {
-    // Mudança em cartão de outra área não precisa recarregar o quadro que está aberto.
-    const n = p?.new;
-    if (n?.area && areaAtual() && n.area !== areaAtual().area && !QCAR.some(c => c.id === n.id)) return;
-    clearTimeout(qEspera);
-    const atualizar = () => {
-      if (!($('kb') || $('kbm')) || document.querySelector('.jan:not(:empty), dialog[open], .krapido, .kcomp')) return;
-      if (document.activeElement?.matches('#ct input, #ct textarea, #ct select')) { qEspera = setTimeout(atualizar, 2000); return; }
-      telaArea();
-    };
-    qEspera = setTimeout(atualizar, 800);
-  })
-  .on('postgres_changes', { event: '*', schema: 'public', table: 'kanban_comentarios' }, () => { if ($('kcom') && QF?.id) comsCarregar(QF.id); })
-  .subscribe();
+// Um canal só quando há quadro ou comentários em uso. Saída do quadro,
+ // troca de sessão e abas em segundo plano não mantêm assinaturas ociosas.
+const tempoReal15=(()=>{
+  let canal=null,perfil=null,espera,oculto,alvo,retomar=false;
+  let foraDaTela=false;
+  const suspenso=()=>document.hidden||foraDaTela;
+  const aberto=()=>!!($('kb')||$('kbm'));
+  function parar(){
+    clearTimeout(espera);clearTimeout(oculto);
+    const antigo=canal;canal=perfil=null;
+    if(antigo)Promise.resolve(sb.removeChannel?.(antigo)).catch(()=>{});
+  }
+  function atualizar(){
+    if(perfil!==EU||!canal)return;
+    if(suspenso()){retomar=true;return}
+    if(!aberto())return;
+    if(document.querySelector('.jan:not(:empty), dialog[open], .krapido, .kcomp')||
+       document.activeElement?.matches('#ct input, #ct textarea, #ct select')){
+      retomar=true;return;
+    }
+    retomar=false;telaArea();
+  }
+  function agendar(){
+    clearTimeout(espera);espera=setTimeout(atualizar,700);
+  }
+  function conferir(){
+    if(!EU||!alvo?.isConnected||TRAVADO||(!aberto()&&!$('kcom'))){parar();retomar=false;return}
+    if(suspenso())return;
+    if(canal&&perfil!==EU)parar();
+    if(!canal){
+      perfil=EU;
+      const novo=sb.channel('quadros');
+      canal=novo;
+      novo.on('postgres_changes',{event:'*',schema:'public',table:'kanban_cartoes'},p=>{
+        if(novo!==canal||perfil!==EU||!aberto())return;
+        const n=p?.new;
+        if(n?.area&&areaAtual()&&n.area!==areaAtual().area&&!QCAR.some(c=>c.id===n.id))return;
+        agendar();
+      }).on('postgres_changes',{event:'*',schema:'public',table:'kanban_comentarios'},p=>{
+        if(novo!==canal||perfil!==EU||!$('kcom')||!QF?.id)return;
+        if(p?.new?.cartao_id&&p.new.cartao_id!==QF.id)return;
+        if(suspenso())retomar=true;else comsCarregar(QF.id);
+      }).subscribe();
+    }
+    if(retomar&&!$('kcom')&&!document.querySelector('dialog[open],.jan:not(:empty),.krapido,.kcomp'))agendar();
+  }
+  const olhar=new MutationObserver(()=>{
+    if((!!canal)!==!!(aberto()||$('kcom'))||retomar)conferir();
+  });
+  function observar(){
+    if(alvo!==$('ct')){
+      olhar.disconnect();alvo=$('ct');
+      if(alvo)olhar.observe(alvo,{childList:true,subtree:true});
+    }
+    conferir();
+  }
+  function sair(){
+    olhar.disconnect();alvo=null;retomar=false;parar();
+  }
+  function voltar(){
+    clearTimeout(oculto);
+    if(suspenso()){
+      if(canal)oculto=setTimeout(()=>{if(suspenso()&&canal){retomar=true;parar()}},45000);
+    }else{
+      conferir();
+      if(retomar&&$('kcom')&&QF?.id)comsCarregar(QF.id);
+    }
+  }
+  // No Início, o quadro pode continuar montado mesmo com o Painel em primeiro plano.
+  if(document.documentElement.classList.contains('emb')&&typeof IntersectionObserver==='function'){
+    const visibilidade=new IntersectionObserver(([e])=>{
+      const fora=!e.isIntersecting;
+      if(foraDaTela!==fora){foraDaTela=fora;voltar()}
+    });
+    visibilidade.observe(document.documentElement);
+  }
+  document.addEventListener('visibilitychange',voltar);
+  document.addEventListener('focusout',()=>{if(retomar&&!suspenso())agendar()});
+  window.addEventListener('pagehide',()=>{if(canal){retomar=true;parar()}});
+  window.addEventListener('pageshow',voltar);
+  return {observar,sair};
+})();
 /* ---------- Quadros: participantes, links e menções ---------- */
 const cartaoExtras = abrirCartao, desenharExtras = desenharQuadro, iniBase = telaIni;
 const nomeDir = id => (QDIR.concat(QMEM).find(m => m.id === id) || {}).nome || 'Membro';
@@ -9672,7 +10018,7 @@ editarFormularioCartao = function (id, col) {
   $('kq_e').insertAdjacentHTML('beforebegin', `<div class="kmais">${anotacao ? '' : grupo('kq_itens', 'Checklist', '+ Adicionar item')}
     ${grupo('kq_ls', 'Links', '+ Adicionar link')}<label for="kq_com">Comentário (opcional)</label><textarea id="kq_com" rows="3" maxlength="1000"></textarea></div>`);
   campoMais('kq_ls', false); campoMais('kq_itens', false);
-  if (!QDIR.length) sb.rpc('diretorio').then(r => { QDIR = semContaDesenvolvedor(r.data || []); });
+  if (!QDIR.length) diretorio15().then(r => { QDIR = semContaDesenvolvedor(r.data || []); });
 };
 function campoMais(g, focar = true) {
   const el = $(g); if (!el) return;
@@ -9998,12 +10344,18 @@ const COMUNICADOS_COLUNAS = 'id,tipo,titulo,descricao,links,checklist,repetir,da
 async function conferirAvisos() {
   if (!EU || EU.deve_trocar_senha) return;
   const perfil = EU;
-  const [a, o] = await Promise.all([sb.from('comunicados').select(COMUNICADOS_COLUNAS).eq('ativo', true).order('criado_em'), sb.from('comunicado_oks').select('comunicado_id,ciclo').eq('membro_id', EU.id)]);
-  if (perfil !== EU) return;
-  if (a.error || o.error) return console.error('Avisos:', a.error || o.error);
-  const c = (a.data || []).find(c => paraMim(c) && cicloDe(c) && !sessionStorage.getItem('adiado:' + c.id) && !(o.data || []).some(x => x.comunicado_id === c.id && x.ciclo === cicloDe(c)));
+  avisosEm=Date.now();
+  const a=await junto('comunicados15',()=>sb.from('comunicados').select(COMUNICADOS_COLUNAS).eq('ativo',true).order('criado_em').then(r=>r));
+  if(perfil!==EU)return;
+  if(a.error)return console.error('Avisos:',a.error);
+  const ativos=(a.data||[]).filter(c=>paraMim(c)&&cicloDe(c)&&!sessionStorage.getItem('adiado:'+c.id));
+  const o=await lotes15(ativos.map(c=>c.id),l=>sb.from('comunicado_oks').select('comunicado_id,ciclo').eq('membro_id',perfil.id).in('comunicado_id',l));
+  if(perfil!==EU)return;
+  if(o.error)return console.error('Avisos:',o.error);
+  const c=ativos.find(c=>!o.data.some(x=>x.comunicado_id===c.id&&x.ciclo===cicloDe(c)));
   if (!c) { if (TRAVADO) { TRAVADO = false; await entrar_(); } return; }
   TRAVADO = true;
+  tempoReal15.sair();fotos15.parar();pararMidias15();
   $('uf-avisos')?.close();
   app.innerHTML = `<div class="trava"><section>${corpoAviso(c, true)}<p class="err" id="ave" role="alert"></p>
     ${c.tipo === 'dados' ? '<p class="meta">Informe seu RA, dia e mês de nascimento e data de entrada no projeto. Selecione Salvar dados para continuar.</p>' : `<button class="full" id="avok">${esc(c.botao || 'OK')}</button>${c.obrigatorio === false ? '<button class="full sec" id="avdp">Agora não</button>' : ''}`}
@@ -10324,7 +10676,7 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 REPETE.nunca = 'Não repetir (envia na hora)';
 let avisosEm = 0;
 const olharAvisos = () => {
-  if (!EU || TRAVADO || document.hidden || Date.now() - avisosEm < 60000 || /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName) || document.querySelector('.jan section')) return;
+  if (!EU || TRAVADO || document.hidden || document.documentElement.classList.contains('emb') || Date.now() - avisosEm < 60000 || /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName) || document.querySelector('.jan section')) return;
   avisosEm = Date.now(); conferirAvisos();
 };
 setInterval(olharAvisos, 180000);
@@ -10603,7 +10955,7 @@ async function apagarReg(t, id) {
 }
 const gestor = () => ehCapitania(EU) || EU.cargo === 'Gerente' || LIBERADOS.some(a => a.modulo === ABA && a.membro_id === EU.id);
 async function carregar(t, ordem) {
-  const aba = ABA, [r, d] = await Promise.all([sb.from(t).select('*').order(ordem), sb.rpc('diretorio')]);
+  const aba = ABA, [r, d] = await Promise.all([sb.from(t).select('*').order(ordem), diretorio15()]);
   if (ABA !== aba) return null;
   if (r.error) { $('ct').innerHTML = erroBanco(r.error); return null; }
   PESSOAS = semContaDesenvolvedor(d.data || []);
@@ -10652,7 +11004,7 @@ async function telaInv() {
 async function exportar(t) {
   const r = await sb.from(t).select('*');
   if (r.error || !r.data.length) return nota('gerr', r.error ? msg(r.error) : 'Não há dados para exportar.');
-  const d = await sb.rpc('diretorio'); PESSOAS = semContaDesenvolvedor(d.data || []);
+  const d = await diretorio15(); PESSOAS = semContaDesenvolvedor(d.data || []);
   const cols = Object.keys(r.data[0]).filter(c => c !== 'id');
   const cel = v => { let s = String(nomeDe(v) || (v ?? '')); if (/^[=+\-@]/.test(s)) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; };
   const a = document.createElement('a');
@@ -10787,7 +11139,7 @@ async function colunaPedidos() {
   const [r, d] = await Promise.all([
     sb.from('kanban_cartoes').select('id,titulo,area,responsavel,prazo_em,conclusao_solicitada_em').in('area', espacos)
       .eq('tipo', 'tarefas').eq('status', 'aguardando_aprovacao').eq('modelo', false).is('arquivado_em', null).order('conclusao_solicitada_em'),
-    QDIR.length ? Promise.resolve({ data: QDIR }) : sb.rpc('diretorio')
+    QDIR.length ? Promise.resolve({ data: QDIR }) : diretorio15()
   ]);
   if (!alvo.isConnected) return '';
   if (!QDIR.length) QDIR = semContaDesenvolvedor(d.data || []);
@@ -12458,7 +12810,7 @@ body:has(#kb) .app.sem-menu>.mbt{left:22px;top:26px;background:#fff;color:#17203
     const busca = tcNo('<input type="search" placeholder="Buscar pessoa" aria-label="Buscar pessoa">'), lista = tcNo('<div style="display:grid;gap:4px"></div>');
     let fora = false; const abas = tcNo('<div class="kxrow"></div>');
     ['Desta área', 'Outra área'].forEach((n, i) => abas.append(tcBotao(n, () => { fora = !!i; desenhar(); }))); p.append(abas, busca, lista);
-    if (!QDIR.length) sb.rpc('diretorio').then(r => { QDIR = semContaDesenvolvedor(r.data || []); desenhar(); });
+    if (!QDIR.length) diretorio15().then(r => { QDIR = semContaDesenvolvedor(r.data || []); desenhar(); });
     if (!x.prazo_em) p.append(tcNo('<p class="meta">Para atribuir a outra pessoa, clique em “Prazo” no cartão e defina a data.</p>'));
     
     const alternar = id => {
@@ -12732,7 +13084,7 @@ desenharQuadro = function () {
     const [pode, atual] = await Promise.all([sb.rpc('kanban_pode_compartilhar', { p_area: a.area }), sb.from('kanban_compartilhados').select('membro_id,pode_editar').eq('area', a.area)]);
     if (pode.error || atual.error) return nota('gerr', 'Não foi possível consultar as permissões de compartilhamento. Tente novamente ou avise a capitania.');
     if (!pode.data && !EU.dev) return nota('gerr', 'Só a capitania, a gerência ou a coordenação da área podem compartilhar este quadro.');
-    if (!QDIR.length) QDIR = semContaDesenvolvedor((await sb.rpc('diretorio')).data || []);
+    if (!QDIR.length) QDIR = semContaDesenvolvedor((await diretorio15()).data || []);
     const com = new Map(atual.data.map(x => [x.membro_id, !!x.pode_editar]));
     const d = tcNo(`<dialog class="dlg kxs"><form method="dialog"><b>Compartilhar ${esc(a.nome || a.area)}</b><span class="meta">Quem for adicionado vê todos os quadros desta área. Escolha se a pessoa só visualiza ou se também pode editar.</span><input type="search" placeholder="Buscar pessoa" aria-label="Buscar pessoa"><div class="kxs-l"></div></form></dialog>`);
     const busca = d.querySelector('input'), lista = d.querySelector('div');
@@ -12903,7 +13255,7 @@ desenharQuadro = function () {
     m0(sec, x);
     if (!sec.classList.contains('tlcard') || podeEditArea(areaAtual()) || !souResp(x) || x.status === 'concluida' || x.tipo === 'anotacoes') return;
     sec.querySelector('.tc-acoes')?.append(tcBotao('Delegar', async () => {
-      if (!QDIR.length) QDIR = semContaDesenvolvedor((await sb.rpc('diretorio')).data || []);
+      if (!QDIR.length) QDIR = semContaDesenvolvedor((await diretorio15()).data || []);
       const caixa = tcNo(`<span class="kxrow"><select aria-label="Delegar para"><option value="">Delegar para…</option>${QDIR.filter(m => m.ativo !== false && m.id !== EU.id).map(m => `<option value="${m.id}">${esc(m.nome)}</option>`).join('')}</select></span>`);
       caixa.firstChild.onchange = async e => {
         const r = await sb.rpc('kanban_delegar', { p_cartao: x.id, p_membro: e.target.value });
@@ -13775,11 +14127,11 @@ body:has(.esp) .main{padding-bottom:16px!important}
     const area = ARA;
     if (MZ?.area === area && MZ.el.isConnected && MZ.api.pendente() && !await MZ.api.salvar()) return;
     await fila;
-    const q = await sb.from('mapa_mental').select('dados').eq('area', area);
-    if (q.error) return falha(msg(q.error));
-    const d = mmNorm(q.data?.[0]?.dados); mudar(d); d.cartoes = ligados(d);
-    const r = await sb.from('mapa_mental').upsert({ area, dados: d });
-    if (r.error) return falha(msg(r.error));
+    const q=await lerMapa15(area);
+    if(q.error)return falha(msg(q.error));
+    const base=mmNorm(q.data?.[0]?.dados),d=copia(base);
+    mudar(d);
+    try{await mzGravar(area)(d,base)}catch(e){return falha(msg(e))}
     await telaArea();
   }
   function caixaQuadro(x, marcado, depois, gravar = gravaQuadro) {
@@ -14564,19 +14916,67 @@ function mapaMental(raiz, op) {
   };
 }
   const mzAguarda = async fn => { mzPergunta = true; try { return await fn(); } finally { mzPergunta = false; } };
-  // Só vai ao banco no botão Salvar; junta com o que outra pessoa salvou.
-  const mzGravar = area => (meu, base) => {
-    const vez = fila.then(async () => {
-      const q = await sb.from('mapa_mental').select('dados').eq('area', area);
-      if (q.error) throw new Error(msg(q.error));
-      const banco = q.data?.[0]?.dados, junto = banco ? juntar(base, meu, mmNorm(banco)) : meu;
-      junto.cartoes = ligados(junto);
-      const r = await sb.from('mapa_mental').upsert({ area, dados: junto });
-      if (r.error) throw new Error(msg(r.error));
-      return junto;
-    });
-    fila = vez.catch(() => {});
-    return vez;
+  // Reutiliza a última versão confirmada. Com edição concorrente o servidor
+  // devolve o desenho atual e juntamos novamente só as mudanças desta pessoa.
+  const versoes15=new WeakMap();
+  let antigo15=false;
+  async function lerMapa15(area){
+    const perfil=EU;
+    if(!antigo15){
+      const r=await sb.rpc('sf_mapa_v15',{p_area:area});
+      if(!r.error&&r.data&&Object.hasOwn(r.data,'versao')){
+        const {versao,dados}=r.data;
+        if(EU===perfil)versoes15.set(perfil,{area,versao,dados});
+        return {data:dados?[{dados}]:[],error:null};
+      }
+      if(r.error&&!['42883','PGRST202'].includes(r.error.code))return r;
+      antigo15=true;
+    }
+    return sb.from('mapa_mental').select('dados').eq('area',area);
+  }
+  const mzGravar=area=>{
+    const perfil=EU;
+    return (meu,base)=>{
+      const vez=fila.then(async()=>{
+        if(EU!==perfil)throw new Error('Sessão alterada. Abra o mapa novamente.');
+        let ref=versoes15.get(perfil);
+        if(!antigo15&&ref?.area!==area){
+          const leitura=await lerMapa15(area);
+          if(perfil!==EU||leitura.error)throw new Error('Reabra o mapa e tente salvar novamente.');
+          ref=versoes15.get(perfil);
+        }
+        if(!antigo15){
+          if(ref?.area!==area)throw new Error('Área alterada. Reabra o mapa.');
+          for(let tentativa=0;tentativa<3;tentativa++){
+            const salvo=ref.dados?mmNorm(ref.dados):null;
+            const combinado=salvo?juntar(base,meu,salvo):meu;
+            combinado.cartoes=ligados(combinado);
+            const r=await sb.rpc('sf_mapa_v15',{p_area:area,p_versao:ref.versao,p_dados:combinado});
+            if(r.error)throw new Error(msg(r.error));
+            if(perfil!==EU)throw new Error('Sessão alterada.');
+            if(r.data?.ok&&r.data.versao){
+              versoes15.set(perfil,{area,versao:r.data.versao,dados:copia(combinado)});
+              return combinado;
+            }
+            if(!r.data?.versao||!r.data.dados||r.data.versao===ref.versao)throw new Error('Confira a permissão e reabra o mapa.');
+            ref={area,versao:r.data.versao,dados:r.data.dados};
+            versoes15.set(perfil,ref);
+          }
+          throw new Error('Há alterações simultâneas. O rascunho continua pendente. Tente salvar novamente.');
+        }
+        // Compatibilidade com projetos anteriores à V1.5.
+        const q=await sb.from('mapa_mental').select('dados').eq('area',area);
+        if(q.error)throw new Error(msg(q.error));
+        const banco=q.data?.[0]?.dados,junto=banco?juntar(base,meu,mmNorm(banco)):meu;
+        junto.cartoes=ligados(junto);
+        if(perfil!==EU)throw new Error('Sessão alterada.');
+        const r=await sb.from('mapa_mental').upsert({area,dados:junto});
+        if(r.error)throw new Error(msg(r.error));
+        return junto;
+      });
+      fila=vez.catch(()=>{});
+      return vez;
+    };
   };
   // Clicou fora do mapa (ou em outra aba) com alterações: pergunta antes de sair.
   document.addEventListener('click', async e => {
@@ -14598,8 +14998,8 @@ function mapaMental(raiz, op) {
   const mzOlho = new ResizeObserver(mzAjustar);
   async function mzAbrirCartao(id, noMenu) {
     const area = ARA, a = areaAtual();
-    const [c, k, d, e, ce] = await Promise.all([sb.from('kanban_colunas').select('*').eq('area', area).order('pos'), sb.from('kanban_cartoes').select('*').eq('area', area).order('pos'),
-      sb.rpc('diretorio'), sb.from('kanban_etiquetas').select('id,nome,cor').eq('area', area).order('nome'), sb.from('kanban_cartao_etiquetas').select('cartao_id,etiqueta_id').eq('cartao_id', id)]);
+    const [c, k, d, e, ce] = await Promise.all([sb.from('kanban_colunas').select('*').eq('area', area).order('pos'), lerCartoes(area),
+      diretorio15(), sb.from('kanban_etiquetas').select('id,nome,cor').eq('area', area).order('nome'), sb.from('kanban_cartao_etiquetas').select('cartao_id,etiqueta_id').eq('cartao_id', id)]);
     if (c.error || k.error) { nota('gerr', msg(c.error || k.error)); return; }
     if (ARA !== area || AVISTA !== 'mapa') return;
     COLS = c.data || []; CARS = k.data || [];
@@ -14638,9 +15038,10 @@ function mapaMental(raiz, op) {
     const chave = ABA, area = ARA, aberto = () => MZ && MZ.area === area && MZ.el.isConnected;
     if (!aberto()) $('ct').innerHTML = abasSimples39() + '<p class="meta">Carregando…</p>';
     await fila;
-    const [q, c, k, d] = await Promise.all([sb.from('mapa_mental').select('dados').eq('area', area), sb.from('kanban_colunas').select('*').eq('area', area).order('pos'), sb.from('kanban_cartoes').select('*').eq('area', area).order('pos'), sb.rpc('diretorio')]);
+    const [q,c,k,d]=await Promise.all([lerMapa15(area),sb.from('kanban_colunas').select('*').eq('area',area).order('pos'),
+      camposCartoes15('id,area,tipo,espiral_etapa,arquivado_em,responsavel,titulo,cor,status,status_personalizado,prazo_em',campos=>paginas15(()=>sb.from('kanban_cartoes').select(campos).eq('area',area).order('pos').order('id'))),diretorio15()]);
     if (!raizArea?.isConnected || ABA !== chave || ARA !== area || AVISTA !== 'mapa' || vez !== AREA_VEZ) return;
-    if (q.error) { $('ct').innerHTML = abasSimples39() + '<section><p class="err">Não foi possível abrir o Miro. Se o problema persistir, avise a capitania.</p></section>'; return; }
+    if (q.error||k.error||c.error) { $('ct').innerHTML = abasSimples39() + '<section><p class="err">Não foi possível abrir o Miro. Se o problema persistir, avise a capitania.</p></section>'; return; }
     COLS = c.data || []; CARS = k.data || [];
     const dados = mmNorm(q.data?.[0]?.dados);
     mzCars = new Map(CARS.map(x => [x.id, x])); MIRO = { area, ...dados, cartoes: ligados(dados) }; mzNomes = Object.fromEntries((d.data || []).map(m => [m.id, m.nome]));
@@ -14730,16 +15131,15 @@ function mapaMental(raiz, op) {
     if (lado) { lado.append(res); lado.scrollTop = 0; } else box.querySelector('.kb').before(res);
   }
   window.telaEspiral = async () => {
+  tempoReal15.observar();
     const raizArea = $('ct'), vez = AREA_VEZ;
     const chave = ABA, area = ARA, a = areaAtual();
-    const [c, k, f, d, e] = await Promise.all([sb.from('kanban_colunas').select('*').eq('area', area).order('pos'), sb.from('kanban_cartoes').select('*').eq('area', area).order('pos'), sb.from('espiral_config').select('dados').eq('area', area),
-      sb.rpc('diretorio'), sb.from('kanban_etiquetas').select('id,nome,cor').eq('area', area).order('nome')]);
+    const [c, k, f, d, e] = await Promise.all([sb.from('kanban_colunas').select('*').eq('area', area).order('pos'), lerCartoes(area), sb.from('espiral_config').select('dados').eq('area', area),
+      diretorio15(), sb.from('kanban_etiquetas').select('id,nome,cor').eq('area', area).order('nome')]);
     if (!raizArea?.isConnected || ABA !== chave || AVISTA !== 'esp' || vez !== AREA_VEZ) return;
     if (c.error || k.error) return falha('Não consegui carregar a espiral.');
     COLS = c.data || []; CARS = k.data || []; C = normalizar((f.data || [])[0]?.dados); BASE = copia(C);
-    const ids = CARS.map(x => x.id), blocos = [];
-    for (let n = 0; n < ids.length; n += 80) blocos.push(sb.from('kanban_cartao_etiquetas').select('cartao_id,etiqueta_id').in('cartao_id', ids.slice(n, n + 80)));
-    const ce = (await Promise.all(blocos)).flatMap(r => r.data || []);
+    const ce=(await etiquetas15(CARS)).data;
     if (!raizArea?.isConnected || ABA !== chave || AVISTA !== 'esp' || vez !== AREA_VEZ) return;
     QCOL = COLS; QCAR = CARS; QETQ = e.data || []; QCAR_ETQ = ce;
     QMEM = semContaDesenvolvedor(d.data || []).filter(m => kanbanResponsavelElegivel(m, a)).sort((x, y) => x.nome.localeCompare(y.nome, 'pt-BR'));
@@ -15020,12 +15420,7 @@ function desenharDelegadas() {
 let DELEG_CTX = null;
 async function carregarOrigem() {
   const area = ARA, a = areaAtual() || { area };
-  const [c, k, d, e, ce] = await Promise.all([
-    sb.from('kanban_colunas').select('*').eq('area', area).order('pos'),
-    sb.from('kanban_cartoes').select('*').eq('area', area).order('pos'),
-    sb.rpc('diretorio'),
-    sb.from('kanban_etiquetas').select('id,nome,cor').eq('area', area).order('nome'),
-    sb.from('kanban_cartao_etiquetas').select('cartao_id,etiqueta_id')]);
+  const [c, k, d, e, ce] = await origem15(area);
   const erro = c.error || k.error || d.error || e.error || ce.error;
   if (erro) { nota('gerr', msg(erro)); return false; }
   QCOL = c.data || []; QCAR = k.data || [];
@@ -15067,13 +15462,13 @@ const delegQuadro = telaQuadro;
 telaQuadro = async function (chave, a) {
   if (DELEG.area !== a.area) DELEG = { area: '', lista: [] };
   const busca = (async () => {
-    if (!QDIR.length) QDIR = semContaDesenvolvedor((await sb.rpc('diretorio')).data || []);
+    if (!QDIR.length) QDIR = semContaDesenvolvedor((await diretorio15()).data || []);
     // convidado vê só o que é dele; os demais, o que foi para a equipe do quadro
     const ids = ehConv(a) ? [EU.id] : QDIR.filter(m => delegDoQuadro(m, a)).map(m => m.id);
     if (!ids.length) return { data: [] };
-    return sb.from('kanban_cartoes').select('*').eq('tipo', 'tarefas').eq('modelo', false)
+    return camposCartoes15('id,area,titulo,cor,prioridade,status,status_personalizado,prazo_em,tipo,participantes,responsavel,delegado_por,criado_por',campos=>sb.from('kanban_cartoes').select(campos).eq('tipo','tarefas').eq('modelo',false)
       .is('arquivado_em', null).neq('status', 'concluida').neq('area', a.area)
-      .or(`responsavel.in.(${ids}),participantes.ov.{${ids}}`).order('prazo_em').limit(50);
+      .or(`responsavel.in.(${ids}),participantes.ov.{${ids}}`).order('prazo_em').limit(50));
   })();
   const raizArea = $('ct'), prontos = delegQuadro(chave, a), vez = AREA_VEZ;
   const [,r] = await Promise.all([prontos, busca]);
@@ -18734,6 +19129,40 @@ dialog.kxs .kxs-p.tem button.sec:enabled:hover,.jan button.bad:not(.forte):enabl
   #app .sf-ranking34 li strong small{display:block}
 }
 
+}
+</style>
+<style id="utf15-capacidade" data-temas-manuais>
+@layer painel{
+  #app .uso15{
+    display:block!important;max-width:1100px;margin:auto!important;padding:0!important;
+    background:none!important;border:0!important;box-shadow:none!important;
+    font:500 var(--ds-small)/1.5 var(--ds-font);color:var(--ds-text)!important;
+    & .par15{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;justify-content:space-between;min-width:0}
+    &>.par15{align-items:center;color:var(--ds-sub);margin-bottom:14px}
+    & .grade15{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr))}
+    & article{
+      min-width:0;border-radius:var(--ds-radius);border:1px solid var(--ds-line)!important;
+      padding:clamp(16px,2.3vw,26px)!important;background:var(--ds-surface)!important;box-shadow:var(--ds-shadow-sm)!important;
+    }
+    & h2{margin:0 0 14px!important;font:650 1.05rem/1.3 var(--ds-font)!important;color:var(--ds-text)!important}
+    & b,& strong{color:var(--ds-text);font-variant-numeric:tabular-nums}
+    & strong{font-size:clamp(1.55rem,3.4vw,2.1rem);letter-spacing:-.04em;line-height:1.35}
+    & p{color:var(--ds-sub)!important;font-size:var(--ds-small)!important;margin:10px 0 16px!important}
+    & small,& details,& .serie15+div{font-size:var(--ds-caption)!important;color:var(--ds-sub)!important;letter-spacing:0}
+    & .linha15{padding-block:9px;border-top:1px solid var(--ds-line)}
+    & .trilho15{margin-top:12px;background:var(--ds-track);border-radius:10px;height:9px;overflow:hidden}
+    & .trilho15 i{display:block;height:100%;background:var(--cor15);border-radius:10px}
+    & .serie15{display:flex;gap:8px;margin:8px 0;font-size:var(--ds-caption);color:var(--ds-sub)}
+    & .serie15 svg{flex:1;width:0!important;min-width:0;height:118px!important}
+    & .serie15>div{display:flex;flex-direction:column;justify-content:space-between}
+    & .atencao15{box-sizing:border-box}
+    & summary{cursor:pointer;list-style:revert;font-weight:600;margin:14px 0 6px;color:var(--ds-accent-text)}
+  }
+  #app button.alerta15,#app .uso15 .atencao15{
+    width:100%!important;line-height:1.45!important;text-align:left!important;white-space:normal!important;
+    padding:12px 16px!important;border:1px solid var(--ds-line)!important;border-radius:var(--ds-radius-sm)!important;
+    color:var(--ds-accent-text)!important;background:var(--ds-accent-soft)!important;font-weight:600!important
+  }
 }
 </style>
 <style id="utf41" data-temas-manuais>
