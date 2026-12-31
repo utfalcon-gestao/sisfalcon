@@ -2187,7 +2187,7 @@ async function iniciar() {
 }
 
 // Preserve apenas o parâmetro do quadro integrado. Tokens de QR e cadastro não entram no histórico.
-const ROTA_QUADRO = '?emb=1&v=39';
+const ROTA_QUADRO = '?emb=1&v=40';
 function enderecoInterno(id) {
   const integrada = document.documentElement.classList.contains('emb');
   return (integrada ? ROTA_QUADRO : '') + '#' + id;
@@ -3202,7 +3202,7 @@ function exportar39(ctx){
     <p>Inclui todos os membros do período, sem os filtros de busca ou cota. Solicitações, testemunhas e pareceres ficam de fora.</p>
     <p role="alert"></p><button type="button" class="primario39">Baixar Excel (.xlsx)</button>`;
   const campo=d.querySelector('select'),botao=d.lastElementChild.querySelector('button'),perfil=EU;
-  campo.value=String(ctx.ui.aba==='B'?ctx.ui.fatia||0:ctx.ui.sem||1);
+  campo.value=String(ctx.ui.aba==='A'?0:ctx.ui.sem||1);
   botao.onclick=async()=>{
     campo.disabled=botao.disabled=true;botao.textContent='Preparando…';
     const h=+campo.value,ano=ctx.ano;
@@ -3447,7 +3447,7 @@ function telaGestao34(modulo,alvo=$('ct')) {
         atualizar:()=>{if(!gravando)carregar()},
         mudarAno:ano=>{
           if(gravando||!/^\d{4}$/.test(ano))return;
-          ui={ano,mes:ui.mes,aba:ui.aba};carregar();
+          ui={ano,mes:ui.mes,aba:ui.aba,sem:ui.sem};carregar();
         },
         salvar:obj=>mutar(modulo+'_salvar',{itens:Array.isArray(obj)?obj:[obj]}),
         remover:obj=>mutar(modulo+'_remover',{id:obj.id,versao:obj.versao})
@@ -3879,7 +3879,7 @@ function montarPontos34(ctx) {
   const minhas=ctx.dados.filter(x=>x.membro===EU.id);
   const soma=(t,h=0)=>minhas.reduce((v,x)=>v+(x.tipo===t&&(!h||parteAno(x.data)===h)?x.valor||0:0),0);
   const pendentes=pedidos.filter(p=>p.estado==='pendente'&&(!editar||p.membro!==EU.id)).length;
-  const nomes={B:'Bonificações',P:'Penalidades',R:'Solicitações'+(pendentes?' ('+pendentes+')':''),CB:'Critérios de bonificação',CP:'Critérios de penalidade',Q:'Cotas',I:'Informações'};
+  const nomes={B:'Bonificações',P:'Penalidades',A:'Resumo anual',R:'Solicitações'+(pendentes?' ('+pendentes+')':''),CB:'Critérios de bonificação',CP:'Critérios de penalidade',Q:'Cotas',I:'Informações'};
   const qual=t=>t==='B'?'bonificação':'penalidade';
   const tom=(t,n)=>n===0?'sub':t==='B'?'success':'danger';
   const limite=n=>marcos36(ctx).filter(([v])=>n>=v).at(-1)?.[1]||'';
@@ -4077,11 +4077,13 @@ function montarPontos34(ctx) {
       <div class="bp-cab prog37"><h2>${editar?'Progresso da equipe':'Meu progresso'}</h2></div>
       <p>Se faltar alguma cota em dois semestres seguidos, mesmo que sejam cotas diferentes, a Capitania revisa o caso.</p>
       <div class="lista36">${linhas.map(({m,a,b,estado})=>`<article>
-        <div><b>${esc(m.nome)}</b><small>${esc(grpMem(m))} · ${esc(m.area||nomeCargo(m))}</small></div>
+        <div><b>${esc(m.nome)}</b><small>${esc(grpMem(m))} · ${esc(m.area||nomeCargo(m))}</small>
+          ${editar?`<button type="button" class="pessoa40" data-cota40="${esc(m.id)}" aria-label="Lançar bonificação para ${esc(m.nome)}">+ Lançar</button>`:''}</div>
         <div>${a.itens.map(i=>`<span>${esc(nome37(i.id))} · ${fmt36(i.v,i.u)} de ${fmt36(i.n,i.u)} · ${pts(i.pontos)}${i.faltaTempo?' · conferir duração':''}</span>
            <progress max="${i.n}" value="${Math.min(i.n,i.v)}" aria-label="${esc(nome37(i.id))}"></progress>`).join('')}</div>
         <div><b>${estado}</b>${b.abaixo?'<small>Semestre anterior abaixo da cota</small>':''}</div>
       </article>`).join('')}</div>`}`;
+    for(const b of painel.querySelectorAll('[data-cota40]'))b.onclick=()=>editarPonto(null,porId.get(b.dataset.cota40));
     evento('nova37',()=>configurar37(k,null));
     evento('organizar37',organizar37);
     for(const b of painel.querySelectorAll('[data-ed37]'))b.onclick=()=>configurar37(k,catalogo37.find(t=>t.codigo===b.dataset.ed37));
@@ -4222,6 +4224,43 @@ function montarPontos34(ctx) {
       }
     };
   }
+  // Resumo somente para consulta. Não combinar modalidades nem aplicar um limite anual.
+  function resumoAnual40(painel){
+    const publicado=t=>editar||ctx.visibilidade[t].every(Boolean);
+    const permitido=(t,id)=>id===EU.id||publicado(t);
+    const equipe=publicado('B')||publicado('P');
+    const lista=membros.filter(m=>equipe||m.id===EU.id);
+    const somas=new Map(lista.map(m=>[m.id,{B:[0,0],P:[0,0]}]));
+    for(const x of ctx.dados){
+      if(x.valor==null||!somas.has(x.membro)||!permitido(x.tipo,x.membro))continue;
+      somas.get(x.membro)[x.tipo][parteAno(x.data)-1]+=x.valor;
+    }
+    const celula=(m,t)=>{
+      const nome=nomes[t];
+      if(!permitido(t,m.id))return `<td data-col40="${nome}"><span>Restrito</span></td>`;
+      const [a,b]=somas.get(m.id)[t];
+      return `<td data-col40="${nome}"><strong style="--cor40:var(--ds-${tom(t,a+b)})">${pts(a+b)}</strong>
+        <small>1º sem. · ${fmt(a)} <span aria-hidden="true">/</span> 2º sem. · ${fmt(b)}</small></td>`;
+    };
+    painel.innerHTML=`<div class="bp-cab"><h2>Resumo anual · ${ano}</h2><span class="consulta40">Somente consulta</span></div>
+      <p>Os totais somam os dois semestres, sem descontar penalidades das bonificações. As cotas e os limites de penalidade recomeçam em janeiro e julho.</p>
+      ${!editar&&(!publicado('B')||!publicado('P'))?'<p>Para ver o total de outra pessoa, a modalidade precisa estar publicada nos dois semestres.</p>':''}
+      ${equipe?'<div class="bp-filtros"><input type="search" aria-label="Buscar no resumo anual" placeholder="Buscar nome, ID ou área"></div>':''}
+      <div class="ano40"></div>
+      <p class="bp-dica">Pendências ficam fora da soma. Para consultar datas individuais, abra Bonificações ou Penalidades e selecione o semestre.</p>`;
+    const busca=painel.querySelector('input');
+    function listar(){
+      const visiveis=lista.filter(m=>!busca||chave(m).includes(texto(busca.value)));
+      painel.querySelector('.ano40').innerHTML=visiveis.length?`<table aria-label="Totais anuais por membro">
+        <thead><tr><th scope="col">Membro</th><th scope="col">Bonificações</th><th scope="col">Penalidades</th></tr></thead>
+        <tbody>${visiveis.map(m=>`<tr><th scope="row">${esc(m.nome)}${m.ativo===false?' · inativo':''}<small>${esc([m.numero!=null?'ID '+m.numero:'',m.area].filter(Boolean).join(' · '))}</small></th>
+          ${celula(m,'B')}${celula(m,'P')}</tr>`).join('')}</tbody></table>`:'<p class="bp-sem">Nenhum membro encontrado.</p>';
+    }
+    if(busca)busca.oninput=listar;
+    listar();
+  }
+
+
   ui.aba=Object.hasOwn(nomes,ui.aba)?ui.aba:'B';
   ui.sem=sem;
   const eu=porId.get(EU.id);
@@ -4247,15 +4286,19 @@ function montarPontos34(ctx) {
   evento('antes',()=>ctx.mudarAno(String(+ano-1)));
   evento('depois',()=>ctx.mudarAno(String(+ano+1)));
   for(const b of el.querySelectorAll('[data-resumo]'))b.onclick=()=>{
-    const h=+b.dataset.resumo;if(h)ui.sem=h;else{delete ui.grupo37;ui.fatia=0;delete ui.pagB}
-    q(h?'[data-painel=P]':'[data-painel=B]').click();
+    const h=+b.dataset.resumo;if(h)ui.sem=h;
+    q(h?'[data-painel=P]':'[data-painel=A]').click();
   };
   for(const botao of el.querySelectorAll('[data-painel]'))botao.onclick=()=>{
     for(const b of el.querySelectorAll('[data-painel]')) b.setAttribute('aria-pressed',String(b===botao));
     ui.aba=botao.dataset.painel;mostrar();
   };
+  let observador40;
   function mostrar(){
+    observador40?.disconnect();
     const painel=q('.bp-conteudo'),t=ui.aba;
+    q('.bp-opcoes').hidden=t==='A';
+    if(t==='A')return resumoAnual40(painel);
     if(t==='Q')return mostrarCotas36(painel);
     if(t==='R')return fila(painel);
     if(t==='I'){
@@ -4263,12 +4306,12 @@ function montarPontos34(ctx) {
       evento('info',editarInfo);return;
     }
     if(t==='CB'||t==='CP')return guia(t[1],painel);
-    const h=t==='P'?ui.sem:ui.fatia||0;
+    const h=ui.sem;
     const filtrando=t==='B'&&!!ui.grupo37;
     const publicados=ctx.visibilidade[t];
-    const publico37=!editar&&(h?publicados[h-1]:publicados.every(Boolean));
+    const publico37=!editar&&publicados[h-1];
     const individual=!editar&&(filtrando||!publico37);
-    const base37=ctx.dados.filter(x=>x.tipo===t&&(!h||parteAno(x.data)===h)&&(!individual||x.membro===EU.id));
+    const base37=ctx.dados.filter(x=>x.tipo===t&&parteAno(x.data)===h&&(!individual||x.membro===EU.id));
     const dados=filtrando?base37.filter(x=>chave37(x)===ui.grupo37):base37;
     const quem=individual?membros.filter(m=>m.id===EU.id):membros;
     if(individual){ui.busca='';ui.status='';ui.pendentes=false}
@@ -4288,17 +4331,17 @@ function montarPontos34(ctx) {
         <div>${botoes.map(([id,nome])=>`<button type="button" data-separa37="${esc(id)}" aria-pressed="${id===(ui.grupo37||'')}">${esc(nome)} <b>${pts(id?subtotais.get(id)||0:total)}</b></button>`).join('')}</div>`;
       for(const b of div.querySelectorAll('button'))b.onclick=()=>{
         ui.grupo37=b.dataset.separa37;
-        delete ui.pagB;mostrar();
+        mostrar();
         q('.separa37 [aria-pressed=true]')?.focus({preventScroll:true});
       };
     }
-    const periodo=(h?h+'º semestre de ':'Ano de ')+ano;
+    const periodo=h+'º semestre de '+ano;
     const totais=new Map();
     for(const p of dados)if(p.tipo===t)totais.set(p.membro,(totais.get(p.membro)||0)+(p.valor||0));
     const atencao=quem.filter(m=>totais.get(m.id)>=desligamento);
     const topo=`<div class="bp-cab"><h2>${nomes[t]} · ${periodo}</h2>
-      <div class="bp-fatias">${(t==='B'?[0,1,2]:[1,2]).map(i=>`<button type="button" data-fatia="${i}" aria-pressed="${i===h}">${i?i+'º semestre':'Ano'}</button>`).join('')}</div></div>
-      ${individual&&!filtrando&&!h&&publicados.some(Boolean)?`<p>O total anual é pessoal. Para consultar a equipe, selecione o ${publicados[0]?1:2}º semestre publicado.</p>`:''}
+      <div class="bp-fatias" role="group" aria-label="Semestre">${[1,2].map(i=>`<button type="button" data-fatia="${i}" aria-pressed="${i===h}">${i}º semestre</button>`).join('')}</div></div>
+      ${individual&&!filtrando&&publicados[2-h]?`<p>Neste semestre, você vê seus próprios registros. A tabela da equipe está disponível no ${3-h}º semestre.</p>`:''}
       ${t==='P'&&atencao.length?`<div class="bp-atencao" role="status"><b>Limite de ${pts(desligamento)} atingido</b><p>${esc(atencao.map(m=>m.nome).join(', '))} · A Capitania deve revisar o desligamento. Nenhuma conta é excluída automaticamente.</p></div>`:''}`;
 
     painel.innerHTML=topo+`${t==='B'?'<div class="separa37"></div>':''}<div class="bp-filtros" ${individual?'hidden':''}>
@@ -4307,8 +4350,7 @@ function montarPontos34(ctx) {
       <label><input type="checkbox" ${ui.pendentes?'checked':''}> Só com pendências</label>
     </div><div class="bp-tabela"></div>`;
     for(const b of painel.querySelectorAll('[data-fatia]'))b.onclick=()=>{
-      if(t==='P')ui.sem=+b.dataset.fatia;else ui.fatia=+b.dataset.fatia;
-      delete ui['pag'+t];mostrar();
+      ui.sem=+b.dataset.fatia;mostrar();
     };
     const busca=q('.bp-filtros input'), status=q('.bp-filtros select'), pendentes=q('.bp-filtros [type=checkbox]');
     status.value=ui.status||'';
@@ -4330,42 +4372,105 @@ function montarPontos34(ctx) {
       colunas.set(x.data,Math.max(ocorrencias.length,colunas.get(x.data)||0));
     }
     const datas=[...colunas.keys()].sort().flatMap(data=>Array.from({length:colunas.get(data)},(_,n)=>({data,n})));
-    const tamanho=window.innerWidth<750?1:window.innerWidth<1150?2:4, paginas=Math.ceil(datas.length/tamanho);
-    const pagina='pag'+t;
-    const ir=n=>{ui[pagina]=n;desenhar()};
+    const parte=datas;
+    const posicoes=ui.rolagens40??={};
+    const chaveRolagem=t+h+'-'+(filtrando?ui.grupo37:'');
+    function rolagem40(){
+      const caixa=q('.bp-rolar'),nav=q('.navegar40');
+      if(!caixa||!nav)return;
+      const faixa=nav.querySelector('input'),legenda=nav.querySelector('output');
+      const anterior=nav.querySelector('[data-bp=voltar]'),seguinte=nav.querySelector('[data-bp=avancar]');
+      const cab=caixa.querySelector('thead [data-dia40]');
+      if(!cab)return;
+      let max=0,passo=0,livre=0;
+      const rotulo=i=>dia(datas[i].data)+(colunas.get(datas[i].data)>1?' · '+(datas[i].n+1):'');
+      function atualizar(){
+        const x=Math.max(0,Math.min(max,caixa.scrollLeft));
+        posicoes[chaveRolagem]=x;
+        anterior.disabled=x<=1;seguinte.disabled=x>=max-1;
+        faixa.value=String(Math.round(x));
+        const ini=Math.min(datas.length-1,Math.floor((x+1)/passo));
+        const fim=Math.max(ini,Math.min(datas.length-1,Math.floor((x+livre-1)/passo)));
+        const texto=rotulo(ini)+(fim>ini?' – '+rotulo(fim):'');
+        if(legenda.textContent!==texto){
+          legenda.textContent=texto;
+          faixa.setAttribute('aria-valuetext',texto);
+        }
+      }
+      function medir(){
+        if(!caixa.isConnected)return;
+        passo=cab.getBoundingClientRect().width;
+        if(!passo)return;
+        max=Math.max(0,caixa.scrollWidth-caixa.clientWidth);
+        livre=Math.max(1,caixa.clientWidth-cab.offsetLeft);
+        nav.hidden=max<2;
+        const topo=document.documentElement.classList.contains('emb')?$('kxh'):$('ufp-topo');
+        const altura=topo&&['sticky','fixed'].includes(getComputedStyle(topo).position)?topo.offsetHeight:0;
+        caixa.parentElement.style.setProperty('--topo40',altura+'px');
+        faixa.max=String(max);
+        const destino=ui.irData?datas.findLastIndex(v=>v.data===ui.irData):-1;
+        if(destino>=0){
+          caixa.scrollLeft=Math.max(0,destino*passo-Math.max(0,(livre-passo)/2));
+          delete ui.irData;
+        }else caixa.scrollLeft=posicoes[chaveRolagem]??max;
+        atualizar();
+      }
+      function avancar(n){
+        const alvo=Math.round(caixa.scrollLeft/passo+n)*passo;
+        caixa.scrollTo({left:Math.max(0,Math.min(max,alvo)),behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
+      }
+      caixa.addEventListener('scroll',atualizar,{passive:true});
+      faixa.oninput=()=>{caixa.scrollLeft=Number(faixa.value);atualizar()};
+      anterior.onclick=()=>avancar(-1);seguinte.onclick=()=>avancar(1);
+      caixa.onkeydown=faixa.onkeydown=e=>{
+        if(e.target!==caixa&&e.target!==faixa||e.altKey||e.ctrlKey||e.metaKey)return;
+        if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
+          e.preventDefault();avancar(e.key==='ArrowLeft'?-1:1);
+        }else if(e.key==='Home'||e.key==='End'){
+          e.preventDefault();caixa.scrollLeft=e.key==='Home'?0:max;
+        }
+      };
+      medir();
+      if(typeof ResizeObserver==='function'){
+        observador40=new ResizeObserver(medir);observador40.observe(caixa);
+      }
+    }
+
     function desenhar(){
       const consulta=texto(ui.busca);
       const lista=quem.filter(m=>(!ui.status || (ui.status==='inativos')===(m.ativo===false)) &&
         (!ui.pendentes || porPessoa.get(m.id)?.pendentes) && chave(m).includes(consulta));
       if(t==='B')separar37(lista);
-      if(ui.irData&&datas.length){
-        const indice=datas.findLastIndex(x=>x.data===ui.irData);
-        if(indice>=0)ui[pagina]=Math.floor(indice/tamanho);
-        delete ui.irData;
-      }
-      const atual=Math.max(0,Math.min(ui[pagina]??(paginas-1),paginas-1));
-      const parte=datas.slice(atual*tamanho,(atual+1)*tamanho);
+      observador40?.disconnect();
       const item=(m,k)=>porPessoa.get(m.id)?.dias.get(parte[k].data)?.[parte[k].n];
-      const botoes=paginas>1?`<div class="bp-tempo"><button type="button" data-bp="voltar" aria-label="Datas anteriores" ${!atual?'disabled':''}>‹</button><span>${dia(parte[0].data)} – ${dia(parte.at(-1).data)} · ${atual+1}/${paginas}</span><button type="button" data-bp="avancar" aria-label="Datas seguintes" ${atual===paginas-1?'disabled':''}>›</button></div>`:'';
+      const botoes=lista.length&&datas.length?`<div class="navegar40" hidden>
+        <button type="button" data-bp="voltar" aria-label="Datas anteriores">‹</button>
+        <input type="range" min="0" max="1" step="1" aria-label="Rolar datas da tabela">
+        <button type="button" data-bp="avancar" aria-label="Datas seguintes">›</button>
+        <output></output></div>`:'';
       const linha=(m,i)=>{
         const p=porPessoa.get(m.id),soma=p?.soma??0;
         const nome=`${esc(m.nome)}${m.ativo===false?' · inativo':''}`;
         const campos=parte.map(({data},k)=>{
           const x=item(m,k), ativo=editar&&(x||m.ativo!==false);
-          if(!x&&!ativo)return '<td class="bp-nulo">—</td>';
-          const rotulo=x?`${esc(x.descricao)}, ${fmt(x.valor)}`:'Adicionar';
+          if(!x)return `<td class="bp-nulo">${ativo?`<button type="button" class="vazio40" data-linha="${i}" data-coluna="${k}" title="Adicionar em ${dia(data)}" aria-label="Adicionar para ${nome} em ${dia(data)}">＋</button>`:'—'}</td>`;
+          const rotulo=`Editar ${esc(x.descricao)}, ${fmt(x.valor)}`;
           const descricao=`<span>${esc(x?.descricao||'')}${x&&t==='B'&&(editar||x.membro===EU.id)?`<small>${esc(nome37(x.cota))}</small>`:''}</span>`, valor=`<b>${x?fmt(x.valor):'＋'}</b>`;
           const par=t==='B'?descricao+valor:valor+descricao;
-          return `<td class="${!x?'bp-nulo':x.valor==null?'bp-pendente':''}">${ativo?`<button type="button" data-linha="${i}" data-coluna="${k}" aria-label="${x?'Editar ':''}${rotulo}, ${nome}, ${dia(data)}" class="bp-par">${par}</button>`:`<div class="bp-par">${par}</div>`}</td>`;
+          return `<td class="${x.valor==null?'bp-pendente':''}">${ativo?`<button type="button" data-linha="${i}" data-coluna="${k}" title="${dia(data)} · ${esc(x.descricao)}" aria-label="${rotulo}, ${nome}, ${dia(data)}" class="bp-par">${par}</button>`:`<div class="bp-par">${par}</div>`}</td>`;
         }).join('');
-        return `<tr><td class="bp-fixo"><strong style="--bp-cor:var(--ds-${tom(t,soma)})">${fmt(soma)}</strong>${t==='P'&&limite(soma)?`<small class="bp-marco">${limite(soma)}</small>`:''}</td>
-          <th scope="row" class="bp-nome">${nome}<small>${esc([m.numero!=null?'ID '+m.numero:'',m.area].filter(Boolean).join(' · '))}</small></th>
-          ${campos||`<td class="bp-nulo">${editar&&m.ativo!==false?`<button type="button" data-linha="${i}" aria-label="Lançar para ${nome}">+ Lançar</button>`:'—'}</td>`}
+        const pontos=`<strong style="--bp-cor:var(--ds-${tom(t,soma)})">${fmt(soma)}</strong>${t==='P'&&limite(soma)?`<small class="bp-marco">${limite(soma)}</small>`:''}`;
+        return `<tr><td class="bp-fixo">${pontos}</td>
+          <th scope="row" class="bp-nome">${nome}<small>${esc([m.numero!=null?'ID '+m.numero:'',m.area].filter(Boolean).join(' · '))}</small>
+            <span class="compacto40">${pontos} pts</span>
+            ${editar&&m.ativo!==false?`<button type="button" class="pessoa40" data-linha="${i}" aria-label="Novo lançamento para ${nome} em outra data">${p?'+ Outra data':'+ Lançar'}</button>`:''}
+          </th>
+          ${campos||'<td class="bp-nulo">—</td>'}
         </tr>`;
       };
       const cab=parte.map(({data,n})=>{
         const rot=dia(data)+(colunas.get(data)>1?' · '+(n+1):'');
-        return `<th scope="col"><div class="bp-par">${t==='B'?`<span>${rot}</span><b>Pontos</b>`:`<b>${rot}</b><span>Descrição</span>`}</div></th>`;
+        return `<th scope="col" data-dia40="${data}"><div class="bp-par">${t==='B'?`<span>${rot}</span><b>Pontos</b>`:`<b>${rot}</b><span>Descrição</span>`}</div></th>`;
       }).join('');
       const grupos36=new Map();
       lista.forEach((m,i)=>{
@@ -4384,14 +4489,13 @@ function montarPontos34(ctx) {
         <div aria-live="polite">${lista.length} ${lista.length===1?'membro':'membros'} · <b>${fmt(tot)} ${tot===10?'ponto':'pontos'}</b> no período</div>${botoes}
       </div>${!lista.length?'<div class="bp-sem">Nenhum membro encontrado.</div>':`
         <div class="bp-rolar" tabindex="0" role="region" aria-label="Controle de ${nomes[t].toLowerCase()}">
-          <table class="bp-matriz" data-tipo="${t}" aria-label="${nomes[t]} do ${periodo}">
+          <table class="bp-matriz" style="--datas40:${parte.length}" data-tipo="${t}" aria-label="${nomes[t]} do ${periodo}">
             <thead><tr><th scope="col" class="bp-fixo">Pontos</th><th scope="col" class="bp-nome">Nomes</th>${cab||'<th scope="col">Sem lançamentos</th>'}</tr></thead>
             ${gruposHTML}
           </table>
         </div>`}
-        <p class="bp-dica">${editar&&datas.length?'Selecione um lançamento para editar ou use + para preencher uma célula. ':''}Os totais incluem todas as datas do período. Pendências ficam fora da soma.</p>`;
-      evento('voltar',()=>ir(atual-1));
-      evento('avancar',()=>ir(atual+1));
+        <p class="bp-dica">${editar?'Use + Lançar junto ao nome para escolher outras datas. Selecione uma célula para incluir ou editar uma atividade. ':''}Os totais incluem todo o semestre e ignoram pontos pendentes.</p>`;
+      rolagem40();
       q('.bp-tabela').onclick=e=>{
         const grupo=e.target.closest('[data-grupo36]');
         if(grupo){
@@ -4412,13 +4516,12 @@ function montarPontos34(ctx) {
   mostrar();
 
   function editarPonto(reg=null,pessoa=null,data=null) {
-    if(!editar || !el.isConnected)return;
+    if(!editar || !el.isConnected || ui.aba==='A')return;
     const tipo=reg?.tipo||(ui.aba.endsWith('P')?'P':'B');
-    const h=tipo==='P'?ui.sem:ui.fatia;
-    const semestre=ano+'-01-01',fim=ano+'-12-31',periodo='Ano de '+ano;
+    const h=ui.sem;
+    const semestre=periodo36(ano,h),fim=ano+(h===1?'-06-30':'-12-31'),periodo=titulo36(semestre);
     const vinculado=!!reg&&pedidos.some(p=>p.ponto===reg.id);
-    const padrao=h&&parteAno(hoje)!==h?'':hoje;
-    const diaInicial=reg?.data||data||(hoje>=semestre&&hoje<=fim?padrao:'');
+    const diaInicial=reg?.data||data||(hoje>=semestre&&hoje<=fim?hoje:'');
     const opcoes=pessoa?[pessoa]:membros.filter(m=>m.ativo!==false);
     const d=document.createElement('dialog');
     d.className='bp-modal';
@@ -4426,12 +4529,15 @@ function montarPontos34(ctx) {
     d.innerHTML=`<form>
       <div class="bp-cab"><h2 id="bp-titulo">${reg?'Editar':'Novo'} lançamento</h2>
       <button type="button" aria-label="Fechar" class="bp-x">×</button></div>
-      <p>${periodo} · ${vinculado?'Data vinculada ao pedido aprovado.':'O semestre é definido pela data.'}</p>
+      <p>${periodo} · ${vinculado?'Data vinculada ao pedido aprovado.':'Escolha datas de '+dia(semestre)+' a '+dia(fim)+'.'}</p>
       <fieldset>
         <div class="bp-dupla">
           <label>Controle<select name="tipo" ${reg?'disabled':''}><option value="B">Bonificação</option><option value="P">Penalidade</option></select></label>
           <label>Data<input type="date" name="dia" required value="${esc(diaInicial)}" min="${semestre}" max="${fim}" ${vinculado?'readonly':''}></label>
         </div>
+        ${!reg?`<div class="varios40"><div class="dias40"></div>
+          <button type="button" class="adicionar40">+ Adicionar data</button>
+          <small hidden>O critério, os pontos e os horários se repetem em cada data. Para valores diferentes, faça lançamentos separados.</small></div>`:''}
         ${pessoa?`<div class="bp-pessoa"><b>${esc(pessoa.nome)}</b><small>${pessoa.ativo===false?'Inativo · ':''}${esc(pessoa.area||'')}</small></div>`:`
           <label>Selecionar membros<input type="search" name="busca" placeholder="Buscar por nome, ID ou área"></label>
           <div class="bp-selecao"><label><input type="checkbox" name="todos"> Todos os resultados</label><small aria-live="polite"></small></div>
@@ -4461,6 +4567,24 @@ function montarPontos34(ctx) {
     const erro=d.querySelector('.bp-erro');
     const lista=[...d.querySelectorAll('[name=pessoa]')];
     const escolhidos=()=>pessoa?[pessoa]:lista.filter(e=>e.checked).map(e=>opcoes[+e.value]);
+    const datas40=()=>[c.dia,...form.querySelectorAll('.dias40 input')].map(i=>i.value);
+    if(!reg){
+      const extras=d.querySelector('.dias40'),mais=d.querySelector('.adicionar40');
+      const atualizar=()=>{
+        d.querySelector('.varios40 small').hidden=!extras.childElementCount;
+        for(const [i,linha] of [...extras.children].entries()){
+          linha.querySelector('span').textContent='Data '+(i+2);
+          linha.querySelector('button').setAttribute('aria-label','Remover data '+(i+2));
+        }
+      };
+      mais.onclick=()=>{
+        const linha=document.createElement('div');
+        linha.innerHTML=`<label><span></span><input type="date" required min="${semestre}" max="${fim}"></label><button type="button">Remover</button>`;
+        extras.append(linha);atualizar();
+        linha.querySelector('button').onclick=()=>{linha.remove();atualizar();mais.focus()};
+        linha.querySelector('input').focus();
+      };
+    }
     if(!pessoa){
       const visiveis=()=>lista.filter(e=>!e.parentElement.hidden);
       const contar=()=>{
@@ -4510,10 +4634,10 @@ function montarPontos34(ctx) {
       c.motivo.value=original?String(original.id):inicial&&reg?'outro':'';
       c.outro.value=inicial&&reg&&!original?reg.descricao:'';
       c.inicio.value=c.fim.value='';
-      c.cota.value=inicial&&reg?reg.cota||'':'';
+      c.cota.value=inicial&&reg?reg.cota||'':ui.aba==='B'&&c.tipo.value==='B'&&ui.grupo37&&ui.grupo37!=='avulso'?ui.grupo37:'';
       atualizarSugestao(false);
     }
-    c.motivo.onchange=()=>{c.inicio.value=c.fim.value='';c.cota.value=criterios.find(x=>x.id===+c.motivo.value)?.cota||'';atualizarSugestao()};
+    c.motivo.onchange=()=>{c.inicio.value=c.fim.value='';c.cota.value=criterios.find(x=>x.id===+c.motivo.value)?.cota||(c.tipo.value==='B'&&ui.aba==='B'&&ui.grupo37&&ui.grupo37!=='avulso'?ui.grupo37:'');atualizarSugestao()};
     c.cota.onchange=c.dia.onchange=()=>atualizarSugestao(false);
     c.inicio.oninput=c.fim.oninput=()=>atualizarSugestao(criterios.find(x=>x.id===+c.motivo.value)?.modo==='hora');
     c.tipo.onchange=()=>{c.valor.value='';opcoesTipo()};
@@ -4539,7 +4663,10 @@ function montarPontos34(ctx) {
       if(campo.disabled)return;
       const selecionados=escolhidos();
       if(!selecionados.length){erro.textContent='Selecione pelo menos um membro.';return}
-      if(selecionados.length>1000){erro.textContent='Selecione até 1.000 membros por vez.';return}
+      const datas=datas40();
+      if(datas.some(v=>!v||v<semestre||v>fim)){erro.textContent='Escolha datas do '+periodo+'.';return}
+      if(new Set(datas).size!==datas.length){erro.textContent='Há uma data repetida. Remova a repetição ou escolha outro dia.';return}
+      if(selecionados.length*datas.length>1000){erro.textContent='Salve até 1.000 lançamentos por vez, contando todas as datas e pessoas.';return}
       const crit=criterios.find(x=>x.id===+c.motivo.value&&x.tipo===c.tipo.value);
       const descricao=(c.outro.required?c.outro.value:crit?rotulo(crit):'').trim();
       if((c.inicio.value||c.fim.value)&&(!c.inicio.value||!c.fim.value||c.fim.value<=c.inicio.value)){
@@ -4554,15 +4681,24 @@ function montarPontos34(ctx) {
       const cota=t==='B'?c.cota.value||null:null;
       const tempo=t==='B'?(c.inicio.value?minutos(c.fim.value)-minutos(c.inicio.value):reg?.minutos||null):null;
       if(cota&&!tempo&&exigeTempo36({cota},c.dia.value)){erro.textContent='Informe entrada e saída para a cota em horas.';return}
-      const payload=selecionados.map(m=>({...reg,tipo:t,membro:m.id,data:c.dia.value,descricao,valor,cota,minutos:tempo}));
-      if(!reg && selecionados.length>1 && !(await confirmar(`Registrar ${qual(t)} para ${selecionados.length} membros em ${dia(c.dia.value)}?\n${descricao} · ${valor==null?'Pontos pendentes':fmt(valor)+(valor===10?' ponto':' pontos')+' por pessoa'}`)))return;
+      const payload=datas.flatMap(data=>selecionados.map(m=>({...reg,tipo:t,membro:m.id,data,descricao,valor,cota,minutos:tempo})));
+      if(!reg&&payload.length>1){
+        const quem=pessoa?pessoa.nome:selecionados.length===1?selecionados[0].nome:selecionados.length+' membros';
+        const quando=datas.length<=8?datas.map(dia).join(', '):datas.length+' datas no '+periodo;
+        if(!await confirmar(`Salvar ${payload.length} lançamentos de ${qual(t)} para ${quem}?\n${quando}\n${descricao} · ${valor==null?'Pontos pendentes':pts(valor)+' por lançamento'}`))return;
+      }
       await executar(async()=>{
-        const anterior=ui.aba;
-        ui.aba=t;ui.irData=c.dia.value;delete ui.grupo37;
-        if(t==='P')ui.sem=parteAno(c.dia.value);else ui.fatia=0;
-        ui.busca='';ui.status='';ui.pendentes=false;
-        const sucesso=await ctx.salvar(payload.length===1?payload[0]:payload);
-        if(!sucesso){ui.aba=anterior;delete ui.irData}
+        const anterior={...ui};
+        ui.aba=t;ui.irData=datas.at(-1);
+        if(t==='B'&&ui.grupo37!==(cota||'avulso'))delete ui.grupo37;
+        ui.sem=h;
+        if(!pessoa||!chave(pessoa).includes(texto(ui.busca)))ui.busca='';
+        if(!pessoa||ui.status&&(ui.status==='inativos')!==(pessoa.ativo===false))ui.status='';
+        ui.pendentes=false;
+        if(pessoa)ui.fechados36?.delete(grpMem(pessoa));
+        let sucesso=false;
+        try{sucesso=await ctx.salvar(payload)}
+        finally{if(!sucesso){Object.assign(ui,anterior);delete ui.irData}}
         return sucesso;
       });
     };
@@ -18570,6 +18706,95 @@ dialog.kxs .kxs-p.tem button.sec:enabled:hover,.jan button.bad:not(.forte):enabl
 
 }
 </style>
+<style id="utf40" data-temas-manuais>
+@layer painel{
+  #app .sf-pontos34{
+    & .bp-opcoes[hidden],& .navegar40[hidden],& .compacto40{display:none!important}
+    & .navegar40{
+      display:flex;align-items:center;gap:8px;flex:0 1 395px;max-width:100%;min-width:0;
+      & button{flex:none!important;min-height:32px!important;width:32px!important;padding:0!important;font-size:20px!important}
+      & input[type=range]{
+        appearance:auto!important;accent-color:var(--ds-accent);background:none!important;box-shadow:none!important;
+        height:24px!important;min-height:24px!important;border:0!important;padding:0!important;
+        min-width:0!important;flex:1 1 70px;cursor:ew-resize
+      }
+      & output{font-size:var(--ds-caption);text-align:right;min-width:98px;font-variant-numeric:tabular-nums;color:var(--ds-sub)}
+    }
+    & .bp-tabela{min-width:0;max-width:100%}
+    & .bp-tabela .bp-resumo:has(.navegar40:not([hidden])){
+      position:sticky!important;top:var(--topo40,0px)!important;z-index:6;
+      background:var(--ds-surface)!important;padding-block:6px;margin-bottom:5px;
+    }
+    & .bp-tabela .bp-rolar{scrollbar-width:auto;scrollbar-color:var(--ds-muted) var(--ds-inset)}
+    & .bp-tabela table.bp-matriz{
+      --dia40:235px;table-layout:fixed!important;
+      width:max(100%,calc(var(--bp-n) + var(--bp-nome) + max(1,var(--datas40)) * var(--dia40)))!important;
+      & .bp-nome{overflow-wrap:anywhere}
+      & .bp-nulo button.vazio40{
+        display:block!important;width:100%!important;min-height:52px!important;
+        border:none!important;font-size:1.05rem!important;color:var(--ds-accent-text)!important;
+      }
+      & .bp-nulo button.vazio40:is(:hover,:focus-visible){background:var(--ds-accent-soft)!important}
+      & tbody.grupo36 th{padding:0!important}
+      & .bp-par{overflow-wrap:anywhere;white-space:normal!important}
+      & .bp-par>*{min-width:0}
+      & .bp-nome,& .bp-fixo{background-clip:padding-box!important}
+    }
+    & :is(.bp-tabela,.lista36) button.pessoa40{
+      padding:3px 7px!important;margin:4px 0 0!important;min-height:26px!important;
+      border-color:transparent!important;background:var(--ds-accent-soft)!important;
+      color:var(--ds-accent-text)!important;font-size:var(--ds-caption)!important;
+    }
+    & :is(.bp-tabela,.lista36) button.pessoa40:is(:hover,:focus-visible){
+      border-color:var(--ds-accent)!important
+    }
+    & .consulta40{font-size:var(--ds-caption);font-weight:600;color:var(--ds-sub);background:var(--ds-inset);border-radius:22px;padding:5px 11px}
+    & .ano40{
+      overflow:hidden;border:1px solid var(--ds-line);border-radius:var(--ds-radius);margin-top:14px;
+      & table{table-layout:fixed!important}
+      & td strong{color:var(--cor40)!important;font-size:1rem!important;font-weight:680!important}
+      & td>span{font-size:var(--ds-caption);color:var(--ds-sub)}
+      & th small{font-weight:400}
+      & tr:hover :is(th,td){background:var(--ds-inset)!important}
+    }
+    & .bp-modal .dias40>div{display:flex;align-items:end;gap:10px;margin-bottom:8px}
+    & .bp-modal .dias40 label{flex:1 1 160px}
+    & .bp-modal .dias40 button{min-height:var(--ds-control)!important}
+    & .bp-modal .adicionar40{color:var(--ds-accent-text)!important}
+  }
+  @media(max-width:760px){
+    #app .sf-pontos34 .ano40{
+      & table,& tbody{display:block;width:100%!important}
+      & thead{position:absolute;clip-path:inset(50%);height:1px;width:1px;overflow:hidden}
+      & tbody tr{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));border-bottom:1px solid var(--ds-line)}
+      & tbody th{grid-column:1/-1;background:var(--ds-inset)!important;border-right:none!important}
+      & tbody td{border-bottom:none!important}
+      & td::before{content:attr(data-col40);display:block;font-size:var(--ds-caption);color:var(--ds-sub);font-weight:600;margin-bottom:5px}
+    }
+  }
+  @media(max-width:680px){
+    #app .sf-pontos34 .bp-tabela{
+      --bp-n:0px;--bp-nome:clamp(100px,31vw,148px);
+      & table.bp-matriz{
+        --dia40:clamp(134px,43vw,210px);
+        & .bp-fixo{display:none!important}
+        & :is(td,th).bp-nome{position:sticky!important;left:0!important;padding:7px!important}
+        & .compacto40{display:block!important;font-size:var(--ds-caption);margin-top:3px}
+        & .compacto40 strong{color:var(--bp-cor)!important}
+        & [data-dia40] .bp-par,& td .bp-par{display:flex!important;flex-direction:column;align-items:stretch!important;justify-content:center!important;min-width:0!important}
+        & .bp-par>*{border-right:0!important;padding:5px 7px!important}
+        & .bp-par span{align-items:center!important;justify-content:center!important;text-align:center!important}
+        & td .bp-par b{order:2}
+        & thead .bp-par{min-height:48px!important}
+        & tbody.grupo36 button{font-size:var(--ds-caption)!important}
+      }
+      & .navegar40{flex-wrap:wrap;gap:6px}
+      & .navegar40 output{min-width:auto;flex:0 1 auto}
+    }
+  }
+}
+</style>
+
 <style id="utf38" data-temas-manuais>
 @layer painel {
   /* A ação mantém seu diâmetro. Só o recuo do título acompanha o movimento. */
