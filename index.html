@@ -2201,7 +2201,7 @@ async function iniciar() {
 }
 
 // Preserve apenas o parâmetro do quadro integrado. Tokens de QR e cadastro não entram no histórico.
-const ROTA_QUADRO = '?emb=1&v=45';
+const ROTA_QUADRO = '?emb=1&v=46';
 function enderecoInterno(id) {
   const integrada = document.documentElement.classList.contains('emb');
   return (integrada ? ROTA_QUADRO : '') + '#' + id;
@@ -3612,6 +3612,52 @@ function atalhoPerm44(){
 function abrirPenalidade44(id,data,texto,busca){
   pendenciaDePonto44={perfil:EU,id,data,texto,busca};irPontos35('P');
 }
+let focoTroca46='',cacheTroca46=null;
+const editorTroca46=()=>!!EU&&drive43.ativo&&acessoPerm44()&&(EU.cargo!=='Membro'||EU.edita_area===true);
+async function resumoTroca46(forcar=false){
+  if(!editorTroca46())return [];
+  const perfil=EU,agora=Date.now(),data=hojeIso();
+  const ref=data.slice(0,4)+(data.slice(5,7)<'07'?'-1':'-2');
+  if(cacheTroca46?.perfil===perfil&&cacheTroca46.ref===ref&&agora-cacheTroca46.inicio<(forcar?8000:180000))return cacheTroca46.pedido;
+  const pedido=drive43.chamar(perfil,{tipo:'permanencia',ref,equipe:true,acao:'avisosTroca'}).then(d=>d.periodos||[]).catch(()=>[]);
+  cacheTroca46={perfil,ref,inicio:agora,pedido};return pedido;
+}
+function atualizarBadge46(){
+  cacheTroca46=null;
+  if(window!==parent&&document.documentElement.classList.contains('emb')){
+    try{parent.atualizarBadge46()}catch(_){}
+  }
+  const alvo=document.getElementById('b_trocas46');if(alvo)avisarGestao46(alvo);
+}
+function abrirTrocas46(ref){
+  focoTroca46=ref;irPara('justperm');
+}
+async function avisarGestao46(alvo,d=null){
+  if(!alvo||!editorTroca46())return;
+  const perfil=EU,periodos=await resumoTroca46(!!d);
+  if(EU!==perfil||!alvo.isConnected||TRAVADO||d&&!d.open)return;
+  const box=d?document.createElement('section'):alvo;
+  box.replaceChildren();
+  for(const x of periodos){
+    const btn=document.createElement('button');btn.type='button';btn.className='sm sec';
+    const plural=x.total>1;
+    btn.innerHTML=`${ic('sino')}<span><b>${Number(x.total)} ${plural?'permanências fora da escala':'permanência fora da escala'}</b><small>${esc(x.ref[5])}º semestre de ${esc(x.ref.slice(0,4))} · ${plural?'Aguardam':'Aguarda'} sua aprovação</small></span><strong>Analisar →</strong>`;
+    btn.onclick=()=>{d?.close();abrirTrocas46(x.ref)};
+    box.append(btn);
+  }
+  if(d&&periodos.length){
+    box.className='p46-avisos';
+    if(alvo.textContent==='Nenhuma notificação.')alvo.textContent='';
+    alvo.before(box);
+  }
+}
+
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden||!editorTroca46())return;
+  const alvo=document.getElementById('b_trocas46');
+  if(alvo)avisarGestao46(alvo);
+});
+
 async function permanencias44(alvo,modo){
   const perfil=EU,gestao=modo!=='minha',soJust=modo==='just';
   if(!perfil||gestao&&!acessoPerm44())return;
@@ -3619,6 +3665,9 @@ async function permanencias44(alvo,modo){
   let ref=ano+'-'+(hoje.slice(5,7)<'07'?1:2);
   let pagina=soJust?'just':gestao?'insc':'resumo',r=null,ocupado=false,rasc=null,mudou=false;
   let atual='',busca='',filtro='',dataFiltro='',pontua=false,publicarEm='';
+  if(soJust&&focoTroca46){
+    ref=focoTroca46;focoTroca46='';filtro='troca';
+  }
   const vivo=()=>alvo.isConnected&&EU===perfil&&!TRAVADO&&alvo.contains(raiz);
   const raiz=document.createElement('div');raiz.className='pm44';alvo.replaceChildren(raiz);
   const q=s=>raiz.querySelector(s),todos=s=>[...raiz.querySelectorAll(s)];
@@ -3662,6 +3711,7 @@ async function permanencias44(alvo,modo){
     nav.innerHTML=abas().map(([k,t])=>`<button type="button" data-ac44="aba" data-v44="${k}" aria-pressed="${pagina===k}">${t}${k==='just'&&r?.registros.some(z=>z.pendente)?' · '+r.registros.filter(z=>z.pendente).length:''}</button>`).join('');
     nav.hidden=soJust;
     q('.p44-outras').innerHTML=(r?.outrosAbertos||[]).map(k=>ac('inscrever','Inscrições abertas · '+esc(k[5])+'º semestre de '+esc(k.slice(0,4))+' →',k,'pref')).join('');
+    if(gestao&&r&&(filtro!=='troca'||pagina!=='just'))q('.p44-outras').innerHTML=trocasGestao46();
     mensagem(msg,err);
   }
   function trava(b){
@@ -3677,14 +3727,14 @@ async function permanencias44(alvo,modo){
     try{await fn()}
     catch(e){
       if(!vivo())return;
-      const t=/Operação inválida|versão 4[45]|Ação desconhecida/i.test(e.message)?'Atualize o Apps Script para a revisão 45, execute instalar() e publique a nova versão. Veja a seção 45.':e.message;
+      const t=/Operação inválida|versão 4[456]|Ação desconhecida/i.test(e.message)?'Atualize o Apps Script para a revisão 46, execute instalar() e publique a nova versão. Veja a seção 46.':e.message;
       mensagem(t,true);
       if(!r)corpo.innerHTML=vazio('Tente atualizar quando a conexão e a publicação estiverem disponíveis.');
     }finally{trava(false);atualizar45()}
   }
   function receber(d,m=''){
     if(!vivo())return;
-    if(!d||d.versao!==45||!Number.isFinite(d.agora))throw Error('Confira a versão 45 do Apps Script.');
+    if(!d||d.versao!==46||!Number.isFinite(d.agora))throw Error('Confira a versão 46 do Apps Script.');
     ajuste45=d.agora-Date.now();
     if(d.ref!==ref){ref=d.ref;sem.value=ref}
     r=d;mudou=false;rasc=gestao?JSON.parse(JSON.stringify(r.cfg)):null;
@@ -3694,8 +3744,117 @@ async function permanencias44(alvo,modo){
     }
     desenhar(m||d.aviso||'');
   }
+  function propor46(d){
+    return new Promise(resolve=>{
+      const rot=o=>dias44[dia44(o.data)]+' · '+data(o.data)+' · '+o.inicio+' – '+o.fim;
+      const op=d.opcoes,escolha=op.length===1?`<b>${esc(rot(op[0]))}</b>`:
+        `<select name="origem" required>${opt('','Selecione o horário','')}${op.map(o=>opt(o.chave,rot(o))).join('')}</select>`;
+      const tela=dialogo('Fazer permanência fora do seu horário?',`
+        <p>Confirme qual horário desta semana quer compensar. O TH analisará o pedido após a saída.</p>
+        <form class="p44-form p46-form">
+          <div class="p46-pares"><label>Horário que você quer compensar${escolha}</label>
+          <div><small>Reposição hoje · ${data(d.dia)}</small><b>${d.hora} – ${d.fim}</b></div></div>
+          <label>O que você combinou com o TH? (opcional)<textarea rows="2" name="motivo" maxlength="300" placeholder="Ex. Vou fazer hoje a permanência de quinta."></textarea></label>
+          <p class="p46-alerta">Se o TH recusar e você não cumprir a escala original, será registrada uma falta. Você terá 48 horas para justificar. Uma falta sem justificativa aceita pode gerar penalidade.</p>
+          <label class="p46-check"><input type="checkbox" required name="aceite">Estou ciente dessas condições e vou registrar a saída pelo QR.</label>
+          <div class="p44-actions"><button type="submit" class="p44-btn primario">Registrar entrada fora da escala</button><button type="button" class="p44-btn" data-cancelar>Cancelar</button></div>
+        </form>`);
+      const form=tela.querySelector('form');
+      let dados=null;
+      tela.addEventListener('close',()=>resolve(dados),{once:true});
+      form.querySelector('[data-cancelar]').onclick=()=>tela.close();
+      form.onsubmit=e=>{
+        e.preventDefault();
+        const o=op.length===1?op[0]:op.find(x=>x.chave===form.elements.origem.value);
+        if(!o||!form.elements.aceite.checked)return;
+        dados={acao:'iniciarTroca',chave:o.chave,rev:o.rev,dia:d.dia,ref:d.ref,aceite:true,motivo:form.elements.motivo.value};
+        tela.close();
+      };
+    });
+  }
+  const rotTroca46={aberta:'Reposição em andamento',analise:'Aguardando o TH',recusada:'Reposição recusada',aceita:'Reposição aprovada',incompleta:'Saída não registrada',substituida:'Horário original cumprido'};
+  function detalhes46(z){
+    const x=z.troca;
+    if(!x)return '';
+    return `<div class="p46-detalhe">
+      <b>${esc(rotTroca46[x.estado])}</b>
+      <p>${dias44[dia44(x.data)]} · ${data(x.data)} · Entrada ${x.entrada} · Saída ${x.saida||'—'}</p>
+      ${x.saida&&x.saida<x.fim?`<small>Saída antecipada · prevista para ${x.fim}</small>`:''}
+      ${x.motivo?`<p>${esc(x.motivo)}</p>`:''}
+      ${x.por?`<small>${esc(x.por)} · ${esc(br(x.quando))}${x.nota?' · '+esc(x.nota):''}</small>`:''}
+    </div>`;
+  }
+  function painelTroca46(){
+    const corte=new Date(Date.parse(r.dia+'T12:00:00Z')-6*86400000).toISOString().slice(0,10);
+    const a=r.registros.filter(z=>z.troca&&(z.emTroca&&!z.compensada||z.data>=corte||z.troca.data>=corte||z.troca.quando?.slice(0,10)>=corte)).sort((a,b)=>b.troca.data.localeCompare(a.troca.data))[0];
+    if(!a)return '';
+    const x=a.troca;
+    const msg={
+      aberta:'Leia o QR para registrar a saída. O pedido será enviado ao TH depois da segunda leitura.',
+      analise:'O TH recebeu seu pedido. A presença depende da aprovação.',
+      aceita:'O TH confirmou a presença. Você já compensou este horário.',
+      recusada:a.falta?'Falta registrada. Prazo para justificar até '+br(a.prazo)+'.':a.just?'Consulte o parecer em Justificativas.':a.presente?'A presença foi confirmada no horário original.':'A escala original continua valendo. Se faltar, você terá 48 horas para justificar.',
+      incompleta:'A reposição ficou sem saída. Vale o horário original. Se necessário, envie uma justificativa.',
+      substituida:'A entrada na escala original substituiu o pedido de reposição.'
+    };
+    return quadro('Fora da escala',`<p>Horário original · ${data(a.data)} · ${periodo(a)}</p>${detalhes46(a)}<p>${esc(msg[x.estado])}</p>`,'','p46-cartao');
+  }
+  function trocasGestao46(){
+    if(!gestao||!r.editar)return '';
+    const pendentes=r.registros.filter(z=>z.troca?.estado==='analise'&&z.id!==perfil.id);
+    if(!pendentes.length)return '';
+    return `<aside class="p46-fila" role="status"><div><b>${pendentes.length===1?'1 reposição aguarda sua análise':pendentes.length+' reposições aguardam sua análise'}</b><p>Confira os registros feitos fora da escala.</p></div>${ac('revisarTrocas','Ver pedidos','','primario')}</aside>`;
+  }
+  function avaliarTroca46(z){
+    if(!gestao||!r.editar||z.id===perfil.id||z.troca?.estado!=='analise')return;
+    const x=z.troca;
+    const d=dialogo('Aprovar permanência fora da escala?',`
+      <h4>${esc(nome(z.id))}</h4>
+      <div class="p46-pares">
+        <div><small>Horário original · ${data(z.data)}</small><b>${periodo(z)}</b></div>
+        <div><small>Registrado pelo QR · ${data(x.data)}</small><b>${dias44[dia44(x.data)]} · ${x.entrada} – ${x.saida}</b></div>
+      </div>
+      ${x.saida<x.fim?`<p class="p46-alerta">Saída antecipada. A previsão era ${x.fim}.</p>`:''}
+      ${x.motivo?`<p>Mensagem do membro · ${esc(x.motivo)}</p>`:''}
+      <p>Aprovar confirma uma presença. Se recusar e o membro não cumprir a escala original, a falta seguirá o prazo de 48 horas para justificativa.</p>
+      <form class="p44-form p46-form"><label>Parecer (obrigatório para recusar)<textarea name="nota" rows="2" maxlength="400"></textarea></label>
+        <p role="alert"></p><div class="p44-actions"><button type="submit" class="p44-btn primario" value="aceita">Aprovar reposição</button>
+        <button type="submit" class="p44-btn perigo" value="recusada">Recusar</button></div>
+      </form>`);
+    const f=d.querySelector('form'),erro=f.querySelector('[role=alert]');
+    f.onsubmit=async e=>{
+      e.preventDefault();if(!vivo()||ocupado||!e.submitter)return;
+      const decisao=e.submitter.value,nota=f.elements.nota.value.trim();
+      if(decisao==='recusada'&&nota.length<3){erro.textContent='Informe o motivo da recusa.';f.elements.nota.focus();return}
+      trava(true);erro.textContent='Salvando decisão…';
+      try{
+        const v=await chamar({acao:'avaliarTroca',chave:z.chave,rev:z.rev,decisao,nota});
+        if(!vivo())return;
+        if(d.open)d.close();
+        atualizarBadge46();
+        receber(v);
+      }catch(err){erro.textContent=err.message;mensagem(err.message,true)}
+      finally{trava(false)}
+    };
+  }
+  function lerTroca46(modo){
+    const ativa=r.registros.find(o=>o.troca?.estado==='aberta');
+    if(modo==='saida'&&ativa)return abrirLeitor45({acao:'registrar',saidaTroca:ativa.chave,comTroca:true});
+    if(modo==='entrada'&&r.podeTrocar)return abrirLeitor45({acao:'registrar',somenteTroca:true,comTroca:true});
+  }
+
   async function registrar(op){
     const d=await chamar(op);
+    if(d.proposta46&&vivo()){
+      const confirmada=await propor46(d);
+      if(!confirmada||!vivo())return vivo()?chamar({acao:'consultar'}):null;
+      return chamar({...confirmada,qr:op.qr});
+    }
+    if(d.confirmarOriginal&&vivo()){
+      if(!confirm('A reposição ainda está em análise. Registrar a entrada no horário original cancela esse pedido. Continuar?'))return chamar({acao:'consultar'});
+      return chamar({...op,substituirTroca:d.chave});
+    }
+    if(d.saidaTroca)op={...op,saidaTroca:d.saidaTroca};
     if(!d.confirmarSaida||!vivo())return d;
     if(!confirm('Seu bloco termina às '+d.fim+'. Confirmar saída antecipada agora?'))return chamar({acao:'consultar'});
     return chamar({...op,confirmarSaida:true});
@@ -3885,6 +4044,7 @@ async function permanencias44(alvo,modo){
         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 8V3h5M16 3h5v5M3 16v5h5M16 21h5v-5M4 12h16M8 8h2m4 0h2M8 16h2m4 0h2"/></svg>
         <span>Registrar ${i?'saída':'entrada'}</span></button></div>`).join('')}</div>
       <p id="p45aviso" role="status"></p>
+      <button id="p46ler" type="button" data-ac44="lerTroca" class="p44-btn" hidden></button>
       <div id="p44queda" class="p44-form" hidden>
         <label class="p44-check"><input type="checkbox" id="p45falha"> Terminal indisponível, sem energia ou sem rede no laboratório</label>
         <div id="p45dados" hidden><p>O horário do envio ficará em análise. Se o celular também estiver sem internet, justifique depois.</p>
@@ -3895,15 +4055,33 @@ async function permanencias44(alvo,modo){
     clearTimeout(relogio45);
     if(!vivo()||!r||pagina!=='resumo'||!q('#p45aviso'))return;
     const t=agora45(),z=r.registros.find(x=>x.data===r.dia),prox=r.seguintes.find(x=>x.data>t.dia);
-    if(!ocupado&&!q('dialog[open]')&&(t.dia!==r.dia||z&&!z.encerrada&&(t.min>minuto44(z.fim)+15||t.min>=minuto44(z.fim)&&(z.decisao||z.saida)))){
+    if(!ocupado&&!q('dialog[open]')&&(t.dia!==r.dia||z&&!z.emTroca&&!z.encerrada&&(t.min>minuto44(z.fim)+15||t.min>=minuto44(z.fim)&&(z.decisao||z.saida)))){
       reler();return;
     }
-    const base=z||prox,acao=movimento45(z,t.dia,t.min);
+    const base=z||prox,acao=z?.emTroca&&z.troca.estado!=='analise'?'':movimento45(z,t.dia,t.min);
+    const ativa=r.registros.find(o=>o.troca?.estado==='aberta');
+    const btnTroca=q('#p46ler');
+    btnTroca.hidden=true;
+    if(ativa){
+      const x=ativa.troca,ini=minuto44(x.fim)-15,lim=ini+30;
+      if(t.min>lim&&!ocupado&&!q('dialog[open]')){reler();return}
+      btnTroca.hidden=false;btnTroca.disabled=ocupado||t.min<ini||t.min>lim;
+      btnTroca.classList.toggle('primario',!btnTroca.disabled);
+      btnTroca.dataset.v44='saida';
+      btnTroca.textContent='Saída da reposição · '+hm45(ini)+' – '+hm45(lim);
+    }else if(!acao&&r.podeTrocar){
+      btnTroca.hidden=false;btnTroca.disabled=ocupado;
+      btnTroca.classList.remove('primario');btnTroca.dataset.v44='entrada';
+      btnTroca.textContent='Ler QR fora da escala';
+    }
     const faltaEntrada=z&&!z.entrada&&t.min>minuto44(z.inicio)+15;
     let estado='Sem horário',info='',tom='',sub='';
     if(!z){
       estado=prox?'Próxima permanência':'Sem horário';
       info=prox?'Os botões serão liberados na data indicada.':r.temPublicacao?'Você não tem horário previsto para hoje neste semestre.':'Aguardando a publicação da escala pelo TH.';
+    }else if(z.emTroca&&!acao){
+      estado=z.estado;tom=z.presente?'ok':'aviso';
+      info=z.presente?'Este horário já foi compensado.':'Há uma reposição vinculada a este horário.';
     }else if(z.decisao||z.saida){
       estado=z.estado;tom=z.presente?'ok':z.pendente?'aviso':'';
       info=z.decisao==='presente'?'O bloco foi validado pela gestão. Nenhuma batida adicional é necessária.':z.saida?'Entrada e saída registradas. Consulte o histórico abaixo.':'A gestão já analisou este horário.';
@@ -3918,6 +4096,8 @@ async function permanencias44(alvo,modo){
     }else{
       estado='Agendada';info='A entrada será liberada às '+hm45(janela45(z,'entrada')[0])+'. A saída exige uma entrada registrada.';
     }
+    if(z?.emTroca&&acao)info='A reposição aguarda o TH. Se cumprir o horário original, confirme pelo QR para cancelar o pedido.';
+    if(ativa)info='Reposição iniciada às '+ativa.troca.entrada+'. Leia o QR de saída entre '+hm45(minuto44(ativa.troca.fim)-15)+' e '+hm45(minuto44(ativa.troca.fim)+15)+'.';
     if(base){
       const dia=z?'Hoje':dias44[base.dia||dia44(base.data)];
       sub=dia+' · '+data(base.data)+' · '+faixa(base.i).replace(' – ','–');
@@ -3931,8 +4111,8 @@ async function permanencias44(alvo,modo){
     });
     q('#p45estado').innerHTML=tag(estado,tom);
     const falha=q('#p45falha'),manual=!!acao&&falha.checked;
-    q('#p44queda').hidden=!acao;
-    if(!acao)falha.checked=false;
+    q('#p44queda').hidden=!acao||!!z?.emTroca;
+    if(!acao||z?.emTroca)falha.checked=false;
     q('#p45dados').hidden=!manual;
     if(manual)info='Confirme a solicitação pelo botão de '+(acao==='entrada'?'entrada':'saída')+'.';
     q('#p45aviso').textContent=info;
@@ -3958,7 +4138,8 @@ async function permanencias44(alvo,modo){
     abrirLeitor45(op);
   }
   async function abrirLeitor45(op){
-    const d=dialogo(op.mov==='entrada'?'Registrar entrada':'Registrar saída',`<p>Aponte a câmera para o QR do laboratório.</p>
+    const fora=!!(op.somenteTroca||op.saidaTroca);
+    const d=dialogo(fora?(op.saidaTroca?'Saída da reposição':'Reposição fora da escala'):(op.mov==='entrada'?'Registrar entrada':'Registrar saída'),`<p>Aponte a câmera para o QR do laboratório.</p>
       <div class="p45-video"><video playsinline muted autoplay></video></div>
       <p role="status">Aguardando permissão para usar a câmera…</p>
       <small>Você também pode fechar esta janela e ler o código com a câmera do celular.</small>`);
@@ -3980,7 +4161,7 @@ async function permanencias44(alvo,modo){
     function ler(){
       if(!ativo())return parar();
       const t=agora45(),z=r.registros.find(x=>x.chave===op.chave);
-      if(movimento45(z,t.dia,t.min)!==op.mov){fechar();atualizar45();return}
+      if(!fora&&movimento45(z,t.dia,t.min)!==op.mov){fechar();atualizar45();return}
       try{
         if(video.readyState>=2&&video.videoWidth){
           const lado=Math.min(video.videoWidth,video.videoHeight),n=Math.min(620,lado);
@@ -4013,7 +4194,7 @@ async function permanencias44(alvo,modo){
 
   function resumo(){
     const s=calcular(r.registros),prox=r.seguintes;
-    corpo.innerHTML=cartao45()+kpis([['Frequência',s.perc],['Presenças',s.presentes,'ok'],['Faltas',s.faltas,'alerta'],['Em análise',s.pendentes]])+
+    corpo.innerHTML=painelTroca46()+cartao45()+kpis([['Frequência',s.perc],['Presenças',s.presentes,'ok'],['Faltas',s.faltas,'alerta'],['Em análise',s.pendentes]])+
       `<div class="p44-duas">${quadro('Seu horário',`${prox.length?`<div class="p44-prox"><b>${periodo(prox[0])}</b><p>Próxima data · ${data(prox[0].data)}</p></div>
         ${prox.length>1?`<details><summary>Próximas semanas</summary>${prox.slice(1).map(proxima).join('')}</details>`:''}`:vazio(r.temPublicacao?'Nenhum horário futuro atribuído para este semestre.':'A gestão ainda não publicou a escala.')}`)}
         ${quadro('Inscrição',`<p>${esc(avisoIns())}</p>${ficha(perfil.id)?preferencias(ficha(perfil.id)):''}${ac('aba',r.aberta?(ficha(perfil.id)?'Editar inscrição':'Fazer inscrição'):'Consultar inscrição','ficha','primario')}`,tag(ficha(perfil.id)?'Enviada':'Sem resposta'))}</div>`+
@@ -4026,20 +4207,22 @@ async function permanencias44(alvo,modo){
     return lista.map(z=>{
       const k=z.chave,pode=gestao&&r.editar&&z.id!==perfil.id&&(z.encerrada||z.data===r.dia&&r.hora>=z.inicio);
       const acoes=[];
+      if(gestao&&r.editar&&z.id!==perfil.id&&z.troca?.estado==='analise')acoes.push(ac('analisarTroca','Analisar reposição',k,'primario'));
       if(!gestao&&z.justificar)acoes.push(ac('justificar',z.falha?'Complementar relato':'Justificar',k));
       if(z.just||z.falha)acoes.push(ac('comprovante','Anexos',k));
-      if(pode)acoes.push(ac('avaliar',z.decisao?'Reabrir':z.pendente?'Analisar':'Registrar',k,'primario'));
+      if(pode&&!z.emTroca)acoes.push(ac('avaliar',z.decisao?'Reabrir':z.pendente?'Analisar':'Registrar',k,'primario'));
       if(pode&&z.revisar&&pontua)acoes.push(ac('pontos','Revisar penalidade',k,'perigo'));
       const st=z.presente?'ok':z.pendente?'aviso':z.falta?'ruim':'';
       return `<article class="p44-hist">
         <div>${gestao?cab(nome(z.id),data(z.data)+' · '+periodo(z)):proxima(z)}
-        <p>Entrada ${z.entrada||'—'} · Saída ${z.saida||'—'}</p>
+        ${detalhes46(z)}
+        ${z.emTroca?'':`<p>Entrada ${z.entrada||'—'} · Saída ${z.saida||'—'}</p>`}
         ${z.decisao==='presente'?`<small>Horário validado pela gestão · ${z.inicio} – ${z.fim}</small>`:''}
         ${z.falha?`<p>Terminal indisponível${z.testemunha?' · Testemunha informada — '+esc(z.testemunha):''}</p>`:''}
         ${z.just?`<p><b>Justificativa</b> · ${esc(z.just.relato)}</p><small>${esc(br(z.just.quando))}${z.just.testemunha?' · Testemunha — '+esc(z.just.testemunha):''}</small>`:''}
         ${z.por?`<small>${esc(z.por)} · ${esc(br(z.quando))} ${esc(z.nota)}</small>`:''}</div>
-        <div>${tag(z.estado,st)}${z.causas.length&&z.estado!==z.causas.join(' · ')?`<small>${esc(z.causas.join(' · '))}</small>`:''}
-          ${z.revisar?`<small>Revisar na pontuação</small>`:z.falta?'<small>Prazo de justificativa · 48 h após o término</small>':''}</div>
+        <div>${tag(z.emTroca?'Fora da escala':z.estado,st)}${z.causas.length&&z.estado!==z.causas.join(' · ')?`<small>${esc(z.causas.join(' · '))}</small>`:''}
+          ${z.revisar?`<small>Revisar na pontuação</small>`:z.falta?`<small>Prazo para justificar · ${esc(br(z.prazo))}</small>`:''}</div>
         <div class="p44-actions">${acoes.join('')}</div></article>`;
     }).join('')||vazio('Nenhum registro nesta seleção.');
   }
@@ -4048,20 +4231,22 @@ async function permanencias44(alvo,modo){
     const base=[...r.registros].reverse(),p=base.filter(z=>z.pendente).length;
     const op=j?[['','Todos'],['pendente','Em análise'],['decidida','Decisões'],['falta','Sem justificativa']]:
       [['','Todos'],['hoje','Hoje'],['alerta','Atraso ou problema na saída'],['falta','Faltas'],['pendente','Em análise'],['revisar','Revisar penalidade']];
+    op.splice(1,0,['troca','Reposições para analisar'],['fora','Todas as reposições']);
     const s=calcular(base);
+    const filaTrocas=filtro==='troca'?base.filter(z=>z.troca?.estado==='analise'&&(!gestao||z.id!==perfil.id)).length:p;
     corpo.innerHTML=(gestao&&!j?kpis([['Frequência da equipe',s.perc],['Presenças',s.presentes,'ok'],['Faltas',s.faltas,'alerta'],['Em análise',p]])+
       quadro('Resumo por membro',`<details><summary>Conferir frequência individual</summary><div class="p44-lista" id="p44totais"></div></details><p>Considera os horários encerrados no semestre. Pendências e ausências justificadas não entram no denominador.</p>`,r.editar?ac('terminal','Terminal QR','','primario'):''):'')+
       quadro(j?'Justificativas de permanência':'Registros e ocorrências',`<div class="p44-actions p44-filtros">${gestao?pesquisa():''}
         ${select('p44filtro','Situação do registro',op.map(([k,t])=>opt(k,t,filtro)).join(''))}
         <input type="date" id="p44data" aria-label="Filtrar por dia" value="${esc(dataFiltro)}">${ac('limpar','Limpar filtros')}</div>
-        ${j?'<p>Aqui ficam os pedidos por indisponibilidade, as justificativas e as faltas em aberto. A análise de reuniões continua separada.</p>':
+        ${j?'<p>Confira reposições, indisponibilidades do terminal, justificativas e faltas. A análise de reuniões continua separada.</p>':
           '<p>Use Registrar para confirmar o bloco inteiro em nome de um membro. Atrasos de 15 minutos ou mais, saídas antecipadas e saídas sem registro passam por análise.</p>'}
-        <div class="p44-lista" id="p44reg"></div>`,gestao&&!r.editar?tag('Somente consulta'):tag(p+' em análise',p?'aviso':''));
+        <div class="p44-lista" id="p44reg"></div>`,gestao&&!r.editar?tag('Somente consulta'):tag(filaTrocas+' em análise',filaTrocas?'aviso':''));
     function filtrarReg(){
-      const situacoes={hoje:z=>z.data===r.dia,pendente:z=>z.pendente,decidida:z=>!!z.decisao,falta:z=>z.falta&&(!j||!z.just),
+      const situacoes={troca:z=>z.troca?.estado==='analise'&&(!gestao||z.id!==perfil.id),fora:z=>!!z.troca,hoje:z=>z.data===r.dia||z.troca?.data===r.dia,pendente:z=>z.pendente,decidida:z=>!!z.decisao,falta:z=>z.falta&&(!j||!z.just),
         alerta:z=>z.causas.some(c=>['Atraso','Saída antecipada','Sem saída'].includes(c)),revisar:z=>z.revisar};
-      const lista=base.filter(z=>(!j||z.pendente||z.just||z.falha||z.falta||z.justificar||z.decisao==='justificada')&&
-        (!filtro||situacoes[filtro]?.(z))&&(!dataFiltro||dataFiltro===z.data));
+      const lista=base.filter(z=>(!j||z.troca||z.pendente||z.just||z.falha||z.falta||z.justificar||z.decisao==='justificada')&&
+        (!filtro||situacoes[filtro]?.(z))&&(!dataFiltro||dataFiltro===z.data||dataFiltro===z.troca?.data));
       if(j)lista.sort((a,b)=>Number(b.pendente)-Number(a.pendente));
       const visiveis=filtrar(membros(),x=>x.nome+' '+x.area);
       const ids=new Set(visiveis.map(m=>m.id));
@@ -4184,8 +4369,16 @@ async function permanencias44(alvo,modo){
       if(publicar&&!confirm('Publicar a escala a partir de '+data(vigencia)+'? '+rasc.plano.length+' com horário e '+sem+' sem horário. '+(rasc.plano.length?'A nova versão substitui as escalas a partir dessa data.':'Todas as permanências futuras a partir dessa data serão suspensas.')))return;
       return enviar({acao,rev:r.cfg.rev,plano:rasc.plano,inicio:rasc.inicio,fim:rasc.fim,exceto:rasc.exceto,vigencia,confirmarVazia:publicar&&!rasc.plano.length});
     }
-    if(acao==='limpar'){busca=dataFiltro=filtro='';historico();return}
+    if(acao==='limpar'){busca=dataFiltro=filtro='';desenhar();return}
     if(acao==='terminal')return terminal();
+    if(acao==='lerTroca')return lerTroca46(v);
+    if(acao==='analisarTroca'&&z)return avaliarTroca46(z);
+    if(acao==='revisarTrocas'){
+      if(!aprovarSaida())return;
+      if(mudou){rasc=JSON.parse(JSON.stringify(r.cfg));mudou=false}
+      pagina='just';busca=dataFiltro='';filtro='troca';desenhar();
+      q('#p44reg')?.scrollIntoView({block:'nearest'});return;
+    }
     if(acao==='bater'&&pagina==='resumo')return bater45(v);
     if(!z)return;
     if(acao==='avaliar'||acao==='justificar')return analisar(z,acao==='justificar');
@@ -4214,9 +4407,9 @@ async function permanencias44(alvo,modo){
   if(!codigo)return reler();
   return rodar(async()=>{
     try{
-      const dados=await registrar({acao:'registrar',qr:codigo});
+      const dados=await registrar({acao:'registrar',qr:codigo,comTroca:true});
       receber(dados);
-      if(vivo()&&dados.aviso)dialogo('Permanência',`<p>${esc(dados.aviso)}</p>`);
+      if(vivo()&&dados?.aviso)dialogo('Permanência',`<p>${esc(dados.aviso)}</p>`);
     }catch(e){
       receber(await chamar({acao:'consultar'}));mensagem(e.message,true);
     }
@@ -6592,9 +6785,10 @@ async function telaIni() {
       <div class="ix-lado"><div class="ix-inst"><span id="h_freq">${antes.h_freq ?? '<span class="ix-i ix-vz"></span>'.repeat(4)}</span></div></div>
       <p class="ix-leitura" title="Simulação ilustrativa de escoamento ideal"></p>
     </div>
-    ${qr}<div id="b_avisos35" class="bloco" role="status" aria-live="polite"></div><div class="bloco" id="b_reun">${antes.b_reun || ''}</div><div class="bloco" id="b_pend"></div><section class="ix-rota" id="ix_rota" aria-label="Próximos 14 dias"></section>${htmlFixo()}</div><div id="kextra" class="jan"></div><div id="kform" class="jan"></div>`;
+    ${qr}<div id="b_trocas46" class="bloco" role="status" aria-live="polite"></div><div id="b_avisos35" class="bloco" role="status" aria-live="polite"></div><div class="bloco" id="b_reun">${antes.b_reun || ''}</div><div class="bloco" id="b_pend"></div><section class="ix-rota" id="ix_rota" aria-label="Próximos 14 dias"></section>${htmlFixo()}</div><div id="kextra" class="jan"></div><div id="kform" class="jan"></div>`;
   $('b_pend').innerHTML = antes.b_pend || ''; $('b_areas35').innerHTML = antes.b_areas35 || ''; let ver = 'lista'; try { ver = localStorage.getItem('ini_ver') || ver; } catch (e) {} verIni(ver); if (antes.h_tar) $('h_tar').innerHTML = antes.h_tar;
   capacidade15.avisar(alvo);
+  avisarGestao46(alvo.querySelector('#b_trocas46'));
   desenharRota(); pintarContagem(); ligarTunel(alvo.querySelector('.ix-voo'));
 
   ALVO = '';
@@ -11609,6 +11803,7 @@ async function verAvisos() {
     lista.textContent = 'Não foi possível carregar as notificações. Feche e tente novamente.';
   }
   notificacoes35(d,lista,pessoal);
+  avisarGestao46(lista,d);
 }
 
 const REPETE = { nunca: 'Não repetir', semanal: 'Toda semana', quinzenal: 'A cada 2 semanas', mensal: 'Todo mês', datas: 'Todo ano (dia e mês)', periodico: 'Periódico (datas com ano)' };
@@ -20326,6 +20521,35 @@ dialog.kxs .kxs-p.tem button.sec:enabled:hover,.jan button.bad:not(.forte):enabl
 
 }
 </style>
+<style id="reposicoes46" data-temas-manuais>
+@layer painel{
+ #app #ct .pm44 {
+  & dialog.p44-dialog:has(.p46-form)>.p44-row{display:grid!important;grid-template-columns:minmax(0,1fr) auto!important;align-items:start!important;gap:12px}
+  & dialog.p44-dialog:has(.p46-form)>.p44-row h3{font-size:1.09rem!important;line-height:1.3!important;padding-top:6px!important}
+  & .p46-form .p44-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px!important}
+  @container perm (max-width:560px){
+    & .p46-form .p44-actions button{width:100%!important}
+    & .p46-form .p44-actions{gap:6px}
+  }
+  & .p46-detalhe,& .p46-pares>*,& .p46-fila{background:var(--i44)!important;border:1px solid var(--l44)!important;border-radius:13px;padding:12px 14px!important;margin:10px 0!important;overflow-wrap:anywhere}
+  & .p46-pares>*,& .p46-pares b{display:block!important}
+  & .p46-pares b{margin-top:4px!important;color:var(--c44)!important}
+  & .p46-detalhe p,& .p46-fila p{margin:4px 0 0!important;white-space:pre-line}
+  & .p46-fila{display:flex;gap:12px;flex-wrap:wrap;justify-content:space-between;align-items:center}
+  & .p46-fila,& .p46-alerta{background:var(--ds-accent-soft)!important;color:var(--ds-accent-text)!important}
+  & .p46-alerta{padding:12px!important;border-radius:12px;line-height:1.5}
+  & .p46-form .p46-check{display:flex!important;flex-direction:row!important;align-items:flex-start;gap:9px;cursor:pointer;margin-bottom:16px!important;line-height:1.45}
+  & .p46-form .p46-check input{width:18px!important;min-height:18px!important;height:18px!important;flex:none!important;margin:2px 0!important;accent-color:var(--a44)}
+  & .p46-cartao{margin-bottom:14px!important}
+  & #p46ler{margin-top:12px!important}
+ }
+}
+#app #b_trocas46:empty{display:none!important}
+#app #b_trocas46 button,#uf-avisos .p46-avisos button{display:flex!important;align-items:center;gap:12px!important;background:var(--ds-accent-soft)!important;color:var(--ds-accent-text)!important;border-radius:14px!important;width:100%!important;white-space:normal!important;text-align:left!important;padding:14px 16px!important;margin:6px 0!important}
+#app #b_trocas46 button span,#uf-avisos .p46-avisos button span{flex:1}
+#app #b_trocas46 button small,#uf-avisos .p46-avisos button small{display:block!important;margin-top:3px}
+</style>
+
 <style id="permanencias45" data-temas-manuais>
 @layer painel{
  #app #ct .pm44{
